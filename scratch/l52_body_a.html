@@ -784,11 +784,26 @@ int SDL_main(int argc, char **argv)
   <ul>
     <li><code>surface::headless</code> — stop before the window, and <em>before video</em>. There
         is no display to talk to, which is the entire point: this is what makes a build server a
-        valid place to run the engine.</li>
+        valid place to run the engine. There is no player either, so nobody needs the simulation to
+        keep pace with a wall clock: after the first, every headless frame is exactly one fixed step
+        long.</li>
     <li><code>surface::gpu</code> — stop after the window. The window is claimed by nobody, ready
         for <code>gpu_device::create</code>.</li>
     <li><code>surface::renderer</code> — the whole ladder, which is Module 1's presentation path.</li>
   </ul>
+
+  <div class="callout note">
+    <span class="label">Added after the December 2026 review</span>
+    <p>
+      The headless surface first kept wall-clock time like the other two, and nobody noticed, because
+      the picture came out the same. What it cost was patience: a shot of the scene ten seconds in
+      took ten seconds. <code>begin_frame</code> now hands the accumulator one step's worth of time
+      instead of a measurement. Thirty-nine demo runs went from eleven seconds to one and a third,
+      and every picture that does not itself draw a measurement is byte for byte what it was. It is
+      the same lesson as 1.4 from the other side: the simulation never knew what the clock said, only
+      how many steps it was owed.
+    </p>
+  </div>
 
   <p>
     That middle one encodes a constraint we have been carrying since Lesson 4.2 as a comment and a

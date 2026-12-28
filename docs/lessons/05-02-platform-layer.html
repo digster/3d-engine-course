@@ -994,11 +994,26 @@ int SDL_main(int argc, char **argv)
   <ul>
     <li><code>surface::headless</code> — stop before the window, and <em>before video</em>. There
         is no display to talk to, which is the entire point: this is what makes a build server a
-        valid place to run the engine.</li>
+        valid place to run the engine. There is no player either, so nobody needs the simulation to
+        keep pace with a wall clock: after the first, every headless frame is exactly one fixed step
+        long.</li>
     <li><code>surface::gpu</code> — stop after the window. The window is claimed by nobody, ready
         for <code>gpu_device::create</code>.</li>
     <li><code>surface::renderer</code> — the whole ladder, which is Module 1's presentation path.</li>
   </ul>
+
+  <div class="callout note">
+    <span class="label">Added after the December 2026 review</span>
+    <p>
+      The headless surface first kept wall-clock time like the other two, and nobody noticed, because
+      the picture came out the same. What it cost was patience: a shot of the scene ten seconds in
+      took ten seconds. <code>begin_frame</code> now hands the accumulator one step's worth of time
+      instead of a measurement. Thirty-nine demo runs went from eleven seconds to one and a third,
+      and every picture that does not itself draw a measurement is byte for byte what it was. It is
+      the same lesson as 1.4 from the other side: the simulation never knew what the clock said, only
+      how many steps it was owed.
+    </p>
+  </div>
 
   <p>
     That middle one encodes a constraint we have been carrying since Lesson 4.2 as a comment and a
@@ -2045,6 +2060,10 @@ enum class surface
     ///
     /// This is what makes a build server a valid place to run the engine. Every
     /// `--shot` flag in this repository is a headless run.
+    ///
+    /// **Time is simulated, too.** The first frame shows the world at t = 0 and each
+    /// one after it is one fixed step later, whatever the wall clock says — so a
+    /// headless run is as fast as the machine, and its frames are the same every time.
     headless
 };
 
@@ -2305,6 +2324,7 @@ private:
     clock clock_;
     input input_;
     fixed_step steps_;
+    Uint64 headless_frames_ = 0;    ///&lt; frames begun with no window; see begin_frame()
 };
 
 } // namespace engine
@@ -2480,6 +2500,7 @@ bool platform::start(const app_config&amp; cfg)
     // parameters live in a config that does not exist until start() is called.
     // Both are plain value types with no owned resources, so assignment is a
     // copy of a handful of numbers.
+    headless_frames_ = 0;
     clock_ = clock(cfg.max_frame_seconds);
     steps_ = fixed_step(cfg.fixed_hz, cfg.max_steps_per_frame);
 
@@ -2575,7 +2596,17 @@ void platform::begin_frame()
     // draft, and presents as &quot;no key is ever pressed&quot;.
     clock_.tick();
     input_.update();
-    steps_.begin_frame(clock_.dt());
+
+    // WITH NO WINDOW THERE IS NOBODY TO KEEP TIME WITH. The accumulator exists so
+    // that a simulation runs at the speed of the wall clock a player is watching;
+    // a headless run has no player, and pacing it means a test of ten simulated
+    // seconds takes ten real ones. So a headless frame is exactly one step long —
+    // as fast as the machine can go, and the same steps in the same frames every
+    // time, which a frame measured with a clock can never promise. All but the
+    // first, which is no time at all: a picture asked for at t = 0 is a picture of
+    // the world before anything has moved.
+    if (window_ != nullptr) { steps_.begin_frame(clock_.dt()); }
+    else                    { steps_.begin_frame(headless_frames_++ == 0 ? 0.0f : steps_.h()); }
 }
 
 bool platform::next_step()

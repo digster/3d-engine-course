@@ -161,6 +161,7 @@ bool platform::start(const app_config& cfg)
     // parameters live in a config that does not exist until start() is called.
     // Both are plain value types with no owned resources, so assignment is a
     // copy of a handful of numbers.
+    headless_frames_ = 0;
     clock_ = clock(cfg.max_frame_seconds);
     steps_ = fixed_step(cfg.fixed_hz, cfg.max_steps_per_frame);
 
@@ -256,7 +257,17 @@ void platform::begin_frame()
     // draft, and presents as "no key is ever pressed".
     clock_.tick();
     input_.update();
-    steps_.begin_frame(clock_.dt());
+
+    // WITH NO WINDOW THERE IS NOBODY TO KEEP TIME WITH. The accumulator exists so
+    // that a simulation runs at the speed of the wall clock a player is watching;
+    // a headless run has no player, and pacing it means a test of ten simulated
+    // seconds takes ten real ones. So a headless frame is exactly one step long —
+    // as fast as the machine can go, and the same steps in the same frames every
+    // time, which a frame measured with a clock can never promise. All but the
+    // first, which is no time at all: a picture asked for at t = 0 is a picture of
+    // the world before anything has moved.
+    if (window_ != nullptr) { steps_.begin_frame(clock_.dt()); }
+    else                    { steps_.begin_frame(headless_frames_++ == 0 ? 0.0f : steps_.h()); }
 }
 
 bool platform::next_step()
