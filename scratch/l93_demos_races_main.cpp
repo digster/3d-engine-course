@@ -24,6 +24,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef _MSC_VER
+#pragma warning(disable : 4324)   // "structure was padded due to alignment specifier": the point of it
+#endif
+
 namespace {
 
 using clock_type = std::chrono::steady_clock;
