@@ -44,7 +44,9 @@ ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
 
   <p>And the sanitizer, with GCC or Clang, in a build directory of its own:</p>
 
-  <pre><code class="lang-bash">cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=thread
+  <pre><code class="lang-bash">cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_C_FLAGS=-fsanitize=thread \
+      -DSDL_SHARED=OFF -DSDL_STATIC=ON
 cmake --build build-tsan --target engine_tests
 ./build-tsan/tests/engine_tests</code></pre>
 

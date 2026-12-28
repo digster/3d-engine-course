@@ -40,4 +40,5 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **"At least N happened" is a claim about the scheduler.** Loop until it has.
 - **Two threads spinning at the ends of a small queue on a busy machine: 82 s instead of 1.3.** Yield.
 - **A std::thread that calls SDL owes it SDL_CleanupTLS().**
+- **ThreadSanitizer must see the libraries too.** SDL's own atomics are arrows it cannot know about otherwise.
 - **MSVC's C4324 is alignas doing its job.** Silence it at the class.

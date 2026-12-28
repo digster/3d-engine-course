@@ -665,7 +665,7 @@ i_saw = yours.load();                you_saw = mine.load();</code></pre>
       <tr><td>mathematics, <code>raycast</code>, <code>collide</code>, <code>gjk</code>, sampling a clip, culling</td><td>anybody</td><td>functions of their arguments</td></tr>
       <tr><td><code>query_world</code>, <code>mesh_collider</code>, a <code>texture</code>, a <code>mesh</code></td><td>anybody, while nobody changes it</td><td>rule 1</td></tr>
       <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>anybody, into their own result</td><td>and there is a test</td></tr>
-      <tr><td>logging</td><td>anybody</td><td>SDL holds a lock around the output</td></tr>
+      <tr><td>logging</td><td>anybody, once the main thread has</td><td>SDL holds a lock, and makes it when the first line is written (§11)</td></tr>
       <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, a solver</td><td>one thread at a time</td><td>rule 2; next lesson divides the work <em>inside</em> them</td></tr>
       <tr><td><code>mixer</code></td><td>the thread that opened it; <code>mix_into</code>, the one that mixes</td><td>§9</td></tr>
       <tr><td>windows, events, ImGui</td><td>the main thread</td><td>the operating system says so</td></tr>
@@ -1150,6 +1150,16 @@ void obey()
   <p>
     <strong>Cause:</strong> newer kernels place things more randomly than an older runtime expects. <strong>Fix:</strong>
     <code>sudo sysctl vm.mmap_rnd_bits=28</code>, or a newer Clang.
+  </p>
+
+  <h3>ThreadSanitizer reports a race inside SDL</h3>
+  <p>
+    <strong>Cause:</strong> look twice. The first time it was a false alarm: SDL was compiled without
+    <code>-fsanitize=thread</code>, and it puts some things in order with atomics of its own, which the sanitizer then
+    cannot see. <strong>Fix:</strong> give the C code the same flag, <code>-DCMAKE_C_FLAGS</code>, and let SDL be static.
+    The second time it was right. SDL sets up its log when somebody first uses it, and looks at one field without
+    protection to see whether that has been done. <strong>Fix:</strong> let the main thread log first. The test runner does
+    so before it starts anything.
   </p>
 
   <h3>Every thread leaks a few hundred bytes</h3>
@@ -4824,6 +4834,7 @@ bool equal(const A&amp; a, const B&amp; b, const char* what, const char* file, i
 #include &quot;check.hpp&quot;
 
 #include &lt;SDL3/SDL_assert.h&gt;
+#include &lt;SDL3/SDL_log.h&gt;
 
 #include &lt;algorithm&gt;
 #include &lt;chrono&gt;
@@ -4930,6 +4941,9 @@ int main(int argc, char** argv)
     }
 
     SDL_SetAssertionHandler(test::failed_assertion, nullptr);
+    // SDL sets its log up when somebody first uses it, and two threads doing that at once is a
+    // race inside SDL (9.3). So be first, while there is one thread.
+    (void)SDL_GetLogPriority(SDL_LOG_CATEGORY_APPLICATION);
     int ran = 0;
     int failed = 0;
     const auto start = std::chrono::steady_clock::now();
@@ -6030,9 +6044,10 @@ jobs:
       - name: Every software demo&#x27;s deterministic frame
         run: bash .github/scripts/run-demos.sh build-asan demos-out
       # A build of its own: ThreadSanitizer and AddressSanitizer both want to be the one that
-      # watches memory. Only our C++ is watched, and SDL&#x27;s locks and threads are understood
-      # because they are the system&#x27;s. The sysctl is for a runtime that is surprised by how
-      # randomly newer kernels place things.
+      # watches memory. SDL is watched too, which is why the C flags are there: it has atomics
+      # of its own, and to a sanitizer that cannot see those, everything they put in order is a
+      # race. Static, because a sanitized shared library does not link by itself. The sysctl is
+      # for a runtime that is surprised by how randomly newer kernels place things.
       - name: Tests, under ThreadSanitizer
         env:
           CC: clang
@@ -6041,6 +6056,7 @@ jobs:
           sudo sysctl vm.mmap_rnd_bits=28
           cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             &quot;-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer&quot; \
+            &quot;-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer&quot; -DSDL_SHARED=OFF -DSDL_STATIC=ON \
             -DFETCHCONTENT_SOURCE_DIR_SDL3=&quot;$PWD/build-asan/_deps/sdl3-src&quot;
           cmake --build build-tsan --parallel 4 --target engine_tests
           ctest --test-dir build-tsan --output-on-failure -L unit
@@ -6506,7 +6522,9 @@ ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
 
   <p>And the sanitizer, with GCC or Clang, in a build directory of its own:</p>
 
-  <pre><code class="lang-bash">cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=thread
+  <pre><code class="lang-bash">cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_CXX_FLAGS=-fsanitize=thread -DCMAKE_C_FLAGS=-fsanitize=thread \
+      -DSDL_SHARED=OFF -DSDL_STATIC=ON
 cmake --build build-tsan --target engine_tests
 ./build-tsan/tests/engine_tests</code></pre>
 

@@ -4497,7 +4497,7 @@
         <tr><td>Mathematics, collision tests, <code>raycast</code>, culling, sampling a clip</td><td>Anybody</td></tr>
         <tr><td><code>query_world</code>, <code>mesh_collider</code>, <code>texture</code>, <code>mesh</code></td><td>Anybody, while nobody changes it</td></tr>
         <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>Anybody, into a result of their own</td></tr>
-        <tr><td>Logging</td><td>Anybody</td></tr>
+        <tr><td>Logging</td><td>Anybody, once the main thread has written a line</td></tr>
         <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, solvers</td><td>One thread at a time</td></tr>
         <tr><td><code>mixer</code></td><td>The thread that opened it; <code>mix_into</code>, the thread that mixes, which <strong>waits for nobody</strong></td></tr>
         <tr><td>Windows, events, ImGui</td><td>The main thread</td></tr>

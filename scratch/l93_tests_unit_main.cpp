@@ -10,6 +10,7 @@
 #include "check.hpp"
 
 #include <SDL3/SDL_assert.h>
+#include <SDL3/SDL_log.h>
 
 #include <algorithm>
 #include <chrono>
@@ -116,6 +117,9 @@ int main(int argc, char** argv)
     }
 
     SDL_SetAssertionHandler(test::failed_assertion, nullptr);
+    // SDL sets its log up when somebody first uses it, and two threads doing that at once is a
+    // race inside SDL (9.3). So be first, while there is one thread.
+    (void)SDL_GetLogPriority(SDL_LOG_CATEGORY_APPLICATION);
     int ran = 0;
     int failed = 0;
     const auto start = std::chrono::steady_clock::now();

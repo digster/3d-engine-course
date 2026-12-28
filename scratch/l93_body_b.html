@@ -173,7 +173,7 @@
       <tr><td>mathematics, <code>raycast</code>, <code>collide</code>, <code>gjk</code>, sampling a clip, culling</td><td>anybody</td><td>functions of their arguments</td></tr>
       <tr><td><code>query_world</code>, <code>mesh_collider</code>, a <code>texture</code>, a <code>mesh</code></td><td>anybody, while nobody changes it</td><td>rule 1</td></tr>
       <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>anybody, into their own result</td><td>and there is a test</td></tr>
-      <tr><td>logging</td><td>anybody</td><td>SDL holds a lock around the output</td></tr>
+      <tr><td>logging</td><td>anybody, once the main thread has</td><td>SDL holds a lock, and makes it when the first line is written (§11)</td></tr>
       <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, a solver</td><td>one thread at a time</td><td>rule 2; next lesson divides the work <em>inside</em> them</td></tr>
       <tr><td><code>mixer</code></td><td>the thread that opened it; <code>mix_into</code>, the one that mixes</td><td>§9</td></tr>
       <tr><td>windows, events, ImGui</td><td>the main thread</td><td>the operating system says so</td></tr>
@@ -360,6 +360,16 @@
   <p>
     <strong>Cause:</strong> newer kernels place things more randomly than an older runtime expects. <strong>Fix:</strong>
     <code>sudo sysctl vm.mmap_rnd_bits=28</code>, or a newer Clang.
+  </p>
+
+  <h3>ThreadSanitizer reports a race inside SDL</h3>
+  <p>
+    <strong>Cause:</strong> look twice. The first time it was a false alarm: SDL was compiled without
+    <code>-fsanitize=thread</code>, and it puts some things in order with atomics of its own, which the sanitizer then
+    cannot see. <strong>Fix:</strong> give the C code the same flag, <code>-DCMAKE_C_FLAGS</code>, and let SDL be static.
+    The second time it was right. SDL sets up its log when somebody first uses it, and looks at one field without
+    protection to see whether that has been done. <strong>Fix:</strong> let the main thread log first. The test runner does
+    so before it starts anything.
   </p>
 
   <h3>Every thread leaks a few hundred bytes</h3>
