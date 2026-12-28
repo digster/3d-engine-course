@@ -27,6 +27,7 @@ struct nearest_on_line
 /// Where a ray goes through a plane. False if it runs beside it, or meets it behind the eye.
 [[nodiscard]] bool meets_plane(const ray& r, vec3 on_it, vec3 normal, vec3& where);
 
+/// What pulling does: arrows, rings, or boxes at the ends of lines.
 enum class gizmo_mode
 {
     move,
@@ -47,6 +48,7 @@ enum class gizmo_part
     all    ///< the middle: the plane of the screen, or all three directions at once
 };
 
+/// The mouse as `gizmo::update` wants it: no window, so that a test can be the hand.
 struct gizmo_mouse
 {
     vec2 at{};              ///< in pixels, from the top left
@@ -56,6 +58,7 @@ struct gizmo_mouse
     bool snap = false;      ///< Ctrl: whole steps
 };
 
+/// The handles on a thing in the picture. See the top of this file.
 class gizmo
 {
 public:

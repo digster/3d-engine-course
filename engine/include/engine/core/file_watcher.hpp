@@ -19,6 +19,7 @@
 
 namespace engine {
 
+/// Which of these files have changed? It asks the system about a few of them in each frame. See the top of this file.
 class file_watcher
 {
 public:

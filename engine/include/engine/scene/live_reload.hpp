@@ -38,6 +38,7 @@ struct live_news
     [[nodiscard]] bool any() const { return shaders || !assets.empty() || !others.empty() || !trouble.empty(); }
 };
 
+/// Everything that is loaded again while the program runs (Lesson 9.9). See the top of this file.
 class live_reload
 {
 public:

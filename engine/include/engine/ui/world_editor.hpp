@@ -21,6 +21,7 @@
 
 namespace engine {
 
+/// The panels of the editor: the tree on the left, the fields on the right. What they do is in `edit_session`.
 class world_editor
 {
 public:

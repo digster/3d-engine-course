@@ -115,7 +115,7 @@ public:
     /// @param hdr the float colour target the scene was rendered into. It must
     ///        have been created with `SAMPLER` usage as well as `COLOR_TARGET`,
     ///        or this reads a texture the driver never made sampleable — see
-    ///        `create_hdr_target`.
+    ///        `gpu_texture::create_colour_target`.
     /// @param settings exposure, curve and white point; packed by `uniforms_of`.
     /// @param shader_encodes true when the pass's target is a plain UNORM format
     ///        and the transfer function is therefore this shader's job.

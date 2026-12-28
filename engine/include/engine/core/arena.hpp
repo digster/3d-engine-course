@@ -32,6 +32,8 @@ namespace engine {
 /// The next multiple of `align`, which must be a power of two. Lesson 9.7 §4.
 [[nodiscard]] constexpr std::size_t align_up(std::size_t n, std::size_t align) { return (n + align - 1) & ~(align - 1); }
 
+/// Memory for things that all end at the same time: a frame, a level that is being read. Taking some is an
+/// addition, giving back is `reset`, and nothing is given back alone. See the top of this file.
 class arena
 {
 public:
@@ -151,6 +153,7 @@ private:
     arena* arena_;
 };
 
+/// A `std::vector` that takes its memory from an arena. Reserve first: what it grows out of stays behind until `reset`.
 template <class T>
 using arena_vector = std::vector<T, arena_allocator<T>>;
 

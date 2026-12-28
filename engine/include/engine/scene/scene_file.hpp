@@ -36,12 +36,14 @@ struct unread_components
     std::string text;
 };
 
+/// One thing in a level that could not be understood.
 struct scene_problem
 {
     int line = 0;       ///< in the file; 0 when writing
     std::string what;
 };
 
+/// What was read or written, and what was wrong. A level with problems is read as far as possible.
 struct scene_report
 {
     int entities = 0;

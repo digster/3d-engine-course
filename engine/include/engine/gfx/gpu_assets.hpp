@@ -23,6 +23,7 @@
 
 namespace engine {
 
+/// The card's copies of what is in an `asset_store`: a mesh or a texture is sent when it is first drawn. See the top of this file.
 class gpu_assets
 {
 public:

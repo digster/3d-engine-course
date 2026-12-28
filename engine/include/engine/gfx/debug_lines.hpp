@@ -78,6 +78,7 @@ namespace engine {
 // consolidation, not a re-colouring, and every existing picture must be provably
 // identical afterwards.
 
+/// Red, green and blue for x, y and z: everywhere in the engine, and in every diagram of the course.
 inline constexpr Uint32 k_axis_x_colour = pack_argb(236, 92, 92);
 inline constexpr Uint32 k_axis_y_colour = pack_argb(122, 196, 152);
 inline constexpr Uint32 k_axis_z_colour = pack_argb(126, 162, 236);

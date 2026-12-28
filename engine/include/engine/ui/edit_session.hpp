@@ -24,6 +24,8 @@ namespace engine {
 
 class asset_store;
 
+/// Everything that an editor does, without a window (Lesson 9.10): select, create, remove, copy, undo, play, save.
+/// See the top of this file.
 class edit_session
 {
 public:

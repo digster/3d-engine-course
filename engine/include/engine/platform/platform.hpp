@@ -91,6 +91,15 @@ enum class surface
 /// A human-readable name, for logs and HUDs.
 [[nodiscard]] const char* name_of(surface s);
 
+/// Who a program is, for the system and for whoever has a question about it (Lesson 9.12). A packed
+/// program gets this from `engine_package` in its CMakeLists.txt, and nobody has to fill it in.
+struct app_identity
+{
+    const char* name = nullptr;         ///< "World". Also the directory of its files (`user_files.hpp`)
+    const char* version = nullptr;      ///< "1.0.0"
+    const char* identifier = nullptr;   ///< "org.engine-course.world"
+};
+
 /// Everything a program decides before SDL is initialised.
 ///
 /// Designated initialisers (C++20) make a call site read as a list of the choices
@@ -101,15 +110,6 @@ enum class surface
 ///
 /// That is Lesson 5.1 §3.1's rule applied to a struct instead of a parameter
 /// list — gather what travels together, and make the defaults correct.
-/// Who a program is, for the system and for whoever has a question about it (Lesson 9.12). A packed
-/// program gets this from `engine_package` in its CMakeLists.txt, and nobody has to fill it in.
-struct app_identity
-{
-    const char* name = nullptr;         ///< "World". Also the directory of its files (`user_files.hpp`)
-    const char* version = nullptr;      ///< "1.0.0"
-    const char* identifier = nullptr;   ///< "org.engine-course.world"
-};
-
 struct app_config
 {
     /// Window title. Also the program's name, if `identity` does not have one.

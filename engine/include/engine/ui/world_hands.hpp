@@ -10,6 +10,7 @@
 
 namespace engine {
 
+/// A click in the picture selects, and the handles of what is selected can be pulled.
 class world_hands
 {
 public:

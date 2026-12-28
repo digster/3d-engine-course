@@ -248,6 +248,8 @@ struct mat4
     return lengths + angles < tolerance;
 }
 
+/// The inverse of a matrix that only turns and moves (`is_rigid`): transpose the turn, and move back in the turned space
+/// (2.9). Much cheaper than `inverse_affine`, and wrong as soon as there is a scale.
 [[nodiscard]] constexpr mat4 rigid_inverse(const mat4& m)
 {
     // Rows of the result's linear part are the columns of the original's — that

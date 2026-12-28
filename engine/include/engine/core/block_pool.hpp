@@ -24,6 +24,7 @@
 
 namespace engine {
 
+/// Objects of one type that come and go in any order, at addresses that do not change. See the top of this file.
 template <class T>
 class block_pool
 {

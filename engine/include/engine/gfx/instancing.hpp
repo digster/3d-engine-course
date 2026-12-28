@@ -133,7 +133,7 @@ pipeline_desc& describe_instances(pipeline_desc& desc, Uint32 slot = 1);
 ///
 /// Not a hash. The fields are spelled out because a batch that did not form is a
 /// question — "which of these six did they differ on?" — and a 64-bit hash cannot
-/// answer it. `batch_report::split_by` below counts exactly that, per field.
+/// answer it. `batch_report` below counts exactly that, per field (`split_by_mesh` and so on).
 struct batch_key
 {
     const gpu_mesh* mesh = nullptr;

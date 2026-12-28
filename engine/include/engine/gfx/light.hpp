@@ -926,6 +926,7 @@ struct cone_terms
     float offset = 0.0f;
 };
 
+/// The two numbers of this light's cone. Work them out once for each light, not for each pixel.
 [[nodiscard]] inline cone_terms cone_terms_of(const local_light& light)
 {
     const float ci = std::cos(light.inner_angle);
@@ -963,6 +964,7 @@ struct local_light_sample
     float attenuation = 0.0f;         ///< inverse square x window x cone, per unit intensity
 };
 
+/// What this light is, seen from this place.
 [[nodiscard]] inline local_light_sample sample_local_light(const local_light& light,
                                                            vec3 surface_pos)
 {

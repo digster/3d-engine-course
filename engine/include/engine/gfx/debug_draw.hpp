@@ -130,6 +130,7 @@ void draw_axes3(framebuffer& fb, const mat4& m, const projector& pr,
 /// Returns the (min, max) actually found, for the HUD.
 struct depth_range { float lo = 1.0f; float hi = 0.0f; };
 
+/// Draw the depth buffer as a picture in grey, stretched between the nearest and the farthest depth in it.
 [[nodiscard]] depth_range show_depth(framebuffer& fb,
                                      const depth_buffer& db,
                                      const viewport& vp);

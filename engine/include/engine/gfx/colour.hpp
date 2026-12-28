@@ -24,6 +24,7 @@ namespace engine {
          | static_cast<Uint32>(b);
 }
 
+/// One channel of a packed ARGB colour, 0 to 255. The other way is `pack_argb`.
 [[nodiscard]] constexpr Uint8 alpha_of(Uint32 c) { return static_cast<Uint8>((c >> 24) & 0xFFu); }
 [[nodiscard]] constexpr Uint8 red_of(Uint32 c)   { return static_cast<Uint8>((c >> 16) & 0xFFu); }
 [[nodiscard]] constexpr Uint8 green_of(Uint32 c) { return static_cast<Uint8>((c >> 8) & 0xFFu); }

@@ -222,7 +222,7 @@ struct model_load
 /// Everything the store has done, so that claims about it can be checked.
 ///
 /// A store with no counters can only be believed. These make "loaded once" a
-/// number rather than an intention, and `leaked()` at shutdown is the whole safety
+/// number rather than an intention, and the counts at shutdown are the whole safety
 /// net that explicit unload is traded against.
 struct asset_counters
 {
@@ -263,6 +263,8 @@ struct asset_reload
     bool model = false;                     ///< it was a model, and may consist of other parts now
 };
 
+/// Everything that comes from files, each thing once: meshes, textures, materials, models and sounds, by name.
+/// It owns them and gives out handles. Names are looked up in `paths()`.
 class asset_store
 {
 public:

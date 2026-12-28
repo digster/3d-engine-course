@@ -14,6 +14,7 @@
 
 namespace engine {
 
+/// Something that belongs to one thread, and can say whether this is the one.
 class thread_owner
 {
 public:

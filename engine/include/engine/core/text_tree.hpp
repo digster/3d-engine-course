@@ -42,6 +42,8 @@ struct text_node
     [[nodiscard]] const text_node* find(std::string_view child) const;
 };
 
+/// A text that has been read: its outermost lines, or what was wrong with it. The nodes lie in the arena that
+/// `parse_text` was given, and point into the text itself.
 struct text_tree
 {
     const text_node* first = nullptr;

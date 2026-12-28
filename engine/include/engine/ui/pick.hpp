@@ -11,6 +11,7 @@ namespace engine {
 
 class asset_store;
 
+/// What `pick` has found.
 struct pick_hit
 {
     ecs::entity e{};        ///< the one that was hit

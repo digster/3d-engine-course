@@ -92,6 +92,7 @@ struct frame_report
     bool drawn = false;     ///< false when there was nothing to draw to: a minimised window
 };
 
+/// Draws an ECS world with everything from Module 6 in it. See the top of this file for how little it wants.
 class world_renderer
 {
 public:

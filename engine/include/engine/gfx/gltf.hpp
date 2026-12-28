@@ -184,6 +184,7 @@ struct gltf_texture_ref
     [[nodiscard]] bool present() const { return image >= 0; }
 };
 
+/// A material as the file has it: numbers, and indices of images. `material` (material.hpp) is what we make of it.
 struct gltf_material_desc
 {
     /// The material's name in the file, or a generated `"material_3"` when it

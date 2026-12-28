@@ -212,7 +212,7 @@ struct renderable_report
 /// stopped compiling and the trick had to become the decomposition it was always
 /// pretending to be: scale off as the three column lengths, sign of the
 /// determinant handed back so a mirrored object stays mirrored, then extract.
-/// `renderable.cpp`'s `placement_of` is the whole of it and carries the
+/// `transform_from_affine` (math/transform.hpp) is the whole of it and carries the
 /// derivation.
 ///
 /// **One case is genuinely outside the struct now, and `skewed` counts it.** A

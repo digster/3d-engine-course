@@ -38,6 +38,7 @@ struct line_uniforms
 };
 static_assert(sizeof(line_uniforms) == 80, "must match lines.vert.hlsl");
 
+/// Draws a `debug_lines` with the card, each line as wide as it wants to be. See the top of this file.
 class gpu_lines
 {
 public:

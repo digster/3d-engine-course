@@ -70,6 +70,7 @@ enum class split_rule : std::uint8_t
     median,         ///< Half the triangles each side. Simpler, and 8.14 §7 says by how much worse.
 };
 
+/// How to build a `mesh_collider`. The defaults are right for a level.
 struct mesh_build_config
 {
     /// Merge vertices that are at the same position before looking for neighbours.

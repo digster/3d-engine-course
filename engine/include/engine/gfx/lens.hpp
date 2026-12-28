@@ -53,6 +53,7 @@ struct lens
     [[nodiscard]] float pixel_at(vec3 p) const { return 2.0f * std::fmax(depth_of(p), 1.0e-4f) * std::tan(0.5f * fovy) / height; }
 };
 
+/// The lens of a camera entity, for a picture of so many pixels.
 [[nodiscard]] inline lens lens_of(const ecs::world_transform& at, const ecs::camera& c, float width, float height)
 {
     const vec4 r = at.matrix.c0;

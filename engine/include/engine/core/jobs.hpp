@@ -52,6 +52,7 @@ private:
     int left_ = 0;   // guarded by the job system's lock
 };
 
+/// The other threads, and the work they are given. One for the whole program. See the top of this file.
 class job_system
 {
 public:

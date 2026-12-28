@@ -10,6 +10,7 @@
 
 namespace engine {
 
+/// What the note beside a program says. Everything is empty if there is none.
 struct build_tree
 {
     std::string source;    ///< the directory with assets/ and shaders/; empty: there is no note

@@ -144,20 +144,20 @@ struct mesh
 
 // ---- The unit cube ---------------------------------------------------------
 
-// Eight corners, centred on the origin so rotation spins it in place (Lesson 2.5
-// §3.8), and twelve triangles — two per face. `inline` because these live in a
-// header that more than one translation unit may include; without it each would be
-// a separate object and the One Definition Rule would be violated.
+/// Eight corners, centred on the origin so rotation spins it in place (Lesson 2.5
+/// §3.8), and twelve triangles — two per face. `inline` because these live in a
+/// header that more than one translation unit may include; without it each would be
+/// a separate object and the One Definition Rule would be violated.
 inline constexpr vec3 k_cube_vertices[8] = {
     {-0.5f, -0.5f, -0.5f}, {+0.5f, -0.5f, -0.5f}, {+0.5f, +0.5f, -0.5f}, {-0.5f, +0.5f, -0.5f},
     {-0.5f, -0.5f, +0.5f}, {+0.5f, -0.5f, +0.5f}, {+0.5f, +0.5f, +0.5f}, {-0.5f, +0.5f, +0.5f},
 };
 
-// Every triangle is wound COUNTER-CLOCKWISE as seen from OUTSIDE the cube, which is
-// this course's front-face convention (conventions.html §7). Nothing enforces that
-// today — a wireframe does not care which way a triangle faces — but Lesson 3.4's
-// back-face culling will discard every triangle wound the other way, so getting it
-// right now means the mesh does not have to be re-authored then.
+/// Every triangle is wound COUNTER-CLOCKWISE as seen from OUTSIDE the cube, which is
+/// this course's front-face convention (conventions.html §7). Nothing enforces that
+/// today — a wireframe does not care which way a triangle faces — but Lesson 3.4's
+/// back-face culling will discard every triangle wound the other way, so getting it
+/// right now means the mesh does not have to be re-authored then.
 inline constexpr std::uint16_t k_cube_indices[36] = {
     0, 3, 2,   0, 2, 1,     // back   (-z)
     4, 5, 6,   4, 6, 7,     // front  (+z)
@@ -180,14 +180,14 @@ inline constexpr std::uint16_t k_cube_indices[36] = {
 
 // ---- The unit quad ---------------------------------------------------------
 
-// Four corners in the z = 0 plane, two triangles, wound counter-clockwise seen
-// from +z — so its front face looks along +z, in the direction its own normal
-// points. Added in Lesson 3.1, where the failure scenes need flat panels that can
-// be tilted independently: a cube cannot be arranged into a depth-sorting cycle,
-// because a cycle needs surfaces that pass over and under one another.
-//
-// It will earn its keep again in 3.7 (a texture wants somewhere flat to live) and
-// in Module 6 (a full-screen post-processing pass is one quad).
+/// Four corners in the z = 0 plane, two triangles, wound counter-clockwise seen
+/// from +z — so its front face looks along +z, in the direction its own normal
+/// points. Added in Lesson 3.1, where the failure scenes need flat panels that can
+/// be tilted independently: a cube cannot be arranged into a depth-sorting cycle,
+/// because a cycle needs surfaces that pass over and under one another.
+///
+/// It will earn its keep again in 3.7 (a texture wants somewhere flat to live) and
+/// in Module 6 (a full-screen post-processing pass is one quad).
 inline constexpr vec3 k_quad_vertices[4] = {
     {-0.5f, -0.5f, 0.0f},   // 0  bottom-left
     {+0.5f, -0.5f, 0.0f},   // 1  bottom-right
@@ -195,13 +195,14 @@ inline constexpr vec3 k_quad_vertices[4] = {
     {-0.5f, +0.5f, 0.0f},   // 3  top-left
 };
 
+/// Two triangles for it.
 inline constexpr std::uint16_t k_quad_indices[6] = {
     0, 1, 2,   0, 2, 3,
 };
 
-// The unit square of texture space, laid on the quad so that +u runs with +x and
-// +v runs with +y. Note that this is a MODEL-space convention, not a screen one:
-// which way "up" ends up on screen depends entirely on where the quad is put.
+/// The unit square of texture space, laid on the quad so that +u runs with +x and
+/// +v runs with +y. Note that this is a MODEL-space convention, not a screen one:
+/// which way "up" ends up on screen depends entirely on where the quad is put.
 inline constexpr vec2 k_quad_uvs[4] = {
     {0.0f, 0.0f},   // 0  bottom-left
     {1.0f, 0.0f},   // 1  bottom-right
@@ -239,6 +240,7 @@ inline constexpr vec2 k_quad_uvs[4] = {
 inline constexpr float k_icos_a = 0.5257311121f;   ///< 1     / sqrt(1 + phi^2)
 inline constexpr float k_icos_b = 0.8506508084f;   ///< phi   / sqrt(1 + phi^2)
 
+/// The twelve corners of a regular icosahedron, each at distance 1 from the middle.
 inline constexpr vec3 k_icosahedron_vertices[12] = {
     {-k_icos_a, +k_icos_b, 0.0f},   //  0
     {+k_icos_a, +k_icos_b, 0.0f},   //  1
@@ -254,11 +256,11 @@ inline constexpr vec3 k_icosahedron_vertices[12] = {
     {-k_icos_b, 0.0f, +k_icos_a},   // 11
 };
 
-// Twenty faces, all wound counter-clockwise seen from outside. Grouped the way the
-// solid is actually built: five triangles meeting at vertex 0, five more filling the
-// gaps below them, then the same twice more around vertex 3. Every vertex belongs to
-// exactly five triangles — that is what "regular" means here — and the whole list
-// satisfies Euler's formula, 12 - 30 + 20 = 2.
+/// Twenty faces, all wound counter-clockwise seen from outside. Grouped the way the
+/// solid is actually built: five triangles meeting at vertex 0, five more filling the
+/// gaps below them, then the same twice more around vertex 3. Every vertex belongs to
+/// exactly five triangles — that is what "regular" means here — and the whole list
+/// satisfies Euler's formula, 12 - 30 + 20 = 2.
 inline constexpr std::uint16_t k_icosahedron_indices[60] = {
     0, 11,  5,    0,  5,  1,    0,  1,  7,    0,  7, 10,    0, 10, 11,   // around vertex 0
     1,  5,  9,    5, 11,  4,   11, 10,  2,   10,  7,  6,    7,  1,  8,   // the gaps below

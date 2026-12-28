@@ -136,6 +136,7 @@ enum class cube_face : int
     neg_z = 5
 };
 
+/// How many faces there are, for loops and arrays.
 inline constexpr int k_cube_faces = 6;
 
 [[nodiscard]] const char* name_of(cube_face f);
@@ -223,6 +224,7 @@ struct cube_axes
     vec3 major;   ///< the face's outward axis (the table's ma)
 };
 
+/// The three axes of one face, as the hardware has them.
 [[nodiscard]] cube_axes cube_face_axes(cube_face f);
 
 /// The solid angle, in steradians, of texel `(i, j)` on a `size x size` face.
@@ -545,6 +547,7 @@ struct brdf_terms
     float bias = 0.0f;    ///< added to it
 };
 
+/// One entry of the table that `brdf_terms` describes: scale and bias for this angle and roughness.
 [[nodiscard]] brdf_terms integrate_brdf(float n_dot_v, float roughness, int samples = 1024);
 
 /// Tabulate `integrate_brdf` into a `size x size` image, u = n.v, v = roughness.

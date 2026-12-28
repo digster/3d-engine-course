@@ -92,6 +92,7 @@ namespace engine {
 // (For reference, EnTT — the most widely used C++ ECS — makes exactly this split
 // for its default `entt::entity`: 20 bits of index, 12 bits of version, in 32.)
 
+/// How the 32 bits of a handle are divided: which slot, and which occupant of it.
 inline constexpr std::uint32_t k_handle_index_bits = 20;
 inline constexpr std::uint32_t k_handle_generation_bits = 12;
 

@@ -86,6 +86,7 @@ void write(const char* name, Uint64 begin);
 
 } // namespace detail
 
+/// True between `start` and `stop`.
 [[nodiscard]] inline bool recording() { return detail::recording.load(std::memory_order_relaxed); }
 
 /// For what is not a scope: a zone from `begin` (nanoseconds, SDL_GetTicksNS) until now.

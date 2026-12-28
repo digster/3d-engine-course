@@ -312,6 +312,7 @@ struct hdr_stats
     }
 };
 
+/// The statistics of one picture, from every pixel of it.
 [[nodiscard]] hdr_stats measure(const hdr_buffer& src);
 
 /// **The resolve**: exposure, curve, encode — one full-screen pass, into 8 bits.

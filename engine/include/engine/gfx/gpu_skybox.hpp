@@ -14,6 +14,7 @@
 
 namespace engine {
 
+/// Draws the sky behind everything else: one triangle over the whole picture, and only where nothing stands.
 class gpu_skybox
 {
 public:

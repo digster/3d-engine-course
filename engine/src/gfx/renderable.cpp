@@ -59,7 +59,7 @@ renderable_report collect_renderables(ecs::registry& world, const mesh_pool& mes
             out.push_back(scene_object{
                 // The matrix -> transform conversion the header explains, and as
                 // of Lesson 7.5 a real decomposition rather than the one-line
-                // trick a `mat3` field allowed. See `placement_of` above.
+                // trick a `mat3` field allowed. See `transform_from_affine`.
                 // **THE DECOMPOSITION, AND IT IS ONE CALL BECAUSE LESSON 7.5
                 // PUT IT IN `math/transform.hpp`.** Until that lesson this was
                 // `rotation = linear_of(w.matrix)` with `scale = {1,1,1}`, which
