@@ -68,6 +68,8 @@
 #include <engine/core/log.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>
+#include <engine/core/spsc_queue.hpp>
+#include <engine/core/thread_owner.hpp>
 
 // ---- Animation: skeletons, and the surfaces they bend ----------------------
 //
