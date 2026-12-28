@@ -117,12 +117,26 @@ endfunction()
 # configure time and resolves when it writes the build rules. It matters because
 # multi-config generators (Visual Studio, Xcode) put the binary in Debug/ or
 # Release/, and a hard-coded path would be right in at most one of them.
+# Until Lesson 9.8 this was a command that ran after LINKING, so it copied when code had changed
+# and not when an asset had: edit a level, build, and see the old one. Now the copy depends on the
+# files. It is one target for all programs of a directory, because they share the copy, and because
+# two programs that were linked at the same moment used to copy the same files at the same moment.
 function(engine_use_assets target)
-    add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:${target}>/assets"
-        COMMENT "Copying assets/ next to ${target}"
-        VERBATIM)
+    cmake_path(GET CMAKE_CURRENT_BINARY_DIR FILENAME here)
+    set(assets "assets_of_${here}")
+    if(NOT TARGET ${assets})
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/assets/*")
+        set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${assets}_$<CONFIG>.stamp")
+        add_custom_command(
+            OUTPUT "${stamp}"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:${target}>/assets"
+            COMMAND ${CMAKE_COMMAND} -E touch "${stamp}"
+            DEPENDS ${files}
+            COMMENT "Copying assets beside the programs in ${here}/"
+            VERBATIM)
+        add_custom_target(${assets} DEPENDS "${stamp}")
+    endif()
+    add_dependencies(${target} ${assets})
 endfunction()
 
 # ---- engine_use_shaders -----------------------------------------------------
