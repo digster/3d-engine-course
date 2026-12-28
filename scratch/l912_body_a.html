@@ -1,0 +1,195 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-11-gizmos.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.11 — Transform Gizmos</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.13 — Documentation (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.12</div>
+    <h1>Packaging and Distribution</h1>
+    <p class="deck">
+      Everything that we have built runs on one computer in the world. In this lesson it goes to somebody else, who has no compiler, no terminal and another system than you. We find out what a program takes for granted, put into a box what it needs and nothing more, and then do what most people leave out:
+      <strong>unpack the box on a clean machine and look</strong>. Three times our program does not start, each time for another reason. And on Windows it turns out that our renderer has <em>never</em> run there.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="00-04-cmake-from-zero.html">0.4 — CMake</a>,
+          <a href="04-03-shader-toolchain.html">4.3 — The Shader Toolchain</a>,
+          <a href="05-03-logging-and-errors.html">5.3 — Logging, Assertions, and Errors</a>,
+          <a href="09-01-hardening-the-build.html">9.1 — Hardening the Build</a>,
+          <a href="09-09-hot-reloading.html">9.9 — Hot Reloading</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>cmake/Package.cmake</code>, <code>packaging/</code>, <code>engine/…/core/user_files</code>, <code>tests/package.py</code> <em>(new)</em>,
+            <code>tests/shader_linkage.py</code> <em>(new)</em>, <code>shaders/bloom_*</code>, <code>cmake/Shaders.cmake</code>, <code>log</code>, <code>platform</code>, <code>app</code>, <code>main.hpp</code>, <code>gpu_device</code>, <code>CMakeLists.txt</code>, <code>ci.yml</code>,
+            <code>scratch/verify_912.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>One archive of 3.6&nbsp;MB. Somebody unpacks it, starts it, and it runs. If it cannot, it says why.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…list everything that a program needs, and say who has to bring it.</li>
+      <li>…make a package for Linux, Windows and macOS with <code>cmake --install</code>.</li>
+      <li>…explain why a program that was built today does not start on last year's Linux, and do something about it.</li>
+      <li>…take the debug information out, keep it, and turn an address from a stranger back into a line.</li>
+      <li>…write a program that can say what is wrong when there is no terminal.</li>
+      <li>…test a package automatically, as somebody who has nothing.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: it works here</a></li>
+      <li><a href="#needs">What a program takes for granted</a></li>
+      <li><a href="#box">The box</a></li>
+      <li><a href="#old">The C library, and why old is good</a></li>
+      <li><a href="#symbols">A map that we keep</a></li>
+      <li><a href="#alone">Nobody at a terminal</a></li>
+      <li><a href="#signed">“Unknown developer”</a></li>
+      <li><a href="#check">Look with the eyes of somebody else</a></li>
+      <li><a href="#others">Those who build on our engine</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: it works here</h2>
+
+  <p>
+    A friend would like to see your world. You take the program out of <code>build/demos/</code>, put the assets and the shaders beside it, and send it. I have done the same with a clean Ubuntu 22.04. This is the answer:
+  </p>
+
+  <pre><code class="lang-text">world: error while loading shared libraries: libSDL3.so.0:
+    cannot open shared object file: No such file or directory</code></pre>
+
+  <p>
+    But SDL was found on your computer. Where? <code>objdump -p world</code> shows it:
+  </p>
+
+  <pre><code class="lang-text">RUNPATH   /home/you/3d-engine-course/build/_deps/sdl3-build</code></pre>
+
+  <p>
+    CMake has written a directory of <em>your</em> disk into the program. Very practical while one builds, and of no use to anybody else. And if you look for such texts, you find 99 different ones that say where the program was built, and on most computers the name of whoever built it is a part of that path. Also, it is 30&nbsp;MB. You did not want to send any of that.
+  </p>
+
+  <h3>1.1 — Building intuition: moving house</h3>
+
+  <p>
+    You know where the light switch is in your flat, and that the third step creaks. You notice such things only in somebody else's house, at night. A program is at home on your computer in the same way, and it does not tell you what it relies on. Reading its code does not help much, because the most important things are not in there. The only way to find out is to <strong>take it somewhere else</strong>.
+  </p>
+
+  <h2 id="needs">2. What a program takes for granted</h2>
+
+@@FIG_NEEDS@@
+
+  <p>
+    There are three kinds of things. The first kind we bring: SDL, assets, shaders. The second is in the other computer, and we cannot bring it: the C library, a graphics driver. For these we have to know <em>how old</em> they may be, and what to do if they are not there. And the third kind must stay here. <code>build_tree.txt</code>
+    from 9.9 is an example. A program that finds it reads the assets from your source directory. If it goes out with the program, it finds nothing there, and that is good luck.
+  </p>
+
+  <p>
+    Is it a long list? Ask the program. Each executable file has a table of the libraries that it needs:
+  </p>
+
+  <pre><code class="lang-text">$ objdump -p world | grep NEEDED              (Windows: dumpbin /dependents, macOS: otool -L)
+  NEEDED   libSDL3.so.0
+  NEEDED   libstdc++.so.6
+  NEEDED   libm.so.6
+  NEEDED   libgcc_s.so.1
+  NEEDED   libc.so.6</code></pre>
+
+  <p>
+    You may miss something: windows, sound, Vulkan. SDL does not need them in this sense. It asks for them <em>while it is running</em> (<code>dlopen</code>, <code>LoadLibrary</code>), and if there is no Wayland it tries X11. That is why SDL runs on computers whose libraries nobody at SDL has ever heard of. Our program should be like that.
+  </p>
+
+  <h2 id="box">3. The box</h2>
+
+@@FIG_ARCHIVES@@
+
+  <p>
+    CMake knows the word <code>install</code>. It means “copy out of the build directory what belongs to the program”, and it does not have to go to <code>/usr/local</code>: any directory will do. So we collect a list of such copies, all with the same label (<code>COMPONENT world</code>), install that label into an empty directory, and pack that up.
+  </p>
+
+@@SNIP:where@@
+
+  <p>
+    <code>$ORIGIN</code> is a word that the loader of Linux understands: “where the program lies”. <code>install</code> replaces the path to your disk by that. On macOS it is called <code>@executable_path</code>, and Windows does it without being asked.
+  </p>
+
+  <p>
+    macOS wants more. There a program is a <em>directory</em> with a name that ends in <code>.app</code>, with fixed places for everything and a file <code>Info.plist</code> that says who it is. Our code does not have to know, because <code>SDL_GetBasePath</code> says “<code>Contents/Resources</code>” in such a case. In 3.5 we decided to look for files only relative to that. This is the day on which it pays.
+  </p>
+
+  <h3>3.1 — Small decisions</h3>
+
+  <ul>
+    <li><strong>SDL beside the program or in it?</strong> Both are allowed. We put it beside. If a new system comes that our SDL does not know, somebody can lay a newer one there, and an old game runs again.</li>
+    <li><strong>The C++ library goes in</strong>, on Linux (<code>-static-libstdc++</code>). Yours is as new as your compiler, and that one is newer than theirs. On Windows it lies beside the program, and on macOS it is a part of the system.</li>
+    <li><strong>Only the shaders that this system can read.</strong> You have all three kinds since 4.3. Compile them once, on a computer that has the tools, and give them to the others: <code>-DENGINE_PREBUILT_SHADERS=directory</code>.</li>
+    <li><strong>Licences.</strong> SDL, stb, Dear ImGui, cgltf and our font may be given away with a game, for money too. In return they ask that their text goes with it. That is five files, and it is astonishing how many games forget it. <code>engine_license</code> stands where the library is fetched, so that nobody has to think of it later.</li>
+    <li><strong>No console window</strong> on Windows (<code>WIN32_EXECUTABLE</code>). But only for others: you want to see what your program says. That is why there is the switch <code>ENGINE_SHIP</code>.</li>
+  </ul>
+
+  <h2 id="old">4. The C library, and why old is good</h2>
+
+  <p>
+    With the box we go to the clean Ubuntu 22.04 again. SDL is there now, and:
+  </p>
+
+  <pre><code class="lang-text">world: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by world)</code></pre>
+
+  <p>
+    The C library is the lowest layer, below everything. Each function in it has a small label with the version in which it came, or in which its behaviour changed. When you link, the <em>newest</em> version that your system has is written into the program. So a program demands a C library that is at least as new as what it uses of yours. It is a door that opens to one side: old programs run on new systems, and new ones not on old systems.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> <code>objdump -T world | grep GLIBC</code> lists what we use, with labels: <code>memcpy</code> 2.14, <code>pthread_create</code> 2.34, <code>hypotf</code> 2.35, and five with 2.38. What it needs is the largest one, max(2.14, 2.34, 2.35, 2.38) = <strong>2.38</strong>. Ubuntu 22.04 has 2.35, and 2.35&nbsp;&lt;&nbsp;2.38. The loader compares nothing else, and it
+    does not matter whether we ever call these five. One of them is <code>strtol</code>, which C has had since 1989: C23 has taught it binary numbers, and a new header gives it a new name, <code>__isoc23_strtol</code>.
+  </p>
+
+  <p>
+    Can one bring one's own? No. The C library and the loader and the graphics driver of that computer belong together. So the solution is a surprising one: <strong>build in an old system</strong>. You do not have to work in it. It only has to compile, and for that a container is enough:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">packaging/old-linux.Dockerfile says what is in it</span><span class="lang" data-lang="bash">Bash</span></figcaption>
+    <pre><code class="lang-bash">docker build -t old-linux -f packaging/old-linux.Dockerfile packaging
+docker run --rm -v "$PWD":/src -w /src old-linux</code></pre>
+  </div>
+
+  <p>
+    That is Debian 12 from the year 2023. Its library is 2.36, and I expected that our program would need 2.36. It did, and for a reason that made me laugh. Everything of ours was content with 2.35. The one function with 2.36 was <code>arc4random</code>, for random numbers, and it is called by <code>std::random_device</code>, which we do not use. It came in with the C++ library that we link in so
+    that the program runs on <em>more</em> systems. <code>-Wl,--gc-sections</code> tells the linker to leave out what nobody calls, and then it was 2.35.
+  </p>
+
+@@FIG_WHERE@@
+
+  <p>
+    With the other two systems it is easier. For macOS one says to the compiler what the oldest system is (<code>CMAKE_OSX_DEPLOYMENT_TARGET</code>, 12.0 for us), and it complains if you use something newer. If you say nothing, it takes the one it runs on, and you have the same problem as above. Windows is very careful there: a program for Windows 10 may be built on Windows 11.
+  </p>

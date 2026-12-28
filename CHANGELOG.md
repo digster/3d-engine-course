@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.12 (written 2026-12-28).** Packages, and Direct3D 12.
+[9.12](docs/lessons/09-12-packaging.html) makes archives for other people: configure with `-DENGINE_SHIP=ON` and build
+`package_world`. `tests/package.py` tries the archive. A program outside its build directory writes `log.txt` into the user's own
+directory for it and shows an error in a window. **Fixed:** the renderer did not start on Direct3D 12 (the bloom shaders); a
+log file was empty after a crash; `world --shot` needs no screen. New options: `ENGINE_SHIP`, `ENGINE_PREBUILT_SHADERS`.
+
 **9.11 (written 2026-12-28).** Handles.
 [9.11](docs/lessons/09-11-gizmos.html) lets you click on things in the picture and pull at them. `engine/ui/gizmo.hpp` and
 `pick.hpp` know no window; `world_hands.hpp` joins them with the editor. `world_renderer::draw` takes a `debug_lines` and draws

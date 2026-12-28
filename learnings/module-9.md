@@ -134,3 +134,16 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **A good tool that one has is not a reason to use it**: no tree for one click a second.
 - **`float a; float3 b;` in a constant buffer**: b is at 16. It runs, and only the validation layer says so.
 - **A mutant that survives a picking test** (the last triangle and not the first) means: compare with brute force.
+
+## Lesson 9.12: somebody else's computer
+
+- **"It compiles there" and "it runs there" are two sentences.** CI built for Windows for months and never drew there.
+- **Direct3D 12 joins shaders by register.** An input that is not read is compiled away, and what follows moves up.
+- **Read the artefact, not the source.** Registers in .dxil, libraries in .exe, labels in ELF: all of it can be read anywhere.
+- **Unflushed is lost.** `fflush` is enough for a crash and costs nothing; `fsync` is for a power cut and costs 0.1 ms.
+- **Show the first error, not the last.** The others repeat it.
+- **Build on the oldest system you support.** glibc looks at the newest label, whether the function is called or not.
+- **Libraries that are linked in bring their needs with them.** Drop what nobody calls.
+- **SDL opens files for writing without sharing on Windows**: nobody can read a log while the program runs.
+- **Sign last.** Every byte changed afterwards makes a Mac say "damaged".
+- **Test a package where nothing is**: another directory, a space and an umlaut in the path, no write access, an empty home.

@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
+    cmake/Package.cmake (engine_package, engine_license, ENGINE_SHIP, target package_world), packaging/ (split_symbols.cmake,
+    README.txt.in, Info.plist.in, old-linux.Dockerfile), ENGINE_PREBUILT_SHADERS, tests/package.py, tests/shader_linkage.py,
+    engine/core/user_files (user_directory, user_file), log: every line at once, first_logged_error; app_identity;
+    app_runner shows the first error in a window. CI: jobs `shaders` and `package` (Debian 12, Windows, macOS); archives to download.
+    MEASURED: world 30.3 MB as built, 2.2 stripped; archive 3.6 MB; needs glibc 2.38 built on Ubuntu 24.04 and 2.35 built on
+    Debian 12; a log line 0.24 us unbuffered, 109 with fsync. Pictures of Vulkan, Direct3D 12 (WARP) and Metal 0.04 % apart.
+    scratch/verify_912.py: 8 checks in six parts (B wants Docker). Tests: 150 unit, 26 GPU, 96 mutants and 19 for the card.
+
   - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
     engine/ui/pick (pick, bounds_in_world), engine/ui/gizmo (nearest, meets_plane, gizmo: update, finished, turned, draw; modes, own
     axes, steps), engine/ui/world_hands (both with an edit_session), engine/gfx/lens.hpp (lens_of, through, project, pixel_at),

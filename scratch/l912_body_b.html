@@ -1,0 +1,231 @@
+  <h2 id="symbols">5. A map that we keep</h2>
+
+@@FIG_BYTES@@
+
+  <p>
+    The program has 30&nbsp;MB and needs 2.2 of them. All the rest is for the debugger: which address belongs to which line, what the variables are called, what a <code>mesh_data</code> looks like. You need that as soon as somebody writes “it crashed”. They do not need it.
+  </p>
+
+  <p>
+    So we take it out and <em>do not throw it away</em>. There are two archives, from the same build. Then, when an address comes:
+  </p>
+
+  <pre><code class="lang-text">somebody writes: it crashed at 0xfbd28
+
+$ addr2line -e world 0xfbd28                  the program that they have
+??:0
+
+$ addr2line -Cfe world.debug 0xfbd28          the file that we have kept
+engine::pick(engine::ecs::registry&amp;, engine::asset_store const&amp;, engine::ray const&amp;)
+engine/src/ui/pick.cpp:40</code></pre>
+
+  <p>
+    It has to be <strong>that</strong> build. If you compile the same source again next year, with another compiler, then other instructions stand at 0xfbd28. That is why the two archives belong together, and why the first contains a checksum of the second (<code>.gnu_debuglink</code>). A debugger that is given the wrong file says so. Put the second archive where you will still find it in three years.
+  </p>
+
+@@SNIP:split@@
+
+  <p>
+    On Windows it is a file of its own from the beginning, the <code>.pdb</code>. The only thing to do is to see that its full path is not written into the program: <code>/PDBALTPATH</code>.
+  </p>
+
+  <h2 id="alone">6. Nobody at a terminal</h2>
+
+  <p>
+    The third time, the program starts. And ends. There is no window and no message. Whoever has started it with a double click sees nothing at all, and that is the worst error message that there is. In truth the program has said it, but to <code>stderr</code>, and nobody is there.
+  </p>
+
+@@FIG_WINDOW@@
+
+  <p>
+    What does it take to say it properly? Three things.
+  </p>
+
+  <h3>6.1 — A place to write</h3>
+
+  <p>
+    Where a program lies it may often not write. Each system has a place for each user and each program, and <code>SDL_GetPrefPath</code> knows it. For that, the program needs a name. CMake gives it one, <code>engine_package(world NAME "World" …)</code>, and <code>ENGINE_MAIN</code> hands it on. In 9.11 the editor saved forgotten changes beside the level. That was wrong for exactly this reason, and I have changed it.
+  </p>
+
+  <h3>6.2 — A log that is there when it matters</h3>
+
+  <p>
+    5.3 has built <code>set_log_file</code>. So I only had to switch it on, I thought. And because the whole lesson is about not believing such things, I wrote a program that writes twenty lines into the log and then crashes. In the file were <strong>0 bytes</strong>.
+  </p>
+
+  <p>
+    The C library collects what is written and gives it to the system when it has 4&nbsp;KB. When a program crashes, nobody does that any more. So a log file loses its last lines, and those are the ones that one wanted to read. In a short log that is all of them. Above it stood a comment of mine that explained why this could not happen.
+  </p>
+
+@@SNIP:unbuffered@@
+
+  <pre><code class="lang-text">one line, in a buffer                    0.04 us    lost in a crash
+one line, given to the system at once    0.24 us    there after a crash
+one line, and wait for the disk           109 us    there even after a power cut</code></pre>
+
+  <p>
+    There are <em>two</em> buffers, one in the program and one in the system. For a crash only the first one matters, and to leave it out costs a fifth of a microsecond. That is the difference between <code>fflush</code> and <code>fsync</code>, and between a fast log and one that makes a game stutter. (In 9.8 we did wait for the disk. There it was about somebody's level, and not about a line of text.)
+  </p>
+
+  <h3>6.3 — One sentence that helps</h3>
+
+  <p>
+    What goes into the window? The <em>first</em> error in the log. When something goes wrong, one error is followed by five others that only repeat it: no device, so no pipeline, so no renderer, so no program. The last one says “on_start() failed”.
+  </p>
+
+  <p>
+    And it must be written for a person. “No supported SDL_GPU backend found” is true and helps nobody. “This computer has no graphics driver that we can use. It needs one with Vulkan” is a thing one can search for. The other sentence stands below it, for us.
+  </p>
+
+@@SNIP:window@@
+
+  <p>
+    Note the first line. While you are working, no window comes: you have a terminal. And if somebody wants a picture (<code>--shot</code>), then a script is waiting, and nobody would press “OK”. How does the program know that it is on its own? <code>build_tree.txt</code> is missing.
+  </p>
+
+  <h2 id="signed">7. “Unknown developer”</h2>
+
+  <p>
+    You have done everything right, and your friend writes: “My computer says it is dangerous.” macOS and Windows both ask who has made a program that came from the internet. The answer is a signature, and that costs money.
+  </p>
+
+  <ul>
+    <li><strong>macOS</strong> wants a certificate from Apple's developer programme (paid each year), and that you send each version to Apple to be looked at, which is automatic and called <em>notarization</em>. Without that, a program does not open at first. Since macOS 15 a right click does not help any more, either. One has to go to
+      <a href="https://support.apple.com/en-us/102445">System Settings, Privacy &amp; Security, Open Anyway</a>. Say so in your README, as ours does. Our package has the signature “<code>-</code>”. It names nobody, but Apple's own processors start nothing that has none at all.</li>
+    <li><strong>Windows</strong> shows “Windows protected your PC”, and behind “More info” there is “Run anyway”. With a certificate, and after enough people have downloaded it, that goes away.</li>
+    <li><strong>Linux</strong> does not ask. In return there are many ways to a program: an archive like ours, Flatpak, AppImage, the package manager of the distribution, or Steam.</li>
+  </ul>
+
+  <p>
+    Shops do most of this for you, by the way, and that is one of the reasons why they exist.
+  </p>
+
+  <h2 id="check">8. Look with the eyes of somebody else</h2>
+
+  <p>
+    All of that is complete today. In three months somebody adds a texture, a library or an <code>#include</code>, and nobody notices, because it works <em>here</em>. So a program has to look: <code>tests/package.py</code> unpacks the archive in another directory, one with a space and an umlaut in its name. It goes through everything that this lesson is about.
+  </p>
+
+@@SNIP:look@@
+
+  <p>
+    The line with “where it was built” is my favourite. It searches every byte of every file for your home directory. The tables of Windows and macOS programs it reads by itself, in forty lines of Python, because there is no <code>dumpbin</code> on a computer without a compiler. An executable file is a file like any other, after all.
+  </p>
+
+  <p>
+    CI does this on all three systems now, and at the bottom of each run's page there are three archives. Everybody can download the program as it was with that commit.
+  </p>
+
+  <h3>8.1 — What it found on its first day</h3>
+
+  <p>
+    I expected a missing file. On Windows, this came:
+  </p>
+
+  <pre><code class="lang-text">[info]  gpu: direct3d12, on Microsoft Basic Render Driver
+[error] gpu: SDL_CreateGPUGraphicsPipeline failed: Could not create graphics pipeline
+             state! Error Code: The parameter is incorrect. (0x80070057)
+[error] gpu: gpu_bloom: the bright-pass pipeline was not created</code></pre>
+
+  <p>
+    The renderer did not start. Not on this machine: <strong>on no Windows machine with Direct3D 12</strong>, since the day I wrote bloom, three and a half months before. CI had compiled everything for Windows with every commit, and it was green. The tests ran there too. But none of them had drawn a picture on Windows, and I had not noticed that nobody did.
+  </p>
+
+@@FIG_REGISTERS@@
+
+  <p>
+    A vertex shader puts its outputs into registers, one after another, and the pixel shader counts its inputs in the same way. Each compiler counts for itself. Our three bloom shaders take <code>uv</code> and never read it, and what is not read, the compiler leaves out. Then the position moves up by one place, and the two do not fit. Vulkan and Metal connect them by number and do not mind. Direct3D 12 says that a
+    parameter is incorrect, and does not say which.
+  </p>
+
+  <p>
+    The correction is a term that is always zero but reads <code>uv</code>. More interesting is how one makes sure of it. The lists of registers are in the <code>.dxil</code> files, and a file can be read anywhere. So <code>tests/shader_linkage.py</code> compares all 18 pairs of our shaders, on Linux too, in a twentieth of a second. It names the same three.
+  </p>
+
+@@SNIP:fit@@
+
+@@FIG_THREE@@
+
+  <p>
+    And now all three draw the courtyard. <strong>“It compiles there” and “it runs there” are two sentences.</strong> For Windows I had proved the first for months, and believed the second.
+  </p>
+
+  <h2 id="others">9. Those who build on our engine</h2>
+
+  <p>
+    There is another kind of somebody else: a person who does not want our program but our engine, for a game of their own. They write a class from <code>engine::app</code>, compile it as compilers do when one says nothing, and get this:
+  </p>
+
+  <pre><code class="lang-text">undefined reference to `typeinfo for engine::app'</code></pre>
+
+  <p>
+    That does not look like what it is. In 9.1 we switched off RTTI (<code>-fno-rtti</code>). So the library has no <code>typeinfo</code> for its classes, but their compiler wants to refer to one, for a class that is derived from ours. Rules like this one belong to a library as much as its headers do, and everybody who links it must compile by them. As long as the game is a directory in our
+    project, like all our demos and the game of 9.14, CMake sees to it.
+  </p>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>It runs for me, although I started the package</h3>
+  <p>
+    <strong>Cause:</strong> your computer has everything that is missing: an SDL in <code>/usr/lib</code>, <code>LD_LIBRARY_PATH</code>, a driver. <strong>Fix:</strong> <code>LD_DEBUG=libs ./world</code> shows where each library is taken from. Better is a container with <code>--network none</code>.
+  </p>
+
+  <h3>The code execution cannot proceed because VCRUNTIME140.dll was not found</h3>
+  <p>
+    <strong>Cause:</strong> Microsoft's C++ library is not a part of Windows. Nearly everybody has it, because some other program brought it. <strong>Fix:</strong> <code>InstallRequiredSystemLibraries</code> in <code>Package.cmake</code> puts it beside the program.
+  </p>
+
+  <h3>“World is damaged and can't be opened”, on a Mac</h3>
+  <p>
+    <strong>Cause:</strong> it is not damaged. Something has changed after it was signed: <code>strip</code>, or a file more in the directory. <strong>Fix:</strong> signing comes last. <code>codesign --verify --deep --strict World.app</code> says which file it was.
+  </p>
+
+  <h3>It starts, and all I see is black</h3>
+  <p>
+    <strong>Cause:</strong> it was started from another directory, and something opens <code>"assets/…"</code> as it stands. <strong>Fix:</strong> <code>search_path</code> (5.5), always. That is why <code>package.py</code> starts it from elsewhere.
+  </p>
+
+  <h3>The settings are gone after an update</h3>
+  <p>
+    <strong>Cause:</strong> the directory has the name of the program, and somebody has changed it. (Ours was the window's title at first, “The Editor - Lesson 9.11 (F1)”. That would have been a new directory with every lesson.) <strong>Fix:</strong> <code>NAME</code> is chosen once, for ever.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Which is it? (guided)</h3>
+  <p>
+    A program needs, by its labels, 2.4, 2.17, 2.33 and 2.7. On which of the five systems in Figure 3 does it start?
+  </p>
+  <p>
+    <em>Hint:</em> these are not decimal fractions. <em>Solution:</em> 2.33 is the largest, because 33&nbsp;&gt;&nbsp;17&nbsp;&gt;&nbsp;7&nbsp;&gt;&nbsp;4. (As a decimal number, 2.7 would be.) Debian 11 has 2.31, so it does not start there, but on the other four.
+  </p>
+
+  <h3>2 — Only what is needed (guided)</h3>
+  <p>
+    All of <code>assets/</code> goes into the box, and <code>quirks.obj</code> is a test file. How would you find out what <code>world</code> really reads?
+  </p>
+  <p>
+    <em>Hint:</em> 9.9 had to know it, too. <em>Solution sketch:</em> <code>asset_store::files()</code> after a run, or a line in <code>search_path::resolve</code>. But be careful: that is what it reads in <em>this</em> level, today. Shipping one file too many costs a few kilobytes, and one too few costs a player. The safer way is a list that a person writes, and a test that plays through all levels with it.
+  </p>
+
+  <h3>3 — An icon (guided)</h3>
+  <p>
+    Our program has the icon of a program without an icon.
+  </p>
+  <p>
+    <em>Hint:</em> each system wants it in another place. <em>Solution sketch:</em> Windows: a file <code>world.rc</code> with one line, <code>1 ICON "world.ico"</code>, among the sources. macOS: <code>world.icns</code> in <code>Resources</code> and <code>CFBundleIconFile</code> in <code>Info.plist</code>. Linux: a <code>.desktop</code> file that names a PNG. And <code>SDL_SetWindowIcon</code> for the window.
+  </p>
+
+  <h3>4 — The last words (engine challenge)</h3>
+  <p>
+    When the program crashes, the log ends with the line before that. It would be good to have the address in it, so that nobody has to ask for it.
+  </p>
+  <p>
+    <em>Hint:</em> <code>sigaction</code> with <code>SIGSEGV</code>, or <code>SetUnhandledExceptionFilter</code>. <em>Solution sketch:</em> in there almost nothing is allowed: no <code>malloc</code>, no <code>printf</code>, for the program may have crashed in the middle of one. Open the file beforehand and only call <code>write</code>. The address is no use alone, because each start puts the program at another place
+    (ASLR). So write where the program begins, too, and subtract.
+  </p>
+
+  <h3>5 — Ask people (open)</h3>
+  <p>
+    Send the archive to three people who have never programmed, and say nothing but “here”. What do they do first? Where do they get stuck? Change the README, or the box, until the fourth one needs no help.
+  </p>

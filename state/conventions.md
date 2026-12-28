@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  vs_ps_registers: A PIXEL SHADER MUST READ EVERY OUTPUT OF ITS VERTEX SHADER THAT COMES BEFORE THE LAST ONE IT NEEDS; SV_Position COMES LAST.
+        (9.12 §8.1.) Otherwise Direct3D 12 refuses the pair. tests/shader_linkage.py compares; new pairs go into its PAIRS.
+  license_where_fetched: engine_license(...) STANDS WHERE THE DEPENDENCY IS FETCHED.
+        (9.12 §3.1.) tests/package.py knows the list as well: a new dependency must be added there.
+  ship_build: PACKAGES COME FROM A BUILD DIRECTORY OF THEIR OWN WITH -DENGINE_SHIP=ON; ON LINUX, BUILT IN AN OLD SYSTEM.
+        (9.12 §4.) packaging/old-linux.Dockerfile, Debian 12. glibc: what is needed is the largest label of any symbol used.
+  write_where: A PROGRAM WRITES TO user_file(...), AND NEVER BESIDE ITSELF.
+        (9.12 §6.1.) The directory has the program's NAME, which is chosen once.
+  on_its_own: A PROGRAM IS "ON ITS OWN" WHEN build_tree.txt IS NOT BESIDE IT. THEN IT KEEPS A LOG AND SHOWS ITS FIRST ERROR IN A WINDOW.
+        (9.12 §6.) Never a window from a headless run. The name, version and identifier come from engine_package through
+        ENGINE_MAIN.
   typed_numbers: NUMBERS THAT A HAND HAS MADE ARE ROUNDED TO BELOW ONE PIXEL, BY DIVIDING BY A POWER OF TEN IN double.
         (9.11 §5.2.) 1913 * 0.001f is not the float nearest to 1.913.
   mouse_order: THE MOUSE BELONGS TO PANELS FIRST, THEN TO A HANDLE, THEN TO THE CAMERA; A CLICK IS A PRESS AND A RELEASE AT ONE PLACE.

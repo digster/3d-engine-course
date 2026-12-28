@@ -1244,6 +1244,15 @@ SDL_Log("SDL_SetAppMetadata failed: %s — continuing", SDL_GetError()); // a cu
     several — a guarantee we get for free by living inside SDL's hook rather than beside it.
   </p>
 
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, found in Lesson 9.12</span>
+    <p>“The file already has the line” was not true. On Linux and macOS SDL writes through the C library, and that
+       keeps up to 4&nbsp;KB for itself before it gives anything to the system. If the program crashes, that is lost, and in a
+       short log it is everything: a file of 0 bytes. Since Lesson 9.12 the file is opened <em>without</em> such a
+       buffer. That costs a fifth of a microsecond for each line. If you want it now, it is one function,
+       <code>without_buffer</code> in that lesson's <code>log.cpp</code>.</p>
+  </div>
+
   <h3 id="impl-verify">4.5 &nbsp; Three macros, and a bug in one of them</h3>
 
   <p>
@@ -12925,7 +12934,8 @@ ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_53.sh</code></pre>
        <em>before</em> the output hook, so a message below its category's threshold never reaches
        your sink at all.</p>
     <p><strong>Fix.</strong> Raise the level as well as opening the file — they are independent
-       controls. <code>verify_53</code> §E pins this behaviour deliberately.</p>
+       controls. <code>verify_53</code> §E pins this behaviour deliberately. (If the program
+       <em>crashed</em>, see the mistake of ours in §4.4.)</p>
   </div>
 
   <!-- =================================================================

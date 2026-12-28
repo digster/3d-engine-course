@@ -3105,3 +3105,5 @@ Produced Lesson 9.9 — Hot Reloading.
 Produced Lesson 9.10 — The Editor: Hierarchy and Inspector.
 
 Produced Lesson 9.11 — Transform Gizmos.
+
+Produced Lesson 9.12 — Packaging and Distribution.

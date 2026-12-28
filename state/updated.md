@@ -4,6 +4,11 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.12 Packaging and Distribution. )
+         REFUTED: that a log file is safe because "the platform buffers it" (5.3: 0 bytes after a crash); that linking the C++
+         library in only makes a program more portable (it wanted a newer C library than all the rest: --gc-sections); that a renderer
+         which compiles on Windows runs there (bloom's pipelines were refused by Direct3D 12 since 6.13).
+
 updated: 2026-12-28 (9.11 Transform Gizmos. )
          REFUTED: that rounding errors add up when a drag is worked out from frame to frame (0.1 pixel after ten seconds; the steps
          are what fails); that x rounded with round(x / 0.001f) * 0.001f prints as three decimals.

@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.11 Transform Gizmos;
+updated: 2026-12-28 (9.12 Packaging and Distribution;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         112 of 115 lessons published, ~849 h). History: state/updated.md.)
+         113 of 115 lessons published, ~850 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -66,6 +66,11 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   drag_from_start: A DRAG IS WORKED OUT FROM WHERE IT BEGAN, NOT FROM THE LAST FRAME.
   mouse_order: THE MOUSE BELONGS TO PANELS FIRST, THEN TO A HANDLE, THEN TO THE CAMERA; A CLICK IS A PRESS AND A RELEASE AT ONE PLACE.
   typed_numbers: NUMBERS THAT A HAND HAS MADE ARE ROUNDED TO BELOW ONE PIXEL, BY DIVIDING BY A POWER OF TEN IN double.
+  on_its_own: A PROGRAM IS "ON ITS OWN" WHEN build_tree.txt IS NOT BESIDE IT. THEN IT KEEPS A LOG AND SHOWS ITS FIRST ERROR IN A WINDOW.
+  write_where: A PROGRAM WRITES TO user_file(...), AND NEVER BESIDE ITSELF.
+  ship_build: PACKAGES COME FROM A BUILD DIRECTORY OF THEIR OWN WITH -DENGINE_SHIP=ON; ON LINUX, BUILT IN AN OLD SYSTEM.
+  license_where_fetched: engine_license(...) STANDS WHERE THE DEPENDENCY IS FETCHED.
+  vs_ps_registers: A PIXEL SHADER MUST READ EVERY OUTPUT OF ITS VERTEX SHADER THAT COMES BEFORE THE LAST ONE IT NEEDS; SV_Position COMES LAST.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -174,7 +179,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~849 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~850 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -300,6 +305,7 @@ completed:
   - 9.9 Hot Reloading
   - 9.10 The Editor: Hierarchy and Inspector
   - 9.11 Transform Gizmos
+  - 9.12 Packaging and Distribution
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -307,6 +313,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
   - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
   - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
   - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
@@ -417,7 +424,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lantern.glb, mannequin.glb, quirks.obj,
      shapes.glb, torus.obj, twisted.obj, uv_grid.png, world.scene
   assets/fonts/: Karla-Regular.ttf, OFL.txt
-  cmake/: BuildRules.cmake, EngineHelpers.cmake, Shaders.cmake
+  cmake/: BuildRules.cmake, EngineHelpers.cmake, Package.cmake, Shaders.cmake
   demos/: CMakeLists.txt
   demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm, epa,
      gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
@@ -464,7 +471,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
-     09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html, 09-11-gizmos.html
+     09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html, 09-11-gizmos.html,
+     09-12-packaging.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -474,7 +482,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/core/: actions.hpp, arena.hpp, assert.hpp, bench.hpp, block_pool.hpp,
      build_tree.hpp, clock.hpp, denormals.hpp, file_watcher.hpp, fixed_step.hpp, handle.hpp,
      input.hpp, jobs.hpp, log.hpp, poison.hpp, pool.hpp, profile.hpp, save_file.hpp,
-     spsc_queue.hpp, text_tree.hpp, thread_owner.hpp, timeline.hpp
+     spsc_queue.hpp, text_tree.hpp, thread_owner.hpp, timeline.hpp, user_files.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, name.hpp, pool.hpp,
      registry.hpp, view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -503,7 +511,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
   engine/src/core/: actions.cpp, arena.cpp, build_tree.cpp, clock.cpp, denormals.cpp,
      file_watcher.cpp, fixed_step.cpp, input.cpp, jobs.cpp, log.cpp, profile.cpp, save_file.cpp,
-     text_tree.cpp, timeline.cpp
+     text_tree.cpp, timeline.cpp, user_files.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
@@ -519,6 +527,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/scene/: live_reload.cpp, scene_file.cpp
   engine/src/ui/: debug_ui.cpp, edit_session.cpp, gizmo.cpp, pick.cpp, world_editor.cpp,
      world_hands.cpp
+  packaging/: Info.plist.in, README.txt.in, old-linux.Dockerfile, split_symbols.cmake
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
      depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, lines.frag.hlsl,
      lines.vert.hlsl, matrix_probe.frag.hlsl, mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl,
@@ -528,7 +537,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      shadow.vert.hlsl, skybox.frag.hlsl, skybox.vert.hlsl, texture_probe.frag.hlsl,
      textured.frag.hlsl, textured.vert.hlsl, tonemap.frag.hlsl, triangle.frag.hlsl,
      triangle.vert.hlsl, uniform_probe.frag.hlsl, uniform_probe.vert.hlsl
-  tests/: CMakeLists.txt, mutate.py, teardown.cpp
+  tests/: CMakeLists.txt, mutate.py, package.py, shader_linkage.py, teardown.cpp
   tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
      shadows.cpp, throws.cpp
   tests/golden/: bodies.ppm, bumps.ppm, character.ppm, collector.ppm, compare.cpp, courtyard.ppm,
@@ -538,24 +547,28 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, editor.cpp, gfx.cpp,
      gizmo.cpp, main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2292 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2345 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.12 — Packaging and Distribution
+next: 9.13 — Documentation
 
-      Appended, like 9.1 to 9.11: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Give a program to somebody
-      who has no compiler, on all three systems. To decide and to try out: `cmake --install` and CPack; what goes in the box (program, assets,
-      shaders of the formats that this system needs, SDL3 as a library beside it or linked in, licences) and what must not (build_tree.txt
-      (9.9), sources, .json reflections?, debug symbols: keep them, separately); rpath $ORIGIN / @executable_path; a .app with Info.plist;
-      /SUBSYSTEM:WINDOWS and the MSVC runtime; glibc version; `search_path::standard()` for an installed program, and for one in a
-      read-only place: user data in SDL_GetPrefPath, not beside the program (world's .unsaved, saves, particle caches); a program that is
-      started from another directory; a clean room to test it (a container without SDL and compiler; an empty HOME). Release flags:
-      NDEBUG, LTO, size. The engine as a library for others: install(EXPORT), a Config.cmake, and what a user built without
-      -fno-rtti must know (typeinfo).
+      Appended, like 9.1 to 9.12: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Master prompt §5: "public API
+      docs and an HTML docs site"; §12: "a documented public C++ API; an HTML documentation site". The headers have doc comments (///)
+      everywhere; what is missing is a reader. To decide: a generator of our own (Python, in `tools/`, which CLAUDE.md §8 mentions and which does not exist
+      yet) or Doxygen (approved libraries are for the engine; a tool is a tool: say why). Things worth having: every public name on a page per
+      header, links between types, the lesson in which each was built, search (docs/_template/build-search-index.py exists for the lessons); a
+      check that every public function has a comment and every example in a comment COMPILES; CI. A guide "a game in an afternoon" for
+      somebody who has not read 111 lessons. README's layout section is as of 9.5: bring it up to date, and `tools/` in it.
+
+      LEFT BY 9.12 (state/capabilities.md has the detail):
+        - No icon: exercise 3. No crash handler: exercise 4.
+        - All of assets/ is packed, test files as well: exercise 2.
+        - Nothing is signed with a certificate: that costs money.
+        - install(EXPORT) for the engine as a library: a game is a directory in this project, as 9.14 is.
 
       LEFT BY 9.11 (state/capabilities.md has the detail):
         - One thing at a time (9.10 exercise 3), so no handles for a group.
