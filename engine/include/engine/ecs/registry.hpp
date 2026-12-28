@@ -36,6 +36,7 @@
 #include <engine/ecs/pool.hpp>
 #include <engine/ecs/view.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -52,9 +53,14 @@ namespace detail
 
 /// The counter behind `component_id_of`. One per PROGRAM, not one per registry —
 /// see the note there.
-[[nodiscard]] inline component_id& component_id_counter()
+///
+/// Atomic since Lesson 9.3. The language makes the `static` in `component_id_of<T>` safe
+/// against two threads asking for the same T first. It says nothing about two threads asking
+/// for two DIFFERENT types first, and both of those come here. With a plain integer they could
+/// be given the same number, and then two component types share a pool.
+[[nodiscard]] inline std::atomic<component_id>& component_id_counter()
 {
-    static component_id next = 0;
+    static std::atomic<component_id> next{0};
     return next;
 }
 
