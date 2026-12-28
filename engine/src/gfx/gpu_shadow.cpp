@@ -329,17 +329,15 @@ void gpu_shadow_map::fill_uniforms(scene_light_uniforms& out, const light_camera
     // a `pad` name hides.
 }
 
-void gpu_shadow_map::fill_cascade_uniforms(cascade_uniforms& out,
-                                           const cascaded_shadow_map& csm,
-                                           vec3 view_forward)
+void gpu_shadow_map::fill_cascade_uniforms(cascade_uniforms& out, const cascade_fit& fit, vec3 view_forward)
 {
     out = cascade_uniforms{};
     const vec3 f = normalised_or(view_forward, vec3{0.0f, 0.0f, -1.0f});
     out.view_forward = vec4{f.x, f.y, f.z, 0.0f};
 
-    const int n = csm.count();
+    const int n = fit.count;
     out.cascade_count = static_cast<float>(n);
-    out.blend_fraction = csm.settings().blend_fraction;
+    out.blend_fraction = fit.blend_fraction;
 
     float* splits = &out.splits.x;
     float* wpt = &out.world_per_texel.x;
@@ -353,11 +351,26 @@ void gpu_shadow_map::fill_cascade_uniforms(cascade_uniforms& out,
         // which is acne, appearing only when the count is below four. Clamping
         // makes the unused slots harmless instead of merely unused.
         const int src = (i < n) ? i : (n - 1);
-        out.light_clip_from_world[i] = csm.map(src).camera().clip_from_world;
-        splits[i] = csm.splits()[static_cast<std::size_t>(src)];
-        wpt[i] = csm.map(src).camera().world_per_texel;
-        range[i] = csm.map(src).camera().depth_range;
+        out.light_clip_from_world[i] = fit.cams[src].clip_from_world;
+        splits[i] = fit.splits[src];
+        wpt[i] = fit.cams[src].world_per_texel;
+        range[i] = fit.cams[src].depth_range;
     }
+}
+
+void gpu_shadow_map::fill_cascade_uniforms(cascade_uniforms& out,
+                                           const cascaded_shadow_map& csm,
+                                           vec3 view_forward)
+{
+    cascade_fit fit;
+    fit.count = csm.count();
+    fit.blend_fraction = csm.settings().blend_fraction;
+    for (int i = 0; i < fit.count; ++i)
+    {
+        fit.cams[i] = csm.map(i).camera();
+        fit.splits[i] = csm.splits()[static_cast<std::size_t>(i)];
+    }
+    fill_cascade_uniforms(out, fit, view_forward);
 }
 
 // ---------------------------------------------------------------------------

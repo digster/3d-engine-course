@@ -164,6 +164,9 @@ public:
     /// Fill in the per-cascade block. Lesson 6.9, and the same argument as
     /// `fill_uniforms`: the splits, the matrices and the per-cascade texel sizes
     /// are transcribed once or they are transcribed inconsistently.
+    static void fill_cascade_uniforms(cascade_uniforms& out, const cascade_fit& fit, vec3 view_forward);
+
+    /// The same from a CPU map, which has worked its fit out already.
     static void fill_cascade_uniforms(cascade_uniforms& out,
                                       const cascaded_shadow_map& csm,
                                       vec3 view_forward);
