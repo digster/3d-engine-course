@@ -23,10 +23,15 @@
 namespace engine {
 
 /// What two threads write should be this far apart, or they pass one cache line back and
-/// forth and wait for it (Lesson 9.3 §7: sixteen times slower). 64 on x86-64 and most ARM;
+/// forth and wait for it (Lesson 9.3 §7: twenty times slower). 64 on x86-64 and most ARM;
 /// Apple's is 128. (`std::hardware_destructive_interference_size` is the standard's name for
 /// it, and GCC warns whoever uses it in a header, because it varies with -mtune.)
 inline constexpr std::size_t k_cache_line = 128;
+
+#ifdef _MSC_VER
+    #pragma warning(push)
+    #pragma warning(disable : 4324)   // "structure was padded due to alignment specifier": yes, that is what it is for
+#endif
 
 /// A bounded queue from one thread to one other. Never allocates after construction, never
 /// waits: `push` and `pop` say no instead.
@@ -95,5 +100,9 @@ private:
     alignas(k_cache_line) std::atomic<std::size_t> head_{0};
     std::size_t tail_seen_ = 0;
 };
+
+#ifdef _MSC_VER
+    #pragma warning(pop)
+#endif
 
 } // namespace engine

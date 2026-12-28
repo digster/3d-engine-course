@@ -35,6 +35,9 @@ namespace {
 
 /// Run `body(i)` on `n` threads that start together. (A thread takes a good while to start,
 /// and work this short would be over in the first before the second was awake.)
+///
+/// SDL keeps some memory for each thread, such as its last error. Its own threads give it back,
+/// and one that SDL did not make has to do so itself, or it leaks. (AddressSanitizer said so.)
 template <class Body>
 void together(int n, Body&& body)
 {
@@ -46,6 +49,7 @@ void together(int n, Body&& body)
             ready.fetch_add(1);
             while (ready.load() < n) { std::this_thread::yield(); }
             body(i);
+            SDL_CleanupTLS();
         });
     }
     for (std::thread& t : threads) { t.join(); }
