@@ -3051,3 +3051,12 @@ the second message resumed the bookkeeping after a usage limit. Logged in `memor
 
 Produced Lesson 7.7b — Animated Characters from glTF: Skins and Clips (Module 7, inserted between
 7.7 and 7.8; Module 7 complete again).
+
+---
+
+## 2026-12-28 — a second improvement review
+
+> Do an in-depth analysis for any improvements.
+
+(Read-only: findings in `memory/2026-12-28.md`, nothing in the course changed. Run on Linux, so it
+could execute SPIR-V, compile DXIL and use the sanitizers, none of which had been done before.)
