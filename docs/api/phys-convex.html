@@ -94,9 +94,9 @@
 </section>
 <section class="api-i"><h3 id="as_convex-5">as_convex</h3>
 <pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#obb">obb</a>&amp;&amp;)= <span class="api-k">delete</span>
-<span id="as_convex-6-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="math-bounds.html#sphere">engine::sphere</a>&amp;&amp;)= <span class="api-k">delete</span></span>
-<span id="as_convex-7-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#capsule">capsule</a>&amp;&amp;)= <span class="api-k">delete</span></span>
-<span id="as_convex-8-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#hull">hull</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<span id="as_convex-6"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="math-bounds.html#sphere">engine::sphere</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="as_convex-7"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#capsule">capsule</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="as_convex-8"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#hull">hull</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A <a href="phys-convex.html#convex"><code>convex</code></a> built from a temporary would hold a pointer into a dead stack frame, and the symptom would be a distance that is usually right — because the memory is usually still intact — and occasionally absurd. Deleted, so the mistake is a compile error at the call site instead.</p>
 </section>
 <h2 id="part-2">Lesson 8.13: a `shape` placed in the world, by value</h2>

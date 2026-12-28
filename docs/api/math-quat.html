@@ -75,14 +75,14 @@
 <p>Addition is componentwise and unremarkable — four floats plus four floats. It is here because interpolation needs it (a lerp is two adds and a scale) and because <a href="math-complex.html#renormalised_fast"><code>renormalised_fast</code></a> is a scale. What is worth slowing down for is the multiplication three blocks below.</p>
 <section class="api-i"><h3 id="op-add">operator+, operator-</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>+(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)
-<span id="op-sub-is"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>-(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</span>
-<span id="op-sub-2-is"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>-(<a href="math-quat.html#quat">quat</a> q)</span></code></pre>
+<span id="op-sub"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>-(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</span>
+<span id="op-sub-2"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>-(<a href="math-quat.html#quat">quat</a> q)</span></code></pre>
 
 </section>
 <section class="api-i"><h3 id="op-mul">operator*, operator/</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>*(<a href="math-quat.html#quat">quat</a> q, <span class="api-k">float</span> s)
-<span id="op-mul-2-is"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-quat.html#quat">quat</a> q)</span>
-<span id="op-div-is"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>/(<a href="math-quat.html#quat">quat</a> q, <span class="api-k">float</span> s)</span></code></pre>
+<span id="op-mul-2"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-quat.html#quat">quat</a> q)</span>
+<span id="op-div"><span class="api-k">constexpr</span> <a href="math-quat.html#quat">quat</a> <span class="api-k">operator</span>/(<a href="math-quat.html#quat">quat</a> q, <span class="api-k">float</span> s)</span></code></pre>
 
 </section>
 <section class="api-i"><h3 id="op-mul-3">operator*</h3>
@@ -107,7 +107,7 @@
 </section>
 <section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)
-<span id="op-not-eq-is"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</span></code></pre>
+<span id="op-not-eq"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</span></code></pre>
 
 </section>
 <h2 id="part-3">Conjugate, norm, inverse</h2>
@@ -213,7 +213,7 @@
 </section>
 <section class="api-i"><h3 id="quat_y">quat_y, quat_z</h3>
 <pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_y">quat_y</a>(<span class="api-k">float</span> radians)
-<span id="quat_z-is"><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_z">quat_z</a>(<span class="api-k">float</span> radians)</span></code></pre>
+<span id="quat_z"><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_z">quat_z</a>(<span class="api-k">float</span> radians)</span></code></pre>
 <p>The same about y, and about z.</p>
 </section>
 <section class="api-i"><h3 id="quat_from_euler">quat_from_euler</h3>

@@ -153,7 +153,7 @@
 </section>
 <section class="api-i"><h3 id="sample_nearest">sample_nearest, sample_bilinear</h3>
 <pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-texture.html#sample_nearest">sample_nearest</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)
-<span id="sample_bilinear-is"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_bilinear(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</span></code></pre>
+<span id="sample_bilinear"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_bilinear(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</span></code></pre>
 <p>The two halves of <a href="gfx-texture.html#sample"><code>sample</code></a>, separated so each can be measured against the other.</p>
 <p>Both take the sampler for its addressing and origin fields and ignore <code>texel_filter</code>, which is what selects between them.</p>
 </section>
@@ -177,7 +177,7 @@
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <span class="api-k">float</span> u,
     <span class="api-k">float</span> v)
-<span id="sample_bilinear_rgba-is"><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_bilinear_rgba">sample_bilinear_rgba</a>(
+<span id="sample_bilinear_rgba"><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_bilinear_rgba">sample_bilinear_rgba</a>(
     <span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image,
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <span class="api-k">float</span> u,

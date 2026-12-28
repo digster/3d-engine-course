@@ -54,26 +54,26 @@
 <p>Adding arrows is tip-to-tail; scaling stretches without turning. Both are component-wise, which is the payoff for choosing components in the first place.</p>
 <section class="api-i"><h3 id="op-add">operator+, operator-</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>+(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
-<span id="op-sub-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
-<span id="op-sub-2-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> v)</span></code></pre>
+<span id="op-sub"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
+<span id="op-sub-2"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> v)</span></code></pre>
 
 </section>
 <section class="api-i"><h3 id="op-mul">operator*, operator/</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<a href="math-vec2.html#vec2">vec2</a> v, <span class="api-k">float</span> s)
-<span id="op-mul-2-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-vec2.html#vec2">vec2</a> v)</span>
-<span id="op-div-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>/(<a href="math-vec2.html#vec2">vec2</a> v, <span class="api-k">float</span> s)</span></code></pre>
+<span id="op-mul-2"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-vec2.html#vec2">vec2</a> v)</span>
+<span id="op-div"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>/(<a href="math-vec2.html#vec2">vec2</a> v, <span class="api-k">float</span> s)</span></code></pre>
 
 </section>
 <section class="api-i"><h3 id="op-add-eq">operator+=, operator-=, operator*=, operator/=</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>+=(<a href="math-vec2.html#vec2">vec2</a>&amp; a, <a href="math-vec2.html#vec2">vec2</a> b)
-<span id="op-sub-eq-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>-=(<a href="math-vec2.html#vec2">vec2</a>&amp; a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
-<span id="op-mul-eq-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>*=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span>
-<span id="op-div-eq-is"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>/=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span></code></pre>
+<span id="op-sub-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>-=(<a href="math-vec2.html#vec2">vec2</a>&amp; a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
+<span id="op-mul-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>*=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span>
+<span id="op-div-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>/=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span></code></pre>
 
 </section>
 <section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
-<span id="op-not-eq-is"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
+<span id="op-not-eq"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
 
 </section>
 <h2 id="part-2">The dot product</h2>
@@ -98,7 +98,7 @@
 </section>
 <section class="api-i"><h3 id="distance_squared">distance_squared, distance</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> distance_squared(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
-<span id="distance-is"><span class="api-k">float</span> distance(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
+<span id="distance"><span class="api-k">float</span> distance(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
 <p>How far apart two points are. Squared is enough to compare, and cheaper.</p>
 </section>
 <h2 id="part-4">Direction</h2>

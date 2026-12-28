@@ -64,7 +64,7 @@ engine::timeline::save(&quot;frame.json&quot;);   // drop it on https://ui.perfe
 </section>
 <section class="api-i"><h3 id="start">start, stop</h3>
 <pre class="api-sig"><code><span class="api-k">void</span> <a href="core-timeline.html#start">start</a>(std::size_t events_per_thread = std::size_t{1} &lt;&lt; 16)
-<span id="stop-is"><span class="api-k">void</span> <a href="core-timeline.html#stop">stop</a>()</span></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<span id="stop"><span class="api-k">void</span> <a href="core-timeline.html#stop">stop</a>()</span></code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>Forget what was recorded, and record. Each thread has room for <code>events_per_thread</code>; what does not fit is counted and not kept.</p>
 </section>
 <section class="api-i"><h3 id="name_this_thread">name_this_thread</h3>

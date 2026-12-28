@@ -68,7 +68,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_max_fg_passes">k_max_fg_passes, k_max_fg_resources</h3>
 <pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_passes">k_max_fg_passes</a> = 48
-<span id="k_max_fg_resources-is"><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_resources">k_max_fg_resources</a> = 32</span></code></pre>
+<span id="k_max_fg_resources"><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_resources">k_max_fg_resources</a> = 32</span></code></pre>
 <p>Capacity caps, and why they are caps rather than <code>std::vector</code>.</p>
 <p>A frame graph is rebuilt <strong>every frame</strong>. A version that allocates is a per-frame malloc storm hidden behind an architecture, which is the exact failure mode Module 5's data-oriented lessons warned about. These arrays live inside the <a href="gfx-frame_graph.html#frame_graph"><code>frame_graph</code></a> object, which the caller keeps across frames, so building a frame touches no allocator at all — §7 measures what that costs.</p>
 <p>The numbers are sized from the frame this engine actually renders (4 cascades + scene + skybox + 11 bloom + resolve = 18 passes, 11 resources) with room to roughly double. Exceeding one is a logged error from <code>add_pass</code> / <code>create</code>, not a silent truncation.</p>

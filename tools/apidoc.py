@@ -279,7 +279,7 @@ class book:
             doc = "\n\n".join(m.doc for m in group if m.doc)
             names = ", ".join(dict.fromkeys(x for m in group for x in m.name.split(", ")))
             out.append(f'<section class="api-i"><h3 id="{first.id}">{html.escape(names)}</h3>')
-            sigs = "\n".join(f'<span id="{m.id}-is">{self.signature(m.code)}</span>' if m is not first else self.signature(m.code) for m in group)
+            sigs = "\n".join(f'<span id="{m.id}">{self.signature(m.code)}</span>' if m is not first else self.signature(m.code) for m in group)
             space = first.space.removeprefix("engine").removeprefix("::")
             out.append(f'<pre class="api-sig"><code>{sigs}</code></pre>' + (f'<p class="api-space">in <code>{first.space}</code></p>' if space else ""))
             if not doc and first.name == "name_of":

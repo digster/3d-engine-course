@@ -76,7 +76,7 @@ draw     (render,  once per frame)        state, alive : read (vertex stage)
 </section>
 <section class="api-i"><h3 id="camera_right">camera_right, camera_up</h3>
 <pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-gpu_particles.html#camera_right">camera_right</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; view_from_world)
-<span id="camera_up-is"><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-gpu_particles.html#camera_up">camera_up</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; view_from_world)</span></code></pre>
+<span id="camera_up"><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-gpu_particles.html#camera_up">camera_up</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; view_from_world)</span></code></pre>
 <p>The camera's right and up, in world space, for a billboard: the first two ROWS of the view matrix's rotation, because a rigid view matrix's rotation is orthonormal and its inverse is its transpose (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>).</p>
 </section>
 <section class="api-i"><h3 id="gpu_particles">gpu_particles</h3>
