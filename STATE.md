@@ -542,7 +542,6 @@ next: 9.9 — Hot Reloading
         - No materials of their own in the file: exercise 4. No migration yet: exercise 3.
         - collector and the other demos still build their worlds in C++.
         - The OBJ loader and cgltf still read numbers with the C library of the country (strtof, atof).
-        - Four older figures have labels that touch at 1280 px: 1.5, 4.5, 5.9 and 8.9, figure 3 each.
 
       LEFT BY 9.7 (state/capabilities.md has the detail):
         - manifold_cache builds a new table every frame, and drive_to_pose a vector: exercise 2, a few lines each.

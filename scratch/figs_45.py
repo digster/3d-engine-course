@@ -527,7 +527,7 @@ def fig4():
     iy = 186
     body.append(f'<rect x="24" y="{iy}" width="{W-48}" height="98" class="fill-soft ink" '
                 'stroke-width="0.75" rx="3"/>')
-    body.append(f'<text x="40" y="{iy+18}" class="sm">'
+    body.append(f'<text x="40" y="{iy+14}" class="sm">'
                 'vertex-shader invocations for one un-instanced draw</text>')
 
     ax0, ax1 = 190.0, 620.0
