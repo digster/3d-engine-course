@@ -38,6 +38,6 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target0
     // bloom_bright.frag.hlsl for why this is computed from `SV_Position` rather
     // than taken from the interpolated `uv`: integer halving makes odd levels
     // not-quite-half, and only the explicit form stays exact there.
-    const float2 src_texel = floor(position.xy) * 2.0f + 1.0f;
+    const float2 src_texel = floor(position.xy) * 2.0f + 1.0f + min(uv.x, 0.0f);   // the last term: see bloom_bright
     return float4(src_colour.Sample(src_sampler, src_texel * texel_size).rgb, 1.0f);
 }

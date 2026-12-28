@@ -49,7 +49,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target0
     // the two grids, read in the other direction — which is what keeps the
     // pyramid from drifting as it is walked down and back up. Computed from
     // `SV_Position` for the reason bloom_bright.frag.hlsl gives.
-    const float2 uv_src = (floor(position.xy) + 0.5f) * 0.5f * texel_size;
+    const float2 uv_src = (floor(position.xy) + 0.5f) * 0.5f * texel_size + min(uv.x, 0.0f);   // the last term: see bloom_bright
 
     float3 acc = float3(0.0f, 0.0f, 0.0f);
 

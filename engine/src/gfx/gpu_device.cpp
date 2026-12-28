@@ -236,7 +236,7 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
     const SDL_PropertiesID about = SDL_GetGPUDeviceProperties(device_);
     ENGINE_LOG_INFO(engine::log_gpu, "%s, on %s, driver %s %s", r.driver,
                     SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
-                    SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
+                    SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "(unnamed)"),
                     SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, ""));
 
     // Everything below is a property of the PAIRING, so with no window there is

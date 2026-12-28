@@ -63,7 +63,11 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target0
     // `SV_Position` makes the relationship between the two grids explicit and
     // exact at every level, and makes this pass agree with `engine::bright_pass`
     // to the last bit rather than to the last even dimension.
-    const float2 src_texel = floor(position.xy) * 2.0f + 1.0f;
+    const float2 src_texel = floor(position.xy) * 2.0f + 1.0f + min(uv.x, 0.0f);
+
+    // `uv` is never negative, so the last term is always zero. It is there because it READS `uv`. An input that is
+    // not read is left out of the compiled shader, everything after it moves up by one place, and then Direct3D 12
+    // does not find in the vertex shader what we ask for (Lesson 9.12, and tests/shader_linkage.py).
     float3 c = scene_colour.Sample(scene_sampler, src_texel * texel_size).rgb;
 
     // Exposure FIRST, because the threshold is a claim about the finished image.

@@ -96,6 +96,14 @@ engine_set_warnings(gpu_tests STRICT)
 engine_use_shaders(gpu_tests)
 add_test(NAME gpu.renderer COMMAND gpu_tests)
 set_tests_properties(gpu.renderer PROPERTIES LABELS gpu SKIP_RETURN_CODE 77)
+
+# Lesson 9.12: what Direct3D 12 will say about our shaders, asked on any system that has compiled them.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+    add_test(NAME shaders.fit_together
+             COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/shader_linkage.py" "${ENGINE_SHADER_OUTPUT_DIR}")
+    set_tests_properties(shaders.fit_together PROPERTIES LABELS "gpu;unit" SKIP_RETURN_CODE 77)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(gpu.renderer PROPERTIES ENVIRONMENT SDL_VIDEODRIVER=offscreen)
 endif()
