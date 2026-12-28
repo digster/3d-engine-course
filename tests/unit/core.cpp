@@ -10,6 +10,7 @@
 #include <engine/core/block_pool.hpp>
 #include <engine/core/denormals.hpp>
 #include <engine/core/fixed_step.hpp>
+#include <engine/core/log.hpp>
 #include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/timeline.hpp>
@@ -452,4 +453,27 @@ TEST(core, a_block_pool_uses_its_blocks_again)
         for (auto* p : mine) { pool.destroy(p); }
         CHECK_EQ(witness.use_count(), 1l);
     });
+}
+
+TEST(core, a_warning_is_seen_unless_somebody_turns_it_off)
+{
+    // Lesson 9.8, December 2026: SDL shows nothing below an error for a category that it does not
+    // know, and ours are such. A level full of mistakes was read, reported, and nobody saw it.
+    SDL_LogPriority before[log_category_count - log_core];
+    for (int c = log_core; c < log_category_count; ++c) { before[c - log_core] = SDL_GetLogPriority(c); }
+
+    char program[] = "program";
+    char flag[] = "--log";
+    char spec[] = "gfx=quiet";
+    char* bare[] = {program};
+    char* asked[] = {program, flag, spec};
+    SDL_SetLogPriority(log_asset, SDL_LOG_PRIORITY_ERROR);
+    CHECK(configure_logging(1, bare));
+    CHECK(SDL_GetLogPriority(log_asset) == SDL_LOG_PRIORITY_WARN);
+    CHECK(SDL_GetLogPriority(log_gfx) == SDL_LOG_PRIORITY_WARN);
+    CHECK(configure_logging(3, asked));
+    CHECK(SDL_GetLogPriority(log_asset) == SDL_LOG_PRIORITY_WARN);
+    CHECK(SDL_GetLogPriority(log_gfx) > SDL_LOG_PRIORITY_CRITICAL);
+
+    for (int c = log_core; c < log_category_count; ++c) { SDL_SetLogPriority(c, before[c - log_core]); }
 }

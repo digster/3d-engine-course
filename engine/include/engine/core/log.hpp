@@ -51,6 +51,9 @@
 // quiet by default, while `SDL_Log` in a demo — which IS the application —
 // keeps printing. That behaviour costs no configuration and no filtering code.
 // It is the thing a wrapper would have had to reimplement.
+//
+// Too quiet, as Lesson 9.8 found: at ERROR nobody ever saw a warning of ours. So
+// `configure_logging` begins by raising our categories to WARN, and INFO and below stay off.
 
 #pragma once
 

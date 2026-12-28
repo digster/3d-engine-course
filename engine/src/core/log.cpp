@@ -258,6 +258,11 @@ bool set_log_levels(const char* spec)
 
 bool configure_logging(int argc, char* argv[])
 {
+    // SDL shows only errors for categories it does not know, and that is all of ours. It left our
+    // warnings unseen until Lesson 9.8: "this field was not understood" is what one wants to read.
+    // `--log '*=error'` is as quiet as before.
+    if (!set_log_levels("warn")) { return false; }
+
     for (int i = 1; i < argc; ++i)
     {
         if (SDL_strcmp(argv[i], "--log") != 0) { continue; }
