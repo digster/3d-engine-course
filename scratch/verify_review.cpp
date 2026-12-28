@@ -19,6 +19,8 @@
 #include <engine/audio/spatial.hpp>
 #include <engine/gfx/gltf.hpp>
 #include <engine/gfx/gpu_device.hpp>
+#include <engine/gfx/mesh.hpp>
+#include <engine/gfx/obj.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -282,6 +284,63 @@ void section_c()
           "a count whose byte size wraps to something small is refused");
 }
 
+// ===========================================================================
+//  §D — OBJ: every triangle comes back, and a byte-order mark is not a vertex
+// ===========================================================================
+
+void section_d()
+{
+    section("D. OBJ: save_obj keeps every triangle; a BOM is not data");
+
+    using engine::vec3;
+
+    // `save_obj` writes each distinct position once, and used to decide "distinct"
+    // with 96 bits folded into 64: (a << 32 | b) ^ c * (2^40 + 0x1B3). One step in
+    // c moves a by 2^8 steps and b by 0x1B3, so vertices a whisker apart collide —
+    // and a pair that collides is written as ONE vertex, which flattens every
+    // triangle that uses both. Found by solving for a pair, not by luck.
+    const auto folded = [](vec3 v) {
+        std::uint32_t a = 0, b = 0, c = 0;
+        std::memcpy(&a, &v.x, 4);
+        std::memcpy(&b, &v.y, 4);
+        std::memcpy(&c, &v.z, 4);
+        return ((static_cast<std::uint64_t>(a) << 32) | b)
+             ^ (static_cast<std::uint64_t>(c) * 1099511628211ull);
+    };
+
+    // Take z one step along and ask what x and y must be for the fold to agree.
+    const vec3 p{1.0f, 2.0f, 3.0f};
+    vec3 q{0.0f, 0.0f, std::nextafter(p.z, 4.0f)};
+    const std::uint64_t need = folded(p) ^ folded(q);
+    const std::uint32_t qx = static_cast<std::uint32_t>(need >> 32);
+    const std::uint32_t qy = static_cast<std::uint32_t>(need);
+    std::memcpy(&q.x, &qx, 4);
+    std::memcpy(&q.y, &qy, 4);
+    std::printf("  (%.9g, %.9g, %.9g) and (%.9g, %.9g, %.9g) fold to one key\n",
+                static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z),
+                static_cast<double>(q.x), static_cast<double>(q.y), static_cast<double>(q.z));
+
+    engine::mesh_data m;
+    m.vertices = {p, q, {0.0f, 0.0f, 5.0f}};
+    m.indices = {0, 1, 2};
+    const std::string path = g_tmp + "/near.obj";
+    engine::mesh_data back;
+    check(folded(p) == folded(q) && engine::save_obj(path.c_str(), m.view())
+              && engine::load_obj(path.c_str(), back).ok()
+              && back.vertices.size() == 3 && back.triangle_count() == 1,
+          "two vertices whose old keys collided are still two vertices");
+
+    const std::string plain = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 9 9 9\nf 1 2 3\n";
+    engine::mesh_data with_bom;
+    engine::mesh_data without;
+    check(engine::parse_obj(plain, without).ok()
+              && engine::parse_obj("\xEF\xBB\xBF" + plain, with_bom).ok()
+              && with_bom.vertices.size() == 3
+              && with_bom.vertices[0].x == without.vertices[0].x
+              && with_bom.vertices[2].x == without.vertices[2].x,
+          "a UTF-8 byte-order mark does not cost the file its first vertex");
+}
+
 }   // namespace
 
 int main()
@@ -296,6 +355,7 @@ int main()
     section_a();
     section_b();
     section_c();
+    section_d();
 
     std::printf("\n%d checks, %d failure(s)\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

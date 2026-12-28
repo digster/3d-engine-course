@@ -14,10 +14,13 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -255,6 +258,12 @@ obj_report parse_obj(std::string_view text, mesh_data& out)
 
     int line_number = 0;
     std::size_t cursor = 0;
+
+    // A UTF-8 BYTE-ORDER MARK. Some Windows editors save three invisible bytes at the
+    // front of every text file, and they glue themselves to the first keyword: the
+    // line "v 0 0 0" becomes a statement we have never heard of, the file is one
+    // vertex short, and every face after it is built from the wrong corners.
+    if (text.starts_with("\xEF\xBB\xBF")) { cursor = 3; }
 
     const auto fail = [&](obj_status s) {
         report.status = s;
@@ -516,9 +525,13 @@ bool save_obj(const char* path, const mesh& m)
     // faces name them independently, which is both smaller and what every other tool
     // produces. Doing it here is what makes the round trip a real test: the file we
     // write has the same shape as a file we did not.
-    std::unordered_map<std::uint64_t, int> seen_position;
+    //
+    // `std::map`, because its keys are COMPARED and never hashed: three floats do
+    // not fit in a 64-bit integer, and a map must be told that two keys are equal
+    // only when they are.
+    std::map<std::array<std::uint32_t, 3>, int> seen_position;
+    std::map<std::array<std::uint32_t, 3>, int> seen_normal;
     std::unordered_map<std::uint64_t, int> seen_uv;
-    std::unordered_map<std::uint64_t, int> seen_normal;
 
     std::vector<int> position_of(m.vertices.size(), 0);
     std::vector<int> uv_of(m.vertices.size(), 0);
@@ -546,22 +559,15 @@ bool save_obj(const char* path, const mesh& m)
         return (static_cast<std::uint64_t>(a) << 32) | b;
     };
     const auto key3 = [](vec3 v) {
-        std::uint32_t a = 0;
-        std::uint32_t b = 0;
-        std::uint32_t c = 0;
-        const float x = v.x + 0.0f;
-        const float y = v.y + 0.0f;
-        const float z = v.z + 0.0f;
-        std::memcpy(&a, &x, 4);
-        std::memcpy(&b, &y, 4);
-        std::memcpy(&c, &z, 4);
-        // Three 32-bit words folded into 64 — a hash, so collisions are possible in
-        // principle. They cost nothing but a duplicated line in the file, because
-        // the map is only ever used to AVOID writing a value twice; a false match
-        // would be a correctness bug, so the fold mixes rather than truncates.
-        std::uint64_t h = (static_cast<std::uint64_t>(a) << 32) | b;
-        h ^= static_cast<std::uint64_t>(c) * 1099511628211ull;
-        return h;
+        // All ninety-six bits, kept. Folding them into sixty-four gives a HASH, and
+        // a hash is not an identity: two positions that fold alike would be written
+        // as one vertex, and every triangle using both would lose its area. It does
+        // not take bad luck either — a fold's collisions sit among near neighbours,
+        // which is exactly where a mesh keeps its vertices.
+        const float xyz[3] = {v.x + 0.0f, v.y + 0.0f, v.z + 0.0f};
+        std::array<std::uint32_t, 3> bits{};
+        std::memcpy(bits.data(), xyz, sizeof(xyz));
+        return bits;
     };
 
     text += "# Written by the engine's save_obj (Lesson 3.5).\n";
