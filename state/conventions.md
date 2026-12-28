@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  short_taps: A KEY THAT GOES DOWN AND UP BETWEEN TWO FRAMES COUNTS AS DOWN FOR ONE FRAME.
+        (9.14 §5.3; the debt named in 1.2 §3.6.) input::feed_event remembers it; the app must hand every event on, as before.
+  the_level_can_be_won: A LEVEL HAS ITS AUTHOR'S MARKS (`way N`) IN IT, AND A TEST WALKS ALONG THEM.
+        (9.14 §6.) game.the_level_can_be_won. After each change of assets/lamplighter.scene run ctest -R game.
+  rules_know_no_window: A GAME'S RULES ARE A LIBRARY OF THEIR OWN, WITHOUT KEYS, CAMERA OR SOUND; main.cpp IS HANDS, EYES AND EARS.
+        (9.14 §2; pong and collector had the beginnings.) step(controls, h) and a list of what is to be heard. So that a test can
+        play.
+  physics_in_a_level: `solid` AND `falling` ARE COMPONENTS; physics_scene READS THEM. ORDER: read_scene, rebuild_and_resolve, begin().
+        (9.14 §5.1.) add_physics_components(types) makes them known to scene files and the editor. solid = its mesh and every mesh
+        below it, for ever; falling = a box or ball round its mesh, with a mass. Each step: walk() for walkers, then step(h); for each
+        picture place(alpha), then resolve again.
   names_in_comments: `type::member` AND `name()` IN A COMMENT MUST EXIST.
         (9.13 §5.3.) What is deliberately not there is written without brackets, or goes into NOT_OURS.
   blank_line_means: A DECLARATION WITHOUT A COMMENT DIRECTLY UNDER ANOTHER SHARES ITS `///`; A BLANK LINE ENDS THAT; A `///<` IS NEVER SHARED.

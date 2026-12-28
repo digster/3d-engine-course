@@ -1,7 +1,7 @@
 // engine/include/engine/scene/figure.hpp — somebody from a file, dressed, and moving.
 //
 // Lesson 9.14. 7.7b reads a skeleton, its skins and its clips out of a glTF file, and 9.5's `world` hung them on an
-// entity with sixty lines of its own. A game with three figures would have them three times. So:
+// entity with code of its own. A game with three figures would have that three times. So:
 //
 //     engine::figure hero;
 //     hero.dress(world, assets, entity, "mannequin.glb");            // the meshes hang on `entity` now

@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.14 A GAME ON THE PUBLIC API: LAMPLIGHTER. AND physics_scene, figure, SHORT TAPS.
+    scene/physics_scene.hpp (solid, falling, add_physics_components, begin, step, place, add_walker, walk, knocks, entity_of),
+    scene/figure.hpp (dress, clip, pose, blend, show); core/input remembers short taps. demos/lamplighter: game.{hpp,cpp} (rules,
+    wick, balance, pilot; library lamplighter_game), main.cpp (camera boom, synthesised sounds, HUD, morning, best time); --bot,
+    --shot FILE --at SECONDS, --scene FILE; assets/lamplighter.scene; package_lamplighter.
+    MEASURED: 749 lines of code, 29 public headers, 157 public names. The pilot wins in 25.0 s, flame never below 78 %; the
+    shortest flame that is enough is 5 s, ours is 22. A step 20 us, p99 311; 39,341 solid triangles; a picture 21 draws and 101
+    for shadows (32 of them for the player's lamp). A tap of 60 ms is lost in 40 % of cases at 100 ms a frame without the memory,
+    in none with it. scratch/verify_914.py: 8 checks in seven parts.
+    Tests: 159 unit, 7 that play, 26 GPU, 16 golden pictures; the package is tested on three systems.
+
   - 9.13 A REFERENCE OF EVERY PUBLIC NAME, MADE FROM THE HEADERS, AND A GUIDE FOR NEWCOMERS.
     tools/cpp_reader.py (read_header, everything), tools/apidoc.py (--check), tools/test_cpp_reader.py, tools/guide.in.html;
     docs/api/ (142 pages, 3.7 MB, search by name), docs/guide.html, docs/shared/api.css; demos/first_game (177 lines).

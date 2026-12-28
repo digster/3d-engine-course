@@ -7,12 +7,13 @@ There is no engine to download here and no framework doing the interesting parts
 write the math library, the rasterizer, the ECS, the renderer, the physics, and the editor. By
 the end you have a real engine and a game built on its public API.
 
-**Status:** 114 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
+**Status:** 115 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
 toolchain, the loop and the pixel, two modules of software rasterizer, SDL_GPU, the refactor into an
-engine with an ECS, advanced rendering, rotation, animation and audio, and physics. **Module 9 — Professional
-Polish & Capstone** is being written: the build's own rules (9.1), a test suite (9.2), the rules for threads (9.3), a job
+engine with an ECS, advanced rendering, rotation, animation and audio, and physics. And **Module 9 — Professional
+Polish & Capstone**, with which the course is complete: the build's own rules (9.1), a test suite (9.2), the rules for threads (9.3), a job
 system (9.4), a renderer that draws a whole world on the graphics card (9.5) and the instruments to look
-inside a frame (9.6), allocators of our own (9.7), a scene format (9.8), hot reloading (9.9), an editor with handles (9.10, 9.11), packages for three systems (9.12) and an [API reference](docs/api/index.html) with [a guide](docs/guide.html) (9.13) are done, and one lesson is left. The [course index](docs/index.html) has the module
+inside a frame (9.6), allocators of our own (9.7), a scene format (9.8), hot reloading (9.9), an editor with handles (9.10, 9.11), packages for three systems (9.12), an [API reference](docs/api/index.html) with [a guide](docs/guide.html)
+(9.13), and [a small game](docs/lessons/09-14-capstone.html) that uses all of it (9.14). The [course index](docs/index.html) has the module
 map, every lesson and its hours; what each lesson added to the engine, and the keys and flags
 that show it, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -167,6 +168,7 @@ display; that is how the course's characterization tests run them.
 | `races` | 9.3 | What two threads do to one number, and what the hardware does to a store |
 | `world` | 9.5 | Module 6 in one frame, through `world_renderer`; `--without` takes any part of it away, F1 or `--edit` is the editor |
 | `first_game` | 9.13 | A whole game in 200 lines; [the guide](docs/guide.html) explains it |
+| `lamplighter` | 9.14 | **The capstone:** seven lanterns, one flame, one night. `--bot` plays by itself |
 
 Each lesson's page has the exact commands and what you should see; [CHANGELOG.md](CHANGELOG.md)
 collects every key and flag in one place.
@@ -239,7 +241,7 @@ engine/include/engine/   the public API — 141 headers, and the only path a dem
 engine/src/              private implementation; stb_image, stb_truetype, cgltf
                          and <imgui.h> stop here — one translation unit each
 shaders/                 HLSL, compiled by SDL_shadercross at build time
-demos/                   29 programs on the public API (table above); common/ is shared content
+demos/                   30 programs on the public API (table above); common/ is shared content
 docs/                    the course: index.html, lessons/, conventions, math toolbox, style guide
 docs/_template/          the lesson template, authoring guide and the checkers
 scratch/                 the pages' authoring sources: builders, fragments, figures, pins

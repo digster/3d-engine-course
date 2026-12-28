@@ -1,0 +1,288 @@
+  <h2 id="step">3. What happens in a sixtieth of a second</h2>
+
+  <p>
+    Nothing in here is new. Each line has a lesson that it comes from:
+  </p>
+
+  <ol>
+    <li><strong>The speed goes after the wish</strong>, not at once but by a part of the difference in each step. In the air only by a quarter as much.</li>
+    <li><strong>Walk</strong>: slide along walls, go up a step, stick to a slope (8.13).</li>
+    <li><strong>Everything else falls, rolls and is pushed</strong> (8.10). Whoever walks is a moving wall for the crates.</li>
+    <li><strong>The feet</strong>. The walk's clip goes as fast as the ground passes below, so they do not slide (7.7). Twice in each cycle a foot comes down, and the rules say “step”.</li>
+    <li><strong>The flame burns down</strong> by 1/22 a second.</li>
+    <li><strong>The lanterns</strong>: is somebody near, for a third of a second, and is nothing in between (8.14)?</li>
+  </ol>
+
+@@SNIP:lanterns@@
+
+  <p>
+    One line of that is there because the first version did not work. The pilot, the test that plays the game, went to all seven lanterns, and none was lit. The ray from the eyes to the flame hit something each time: <em>the lantern</em>. It is made of iron, and it is <code>solid</code>.
+  </p>
+
+@@FIG_MOMENTS@@
+
+  <h3>3.1 — Standing</h3>
+
+  <p>
+    Our figure has two clips, <code>walk</code> and <code>wave</code>, and none for standing. In the first pose of <code>wave</code> it holds its arms out like a scarecrow. But take two opposite moments of a walk, half a cycle apart: once the left foot is in front, and once the right one. <strong>Halfway between them both feet are together, and both arms hang down.</strong> That is one line, with 7.7's blend:
+  </p>
+
+@@SNIP:standing@@
+
+  <h2 id="level">4. The level is a file</h2>
+
+@@FIG_MAP@@
+
+  <p>
+    The courtyard is from 8.14. All the rest is in <code>assets/lamplighter.scene</code>, 129 lines without its comments. I wrote it as text, and I found the places for the lanterns by letting rays fall on the hills, because a file has no hills in it. The editor opens it (<code>world --edit --scene lamplighter.scene</code>), and that is the more pleasant way to change it. A crate is this:
+  </p>
+
+  <pre><code class="lang-text">entity "crate 1" {
+    transform { position -4.05 0.45 -1.75; rotation 0 8 0; scale 0.7 0.7 0.7 }
+    renderable { mesh cube; tint #7a5a3a; roughness 0.9 }
+    falling { mass 9; friction 0.6 }
+}</code></pre>
+
+  <p>
+    And there is one word in the file that the engine does not know: <code>wick</code>, a component of the game, with two numbers: from how far a lantern can be lit, and how long that takes. The editor does not know it either. It says so, and writes it back as it was. That is 9.8's rule for an old program with a new file, and here it helps in a case that the lesson did not mention.
+  </p>
+
+  <p>
+    The dashed line in the map is in the file as well: twenty entities, <code>way 1</code> to <code>way 20</code>, with nothing but a place. They are the author's marks. With them the level says: “I believe that one can go like this.” In §6 somebody checks it.
+  </p>
+
+  <h2 id="lacked">5. What the engine lacked</h2>
+
+  <p>
+    Now the yield. The game sent me back into the engine three times.
+  </p>
+
+  <h3>5.1 — Physics that one can simply have</h3>
+
+  <p>
+    Module 8 has everything: pairs, contacts, a solver, a character. But every demo since then has put it together anew. In 8.14's <code>queries</code> it is 124 lines from the file to the end of a step, and there is an order in them that one can get wrong. 9.5 said the same about the renderer. So there is now a <a href="../api/scene-physics_scene.html"><code>physics_scene</code></a>, and two words for a level:
+  </p>
+
+  <ul>
+    <li><code>solid</code>: in the way, for ever. Its shape is its mesh, triangle by triangle, and that of everything that hangs on it. One word makes a house out of a picture of a house.</li>
+    <li><code>falling</code>: a box or a ball round its mesh, with a mass.</li>
+  </ul>
+
+@@SNIP:step@@
+
+  <p>
+    Should Module 8 have had this already? Then it would have been a guess at what a game needs. Now it is what <code>queries</code> does, with the parts taken out that only that demo needed. <strong>A facade is better found than invented.</strong>
+  </p>
+
+  <p>
+    And what is <em>not</em> in it? Joints, ragdolls, a density for each thing. Lamplighter does not need them. Whoever does takes the parts, as before. A facade that can do everything is no facade, but the house again.
+  </p>
+
+  <h3>5.2 — A figure that one can dress</h3>
+
+  <p>
+    The same with 7.7b's character: read, hang its meshes on an entity, pose, skin, tell the renderer. <a href="../api/scene-figure.html"><code>figure</code></a> does that now. When <code>world</code> began to use it, 34 lines went out of it and 8 came in, and its picture is the same to the last byte.
+  </p>
+
+  <h3>5.3 — A key that nobody heard</h3>
+
+  <p>
+    The third was a debt. A script pressed keys in the running game, as a person would. The flame went out, it tapped R for another round, and nothing happened. On that machine a picture takes a tenth of a second, because its graphics card is made of software. And a tap is short.
+  </p>
+
+@@FIG_TAP@@
+
+  <p>
+    Once a frame we ask SDL which keys are down. A key that goes down and up <em>between</em> two questions answers “up” both times. If a tap lasts d and a frame T, and the tap may begin at any moment, then it is lost whenever it fits into the gap:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ P(\text{lost}) = \max\!\left(0,\; 1 - \frac{d}{T}\right) \]</span>
+    <span class="eq-plain">P(lost) = 1 − d / T, if d is less than T; otherwise 0</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> A tap of 60&nbsp;ms at 60 pictures a second: T is 17&nbsp;ms, and 60 is more than that, so none is lost. That is why it could stay hidden for so long. At ten pictures a second T is 100&nbsp;ms, and 1&nbsp;−&nbsp;60/100 = 0.4: <strong>four in ten</strong>. The harness taps at every possible moment, and gets the same 40&nbsp;%.
+  </p>
+
+  <p>
+    <a href="01-02-input-state-vs-events.html#unpollable">Lesson 1.2</a> knew this. It called the tap invisible, said when that would hurt, named the remedy, and added: “We are not paying that complexity now.” That was right, for a pong. A game in which R means “once more” is the place to pay. Now <code>input</code> remembers which keys have gone down since the last question, and such a key counts as down for one frame. It is a few lines, and all programs have it.
+  </p>
+
+  <p>
+    And who has a computer that slow? Everybody, for a moment: when something is loaded, or a lot happens at once.
+  </p>
+
+  <h2 id="won">6. Can it be won?</h2>
+
+  <p>
+    Somebody moves a crate a little, for the look of it. Can the level still be won? One would have to play it to the end after each change, and nobody does that for long. But we have rules without a window, and marks for a way. So <code>pilot</code> goes from mark to mark, waits before a lantern until it burns, and jumps if it is stuck.
+  </p>
+
+  <pre><code class="lang-text">    1.1 s  lantern 1, with 95 % of a flame left
+    2.9 s  lantern 2, with 92 % of a flame left
+   …
+   21.6 s  lantern 6, with 78 % of a flame left
+   25.0 s  lantern 7, with 84 % of a flame left
+  won after 25.0 s; the flame was never below 78 %</code></pre>
+
+  <p>
+    That takes it a few hundredths of a second. And now some changes that could happen to anybody:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>one number in the file</th><th>the pilot</th></tr></thead>
+    <tbody>
+      <tr><td>nothing</td><td>wins</td></tr>
+      <tr><td>the crates before the door weigh 90&nbsp;kg, and not 9</td><td>lights 4 of 7, and stands at the door</td></tr>
+      <tr><td>the lantern in the house stands 1.3&nbsp;m further into the corner</td><td>6 of 7</td></tr>
+      <tr><td>the lantern on the landing hangs 1.5&nbsp;m higher</td><td>6 of 7</td></tr>
+      <tr><td>a lantern can be lit from 1.0&nbsp;m, and not from 1.7</td><td>2 of 7</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    With the third one, a person would take two steps more. The pilot is stupid, and that is an advantage: it is red too early, and then somebody <em>looks</em>. It cannot say that the level is good. It says that the way which its author had in mind is still there.
+  </p>
+
+  <h3>6.1 — How long does a flame burn?</h3>
+
+@@FIG_FLAME@@
+
+  <p>
+    The shortest flame with which the pilot still wins lasts 5 seconds. That is the lower limit, for somebody who knows each step of the way. The game has 22, so 4.4 times as much, for looking round and for walking the wrong way.
+  </p>
+
+  <p>
+    Is 22 right? <strong>I do not know.</strong> It is a guess, with a lower limit that is measured. As I write this, the game has been played by a pilot and by a script that presses keys, and by no person. Nobody can say yet whether it is too easy, or whether the hill in the east is unfair in the dark. A pilot is never lost, never curious and never bored. Numbers say what is <em>possible</em>. What is fun, people have to play, and that is the next thing to do (exercise 5). One can make it easy to try, though: all of the game's numbers stand in one <code>struct balance</code>, and none of them stands anywhere else.
+  </p>
+
+  <h3>6.2 — Ten people who press everything</h3>
+
+  <p>
+    One more test. Ten players who know nothing press keys at random for half a minute each. Nobody may fall through the floor, off the edge of the world, or into a number that is none. It is the monkey of 9.10 again. This time it found nothing.
+  </p>
+
+  <h2 id="cost">7. What it costs</h2>
+
+  <pre><code class="lang-text">reading the level              42 ms
+one step of everything         20 us (99th percentile: 311)
+skin, and everybody's place    52 us
+a picture                      26 things, 31,266 triangles, 22 passes,
+                               21 draw calls, and 101 for shadows</code></pre>
+
+  <p>
+    A step must take less than 16,667 microseconds, and it takes 20. The most expensive one in a hundred takes 311, and even that is less than one fiftieth of what there is. In the level are 39,341 solid triangles, and the tree of 8.14 sees to it that one does not feel them.
+  </p>
+
+  <p>
+    101 draw calls for shadows are five times as many as for the picture. I was sure that most of them are for the player's lamp, because a point light looks in six directions (6.17b). The harness switches that lamp's shadows off, and counts again: 69. So 32 are for the lamp, and twice as many for the moon, which has a shadow map for near, one for less near, and one for far (6.9). <strong>Measure, even at the end.</strong> The lanterns cast none (<code>casts_shadow no</code>), and that is a decision that one makes in the level, with a word.
+  </p>
+
+  <h2 id="done">8. Are we done?</h2>
+
+  <p>
+    This course was planned with a list of what must exist at the end, “or the course is not done”. Here it is, with where to find each item, and whether Lamplighter uses it.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>promised</th><th>where</th><th>in the game?</th></tr></thead>
+    <tbody>
+      <tr><td>a documented public C++ API, and a site for it</td><td><a href="09-13-documentation.html">9.13</a></td><td>29 headers, 157 names of it</td></tr>
+      <tr><td>a forward PBR renderer on SDL_GPU; directional, point and spot lights with shadows</td><td><a href="06-05-material-system.html">6.5</a>–<a href="06-17b-local-lights.html">6.17b</a>, <a href="09-05-renderer-assembled.html">9.5</a></td><td>moon and lamps; no spots</td></tr>
+      <tr><td>HDR, tone mapping, post-processing</td><td><a href="06-12-hdr-tonemapping.html">6.12</a>–<a href="06-14-antialiasing.html">6.14</a></td><td>yes</td></tr>
+      <tr><td>a sky, and light from it</td><td><a href="06-15-skybox-ibl.html">6.15</a></td><td>two of them: night and morning</td></tr>
+      <tr><td>compute shaders</td><td><a href="06-18b-compute-particles.html">6.18b</a></td><td>the sparks</td></tr>
+      <tr><td>images, OBJ, glTF with skins and clips</td><td><a href="03-05-obj-loader.html">3.5</a>, <a href="06-06-gltf.html">6.6</a>, <a href="06-19-rest-of-a-material.html">6.19</a>, <a href="07-07b-gltf-characters.html">7.7b</a></td><td>all but OBJ</td></tr>
+      <tr><td>resources by handles</td><td><a href="05-04-handles.html">5.4</a>, <a href="05-05-asset-system.html">5.5</a></td><td>yes</td></tr>
+      <tr><td>an ECS from scratch, with a hierarchy</td><td><a href="05-08-ecs-runtime.html">5.8</a>, <a href="05-09-transform-hierarchy.html">5.9</a></td><td>yes</td></tr>
+      <tr><td>skeletal animation</td><td><a href="07-07-sampling-blending.html">7.7</a>, <a href="07-07b-gltf-characters.html">7.7b</a></td><td>yes</td></tr>
+      <tr><td>rigid bodies that turn; GJK and EPA; manifolds; a solver with warm starting</td><td><a href="08-05-gjk.html">8.5</a>–<a href="08-10-sequential-impulses.html">8.10</a></td><td>the crates</td></tr>
+      <tr><td>joints and ragdolls</td><td><a href="08-11-constraints-and-joints.html">8.11</a>, <a href="08-12-ragdolls.html">8.12</a></td><td>no</td></tr>
+      <tr><td>a character controller, queries, static meshes</td><td><a href="08-13-character-controller.html">8.13</a>, <a href="08-14-scene-queries.html">8.14</a></td><td>yes: walking, the camera, the lanterns</td></tr>
+      <tr><td>sound in space</td><td><a href="07-08-audio.html">7.8</a></td><td>yes</td></tr>
+      <tr><td>input by meaning</td><td><a href="05-10-input-mapping.html">5.10</a></td><td>yes</td></tr>
+      <tr><td>an editor with tree, fields and handles</td><td><a href="09-10-editor.html">9.10</a>, <a href="09-11-gizmos.html">9.11</a></td><td>it opens the level, and saves it whole</td></tr>
+      <tr><td>hooks for profiling</td><td><a href="09-06-profiling.html">9.6</a></td><td><code>--timeline</code></td></tr>
+      <tr><td>a scene format</td><td><a href="09-08-scene-format.html">9.8</a></td><td>yes</td></tr>
+      <tr><td>hot reloading</td><td><a href="09-09-hot-reloading.html">9.9</a></td><td>no; in <code>world</code></td></tr>
+      <tr><td>a job system</td><td><a href="09-04-job-system.html">9.4</a></td><td>for the light of the sky</td></tr>
+      <tr><td>builds and packages for three systems</td><td><a href="09-01-hardening-the-build.html">9.1</a>, <a href="09-12-packaging.html">9.12</a></td><td>yes</td></tr>
+      <tr><td>demos, and a game on the public API alone</td><td>29 and one</td><td>this one</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    So the list is done. The other half of the answer: what would somebody miss who wanted to make a <em>large</em> game with this? Levels that are loaded in pieces while one plays. A network. An interface for menus, in many languages and for a gamepad. Prefabs, so that one changes a crate once and not a hundred times. Skinning on the card. Occlusion. Navigation. Scripts, for those who do not write C++. Each of them would be a module. But you would
+    know where to begin, what it would touch, and how you would find out whether it works.
+  </p>
+
+  <h2 id="pitfalls">9. Common pitfalls &amp; debugging</h2>
+
+  <h3>I run past a lantern, and it does not light</h3>
+  <p>
+    <strong>Cause:</strong> that is so. One has to stand before it for a third of a second. If it does not light even then, something is in between, and it may be the lantern itself. <strong>Fix:</strong> <code>physics_scene::entity_of</code> says what the ray has hit. Do not guess, ask.
+  </p>
+
+  <h3>Something falls through the floor when the level starts</h3>
+  <p>
+    <strong>Cause:</strong> <code>begin()</code> before <code>rebuild_and_resolve</code>. All things are at the origin then, and the floor too. <strong>Fix:</strong> read, resolve, begin. In this order.
+  </p>
+
+  <h3>My crate hovers, or sinks in</h3>
+  <p>
+    <strong>Cause:</strong> its <code>transform</code> is not in its middle, and you have written the body's position into it. <strong>Fix:</strong> <code>physics_scene</code> remembers where the middle is, seen from the origin. If you do it by hand, you have to do that too.
+  </p>
+
+  <h3>The feet slide over the ground</h3>
+  <p>
+    <strong>Cause:</strong> the clip runs by the clock. <strong>Fix:</strong> let it run by the <em>way</em>: seconds of the clip = metres walked / the speed for which the clip was made.
+  </p>
+
+  <h3>The figure is a bright white blot</h3>
+  <p>
+    <strong>Cause:</strong> it carries a lamp before its chest and looks at the camera. <strong>Fix:</strong> let it begin with its back to us. The light falls on what it is walking towards, and that is what one wants to see.
+  </p>
+
+  <h2 id="exercises">10. Exercises</h2>
+
+  <h3>1 — How often is it lost? (guided)</h3>
+  <p>
+    Without this lesson's correction: a quick tap on a mouse button lasts 40&nbsp;ms. How many are lost at 60, 30 and 15 pictures a second?
+  </p>
+  <p>
+    <em>Hint:</em> T is 16.7, 33.3 and 66.7&nbsp;ms. <em>Solution:</em> 40 is more than 16.7 and than 33.3: none. At 15 pictures 1&nbsp;−&nbsp;40&nbsp;/&nbsp;66.7 = 0.4. Four in ten.
+  </p>
+
+  <h3>2 — An eighth lantern (guided)</h3>
+  <p>
+    Put one into the level where it is difficult but fair, and lead the pilot there.
+  </p>
+  <p>
+    <em>Hint:</em> <code>world --edit --scene lamplighter.scene</code>; duplicate a lantern and pull it. <em>Solution sketch:</em> its <code>wick</code> is copied with it, although the editor does not know that component. Then two new marks, <code>way 21</code> and <code>way 22</code>. The test says 8 instead of 7, and that is right: change it. How far does the flame go down now?
+  </p>
+
+  <h3>3 — Somebody else in the dark (engine challenge)</h3>
+  <p>
+    A second figure walks round with a light of its own, and puts lanterns out.
+  </p>
+  <p>
+    <em>Hint:</em> nearly everything is there: a second <code>figure</code>, a second walker, a <code>pilot</code> with other marks. <em>Solution sketch:</em> <code>physics_scene::add_walker</code> a second time; they are walls for each other. “Puts out” is <code>burning = false</code>, by the same rule by which you light. Then the balance is another one, and the first test will probably be red. What does it have to ask now?
+  </p>
+
+  <h3>4 — Without the pilot's marks (engine challenge)</h3>
+  <p>
+    The pilot should find its way by itself.
+  </p>
+  <p>
+    <em>Hint:</em> a grid over the level, and in each cell a ray from above. <em>Solution sketch:</em> two cells are neighbours if a <em>walker</em> gets from one to the other in half a second: let <code>physics_scene</code> try it, once for all pairs. Then a search with the shortest way first (Dijkstra, or A*). You have built navigation, and the test knows now whether a level can be won <em>at all</em>, and not only on one way.
+  </p>
+
+  <h3>5 — People (open)</h3>
+  <p>
+    Give the package to three people and say nothing. How long do they take until the first lantern? Who loses, and where? Change one number in <code>balance</code> or in the level, and give it to three others. This is the test that this lesson has not made.
+  </p>

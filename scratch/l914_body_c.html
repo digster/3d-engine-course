@@ -1,0 +1,83 @@
+  <h2 id="listings">11. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.14</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>demos/lamplighter/game.hpp</code>, <code>game.cpp</code></td><td>new</td><td>the rules, and the pilot</td></tr>
+      <tr><td><code>demos/lamplighter/main.cpp</code></td><td>new</td><td>hands, eyes and ears</td></tr>
+      <tr><td><code>assets/lamplighter.scene</code></td><td>new</td><td>the level, and the way through it</td></tr>
+      <tr><td><code>engine/…/scene/physics_scene.hpp</code>, <code>.cpp</code></td><td>new</td><td>a level with physics in it: <code>solid</code>, <code>falling</code>, walkers, knocks</td></tr>
+      <tr><td><code>engine/…/scene/figure.hpp</code>, <code>.cpp</code></td><td>new</td><td>an entity that is dressed in an animated model</td></tr>
+      <tr><td><code>engine/…/core/input.hpp</code>, <code>.cpp</code></td><td>modified</td><td>short taps</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>uses <code>figure</code>, and knows the components of physics</td></tr>
+      <tr><td><code>demos/CMakeLists.txt</code></td><td>modified</td><td>the game, its rules as a library, and its package</td></tr>
+      <tr><td><code>tests/game/lamplighter.cpp</code></td><td>new</td><td>seven tests that play</td></tr>
+      <tr><td><code>tests/unit/play.cpp</code></td><td>new</td><td>eight for <code>physics_scene</code> and <code>figure</code></td></tr>
+      <tr><td><code>tests/unit/core.cpp</code>, <code>tests/mutate.py</code>, <code>tests/CMakeLists.txt</code>, <code>tests/package.py</code></td><td>modified</td><td>a test for taps, eight mutants, a golden picture, and packages by name</td></tr>
+      <tr><td><code>CMakeLists.txt</code></td><td>modified</td><td>the version: 1.0.0</td></tr>
+      <tr><td><code>scratch/verify_914.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in seven parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The golden picture <code>tests/golden/lamplighter.ppm</code> is written by <code>cmake --build build --target bless_lamplighter</code>. Look at it first.
+  </p>
+
+@@LISTINGS@@
+
+  <h2 id="build">12. Build &amp; run</h2>
+
+  <p>On all systems, from the root of the project:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build --parallel --target lamplighter
+./build/demos/lamplighter           # Windows: .\build\demos\RelWithDebInfo\lamplighter.exe</code></pre>
+
+  <p>
+    WASD or the arrows to walk, Shift to run, Space to jump, the mouse to look round, R for once more, Escape to leave. <code>--bot</code> plays by itself. The tests, and the package for somebody else (9.12):
+  </p>
+
+  <pre><code class="lang-bash">cmake --build build --parallel --target game_tests
+ctest --test-dir build -R game --output-on-failure</code></pre>
+
+  <pre><code class="lang-bash">cmake -S . -B build-ship -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_SHIP=ON
+cmake --build build-ship --parallel --config RelWithDebInfo --target package_lamplighter
+python3 tests/package.py build-ship lamplighter</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    A courtyard at night, and a figure with its back to you, in a ring of warm light. Beside it an iron lantern that is dark. Walk up to it and stay for a moment: a sound, sparks, and its glass glows. In the corner stands “1 of 7”, and at the bottom a bar that gets shorter. After the seventh the sky turns orange, and the figure waves.
+  </p>
+
+  <p>
+    <code>game_tests</code> says <code>7 tests, 0 failed</code>, and the harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">13. Recap, and goodbye</h2>
+
+  <p>
+    The game needed two new pieces of engine and one old debt paid, and after that it was 749 lines, none of which knows how a triangle gets on the screen. That is the answer to the question at the beginning. An engine is what one does not have to think about any more while one makes a game.
+  </p>
+
+  <p>
+    In Lesson 0.1 we took engines apart from the outside: a renderer, a simulation, assets, input, sound, tools. In 1.5 you set one pixel. Since then you have drawn a line, and a triangle, and divided by w, and each time it was only the next step. Now a frame of this game has 31,266 triangles in it, light that a wall reflects as rough stone does, a crate that falls over because somebody bumped into it, and a sound from the left because the lantern stands there. <strong>And there is no line in it of which you cannot find out why it is there</strong>, because there is a lesson about it.
+  </p>
+
+  <p>
+    There is no next lesson. There is <a href="../guide.html">a guide</a> for the first afternoon with your own game, <a href="../api/index.html">a reference</a> for all the others, and a list in §8 of what is missing, for when you want to build engines rather than games. If you meet a mistake, in the code or in a sentence, then you know what to do: write the test first.
+  </p>
+
+  <h2 id="reading">14. Further reading</h2>
+
+  <ul class="reading">
+    <li>Robert Nystrom, <a href="https://gameprogrammingpatterns.com/">Game Programming Patterns</a>, free to read: what the <em>game's</em> side of the line looks like when it grows. Begin with “Game Loop”, “Component” and “State”.</li>
+    <li>Jason Gregory, <a href="https://www.gameenginebook.com/">Game Engine Architecture</a>: the whole of our table in §8, and most of what is missing in it, as it is done in studios.</li>
+    <li>Fabien Sanglard, <a href="https://fabiensanglard.net/gebbdoom/">Game Engine Black Book: DOOM</a>: a complete engine by a handful of people, and the reasons for every part of it. You can read it now without stopping.</li>
+    <li>Brian Provinciano, <a href="https://www.gdcvault.com/play/1022029/Automated-Testing-and-Instant-Replays">Automated Testing and Instant Replays in Retro City Rampage</a> (GDC 2015): tests that play, for a much larger game than ours.</li>
+    <li>Steve Swink, <em>Game Feel</em>: why 12 for <code>quickness</code> feels different from 6, and how to look for such numbers.</li>
+  </ul>

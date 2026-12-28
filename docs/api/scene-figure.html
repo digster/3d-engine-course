@@ -40,7 +40,7 @@
 <p class="deck">somebody from a file, dressed, and moving.</p>
 <pre class="api-sig"><code>#include &lt;engine/scene/figure.hpp&gt;</code></pre>
 <details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#figure"><code>figure</code></a> A skinned model on an entity.</li></ul></details>
-<div class="api-about"><p>Lesson 9.14. 7.7b reads a skeleton, its skins and its clips out of a glTF file, and 9.5's <code>world</code> hung them on an entity with sixty lines of its own. A game with three figures would have them three times. So:</p>
+<div class="api-about"><p>Lesson 9.14. 7.7b reads a skeleton, its skins and its clips out of a glTF file, and 9.5's <code>world</code> hung them on an entity with code of its own. A game with three figures would have that three times. So:</p>
 <pre class="api-as-is"><code>engine::figure hero;
 hero.dress(world, assets, entity, &quot;mannequin.glb&quot;);            // the meshes hang on `entity` now
 ...

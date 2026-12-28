@@ -1,0 +1,124 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-13-documentation.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.13 — Documentation</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../guide.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">Your own game: the guide</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.14</div>
+    <h1>Capstone: Lamplighter</h1>
+    <p class="deck">
+      It is night. You carry a flame, and it burns down. Seven lanterns stand in a courtyard and in the hills round it, and each one that you light gives you a new flame. Light them all, and it is morning. That is the whole game, in about 750 lines. In this last lesson we build it, <strong>only with what everybody else may use</strong>, and find out whether we have built an engine.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-12-checkpoint-game.html">5.12 — A Checkpoint Game</a>,
+          <a href="07-07b-gltf-characters.html">7.7b — Characters from glTF</a>,
+          <a href="08-13-character-controller.html">8.13 — A Character Controller</a>,
+          <a href="08-14-scene-queries.html">8.14 — Scene Queries</a>,
+          and all of Module 9
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>demos/lamplighter/</code>, <code>assets/lamplighter.scene</code>, <code>engine/…/scene/physics_scene</code>, <code>scene/figure</code>, <code>tests/game/lamplighter.cpp</code>, <code>tests/unit/play.cpp</code> <em>(new)</em>,
+            <code>core/input</code>, <code>demos/world</code>, the tests, CI,
+            <code>scratch/verify_914.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>A game, in an archive of 3.3&nbsp;MB, that you can give to somebody.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…divide a game into rules, and hands, eyes and ears.</li>
+      <li>…recognise what belongs in an engine and what in a game, by writing the game.</li>
+      <li>…let a test prove that a level can be won, each time somebody moves a crate.</li>
+      <li>…balance a game with numbers, and know what the numbers do not say.</li>
+      <li>…say what your engine can do, and what it cannot, and defend both.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a house in which nobody lives</a></li>
+      <li><a href="#parts">Rules, hands, eyes and ears</a></li>
+      <li><a href="#step">What happens in a sixtieth of a second</a></li>
+      <li><a href="#level">The level is a file</a></li>
+      <li><a href="#lacked">What the engine lacked</a></li>
+      <li><a href="#won">Can it be won?</a></li>
+      <li><a href="#cost">What it costs</a></li>
+      <li><a href="#done">Are we done?</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap, and goodbye</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+@@FIG_HERO@@
+
+  <h2 id="problem">1. The problem: a house in which nobody lives</h2>
+
+  <p>
+    We have a renderer, an ECS, physics, sound, an editor, a package. Each has its lesson, its tests and its demo, and in each demo it is the most important thing in the world. Does that make an engine?
+  </p>
+
+  <p>
+    There is only one way to know. In 5.12 we wrote a first game against our own API, and it found things that no test had found. Four modules later we do it again, and with everything. The rule is the same: <strong>the game may use what stands in <code>engine/include/</code>, and nothing else</strong>. If it needs something that is not there, we have learnt something about the engine.
+  </p>
+
+  <h3>1.1 — Building intuition: moving in</h3>
+
+  <p>
+    A house can be right in every detail, by the plan and by the law. Then somebody moves in, and on the first evening they stand in the dark with a tray in their hands, because the light switch is behind the door. No plan shows that. One has to carry a tray through it. A game is the tray.
+  </p>
+
+  <h3>1.2 — Which game?</h3>
+
+  <p>
+    A small one. It should need as many parts of the engine as possible, and as few <em>rules</em> as possible:
+  </p>
+
+  <ul>
+    <li>Night, and a light of one's own: so shadows, tone mapping and bloom are not decoration. One sees what one's lamp shines on.</li>
+    <li>A flame that burns down: so there is a reason to go on, and nobody has to explain it.</li>
+    <li>Lanterns in places that are hard to get to: so walking, stairs, slopes, crates and walls mean something.</li>
+    <li>No opponents, no menu, no story. Each of them would make the game larger, and teach us little about the engine.</li>
+  </ul>
+
+  <h2 id="parts">2. Rules, hands, eyes and ears</h2>
+
+@@FIG_PARTS@@
+
+  <p>
+    You know this division from the editor (9.10): a head that knows no window, and a face. In <code>game.cpp</code> is everything that <em>happens</em>. It gets a wish (in this direction, so fast, and perhaps jump), calculates a sixtieth of a second, and says what there is to be heard. In <code>main.cpp</code> are the hands (keys become wishes), the eyes (a camera, light, letters) and the ears.
+  </p>
+
+  <p>
+    Where exactly is the line? One question about each thing decides it: <em>would the game be another one without it?</em> If one could walk through a wall, yes: rules. If the camera were further away, no: eyes. A footstep is a happening that the rules report, and which noise it makes is a matter for the ears.
+  </p>
+
+  <p>
+    It pays twice. A test can play the game, hundreds of times as fast as a person (§6). And <code>--bot</code> costs nothing: somebody else sends the wishes.
+  </p>

@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.14 (written 2026-12-28).** The course is complete, and the engine is 1.0.0.
+[9.14](docs/lessons/09-14-capstone.html) is a game on the public API: `./build/demos/lamplighter` (WASD, Shift, Space, the mouse, R;
+`--bot` plays by itself). `engine/scene/physics_scene.hpp` puts physics into a level with two words, `solid` and `falling`;
+`engine/scene/figure.hpp` dresses an entity in an animated model, and `world` uses it. A key that goes down and up between two
+frames is no longer lost.
+
 **9.13 (written 2026-12-28).** The API can be looked up.
 [9.13](docs/lessons/09-13-documentation.html) adds [docs/api/](docs/api/index.html), a page for each public header made from its
 comments, and [docs/guide.html](docs/guide.html), a first game in six steps (`demos/first_game`). After a change to a public

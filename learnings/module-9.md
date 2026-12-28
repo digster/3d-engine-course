@@ -161,3 +161,15 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Look at the picture that you put in the lesson.** Figure 4 showed that `///<` was handed on to the next line.
 - **`.a span` also meets what is inside the links**: use `>` (the navigation of every page was grey for that reason).
 - **`pkill -f NAME` in a script also meets the shell that runs the script.** Use the process id.
+
+## Lesson 9.14: a game, and what it says about the engine
+
+- **A facade is better found than invented.** physics_scene is what a demo did by hand, minus what only that demo needed.
+- **Let a test play.** Rules without a window cost nothing and give a test that a level can be won.
+- **Put the author's intention into the data** (`way 1` … `way 20`), and check it with each build.
+- **A surviving mutant can mean that the code is not needed.** Then remove the code, not the mutant.
+- **Play it in a real window too**, with simulated keys at a bad frame rate: the lost taps were seen only there.
+- **Read what an old lesson says before you call it wrong.** 1.2 had named the limit and the remedy.
+- **Do not write that something was tried when it was not.** "No person has played it yet" is a fact, and useful.
+- **A CI job that builds named targets does not build your new one**, and ctest then says "Not Run".
+- **What stands in a program's own way may be itself:** the lantern hid its own flame.

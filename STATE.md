@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.13 Documentation;
-         MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         114 of 115 lessons published, ~856 h). History: state/updated.md.)
+updated: 2026-12-28 (9.14 Capstone: Lamplighter;
+         ALL MODULES COMPLETE —
+         115 of 115 lessons published, ~857 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -75,6 +75,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   what_needs_a_comment: EVERY PUBLIC TYPE, FREE FUNCTION AND CONSTANT HAS A `///`. MEMBERS, OPERATORS AND name_of NEED NONE.
   blank_line_means: A DECLARATION WITHOUT A COMMENT DIRECTLY UNDER ANOTHER SHARES ITS `///`; A BLANK LINE ENDS THAT; A `///<` IS NEVER SHARED.
   names_in_comments: `type::member` AND `name()` IN A COMMENT MUST EXIST.
+  physics_in_a_level: `solid` AND `falling` ARE COMPONENTS; physics_scene READS THEM. ORDER: read_scene, rebuild_and_resolve, begin().
+  rules_know_no_window: A GAME'S RULES ARE A LIBRARY OF THEIR OWN, WITHOUT KEYS, CAMERA OR SOUND; main.cpp IS HANDS, EYES AND EARS.
+  the_level_can_be_won: A LEVEL HAS ITS AUTHOR'S MARKS (`way N`) IN IT, AND A TEST WALKS ALONG THEM.
+  short_taps: A KEY THAT GOES DOWN AND UP BETWEEN TWO FRAMES COUNTS AS DOWN FOR ONE FRAME.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -183,7 +187,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~856 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~857 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -311,6 +315,7 @@ completed:
   - 9.11 Transform Gizmos
   - 9.12 Packaging and Distribution
   - 9.13 Documentation
+  - 9.14 Capstone: Lamplighter
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -318,6 +323,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.14 A GAME ON THE PUBLIC API: LAMPLIGHTER. AND physics_scene, figure, SHORT TAPS.
   - 9.13 A REFERENCE OF EVERY PUBLIC NAME, MADE FROM THE HEADERS, AND A GUIDE FOR NEWCOMERS.
   - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
   - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
@@ -427,8 +433,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      CMakeLists.txt, LEARNINGS.md, LICENSE, PROMPT.md, README.md, STATE.md
   .github/scripts/: build-shadercross.sh, check-format.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
-  assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lantern.glb, mannequin.glb, quirks.obj,
-     shapes.glb, torus.obj, twisted.obj, uv_grid.png, world.scene
+  assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lamplighter.scene, lantern.glb,
+     mannequin.glb, quirks.obj, shapes.glb, torus.obj, twisted.obj, uv_grid.png, world.scene
   assets/fonts/: Karla-Regular.ttf, OFL.txt
   cmake/: BuildRules.cmake, EngineHelpers.cmake, Package.cmake, Shaders.cmake
   demos/: CMakeLists.txt
@@ -436,6 +442,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      first_game, gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold,
      mannequin, particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack, world
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
+  demos/lamplighter/: game.cpp, game.hpp, main.cpp
   docs/: conventions.html, cpp-style.html, guide.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
      check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt,
@@ -471,9 +478,9 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      phys-integrate.html, phys-manifold.html, phys-mesh_collider.html, phys-query.html,
      phys-ragdoll.html, phys-raycast.html, phys-rigid_body.html, phys-shape.html,
      phys-solver.html, phys-triangle.html, platform-app.html, platform-main.html,
-     platform-platform.html, scene-component_types.html, scene-live_reload.html,
-     scene-scene_file.html, ui-debug_ui.html, ui-edit_session.html, ui-gizmo.html, ui-pick.html,
-     ui-world_editor.html, ui-world_hands.html
+     platform-platform.html, scene-component_types.html, scene-figure.html,
+     scene-live_reload.html, scene-physics_scene.html, scene-scene_file.html, ui-debug_ui.html,
+     ui-edit_session.html, ui-gizmo.html, ui-pick.html, ui-world_editor.html, ui-world_hands.html
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
      00-03-toolchain.html, 00-04-cmake-from-zero.html, 00-05-first-window.html,
      00-06-headers-and-debugger.html, 01-01-events-properly.html,
@@ -511,7 +518,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
      09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html, 09-11-gizmos.html,
-     09-12-packaging.html, 09-13-documentation.html
+     09-12-packaging.html, 09-13-documentation.html, 09-14-capstone.html
   docs/shared/: api.css, course.css, course.js, favicon.svg, first-game.jpg, search-index.js,
      search.js
   engine/: CMakeLists.txt
@@ -543,7 +550,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      mesh_collider.hpp, query.hpp, ragdoll.hpp, raycast.hpp, rigid_body.hpp, shape.hpp,
      solver.hpp, triangle.hpp
   engine/include/engine/platform/: app.hpp, main.hpp, platform.hpp
-  engine/include/engine/scene/: component_types.hpp, live_reload.hpp, scene_file.hpp
+  engine/include/engine/scene/: component_types.hpp, figure.hpp, live_reload.hpp,
+     physics_scene.hpp, scene_file.hpp
   engine/include/engine/ui/: debug_ui.hpp, edit_session.hpp, gizmo.hpp, pick.hpp,
      world_editor.hpp, world_hands.hpp
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
@@ -564,7 +572,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp, ragdoll.cpp,
      raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
-  engine/src/scene/: live_reload.cpp, scene_file.cpp
+  engine/src/scene/: figure.cpp, live_reload.cpp, physics_scene.cpp, scene_file.cpp
   engine/src/ui/: debug_ui.cpp, edit_session.cpp, gizmo.cpp, pick.cpp, world_editor.cpp,
      world_hands.cpp
   packaging/: Info.plist.in, README.txt.in, old-linux.Dockerfile, split_symbols.cmake
@@ -580,33 +588,34 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/: CMakeLists.txt, mutate.py, package.py, shader_linkage.py, teardown.cpp
   tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
      shadows.cpp, throws.cpp
+  tests/game/: lamplighter.cpp
   tests/golden/: bodies.ppm, bumps.ppm, character.ppm, collector.ppm, compare.cpp, courtyard.ppm,
-     glass.ppm, hello_cube.ppm, lamps.ppm, lantern.ppm, mannequin.ppm, ragdoll.ppm, run.cmake,
-     sandbox.ppm, world.ppm
+     glass.ppm, hello_cube.ppm, lamplighter.ppm, lamps.ppm, lantern.ppm, mannequin.ppm,
+     ragdoll.ppm, run.cmake, sandbox.ppm, world.ppm
   tests/gpu/: renderer.cpp
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, editor.cpp, gfx.cpp,
-     gizmo.cpp, main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
+     gizmo.cpp, main.cpp, math.cpp, phys.cpp, play.cpp, raster.cpp, scene.cpp, threads.cpp
   tools/: apidoc.py, cpp_reader.py, guide.in.html, test_cpp_reader.py
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2413 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2453 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.14 — Capstone
+next: nothing. All 115 lessons are published, and the course is complete.
 
-      Appended, like 9.1 to 9.13: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Master prompt §5: "a complete small
-      3D game built exclusively against the engine's public API — the proof that the engine is professional grade"; §12 is the
-      definition of done: go through it line by line and say where each is. The game should USE: a level as a scene file, built with the editor
-      (9.8, 9.10); an imported, animated figure (7.7b) on the character controller (8.13); a static mesh collider and queries
-      (8.14); rigid bodies, joints (8.10, 8.12); point and spot lights with shadows, sky and IBL, HDR, bloom, AA, transparency, particles
-      (6.x) through world_renderer; sound in space (7.8); action map; HUD text; save file; jobs where they pay; hot reload; package. What the
-      engine lacks for that goes into the engine and is said so (5.12 is the model: what a game asks of an engine). Known gaps: 9.13
-      exercise 4 (add_hierarchy_components), no physics components in scene files (collider, body), no sound component, no triggers. A demo
-      in demos/, included only through public headers; its own tests (logic without a window, as pong and collector have);
-      engine_package for it; a golden picture. Then: README, index, STATE say COMPLETE; CLAUDE.md §12 checked; version 1.0.0.
+      CLAUDE.md §12 has been gone through line by line in 9.14 §8, with where each item is. What remains is maintenance: a mistake
+      that somebody finds gets a test first, then a correction in the code, then an erratum on the page that taught it (never a
+      silent change), and the pins and fragments behind that page. A new lesson needs the band in CLAUDE.md §5 amended: it is full.
+      Worth doing first, if anything: let PEOPLE play Lamplighter (9.14 exercise 5), and listen to where they get lost.
+
+      LEFT BY 9.14 (state/capabilities.md has the detail):
+        - No person had played the game when the page was written: 22 seconds of flame is a guess with a measured lower limit.
+        - physics_scene has no joints, ragdolls, triggers or densities; whoever needs them uses the parts.
+        - No gamepad, no menu, no other language than English.
+        - For a large game: streaming of levels, prefabs, a network, an interface, skinning on the card, occlusion, navigation, scripts.
 
       LEFT BY 9.13 (state/capabilities.md has the detail):
         - The examples in comments are sketches and are not compiled: only their names are checked.

@@ -26,7 +26,7 @@ if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "The oldest macOS")
 endif()
 
-project(engine VERSION 0.9.12 LANGUAGES CXX)   # the version: 0.MODULE.LESSON until it is finished
+project(engine VERSION 1.0.0 LANGUAGES CXX)
 
 # The C++ standard, set once for every target in the project. STANDARD_REQUIRED
 # makes a compiler that cannot do C++20 an error rather than a silent downgrade;

@@ -3109,3 +3109,5 @@ Produced Lesson 9.11 — Transform Gizmos.
 Produced Lesson 9.12 — Packaging and Distribution.
 
 Produced Lesson 9.13 — Documentation.
+
+Produced Lesson 9.14 — Capstone: Lamplighter.

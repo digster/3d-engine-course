@@ -4,6 +4,12 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.14 Capstone: Lamplighter. )
+         REFUTED: that most shadow draws are for the player's lamp (32 of 101; the moon has 69); that a lantern can be lit as soon as
+         one is near (the ray hit the lantern's own iron); that remember_knock needed to know whether a contact is new (a mutant
+         survived: the threshold alone does it); that short taps were an oversight (1.2 §3.6 had named them and put them off).
+         NOT VERIFIED: that the game is fun, or fair. No person had played it when the page was written, and the page says so.
+
 updated: 2026-12-28 (9.13 Documentation. )
          REFUTED: that a list which looks complete is complete (dot, cross and length were missing from the first one, because of
          operator+=); that a good comment is attached to what it is about (texture_binding since 6.10, app_config since 9.12).
