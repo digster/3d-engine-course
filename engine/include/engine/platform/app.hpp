@@ -203,8 +203,9 @@ struct app_runner
     /// SDL_AppEvent. One event, into the platform and then into the app.
     [[nodiscard]] static SDL_AppResult event(void* appstate, SDL_Event* event);
 
-    /// SDL_AppQuit. Runs on_stop(), tears the platform down, and destroys the
-    /// instance. Called by SDL in every exit path, including a failed init.
+    /// SDL_AppQuit. Runs on_stop() and destroys the instance: first what your class
+    /// owns, and the platform after it, so that a member's destructor may still use
+    /// SDL (Lesson 9.4). Called by SDL in every exit path, including a failed init.
     static void quit(void* appstate, SDL_AppResult result);
 };
 

@@ -34,6 +34,11 @@ constexpr Uint64 k_worth_waking_ns = 50'000;
 
 thread_local int t_thread = 0;
 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4324)   // "padded due to alignment specifier": yes, that is what it is for
+#endif
+
 /// A `parallel_for` in progress. It lives on the stack of the thread that called it.
 struct loop
 {
@@ -193,7 +198,13 @@ job_system::~job_system()
         st_->news.fetch_add(1, std::memory_order_relaxed);
     }
     st_->work.notify_all();
-    for (SDL_Thread* const t : st_->threads) { SDL_WaitThread(t, nullptr); }
+    for (SDL_Thread* const t : st_->threads)
+    {
+        int result = 0;
+        SDL_WaitThread(t, &result);
+        // -1 is "never heard of it", and then nobody has waited and the worker still holds our lock.
+        ENGINE_ASSERT_MSG(result == 0, log_core, "a job system was destroyed after SDL_Quit");
+    }
 }
 
 int job_system::threads() const { return static_cast<int>(st_->threads.size()) + 1; }
@@ -277,5 +288,9 @@ void job_system::wait(job_group& group)
         else { st_->done.wait(hold); }   // the rest are running somewhere
     }
 }
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 } // namespace engine

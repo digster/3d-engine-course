@@ -51,6 +51,10 @@ LISTING_META = {
     "engine/include/engine/engine.hpp": ("modified", "modified"),
     "engine/CMakeLists.txt": ("modified", "modified"),
     "demos/gltf_view/main.cpp": ("modified", "modified"),
+    "engine/include/engine/platform/app.hpp": ("modified", "modified"),
+    "engine/src/platform/app.cpp": ("modified", "modified"),
+    "tests/teardown.cpp": ("new", "new"),
+    "tests/CMakeLists.txt": ("modified", "modified"),
     "tests/unit/threads.cpp": ("modified", "modified"),
     "tests/unit/raster.cpp": ("modified", "modified"),
     "tests/mutate.py": ("modified", "modified"),
@@ -59,6 +63,7 @@ LISTING_META = {
 
 LISTING_LANG = {
     "engine/CMakeLists.txt": ("cmake", "CMake"),
+    "tests/CMakeLists.txt": ("cmake", "CMake"),
     "tests/mutate.py": ("python", "Python"),
     "scratch/verify_94.py": ("python", "Python"),
 }

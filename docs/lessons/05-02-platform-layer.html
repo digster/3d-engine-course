@@ -10009,6 +10009,14 @@ Pong — [W]/[S] move  [C] two-player  [K] collision rule  [Esc] quit</code></pr
   </div>
 
   <div class="callout pitfall">
+    <span class="label">A mistake of ours, found in Lesson 9.4</span>
+    <p>This lesson's <code>app_runner::quit</code> calls <code>sys().stop()</code> before your program is
+       destroyed, so if one of your own <em>members</em> uses SDL in its destructor, SDL is gone by then.
+       Release such things in <code>on_stop()</code>, or delete that line: the platform's destructor stops
+       it at the right moment. Lesson 9.4 deletes it.</p>
+  </div>
+
+  <div class="callout pitfall">
     <span class="label">4 · Input works, but sometimes misses keys</span>
     <p><strong>Symptom.</strong> Under the callback path, occasional dropped keypresses; the
        longer the frame, the worse it gets.</p>

@@ -258,6 +258,19 @@ if (jobs.finished(loading)) { /* `cave` is all here, and it is ours */ }</code><
     list of threads: they have names now, and there were thirty of them, all asleep.
   </p>
 
+  <h3>459 bytes leaked, or a crash when the program ends</h3>
+  <p>
+    <strong>Cause:</strong> SDL was shut down before the threads were. <code>gltf_view</code> keeps its job system in a
+    member, and the first version of this lesson leaked three threads at exit, which AddressSanitizer found. Lesson 5.2's
+    <code>app_runner::quit</code> stopped the platform by hand, with a comment saying that the order matters, and
+    <em>then</em> destroyed the program. So the job system's destructor called <code>SDL_WaitThread</code> after
+    <code>SDL_Quit</code>, and that function does not wait for a thread SDL has forgotten: it returns at once. The leak was the
+    harmless half. The other half is a worker still asleep on a lock that has been freed.
+    <strong>Fix:</strong> one line, removed. A derived class's members are destroyed before its base's, and the platform
+    belongs to the base, so C++ had the right order all along. <code>tests/teardown.cpp</code> fails without the fix, and the
+    destructor now asserts that every thread was really waited for.
+  </p>
+
   <h3>One thread is mysteriously slow</h3>
   <p>
     <strong>Cause:</strong> I do not know yet. On this machine the main thread of a program runs either at full speed or a

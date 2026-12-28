@@ -52,3 +52,4 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Colour the output by thread.** The benchmark said all was well; the picture was one colour.
 - **`SDL_clamp`, `SDL_min` and `SDL_max` are macros.** Never give them `argv[++i]`.
 - **A sum in the order threads finish is not a race and is still wrong.** ThreadSanitizer cannot say so.
+- **Let C++ end the program.** Members of the derived class go before members of the base, so what a program owns can still use what the engine owns. Shutting SDL down by hand, "because the order matters", is what broke the order: `SDL_WaitThread` after `SDL_Quit` returns without waiting (9.4).

@@ -57,7 +57,8 @@ public:
     /// starts none, and everything runs where it is called. 0 means one for each hardware thread.
     explicit job_system(int threads = 0);
 
-    /// Finishes what has been submitted, and then stops.
+    /// Finishes what has been submitted, and then stops. SDL must still be running, because its
+    /// threads are SDL's: a member of an `app` is safe, a global is not.
     ~job_system();
 
     job_system(const job_system&) = delete;

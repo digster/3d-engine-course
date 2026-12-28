@@ -187,8 +187,7 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
 {
     // The other end of the handoff. Wrapping the raw pointer back into a
     // unique_ptr means the instance is destroyed when this function returns, by
-    // the ordinary rules, even if on_stop() throws — which it will not, since the
-    // engine core has no exceptions, but the shape is right and costs nothing.
+    // the ordinary rules.
     const std::unique_ptr<app> owned(static_cast<app*>(appstate));
     if (!owned) { return; }
 
@@ -206,11 +205,14 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
         owned->on_stop();
     }
 
-    // Explicit rather than left to the platform's destructor, because the ORDER
-    // matters and only being explicit makes it visible: on_stop() may still touch
-    // the window (a GPU demo releases its device here), so the window must
-    // outlive it.
-    owned->sys().stop();
+    // And nothing more. There was a line here that stopped the platform, "explicit
+    // because the order matters" — and it made the order wrong. A derived class's
+    // members are destroyed before its base's, and the platform is a member of the
+    // base: left alone, C++ takes down the program's own things first, while there
+    // is still a window and an SDL for them to say goodbye to, and then the
+    // platform. With the line, SDL was gone when a job system's destructor asked it
+    // to wait for the threads, and `SDL_WaitThread` does not wait for a thread it
+    // no longer knows. Lesson 9.4; tests/teardown.cpp.
 }
 
 } // namespace engine

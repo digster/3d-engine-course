@@ -84,6 +84,12 @@ if(NOT CMAKE_CONFIGURATION_TYPES)
          CONTENT "$<TARGET_OBJECTS:engine_tests>\n${link_line}\n" TARGET engine_tests)
 endif()
 
+# How a program ends, which is a test no test program can make of itself (Lesson 9.4).
+add_executable(teardown teardown.cpp)
+target_link_libraries(teardown PRIVATE engine::engine)
+engine_set_warnings(teardown STRICT)
+add_test(NAME teardown COMMAND teardown)
+
 # ---- Pictures (Lesson 9.2) ---------------------------------------------------------
 #
 # Whole programs, judged by what they draw. They catch what the unit tests cannot see,

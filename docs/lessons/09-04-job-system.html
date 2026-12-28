@@ -863,6 +863,19 @@ if (jobs.finished(loading)) { /* `cave` is all here, and it is ours */ }</code><
     list of threads: they have names now, and there were thirty of them, all asleep.
   </p>
 
+  <h3>459 bytes leaked, or a crash when the program ends</h3>
+  <p>
+    <strong>Cause:</strong> SDL was shut down before the threads were. <code>gltf_view</code> keeps its job system in a
+    member, and the first version of this lesson leaked three threads at exit, which AddressSanitizer found. Lesson 5.2's
+    <code>app_runner::quit</code> stopped the platform by hand, with a comment saying that the order matters, and
+    <em>then</em> destroyed the program. So the job system's destructor called <code>SDL_WaitThread</code> after
+    <code>SDL_Quit</code>, and that function does not wait for a thread SDL has forgotten: it returns at once. The leak was the
+    harmless half. The other half is a worker still asleep on a lock that has been freed.
+    <strong>Fix:</strong> one line, removed. A derived class's members are destroyed before its base's, and the platform
+    belongs to the base, so C++ had the right order all along. <code>tests/teardown.cpp</code> fails without the fix, and the
+    destructor now asserts that every thread was really waited for.
+  </p>
+
   <h3>One thread is mysteriously slow</h3>
   <p>
     <strong>Cause:</strong> I do not know yet. On this machine the main thread of a program runs either at full speed or a
@@ -934,6 +947,8 @@ if (jobs.finished(loading)) { /* `cave` is all here, and it is ours */ }</code><
       <tr><td><code>engine/include/engine/gfx/hdr.hpp</code>, <code>engine/src/gfx/hdr.cpp</code></td><td>modified</td><td><code>resolve</code>, by rows</td></tr>
       <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
       <tr><td><code>demos/gltf_view/main.cpp</code></td><td>modified</td><td><code>--threads</code>, <code>--show-threads</code>, <code>--bench</code></td></tr>
+      <tr><td><code>engine/include/engine/platform/app.hpp</code>, <code>engine/src/platform/app.cpp</code></td><td>modified</td><td>a program's own things go before SDL does</td></tr>
+      <tr><td><code>tests/teardown.cpp</code>, <code>tests/CMakeLists.txt</code></td><td>new, modified</td><td>a test of how a program ends</td></tr>
       <tr><td><code>tests/unit/threads.cpp</code>, <code>raster.cpp</code></td><td>modified</td><td>nine more tests</td></tr>
       <tr><td><code>tests/mutate.py</code></td><td>modified</td><td>three more bugs</td></tr>
       <tr><td><code>scratch/verify_94.py</code></td><td>new</td><td>the harness: 12 checks in seven parts</td></tr>
@@ -1006,7 +1021,8 @@ public:
     /// starts none, and everything runs where it is called. 0 means one for each hardware thread.
     explicit job_system(int threads = 0);
 
-    /// Finishes what has been submitted, and then stops.
+    /// Finishes what has been submitted, and then stops. SDL must still be running, because its
+    /// threads are SDL&#x27;s: a member of an `app` is safe, a global is not.
     ~job_system();
 
     job_system(const job_system&amp;) = delete;
@@ -1134,6 +1150,11 @@ constexpr Uint64 k_look_for_ns = 30&#x27;000;
 constexpr Uint64 k_worth_waking_ns = 50&#x27;000;
 
 thread_local int t_thread = 0;
+
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4324)   // &quot;padded due to alignment specifier&quot;: yes, that is what it is for
+#endif
 
 /// A `parallel_for` in progress. It lives on the stack of the thread that called it.
 struct loop
@@ -1294,7 +1315,13 @@ job_system::~job_system()
         st_-&gt;news.fetch_add(1, std::memory_order_relaxed);
     }
     st_-&gt;work.notify_all();
-    for (SDL_Thread* const t : st_-&gt;threads) { SDL_WaitThread(t, nullptr); }
+    for (SDL_Thread* const t : st_-&gt;threads)
+    {
+        int result = 0;
+        SDL_WaitThread(t, &amp;result);
+        // -1 is &quot;never heard of it&quot;, and then nobody has waited and the worker still holds our lock.
+        ENGINE_ASSERT_MSG(result == 0, log_core, &quot;a job system was destroyed after SDL_Quit&quot;);
+    }
 }
 
 int job_system::threads() const { return static_cast&lt;int&gt;(st_-&gt;threads.size()) + 1; }
@@ -1378,6 +1405,10 @@ void job_system::wait(job_group&amp; group)
         else { st_-&gt;done.wait(hold); }   // the rest are running somewhere
     }
 }
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 } // namespace engine
 </code></pre>
@@ -10426,6 +10457,665 @@ private:
 }   // namespace
 
 ENGINE_MAIN(gltf_app)
+</code></pre>
+  </figure>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">engine/include/engine/platform/app.hpp</span>
+      <span class="tag modified">modified</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">// engine/include/engine/platform/app.hpp — when the engine calls you.
+//
+// Lesson 5.2&#x27;s fork, and the half that is genuinely a different shape of program.
+//
+// Everything this course has written so far is a LIBRARY user: you wrote main(),
+// you wrote `while (running)`, and inside it you called the engine. This file is
+// the other arrangement — a FRAMEWORK. You implement a handful of functions and
+// something else decides when they run. Your program has no loop in it at all.
+//
+// ---------------------------------------------------------------------------
+// WHY BOTH, AND WHY THIS ONE IS BUILT ON THE OTHER
+// ---------------------------------------------------------------------------
+//
+// The framework arrangement is not merely a convenience. On a desktop it is one;
+// on the web and on mobile it is the ONLY arrangement that works, because there
+// the operating system owns the loop and `while (true)` inside your code starves
+// the browser or the OS event pump. That is why SDL3 ships the callback entry
+// points at all, and it is why an engine that intends to reach those platforms
+// should have a callback-shaped spine even while it runs on desktops.
+//
+// So we offer both. The rule that keeps that from becoming two engines is one
+// line of physical design: **`app` is implemented ON `platform`, never beside
+// it.** Every service `app` gives you is reachable through `sys()`, and nothing
+// in this file does anything a hand-written main() could not. If that ever stops
+// being true, the framework has begun to grow a private engine inside it, and
+// the library path has quietly become second-class.
+//
+// ---------------------------------------------------------------------------
+// THE HOOKS, AND WHERE THEY SIT IN LESSON 1.4&#x27;s LOOP
+// ---------------------------------------------------------------------------
+//
+//     configure()      once, BEFORE SDL exists. Read argv, return an app_config.
+//     on_start()       once, after the window and framebuffer exist.
+//     ─────────────── per frame ───────────────
+//     on_event()       once per event, before the frame it belongs to
+//     on_fixed_step()  0..N times, N decided by the accumulator (Lesson 1.4)
+//     on_frame(alpha)  once, draws into fb() using the interpolation factor
+//     on_overlay()     once, after the framebuffer is on screen, before it is shown
+//     ─────────────────────────────────────────
+//     on_stop()        once, before the window is destroyed
+//
+// The only hook you must write is on_frame(). Everything else has a default that
+// does the right nothing.
+
+#pragma once
+
+#include &lt;engine/platform/platform.hpp&gt;
+
+#include &lt;SDL3/SDL.h&gt;
+
+#include &lt;memory&gt;
+
+namespace engine {
+
+/// The base class a program derives from to be driven by the engine.
+///
+/// Derive, override what you need, and hand the type to ENGINE_MAIN (see
+/// &lt;engine/platform/main.hpp&gt;):
+///
+///     class my_app final : public engine::app
+///     {
+///     public:
+///         engine::app_config configure(int, char*[]) override
+///         {
+///             return {.title = &quot;my app&quot;, .fb_width = 320, .fb_height = 180};
+///         }
+///
+///         void on_frame(float alpha) override
+///         {
+///             fb().clear(engine::pack_argb(12, 14, 20));
+///             draw_everything(fb(), alpha);
+///         }
+///     };
+///
+///     ENGINE_MAIN(my_app)
+///
+/// That program has no `main`, no `SDL_Init`, no window handling, no event drain,
+/// no accumulator and no teardown — and it is a correct, fixed-timestep,
+/// interpolating, cross-platform SDL3 application.
+class app
+{
+public:
+    app() = default;
+
+    /// Virtual, because `app_runner` destroys derived instances through this
+    /// type. A base with virtual functions and a non-virtual destructor is the
+    /// classic silent leak: the derived destructor simply never runs.
+    virtual ~app() = default;
+
+    app(const app&amp;) = delete;
+    app&amp; operator=(const app&amp;) = delete;
+    app(app&amp;&amp;) = delete;
+    app&amp; operator=(app&amp;&amp;) = delete;
+
+    // ---- The hooks ---------------------------------------------------------
+
+    /// Decide how this program starts. Called before SDL is initialised, so it
+    /// may look at argv and nothing else — no window exists, no timer is running,
+    /// and SDL_GetError() has nothing to say yet.
+    ///
+    /// Parsing arguments HERE rather than in on_start() is what lets a flag
+    /// change the surface: `--shot` picks `surface::headless`, and by the time
+    /// on_start() runs that decision is already irreversible (Lesson 4.2).
+    [[nodiscard]] virtual app_config configure(int argc, char* argv[]);
+
+    /// Build whatever the program needs. Return false to abort start-up; the
+    /// process exits with a failure code and on_stop() still runs.
+    [[nodiscard]] virtual bool on_start();
+
+    /// One event, already fed to `in()` and already checked for quit.
+    ///
+    /// Use this for things that are genuinely events: text input, file drops,
+    /// window resizes, and discrete key presses you would rather not poll for.
+    /// Anything that asks &quot;is this key down&quot; belongs in on_fixed_step() instead,
+    /// reading `in()`.
+    virtual void on_event(const SDL_Event&amp; event);
+
+    /// Once per frame, after input is published and BEFORE any simulation step.
+    ///
+    /// **Lesson 5.10 added this hook, and the reason is a gap the other five could
+    /// not cover.** `on_event` runs per event, `on_fixed_step` runs zero or more
+    /// times, and `on_frame` runs after the steps. Nothing ran exactly once, at the
+    /// moment `in()` had just been refreshed and no step had yet consumed it — and
+    /// that is precisely the moment an `action_map` has to be updated, because a
+    /// map updated in `on_frame` would leave every step in the frame reading last
+    /// frame&#x27;s actions.
+    ///
+    /// Also the right place for anything else that is once-per-frame and must
+    /// precede the simulation: reading a network snapshot, sampling a debug
+    /// scrubber, latching a replay&#x27;s recorded intentions.
+    ///
+    /// **Frame-scoped edges are valid in here** — `in().key_pressed()`,
+    /// `action_map::pressed()` — because this runs exactly once. They are NOT
+    /// valid in `on_fixed_step`; see Lesson 1.4 and `action_map::consume_pressed`.
+    virtual void on_input();
+
+    /// Advance the simulation by exactly `h` seconds. Called zero or more times
+    /// per frame — never assume once.
+    ///
+    /// Reading `in()` in here is safe and correct: input is published once per
+    /// frame (Lesson 1.2), so every step in one frame sees the same keyboard.
+    /// That is not sloppiness, it is the frame-coherence guarantee being used.
+    virtual void on_fixed_step(float h);
+
+    /// Draw one frame. `alpha` is how far this frame sits between the previous
+    /// simulation step and the current one, in [0, 1] — Lesson 1.4&#x27;s
+    /// interpolation factor. The only hook without a default.
+    virtual void on_frame(float alpha) = 0;
+
+    /// Draw on top of the presented framebuffer, with SDL_RenderDebugText and
+    /// friends. Runs after blit_framebuffer() and before present(), which is the
+    /// only moment at which &quot;over the render, under the vsync wait&quot; is true.
+    virtual void on_overlay();
+
+    /// Release anything on_start() built. Runs whenever on_start() RAN, whatever
+    /// it returned — so a half-built program still gets to clean up — and always
+    /// before the window is destroyed.
+    virtual void on_stop();
+
+    // ---- What you are given ------------------------------------------------
+
+    /// The platform underneath. Never hidden: if a hook is not enough, reach
+    /// through here and do it by hand.
+    [[nodiscard]] platform&amp; sys() { return sys_; }
+    [[nodiscard]] const platform&amp; sys() const { return sys_; }
+
+    // Forwarders for the four things every frame touches. They exist so that a
+    // demo reads `fb()` rather than `sys().fb()` forty times, and for no deeper
+    // reason — each is one line and adds no behaviour.
+    [[nodiscard]] framebuffer&amp; fb() { return sys_.fb(); }
+    [[nodiscard]] input&amp; in() { return sys_.in(); }
+    [[nodiscard]] const clock&amp; time() const { return sys_.time(); }
+    [[nodiscard]] const fixed_step&amp; steps() const { return sys_.steps(); }
+
+    [[nodiscard]] SDL_Window* window() const { return sys_.window(); }
+    [[nodiscard]] SDL_Renderer* renderer() const { return sys_.renderer(); }
+
+    /// Ask to stop at the end of this frame. `success = false` makes the process
+    /// exit with a failure code.
+    void request_quit(bool success = true) { sys_.request_quit(success); }
+
+private:
+    platform sys_;
+};
+
+/// The four SDL callbacks, implemented once for every program in the project.
+///
+/// This is a struct of static functions rather than four free functions because
+/// they are one mechanism, and grouping them says so. ENGINE_MAIN&#x27;s whole body is
+/// four one-line forwards into here — which means the macro contains no logic,
+/// and a macro with no logic is a macro that cannot hide a bug.
+struct app_runner
+{
+    /// SDL_AppInit. Takes ownership of `instance`, publishes it as SDL&#x27;s
+    /// `appstate`, configures and starts the platform, then calls on_start().
+    [[nodiscard]] static SDL_AppResult init(void** appstate,
+                                            std::unique_ptr&lt;app&gt; instance,
+                                            int argc, char* argv[]);
+
+    /// SDL_AppIterate. One whole frame: begin, steps, draw, blit, overlay, present.
+    [[nodiscard]] static SDL_AppResult iterate(void* appstate);
+
+    /// SDL_AppEvent. One event, into the platform and then into the app.
+    [[nodiscard]] static SDL_AppResult event(void* appstate, SDL_Event* event);
+
+    /// SDL_AppQuit. Runs on_stop() and destroys the instance: first what your class
+    /// owns, and the platform after it, so that a member&#x27;s destructor may still use
+    /// SDL (Lesson 9.4). Called by SDL in every exit path, including a failed init.
+    static void quit(void* appstate, SDL_AppResult result);
+};
+
+} // namespace engine
+</code></pre>
+  </figure>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">engine/src/platform/app.cpp</span>
+      <span class="tag modified">modified</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">// engine/src/platform/app.cpp — the frame, and the ownership handoff.
+//
+// Two things happen in this file and they are worth separating in your head.
+//
+// The first is `iterate`, which is Lesson 1.4&#x27;s loop with the `while` taken off
+// the front. That is all the inversion physically is: the body of a loop, called
+// by somebody else.
+//
+// The second is ownership crossing into C. SDL&#x27;s callbacks pass an app&#x27;s state
+// as a `void*`, because SDL is a C library and `void*` is C&#x27;s word for &quot;yours,
+// not mine&quot;. Getting a C++ object safely across that boundary and back is the
+// interesting part, and it is where the one raw `new`-shaped operation in this
+// engine lives.
+
+#include &lt;engine/platform/app.hpp&gt;
+
+#include &lt;engine/core/log.hpp&gt;
+
+namespace engine {
+
+// ---- The defaults ---------------------------------------------------------
+//
+// Out of line rather than `{}` in the header, so that adding behaviour to one of
+// them later does not recompile every file that includes app.hpp (Lesson 5.1
+// §3.3). They are also the documentation of what &quot;do nothing&quot; means for each
+// hook, which is easier to read here than as six empty braces in a class body.
+
+app_config app::configure(int argc, char* argv[])
+{
+    (void)argc;
+    (void)argv;
+    return {};
+}
+
+bool app::on_start() { return true; }
+
+void app::on_event(const SDL_Event&amp; event) { (void)event; }
+
+void app::on_fixed_step(float h) { (void)h; }
+
+void app::on_input() {}
+void app::on_overlay() {}
+
+void app::on_stop() {}
+
+// ---- The callbacks --------------------------------------------------------
+
+SDL_AppResult app_runner::init(void** appstate, std::unique_ptr&lt;app&gt; instance,
+                               int argc, char* argv[])
+{
+    if (appstate == nullptr) { return SDL_APP_FAILURE; }
+    *appstate = nullptr;
+    if (!instance) { return SDL_APP_FAILURE; }
+
+    // OWNERSHIP CROSSES HERE, and it crosses BEFORE anything can fail.
+    //
+    // release() hands the raw pointer to SDL, which will hand it back to
+    // app_runner::quit(), which wraps it in a unique_ptr again and lets it die.
+    // The pointer is unowned for exactly the length of the program, which sounds
+    // alarming until you notice the alternative: publishing it only on success
+    // means an early failure below has to destroy the instance HERE, and SDL
+    // then calls quit() with a null appstate and no way to know whether that
+    // means &quot;never built&quot; or &quot;already cleaned up&quot;.
+    //
+    // One owner, one teardown path, one place that deletes. The window in which
+    // the raw pointer is exposed contains no branches at all.
+    app* const self = instance.release();
+    *appstate = self;
+
+    // configure() runs before SDL exists, which is precisely why it takes argv:
+    // a flag that chooses the surface must be read before the surface is made.
+    app_config cfg = self-&gt;configure(argc, argv);
+
+    // Lesson 5.3. Filled in for the app rather than by it: `--log` should work
+    // on every program built on the engine, including the ones whose author
+    // never heard of it. An app that genuinely wants to own the flag sets
+    // `argv` itself and gets whatever it set.
+    if (cfg.argv == nullptr)
+    {
+        cfg.argc = argc;
+        cfg.argv = argv;
+    }
+
+    if (!self-&gt;sys().start(cfg))
+    {
+        // No log here — platform::start already said exactly which call failed
+        // and what SDL_GetError() had to say about it. A second, vaguer line
+        // above it would only make the real message harder to find.
+        return SDL_APP_FAILURE;
+    }
+
+    if (!self-&gt;on_start())
+    {
+        ENGINE_LOG_ERROR(engine::log_platform, &quot;app: on_start() failed&quot;);
+        return SDL_APP_FAILURE;
+    }
+
+    return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult app_runner::iterate(void* appstate)
+{
+    app* const self = static_cast&lt;app*&gt;(appstate);
+    if (self == nullptr) { return SDL_APP_FAILURE; }
+
+    platform&amp; sys = self-&gt;sys();
+
+    // Nothing to do if a quit is already pending. SDL&#x27;s own loop checks this too
+    // — SDL_IterateMainCallbacks reads its result atom before calling us, so in
+    // production this branch is never the one that catches it — but a callback
+    // should be TOTAL: safe to call at any moment, including a moment SDL would
+    // not have chosen. That is what makes the four functions testable without an
+    // entry point, which is how verify_52 §D drives them at all.
+    if (!sys.running())
+    {
+        return sys.failed() ? SDL_APP_FAILURE : SDL_APP_SUCCESS;
+    }
+
+    // ---- Lesson 1.4&#x27;s loop, minus the `while` ------------------------------
+    //
+    // Compare it, line for line, against the loop the demos have been writing
+    // since Lesson 1.4:
+    //
+    //     drain events  -&gt;  SDL did that, and called on_event for each one
+    //     tick clock    -&gt;  begin_frame()
+    //     update input  -&gt;  begin_frame()
+    //     map actions   -&gt;  on_input()                                    (5.10)
+    //     N fixed steps -&gt;  the while below
+    //     render        -&gt;  on_frame(alpha)
+    //     present       -&gt;  blit_framebuffer() + on_overlay() + present()
+    //
+    // Nothing about the loop changed. What changed is who says `while`.
+    sys.begin_frame();
+
+    // Lesson 5.10. Exactly here, and nowhere else: input has just been published
+    // by begin_frame() and no step has run yet, so an action map updated in this
+    // hook is the one every step of this frame will read. Updating it after the
+    // steps — in on_frame, which is the only other once-per-frame hook — would
+    // give every step last frame&#x27;s actions.
+    self-&gt;on_input();
+
+    while (sys.next_step())
+    {
+        self-&gt;on_fixed_step(sys.steps().h());
+    }
+
+    self-&gt;on_frame(sys.steps().alpha());
+
+    sys.blit_framebuffer();
+    self-&gt;on_overlay();
+    sys.present();
+
+    // And checked again at the BOTTOM, which is the check that matters: a quit
+    // requested DURING this frame still lets the frame finish. `--shot` depends
+    // on it — the frame is drawn, written to disk, and only then is the program
+    // allowed to end. The two checks are not redundant. The one above declines
+    // to START a frame; this one refuses to ABANDON one.
+    if (!sys.running())
+    {
+        return sys.failed() ? SDL_APP_FAILURE : SDL_APP_SUCCESS;
+    }
+    return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult app_runner::event(void* appstate, SDL_Event* event)
+{
+    app* const self = static_cast&lt;app*&gt;(appstate);
+    if (self == nullptr || event == nullptr) { return SDL_APP_FAILURE; }
+
+    // Platform first, app second, and the order is a guarantee we are making: by
+    // the time on_event() sees an event, `in()` has already been fed it and a
+    // close request has already been noticed. So an override never has to
+    // remember to call a base implementation — the classic framework trap, where
+    // forgetting `Base::onEvent(e)` breaks input in a way that looks like an
+    // input bug rather than an override bug.
+    self-&gt;sys().handle(*event);
+    self-&gt;on_event(*event);
+
+    if (!self-&gt;sys().running())
+    {
+        return self-&gt;sys().failed() ? SDL_APP_FAILURE : SDL_APP_SUCCESS;
+    }
+    return SDL_APP_CONTINUE;
+}
+
+void app_runner::quit(void* appstate, SDL_AppResult result)
+{
+    // The other end of the handoff. Wrapping the raw pointer back into a
+    // unique_ptr means the instance is destroyed when this function returns, by
+    // the ordinary rules.
+    const std::unique_ptr&lt;app&gt; owned(static_cast&lt;app*&gt;(appstate));
+    if (!owned) { return; }
+
+    if (result == SDL_APP_FAILURE)
+    {
+        ENGINE_LOG_ERROR(engine::log_platform, &quot;app: shutting down after a failure&quot;);
+    }
+
+    // on_stop() only if the platform actually came up. If start() failed there is
+    // no window, no framebuffer and no clock, and a destructor that assumed
+    // otherwise would fault while cleaning up after an error — the worst possible
+    // moment, because it replaces a clear message with a crash.
+    if (owned-&gt;sys().started())
+    {
+        owned-&gt;on_stop();
+    }
+
+    // And nothing more. There was a line here that stopped the platform, &quot;explicit
+    // because the order matters&quot; — and it made the order wrong. A derived class&#x27;s
+    // members are destroyed before its base&#x27;s, and the platform is a member of the
+    // base: left alone, C++ takes down the program&#x27;s own things first, while there
+    // is still a window and an SDL for them to say goodbye to, and then the
+    // platform. With the line, SDL was gone when a job system&#x27;s destructor asked it
+    // to wait for the threads, and `SDL_WaitThread` does not wait for a thread it
+    // no longer knows. Lesson 9.4; tests/teardown.cpp.
+}
+
+} // namespace engine
+</code></pre>
+  </figure>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">tests/teardown.cpp</span>
+      <span class="tag new">new</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">// tests/teardown.cpp — what a program owns goes before the platform does.
+//
+// Lesson 9.4. A program of its own and not a unit test, because the thing under test is the end
+// of a program: `app_runner::quit`, which SDL calls last, and after which nothing is left to ask.
+//
+// The app has a job system for a member and never mentions it again, which is what everybody
+// will write. Its workers must have been waited for, and they can only be waited for while SDL
+// is running: after `SDL_Quit`, `SDL_WaitThread` does not know the thread, and returns at once.
+#include &lt;engine/core/jobs.hpp&gt;
+#include &lt;engine/platform/app.hpp&gt;
+#include &lt;engine/platform/main.hpp&gt;
+
+#include &lt;SDL3/SDL.h&gt;
+
+#include &lt;atomic&gt;
+#include &lt;cstdio&gt;
+#include &lt;cstdlib&gt;
+
+namespace {
+
+std::atomic&lt;bool&gt; finished{false};
+
+/// Declared before the job system, so it is destroyed after it: members go in reverse.
+struct last_word
+{
+    ~last_word()
+    {
+        const bool sdl = SDL_WasInit(SDL_INIT_EVENTS) != 0;
+        if (sdl &amp;&amp; finished) { return; }
+        std::fprintf(stderr, &quot;teardown: SDL is %s, and the job %s\n&quot;, sdl ? &quot;running&quot; : &quot;gone already&quot;,
+                     finished ? &quot;was finished&quot; : &quot;is still running, in memory that is not ours any more&quot;);
+        std::_Exit(1);   // the exit code was decided before this ran
+    }
+};
+
+class teardown final : public engine::app
+{
+    [[nodiscard]] engine::app_config configure(int /*argc*/, char* /*argv*/[]) override
+    {
+        return {.draw_to = engine::surface::headless};
+    }
+    [[nodiscard]] bool on_start() override
+    {
+        jobs_.submit(slow_, [] {
+            SDL_Delay(100);
+            finished = true;
+        });
+        return true;
+    }
+    void on_frame(float /*alpha*/) override { request_quit(); }
+
+    last_word last_;
+    engine::job_group slow_;
+    engine::job_system jobs_{2};
+};
+
+} // namespace
+
+ENGINE_MAIN(teardown)
+</code></pre>
+  </figure>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">tests/CMakeLists.txt</span>
+      <span class="tag modified">modified</span>
+      <span class="lang" data-lang="cmake">CMake</span>
+    </figcaption>
+    <pre><code class="lang-cmake"># tests/CMakeLists.txt — run with:  ctest --test-dir build --output-on-failure
+#
+# Lesson 9.1 opens this directory with the strangest kind of test there is: programs that
+# must NOT compile. Lesson 9.2 fills the rest of it.
+
+# ---- The build rules ------------------------------------------------------------
+#
+# A flag in a CMakeLists.txt is a rule only while somebody keeps it there, and removing
+# one breaks nothing. So each rule gets a file that breaks it, compiled with the engine&#x27;s
+# own flags by the engine&#x27;s own build, and a test that wants the build to fail.
+#
+# &quot;THE BUILD FAILED&quot; IS NOT ENOUGH: a typo fails too. PASS_REGULAR_EXPRESSION makes the
+# test pass only if the compiler gave the reason we expect, in any of our three compilers&#x27;
+# words. `control` is the other half: the same flags, nothing wrong, and it must succeed.
+#
+# AND THE REASON HAS TO BE THE COMPILER&#x27;S. A build tool prints the command that failed, and
+# the command has every flag in it, so a pattern as loose as &quot;Wshadow&quot; matches any failure
+# at all. The first version of these tests had that bug and passed. Each pattern below is a
+# phrase only a diagnostic contains (MSVC&#x27;s is &quot;warning C4456&quot; even when it is an error: it
+# prints &quot;error C2220: the following warning is treated as an error&quot;, and then the warning), and scratch/verify_91.py takes each rule away in turn
+# to see its test fail.
+#
+# OBJECT libraries, because there is nothing to link, and EXCLUDE_FROM_ALL so that an
+# ordinary build never tries them. RESOURCE_LOCK, because each test runs the build tool
+# inside the build directory, and two at once would trip over each other.
+function(engine_build_rule name reason)
+    add_library(rule_${name} OBJECT EXCLUDE_FROM_ALL build_rules/${name}.cpp)
+    engine_set_warnings(rule_${name} STRICT)
+    set_target_properties(rule_${name} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+    add_test(NAME build_rules.${name}
+             COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target rule_${name} --config $&lt;CONFIG&gt;)
+    set_tests_properties(build_rules.${name} PROPERTIES RESOURCE_LOCK build_directory)
+    if(reason)
+        set_tests_properties(build_rules.${name} PROPERTIES PASS_REGULAR_EXPRESSION &quot;${reason}&quot;)
+    endif()
+endfunction()
+
+engine_build_rule(control      &quot;&quot;)
+engine_build_rule(throws       &quot;exception handling disabled|exceptions disabled|warning C4530&quot;)
+engine_build_rule(casts_down   &quot;not permitted with|requires -frtti|warning C4541&quot;)
+engine_build_rule(shadows      &quot;Werror=shadow|Werror,-Wshadow|warning C4456&quot;)
+engine_build_rule(loses_digits &quot;Werror=conversion|Werror,-W[a-z-]*conversion|warning C4244&quot;)
+
+# The standard library&#x27;s own checks are a run-time rule, so this one is built and run. It
+# succeeds if indexing past the end STOPS the program. (On Windows the stop is a fast-fail
+# no handler can see, so the test there would only ever crash; and Release is unchecked.)
+if(NOT MSVC)
+    add_executable(rule_indexes_past_the_end build_rules/indexes_past_the_end.cpp)
+    engine_set_warnings(rule_indexes_past_the_end)
+    add_test(NAME build_rules.indexes_past_the_end COMMAND rule_indexes_past_the_end)
+endif()
+
+# ---- The unit tests (Lesson 9.2) -------------------------------------------------
+#
+# One program, with a test for ctest per GROUP and not per test: a group is what you run
+# while working on a subsystem, and forty processes would spend longer starting than testing.
+#
+#     ctest --test-dir build -L unit             these
+#     build/tests/engine_tests raster            one group, by hand
+#     python3 tests/mutate.py                    would they notice a bug?
+set(engine_test_groups anim assets audio core gfx math phys raster threads)
+
+file(GLOB engine_test_sources CONFIGURE_DEPENDS unit/*.cpp)
+add_executable(engine_tests ${engine_test_sources})
+target_link_libraries(engine_tests PRIVATE engine::engine)
+engine_set_warnings(engine_tests STRICT)
+
+# From the source directory, so that &quot;assets/lantern.glb&quot; is the repository&#x27;s own.
+foreach(group IN LISTS engine_test_groups)
+    add_test(NAME unit.${group} COMMAND engine_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(unit.${group} PROPERTIES LABELS unit)
+endforeach()
+
+# The list above and the groups in the program, compared. A group missing here would never
+# run, and nothing about a test that does not run is red.
+add_test(NAME unit.every_group_is_listed COMMAND engine_tests --groups ${engine_test_groups})
+set_tests_properties(unit.every_group_is_listed PROPERTIES LABELS unit)
+
+# For tests/mutate.py: how this program was linked, so that it can be linked again with one
+# object swapped. Makefiles and Ninja only, like compile_commands.json, which it also needs.
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    set(link_line &quot;$&lt;TARGET_LINKER_FILE:engine&gt;;$&lt;TARGET_LINKER_FILE:imgui&gt;;$&lt;TARGET_LINKER_FILE:SDL3::SDL3&gt;;-Wl,-rpath,$&lt;TARGET_FILE_DIR:SDL3::SDL3&gt;;-pthread&quot;)
+    file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link.txt
+         CONTENT &quot;$&lt;TARGET_OBJECTS:engine_tests&gt;\n${link_line}\n&quot; TARGET engine_tests)
+endif()
+
+# How a program ends, which is a test no test program can make of itself (Lesson 9.4).
+add_executable(teardown teardown.cpp)
+target_link_libraries(teardown PRIVATE engine::engine)
+engine_set_warnings(teardown STRICT)
+add_test(NAME teardown COMMAND teardown)
+
+# ---- Pictures (Lesson 9.2) ---------------------------------------------------------
+#
+# Whole programs, judged by what they draw. They catch what the unit tests cannot see,
+# which is everything BETWEEN the parts, and they cannot say what is wrong. Chosen so that
+# each shows something the others do not; every demo that prints a timing is left out.
+#
+#     ctest --test-dir build -L golden
+#     cmake --build build --target bless      the pictures as they are now become the goldens
+#
+# Blessing is a decision, so look first: the new goldens show up in `git diff`.
+#
+# Every one must be the same on every machine, and physics is the hard case: at --t 2 the
+# ragdoll has landed, and which way an arm falls depends on the last bit of somebody&#x27;s sinf.
+# `python3 scratch/verify_92.py --elsewhere` tries them all against a slightly wrong one.
+add_executable(golden_compare golden/compare.cpp)
+engine_set_warnings(golden_compare STRICT)
+add_custom_target(bless)
+
+function(engine_golden name demo args)
+    set(run ${CMAKE_COMMAND} -DDEMO=$&lt;TARGET_FILE:${demo}&gt; &quot;-DARGS=${args}&quot; -DCOMPARE=$&lt;TARGET_FILE:golden_compare&gt;
+            -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.ppm -DSHOT=${CMAKE_CURRENT_BINARY_DIR}/${name}.ppm)
+    add_test(NAME golden.${name} COMMAND ${run} -P ${CMAKE_CURRENT_SOURCE_DIR}/golden/run.cmake)
+    set_tests_properties(golden.${name} PROPERTIES LABELS golden)
+    add_custom_target(bless_${name} COMMAND ${run} -DBLESS=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/golden/run.cmake VERBATIM)
+    add_dependencies(bless_${name} ${demo} golden_compare)
+    add_dependencies(bless bless_${name})
+endfunction()
+
+engine_golden(sandbox    sandbox    &quot;&quot;)                                              # Modules 2 and 3
+engine_golden(hello_cube hello_cube &quot;&quot;)                                              # 5.1
+engine_golden(collector  collector  &quot;--shot-steps 600&quot;)                              # 5.12: a game, played
+engine_golden(lantern    gltf_view  &quot;--model lantern.glb --env --hdr --bloom&quot;)       # 6.12, 6.13, 6.15, 6.19
+engine_golden(glass      gltf_view  &quot;--alpha --mips --aa 2 --spec-aa --aniso 4&quot;)     # 6.10, 6.11, 6.14
+engine_golden(lamps      gltf_view  &quot;--shadow 1024 --cascades 3 --lights --pcf 2&quot;)   # 6.8, 6.9, 6.17b
+engine_golden(bumps      gltf_view  &quot;--bumps 6&quot;)                                     # 6.7
+engine_golden(mannequin  mannequin  &quot;--clip 1 --time 1.0 --fade 0.5&quot;)                # 7.6, 7.7, 7.7b
+engine_golden(bodies     bodies     &quot;--t 2&quot;)                                         # 8.2
+engine_golden(ragdoll    ragdoll    &quot;--t 1&quot;)                                         # 8.10 to 8.12
+engine_golden(character  character  &quot;--auto --t 6&quot;)                                  # 8.13
+engine_golden(courtyard  queries    &quot;--auto --t 5&quot;)                                  # 8.14
+
+engine_copy_dlls()   # last: it looks at every program made above
 </code></pre>
   </figure>
 
