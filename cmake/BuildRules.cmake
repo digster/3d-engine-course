@@ -1,6 +1,6 @@
 # cmake/BuildRules.cmake — what our code may not do, said to the compiler.
 #
-# Lesson 9.1. The course has had three rules since its first page: no exceptions, no
+# Lessons 9.1 and 9.2. The course has had three rules since its first page: no exceptions, no
 # RTTI, and every warning fixed. Until this file the first two were in the style guide
 # and nowhere else, so a `throw` in the engine compiled.
 #
@@ -32,6 +32,22 @@ if(MSVC)
     add_compile_definitions(_HAS_EXCEPTIONS=0)
 else()
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions> $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
+endif()
+
+# ---- The arithmetic that was written ----------------------------------------------
+#
+# Lesson 9.2. Some processors can do `a * b + c` in one instruction and round once instead of
+# twice. Where there is one, GCC and Clang use it without being asked. ARM always has one, so
+# on a Mac the same engine did slightly different sums. It is a little faster and a little
+# more accurate, and it broke a promise: in `a * b - c * d` only ONE of the products goes
+# unrounded, so swapping them no longer gives exactly minus the answer. Two triangles that
+# share an edge each concluded that a ray along it belonged to the other, and it fell through
+# (8.14). It is also why two machines given the same level drifted apart.
+#
+# So: off. `std::fma` still means fma, for whoever wants one. Visual Studio 2022 does not fuse
+# unless told to (/fp:contract), so there is nothing to say to it.
+if(NOT MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
 endif()
 
 # ---- The standard library checks its arguments ---------------------------------

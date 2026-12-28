@@ -145,3 +145,19 @@ TEST(math, a_transform_scales_then_turns_then_moves)
         CHECK_NEAR(xyz(local_from_parent(t) * point(by_hand)), p, 2e-4f);
     });
 }
+
+TEST(math, swapping_the_two_sides_only_changes_the_sign)
+{
+    // Exactly, not nearly. It is what lets two triangles agree about the edge between them, and
+    // it is false wherever the compiler fuses one of the two products into the subtraction (see
+    // cmake/BuildRules.cmake). On x86-64 nothing was ever fused, so this test could only fail
+    // on a Mac; but it is one line to read there, and "a ray fell through a wall" is not.
+    for_random(1000, [](rng& r) {
+        const vec3 a = r.vector(10.0f);
+        const vec3 b = r.vector(10.0f);
+        const vec3 ab = cross(a, b);
+        const vec3 ba = cross(b, a);
+        CHECK(ab.x == -ba.x && ab.y == -ba.y && ab.z == -ba.z);
+        CHECK(dot(cross(a, a), cross(a, a)) == 0.0f);
+    });
+}
