@@ -3119,3 +3119,7 @@ Partly, and yes for the ones of Lessons 3.1 to 5.3.
 > Update README & note
 
 README has a section on playing Lamplighter; the note about the harnesses is corrected.
+
+> Also this is a command you had shown me earlier - git add -f scratch/verify_*.cpp scratch/build_verify_*.sh scratch/shot_52.ppm
+
+(Both commands stage more than is missing; an exact one is in `memory/2026-12-28.md`.)
