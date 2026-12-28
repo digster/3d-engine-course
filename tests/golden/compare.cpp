@@ -45,15 +45,13 @@ struct image
 bool read(const char* path, image& out)
 {
     std::ifstream in(path, std::ios::binary);
-    const std::string data{std::istreambuf_iterator<char>(in), {}};
+    std::string magic;
     int most = 0;
-    int used = 0;
-    if (std::sscanf(data.c_str(), "P6 %d %d %d%n", &out.width, &out.height, &most, &used) != 3 || most != 255) { return false; }
-    const std::size_t start = static_cast<std::size_t>(used) + 1;
-    const std::size_t size = static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * 3;
-    if (data.size() != start + size) { return false; }
-    out.rgb.assign(data.begin() + static_cast<std::ptrdiff_t>(start), data.end());
-    return true;
+    in >> magic >> out.width >> out.height >> most;
+    if (!in || magic != "P6" || most != 255 || out.width <= 0 || out.height <= 0) { return false; }
+    in.get();
+    out.rgb.assign(std::istreambuf_iterator<char>(in), {});
+    return out.rgb.size() == static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * 3;
 }
 
 using block = std::array<double, 3>;
