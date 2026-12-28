@@ -3111,3 +3111,11 @@ Produced Lesson 9.12 — Packaging and Distribution.
 Produced Lesson 9.13 — Documentation.
 
 Produced Lesson 9.14 — Capstone: Lamplighter.
+
+> Are these instructions in the README? Also, do I still need to back up the test harnesses on my machine?
+
+Partly, and yes for the ones of Lessons 3.1 to 5.3.
+
+> Update README & note
+
+README has a section on playing Lamplighter; the note about the harnesses is corrected.

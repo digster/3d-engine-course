@@ -615,6 +615,7 @@ next: nothing. All 115 lessons are published, and the course is complete.
         - No person had played the game when the page was written: 22 seconds of flame is a guess with a measured lower limit.
         - physics_scene has no joints, ragdolls, triggers or densities; whoever needs them uses the parts.
         - No gamepad, no menu, no other language than English.
+        - The harness sources of 3.1 to 5.3 (21) and 26 build_verify_*.sh are not in the repository: state/completed.md, 9.14.
         - For a large game: streaming of levels, prefabs, a network, an interface, skinning on the card, occlusion, navigation, scripts.
 
       LEFT BY 9.13 (state/capabilities.md has the detail):

@@ -521,7 +521,8 @@ completed:
         before the page. check-continuity.py owns tests/ from here on.)
   - 9.2 A Testing Strategy for Engine Code
         (2026-12-28. The code landed in commits before the page. The page's harness census is the answer to
-        9.1's roadmap note "harnesses only on the author's machine": their pins were in scratch/ all along.)
+        9.1's roadmap note "harnesses only on the author's machine": their pins were in scratch/ all along.
+        CORRECTED later the same day: true from 5.4 on, and not before. See 9.14.)
   - 9.3 Multithreading: Data Hazards and Safety Rules
         (2026-12-28. Code committed before the page. The mixer with the lock is at 3057e7c, and the harness
         builds it from there.)
@@ -546,5 +547,9 @@ completed:
   - 9.13 Documentation
         (2026-12-28. Code committed before the page.)
   - 9.14 Capstone: Lamplighter
-        (2026-12-28. Code committed before the page. The last lesson.)
+        (2026-12-28. Code committed before the page. The last lesson.
+        Counted afterwards: the lessons name 150 harness files. 103 have their source in git. 47 do not: the 21
+        sources of 3.1 to 5.3 (verify_31, 31_render, 32, 33, 34, 37 to 39, 310, 41 to 49, 50, 52, 53 .cpp) and 26
+        build_verify_*.sh of 4.8 to 6.18; nor does the picture scratch/shot_52.ppm. If they still exist, then on the
+        author's machine. Nothing builds or tests with them: they are the evidence behind those lessons' numbers.)
 ```
