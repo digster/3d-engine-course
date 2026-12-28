@@ -1,0 +1,112 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.6</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/timeline.hpp</code>, <code>engine/src/core/timeline.cpp</code></td><td>new</td><td><code>ENGINE_ZONE</code>: what happened when, on which thread</td></tr>
+      <tr><td><code>engine/include/engine/core/denormals.hpp</code>, <code>engine/src/core/denormals.cpp</code></td><td>new</td><td>the switch</td></tr>
+      <tr><td><code>engine/include/engine/platform/platform.hpp</code>, <code>engine/src/platform/platform.cpp</code></td><td>modified</td><td><code>--timeline FILE</code>, and the switch for the main thread</td></tr>
+      <tr><td><code>engine/src/platform/app.cpp</code>, <code>engine/src/core/jobs.cpp</code>, <code>engine/src/audio/mixer.cpp</code>, <code>engine/src/gfx/soft_renderer.cpp</code></td><td>modified</td><td>zones; the switch for the other threads</td></tr>
+      <tr><td><code>engine/include/engine/gfx/frame_graph.hpp</code>, <code>engine/src/gfx/frame_graph.cpp</code></td><td>modified</td><td>one pass at a time, timed; a debug group for each</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_shadow.hpp</code>, <code>engine/src/gfx/gpu_shadow.cpp</code></td><td>modified</td><td>casters by the mesh</td></tr>
+      <tr><td><code>engine/src/gfx/instancing.cpp</code></td><td>modified</td><td>grouped, and not sorted</td></tr>
+      <tr><td><code>engine/include/engine/gfx/world_renderer.hpp</code>, <code>engine/src/gfx/world_renderer.cpp</code></td><td>modified</td><td>all of that in the frame, and <code>time_next_frame</code></td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td><code>--passes</code>, <code>--many</code>, <code>--shadow-size</code></td></tr>
+      <tr><td><code>demos/gltf_view/main.cpp</code></td><td>modified</td><td>its stages in the timeline; one measurement less</td></tr>
+      <tr><td><code>tests/unit/core.cpp</code>, <code>threads.cpp</code>, <code>gfx.cpp</code>, <code>phys.cpp</code>, <code>main.cpp</code></td><td>modified</td><td>five more tests, and a comment that promised too much</td></tr>
+      <tr><td><code>tests/gpu/renderer.cpp</code>, <code>tests/mutate.py</code></td><td>modified</td><td>two more tests; seven more bugs</td></tr>
+      <tr><td><code>scratch/verify_96.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in eight parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The line at the top of the courtyard's picture says 28 now and not 219, so its golden has to be blessed again
+    (<code>cmake --build build --target bless_world</code>). Look at the picture first. Nothing else in it has changed.
+  </p>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/gltf_view --model lantern.glb --env --hdr --bloom --bench 12 --timeline frame.json
+./build/demos/world --passes
+./build/demos/world --bench 12 --many 4000 --timeline crowd.json
+ctest --test-dir build --output-on-failure</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\gltf_view.exe --model lantern.glb --env --hdr --bloom --bench 12 --timeline frame.json
+.\build\demos\RelWithDebInfo\world.exe --passes
+.\build\demos\RelWithDebInfo\world.exe --bench 12 --many 4000 --timeline crowd.json
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <p>And the sampler, on Linux:</p>
+
+  <pre><code class="lang-bash">perf record -e cpu-clock -F 8000 ./build/demos/gltf_view --model lantern.glb --threads 1 --bench 40
+perf report --sort symbol</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    Drop <code>frame.json</code> on <a href="https://ui.perfetto.dev">ui.perfetto.dev</a>; it is read in your browser and not sent
+    anywhere. One lane for each thread. <kbd>W</kbd> and <kbd>S</kbd> zoom, <kbd>A</kbd> and <kbd>D</kbd> move. Find a frame,
+    and it looks like Figure 2, without the white gap. <code>world --passes</code> prints a line for each pass:
+  </p>
+
+  <pre><code class="lang-text">pass:   0.029 ms  nothing at all
+pass:   5.611 ms  cascade
+pass:   4.902 ms  cascade
+pass:   2.778 ms  cascade
+...
+pass:  52.303 ms  scene</code></pre>
+
+  <p>
+    Yours will be smaller by a factor of ten or a hundred, if you have a graphics card. The harness takes three minutes and ends with
+    <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    Four witnesses. The stopwatch adds up, the timeline shows when, the sampler finds the place without being told where to look, and
+    an experiment says why. A zone costs 66 nanoseconds and every program can write its diary. A graphics card can be timed by
+    asking it to stop after each pass, if you remember what that spoils.
+  </p>
+
+  <p>
+    What they found: a pointer that was divided half a million times a frame; a millisecond of statistics for nobody; 12,000 draws that
+    could be 28, in a scene that is not the one we looked at; a sort that nobody needed; and an idea that was worth nothing
+    at our price. None of them was where I would have started.
+  </p>
+
+  <p>
+    <strong>Next: 9.7 — Custom Allocators.</strong> One kind of cost has not come up, and it hides well, because it is spread
+    over everything: asking for memory. Who does it, how often, and what happens if a frame simply does not?
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Brendan Gregg, <a href="https://www.brendangregg.com/perf.html">perf Examples</a>: one page with nearly everything that tool can do, by
+        the person who made flame graphs popular.</li>
+    <li>Todd Mytkowicz and others, <em>Producing Wrong Data Without Doing Anything Obviously Wrong!</em>, ASPLOS 2009: the size of your
+        environment variables changes how fast a program is. §4 is the same thing with a different cause.</li>
+    <li>Agner Fog, <a href="https://www.agner.org/optimize/">Optimizing software in C++</a>, the section on denormal numbers, and his tables of what
+        every instruction costs.</li>
+    <li>GCC's manual, <code>-mpartial-vector-fp-math</code>: the compiler's authors on the two lanes nobody asked for. It names our problem, and
+        our fix.</li>
+    <li>Fabian Giesen, <a href="https://fgiesen.wordpress.com/2013/02/17/optimizing-sw-occlusion-culling-index/">Optimizing Software Occlusion
+        Culling</a>: twelve instalments of what this lesson did in four cases.</li>
+    <li>Miles Macklin and others, <a href="https://mmacklin.com/smallsteps.pdf">Small Steps in Physics Simulation</a>, 2019: the idea of case four, with the
+        scenes in which it does pay.</li>
+  </ul>

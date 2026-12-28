@@ -1,0 +1,200 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-05-renderer-assembled.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.5 — The Renderer, Assembled</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.7 — Custom Allocators (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.6</div>
+    <h1>CPU and GPU Profiling: Case Studies</h1>
+    <p class="deck">
+      Lesson 9.4 left a riddle behind: the same program draws the same picture in 23 milliseconds or in 34, decided anew each
+      time it starts. This lesson solves it. The answer is that our renderer was dividing a <strong>pointer</strong>, once for
+      every pixel. On the way there you build a timeline that shows what every thread did when, learn to use a sampler that
+      names a single guilty instruction, and measure a graphics card that will not tell you the time. Four cases from our own
+      engine. In one my guess was wrong, in one it was right for the wrong scene, in one it depends on what you can pay, and one nobody
+      would have guessed.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="03-10-profiling-capstone.html">3.10 — Profiling &amp; the CPU Capstone</a>,
+          <a href="04-09-renderdoc.html">4.9 — RenderDoc</a>,
+          <a href="09-04-job-system.html">9.4 — A Job System</a>,
+          <a href="09-05-renderer-assembled.html">9.5 — The Renderer, Assembled</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/core/timeline</code> and <code>denormals</code> <em>(new, headers and sources)</em>,
+            <code>platform</code>, <code>app.cpp</code>, <code>jobs.cpp</code>, <code>mixer.cpp</code>,
+            <code>soft_renderer.cpp</code>, <code>instancing.cpp</code>, <code>frame_graph</code>, <code>gpu_shadow</code>,
+            <code>world_renderer</code>, two demos, the tests, <code>scratch/verify_96.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd><code>--timeline frame.json</code>, in every program you have: drop the file on
+            <a href="https://ui.perfetto.dev">ui.perfetto.dev</a> and look inside a frame.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…choose between a stopwatch, a timeline, a sampler and an experiment, by what each of them cannot see.</li>
+      <li>…record what every thread does, for 66 nanoseconds a zone, and read the picture.</li>
+      <li>…follow a slow program down to one instruction, and prove what is wrong with it.</li>
+      <li>…measure a graphics card through an interface that has no clock, and say what that distorts.</li>
+      <li>…write a cost down as a formula, predict a measurement with it, and only then decide what to optimise.</li>
+      <li>…recognise the point where you should stop.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: numbers nobody can explain</a></li>
+      <li><a href="#intuition">Building intuition: four witnesses</a></li>
+      <li><a href="#timeline">A diary for every thread</a></li>
+      <li><a href="#speeds">Case one: the thread with two speeds</a></li>
+      <li><a href="#card">A card without a clock</a></li>
+      <li><a href="#shadows">Case two: two hundred and nineteen draws</a></li>
+      <li><a href="#groups">Case three: twenty thousand things</a></li>
+      <li><a href="#steps">Case four: smaller steps</a></li>
+      <li><a href="#rules">What the four have in common</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: numbers nobody can explain</h2>
+
+  <p>
+    We have collected some debts. Lesson 9.4 found a program that runs at two speeds and could not say why. Lesson 9.5 counted
+    219 shadow draws and said that we would see whether they matter. Lesson 9.2 has a comment in a test that promises a
+    taller stack of crates. And since Lesson 3.10 you have a profiler that says how long the parts of a frame take.
+  </p>
+
+  <p>
+    It cannot answer any of these. It adds up; and a sum does not know <em>when</em>, or <em>on which thread</em>, or
+    <em>at which instruction</em>. To answer a question you need an instrument that can see the answer.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: four witnesses</h2>
+
+  <p>
+    Somebody has been working in a room for ten minutes, and you want to know on what. You can ask four witnesses.
+  </p>
+
+  <p>
+    The <strong>stopwatch</strong> was started and stopped for each kind of work. It knows how much of each there was. The
+    <strong>diary</strong> has an entry for every beginning and every end. It knows the order too, and that the worker was
+    waiting for somebody at 10:04. The <strong>passer-by</strong> looks in at the door every thirty seconds and notes what
+    they see. That sounds careless. But if they noted “sawing” in six visits out of twenty, then about a third of the time was
+    sawing, and nobody had to be asked to write anything down.
+  </p>
+
+@@FIG_WITNESSES@@
+
+  <p>
+    The fourth is an <strong>experiment</strong>: take away the saw, and see how long it takes then. The first three can tell
+    you <em>where</em> the time went. Only the fourth can tell you <em>why</em>.
+  </p>
+
+  <p>
+    How far can you trust the passer-by? If a share <em>p</em> of the time is spent on something and you look <em>N</em>
+    times, you see it about <em>pN</em> times, and luck moves the answer by about
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \sigma = \sqrt{\frac{p\,(1-p)}{N}} \]</span>
+    <span class="eq-plain">σ = √( p (1 − p) / N )</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> In §4 one instruction is seen in 766 of 4,081 samples: 18.8&nbsp;%. Luck is
+    √(0.188&nbsp;×&nbsp;0.812&nbsp;/&nbsp;4081) = 0.6&nbsp;%, so it is 18.8&nbsp;%, give or take one. With a hundred samples it would
+    have been 19&nbsp;% give or take 4, which is still enough to know where to look. You do not need many.
+  </p>
+
+  <h2 id="timeline">3. A diary for every thread</h2>
+
+  <p>
+    What we want to write is one line at the top of a scope:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">what we want to write</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">void draw_things()
+{
+    ENGINE_ZONE("draw things");   // until the end of this scope
+    // ...
+}</code></pre>
+  </div>
+
+  <p>
+    The macro makes an object. Its constructor notes the time, its destructor notes it again and writes both down. You know how
+    that works from 3.10. The new part is <em>where</em> it writes, because now several threads do it at once:
+  </p>
+
+@@SNIP:write@@
+
+  <p>
+    Every thread has a buffer of its own. That is Lesson 9.3's rule, and it is why there is no lock here: a lock would make the
+    threads wait for each other, and we would be measuring our own diary. The event is written first and the number of events
+    after it, with <code>release</code>. Whoever reads the number with <code>acquire</code> sees the events it counts.
+  </p>
+
+  <p>
+    It costs <strong>66 nanoseconds</strong>, and 63 of those are two looks at the clock. While nobody is recording it costs one
+    test of a flag, too little to measure. So a zone can stay in the code for ever. But put one round something that takes 20&nbsp;ns and
+    you will measure the clock.
+  </p>
+
+@@FIG_TIMELINE@@
+
+  <p>
+    That is the lantern of 9.4 on four threads. Look at what no sum had told us. Red: for 4.6&nbsp;ms the shadow map is drawn by one
+    thread and three watch; it is exercise 2 of 9.4, and now you can see how much is in it. Grey: the main thread waits because
+    the last piece of <code>draw</code> was a large one.
+  </p>
+
+  <h3>3.1 — The white gap</h3>
+
+  <p>
+    And look at 15&nbsp;ms. All four lanes are <em>white</em>. Either everybody is idle, or somebody is busy with something that has no
+    name. It is the second. At the start of <code>post</code> the viewer calls <code>measure</code>, from Lesson 6.12: the brightest pixel, the
+    average, how many are over the limit. It walks over the whole picture to find out. And who reads the answer? Six lines that print it when you
+    say <code>--shot</code>. In every other frame of every other run, nobody.
+  </p>
+
+  <p>
+    Nine tenths of a millisecond, one frame in twenty-two of everything the viewer has done since Module 6. The line was moved into
+    the <code>if</code> that needs it, and <code>post</code> takes 3.8&nbsp;ms instead of 4.7. I had read that function a dozen times.
+    <strong>Code that does nothing useful looks exactly like code that does.</strong> A timeline shows it because it is
+    in nobody's name.
+  </p>
+
+  <p>
+    Every program has it. <code>platform::start</code> looks for <code>--timeline FILE</code>, records from there to the end, and writes
+    a format that Chrome invented for its own profiler and that Perfetto reads. We could have drawn the picture ourselves.
+    But zooming, searching and measuring in a timeline is a program of its own, and a good one is free.
+  </p>

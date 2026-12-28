@@ -127,6 +127,13 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.6 (written 2026-12-28).** Looking inside a frame.
+[9.6](docs/lessons/09-06-profiling.html) adds `--timeline FILE` to every program: open the file at https://ui.perfetto.dev and see
+what each thread did when. `ENGINE_ZONE("name")` puts your own code into it. `world --passes` says what each pass costs the
+graphics card, `--many N` adds N pebbles and `--shadow-size N` changes the sun's shadow maps. The software renderer draws a sixth
+faster and no longer runs at two speeds: denormal numbers are off, on every thread. Shadow casters are drawn by the
+mesh, so a crowd of four thousand takes half the time. `gltf_view` saves a millisecond a frame.
+
 **9.5 (written 2026-12-28).** Module 6 in one frame, on the graphics card.
 [9.5](docs/lessons/09-05-renderer-assembled.html) adds `engine::world_renderer`: `create(window())`, `set_sky`, and
 `draw(world, assets, settings)` once a frame. The new demo `world` uses it: drag to look round, the wheel to come closer,

@@ -882,7 +882,7 @@ if (jobs.finished(loading)) { /* `cave` is all here, and it is ours */ }</code><
     third slower, decided anew each time it starts, and the workers never do. It made four threads look 4.5 times faster than
     one. <strong>Fix, for a measurement:</strong> start the program several times and keep the best of each number, as this
     lesson's harness does. When four threads are more than four times faster, it is the one that you have measured wrongly.
-    Lesson 9.6 has the tools to look further.
+    <a href="09-06-profiling.html#speeds">Lesson 9.6 §4</a> solves the riddle, and the engine is fast in every start from there on.
   </p>
 
   <h2 id="exercises">11. Exercises</h2>
@@ -12351,9 +12351,9 @@ QUIET = {**os.environ, &quot;SDL_VIDEODRIVER&quot;: &quot;dummy&quot;, &quot;SDL
 THREADS = min(os.cpu_count() or 2, 4)
 
 # With address randomisation off, `alone` in D takes 34 ms every time; with it on, 23 or 33. The
-# other threads of the same process are never slow. A loop of square roots (B) does the same.
-# Not the cause: the stack&#x27;s place within a cache line, dirty upper halves of the vector
-# registers, glibc&#x27;s AVX-512 memcpy, which virtual core it runs on.
+# other threads of the same process are never slow. Lesson 9.6 found out why: a packed division takes two
+# lanes of leftovers from the stack along, and on the main thread they hold old pointers, which as floats
+# are denormal. This program does not call flush_denormals, so it still shows both speeds.
 STARTS = 6
 
 

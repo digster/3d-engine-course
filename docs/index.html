@@ -127,8 +127,8 @@ table.lessons .more {
   <div class="stats">
     <div class="stat"><span class="n">115</span><span class="l">lessons</span></div>
     <div class="stat"><span class="n">10</span><span class="l">modules</span></div>
-    <div class="stat"><span class="n">~826</span><span class="l">hours</span></div>
-    <div class="stat"><span class="n">106</span><span class="l">published</span></div>
+    <div class="stat"><span class="n">~828</span><span class="l">hours</span></div>
+    <div class="stat"><span class="n">107</span><span class="l">published</span></div>
   </div>
 
   <p>
@@ -328,7 +328,7 @@ table.lessons .more {
   <h2 id="curriculum"><span class="num">4</span>The curriculum</h2>
 
   <p>
-    115 lessons, ~826 hours. Stage A lessons are marked
+    115 lessons, ~828 hours. Stage A lessons are marked
     <span class="stage-tag a">CPU</span> and Stage B <span class="stage-tag b">GPU</span>.
     Expand a module to see its lessons.
   </p>
@@ -649,7 +649,7 @@ table.lessons .more {
     <summary>
       <span class="m-num">Module 9</span>
       <span class="m-name">Professional Polish &amp; Capstone <span class="stage-tag b">GPU</span> <span class="badge new">in progress</span></span>
-      <span class="m-meta">14 lessons · ~90 h</span>
+      <span class="m-meta">14 lessons · ~92 h</span>
     </summary>
     <div class="m-body">
       <p class="m-intro">
@@ -664,7 +664,7 @@ table.lessons .more {
             <tr><td class="id">9.3</td><td><span class="t"><a href="lessons/09-03-multithreading.html">Multithreading: Data Hazards and Safety Rules</a> <span class="badge done">published</span></span><span class="d">Two threads add one to the same number, and <strong>half of it is gone</strong>. A compiler deletes a loop that waits for a flag. Two threads each write and then look, and <strong>one time in ten neither sees the other</strong>, which no order of the four steps can explain; and on an ARM Mac a note arrives before its parcel, which on x86-64 it never does. What puts things in order, what each kind of order costs, and six dull rules that keep an engine from needing many. Then the rules get a customer: the mixer&rsquo;s lock could make the audio thread wait 16&nbsp;milliseconds with 5 to spare, so it gets a <strong>queue between two owners</strong> and never waits again. ThreadSanitizer finds four of five planted mistakes, one of which no test on x86-64 can see, and misses the fifth, which the tests catch.</span></td><td class="hrs">7 h</td></tr>
             <tr><td class="id">9.4</td><td><span class="t"><a href="lessons/09-04-job-system.html">A Job System</a> <span class="badge done">published</span></span><span class="d">The lantern takes 53&nbsp;milliseconds a frame on one processor out of four. By the end it takes <strong>20</strong>, the second of baking at start-up is a third of a second, and every picture is <strong>the same to the last bit</strong>, whoever drew which part. Two hundred lines: pieces are taken by adding one to a counter, a sleeping thread is woken only for work that is worth the call, and a loop returns when the last thread has left it. A rasterizer is shared out by rows and not by triangles, so no pixel needs a lock. Then Amdahl&rsquo;s law, which knew beforehand that it would be 2.7 times and not four, and points at the next thing to share.</span></td><td class="hrs">6 h</td></tr>
             <tr><td class="id">9.5</td><td><span class="t"><a href="lessons/09-05-renderer-assembled.html">The Renderer, Assembled</a> <span class="badge done">published</span></span><span class="d">Module 6 in <strong>one frame</strong>, drawn by one object: give <code>world_renderer</code> a registry and it finds the camera, the meshes and the lamps, uploads what the card does not have, and draws cascaded shadows, image-based light, a sky, glass, sparks and bloom as 31 passes. The program that uses it is 300 lines and never says <code>SDL_GPU</code>. And what only assembling finds: every sky on the GPU had been <strong>six copies of its last side</strong> for twenty lessons. Nineteen tests that draw pictures without a screen, and why “skipped” is not “passed”.</span></td><td class="hrs">13 h</td></tr>
-            <tr><td class="id">9.6</td><td><span class="t">CPU and GPU Profiling: Case Studies</span><span class="d">Real optimization, performed on <em>our</em> engine, with the measurements shown — including the ones that disproved my hypothesis. Among them the one Module 8 left here: eight sweeps of the solver against eight small steps.</span></td><td class="hrs">5 h</td></tr>
+            <tr><td class="id">9.6</td><td><span class="t"><a href="lessons/09-06-profiling.html">CPU and GPU Profiling: Case Studies</a> <span class="badge done">published</span></span><span class="d">The same program draws the same picture in 23&nbsp;milliseconds or in 34, decided anew at each start. This lesson finds out why: the renderer was <strong>dividing a pointer</strong>, once in every pixel. A timeline that shows what every thread did when (<code>--timeline</code>, in every program), a sampler that names one instruction, a graphics card timed without a clock, and four cases from our own engine: one that nobody would have guessed, 12,610 draws that become 28, a sort that nobody needed, and an optimisation that was <strong>not</strong> made.</span></td><td class="hrs">7 h</td></tr>
             <tr><td class="id">9.7</td><td><span class="t">Custom Allocators: Arena and Pool</span><span class="d">The last stop on the memory spiral that began with <code>new</code>. Built, then integrated only where they actually pay.</span></td><td class="hrs">5 h</td></tr>
             <tr><td class="id">9.8</td><td><span class="t">Serialization and a Scene Format</span><span class="d">Saving a world and loading it back. Handles make this far easier than it has any right to be.</span></td><td class="hrs">5 h</td></tr>
             <tr><td class="id">9.9</td><td><span class="t">Hot Reloading</span><span class="d">Shaders first, then assets. The single biggest quality-of-life win in the whole engine.</span></td><td class="hrs">5 h</td></tr>

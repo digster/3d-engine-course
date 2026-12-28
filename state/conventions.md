@@ -5,6 +5,24 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  measuring: EXPECT, THEN MEASURE; COMPARE; BEST OR MEDIAN OF SEVERAL STARTS; THE BUILD YOU SHIP; ONE CHANGE.
+        (9.6 §9.) A profile that is flat, or a frame in which somebody else is slowest, is where to stop. An optimisation
+        not made is written down: sub-stepping (9.6 §8).
+  casters_by_mesh: SHADOW CASTERS ARE DRAWN BY THE MESH: gpu_instanced_depth, PLACEMENTS IN THE ONE INSTANCE BUFFER OF THE FRAME.
+        (9.6.) A depth pass sees no materials. scene_instanced.vert with shadow.frag, so no shader of its own.
+        9 us a draw on lavapipe: 2 ms in the courtyard, 112 with four thousand things more.
+  gpu_timing: SDL_GPU HAS NO TIMESTAMPS: execute_one_by_one SUBMITS AND WAITS AFTER EACH PASS. COMPARE, DO NOT ADD UP.
+        (9.6.) world --passes; world_renderer::time_next_frame and pass_costs, only without a window. The entry
+        "nothing at all" is the limit of what the others mean. Every pass of the frame graph is a debug group.
+  denormals: DENORMALS ARE OFF ON EVERY THREAD OF OURS. A THREAD YOU START YOURSELF CALLS flush_denormals().
+        (9.6.) platform::start, job workers, the mixer's callback and the test runner do. On Linux a thread inherits
+        the setting from its maker; on Windows it does not. Why: a packed division of a vec3 takes two lanes of
+        stack leftovers along, half a pointer is a denormal float, and one costs a hundred cycles.
+  zones: ENGINE_ZONE("name") ROUND WHAT TAKES MICROSECONDS; NEVER INSIDE A LOOP OVER PIXELS. NAMES ARE LITERALS.
+        (9.6.) engine/core/timeline.hpp. 66 ns each while recording, one relaxed load while not, so they stay in the
+        code. `--timeline FILE` in every program (platform::start), Chrome's JSON for ui.perfetto.dev. Each thread
+        writes its own buffer; start, stop, lanes, totals and save are for one thread. timeline::add for what is not
+        a scope. The namespace is `timeline` because engine::trace is a matrix's.
   skipped_is_not_passed: A TEST THAT CANNOT RUN SAYS SKIPPED (EXIT 77), AND ONE PLACE TREATS THAT AS A FAILURE.
         (9.5.) tests/gpu, label gpu: test::why_not in check.hpp, SKIP_RETURN_CODE and SKIP_REGULAR_EXPRESSION in
         CMake; run-gpu.sh fails on the word. SDL_VIDEODRIVER=offscreen has a card and no display; dummy has neither.

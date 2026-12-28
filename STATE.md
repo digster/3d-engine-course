@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.5 The Renderer, Assembled;
+updated: 2026-12-28 (9.6 CPU and GPU Profiling: Case Studies;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         106 of 115 lessons published, ~826 h). History: state/updated.md.)
+         107 of 115 lessons published, ~828 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -39,6 +39,11 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   recorded_uploads: AN UPLOAD IS RECORDED, NOT RUN: WRITE NO PART OF A STAGING BUFFER TWICE IN ONE COMMAND BUFFER.
   no_pointer_into_vector: WHAT HANDS OUT POINTERS TO ITS ELEMENTS MAY NOT BE A VECTOR.
   skipped_is_not_passed: A TEST THAT CANNOT RUN SAYS SKIPPED (EXIT 77), AND ONE PLACE TREATS THAT AS A FAILURE.
+  zones: ENGINE_ZONE("name") ROUND WHAT TAKES MICROSECONDS; NEVER INSIDE A LOOP OVER PIXELS. NAMES ARE LITERALS.
+  denormals: DENORMALS ARE OFF ON EVERY THREAD OF OURS. A THREAD YOU START YOURSELF CALLS flush_denormals().
+  gpu_timing: SDL_GPU HAS NO TIMESTAMPS: execute_one_by_one SUBMITS AND WAITS AFTER EACH PASS. COMPARE, DO NOT ADD UP.
+  casters_by_mesh: SHADOW CASTERS ARE DRAWN BY THE MESH: gpu_instanced_depth, PLACEMENTS IN THE ONE INSTANCE BUFFER OF THE FRAME.
+  measuring: EXPECT, THEN MEASURE; COMPARE; BEST OR MEDIAN OF SEVERAL STARTS; THE BUILD YOU SHIP; ONE CHANGE.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -147,7 +152,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~826 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~828 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -267,6 +272,7 @@ completed:
   - 9.3 Multithreading: Data Hazards and Safety Rules
   - 9.4 A Job System
   - 9.5 The Renderer, Assembled
+  - 9.6 CPU and GPU Profiling: Case Studies
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -274,6 +280,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
   - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
   - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
   - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
@@ -388,11 +395,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
      check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt,
      estimate-hours.py, lesson-template.html
-  docs/_template/__pycache__/: build-search-index.cpython-313.pyc, check-builders.cpython-313.pyc,
-     check-continuity.cpython-313.pyc, check-curriculum.cpython-313.pyc,
-     estimate-hours.cpython-313.pyc
   docs/_template/tests/: test_checkers.py
-  docs/_template/tests/__pycache__/: test_checkers.cpython-313.pyc
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
      00-03-toolchain.html, 00-04-cmake-from-zero.html, 00-05-first-window.html,
      00-06-headers-and-debugger.html, 01-01-events-properly.html,
@@ -428,16 +431,16 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
-     09-05-renderer-assembled.html
+     09-05-renderer-assembled.html, 09-06-profiling.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
   engine/include/engine/anim/: clip.hpp, import.hpp, skeleton.hpp, skin.hpp
   engine/include/engine/asset/: asset_store.hpp, search_path.hpp
   engine/include/engine/audio/: mixer.hpp, sound.hpp, spatial.hpp
-  engine/include/engine/core/: actions.hpp, assert.hpp, bench.hpp, clock.hpp, fixed_step.hpp,
-     handle.hpp, input.hpp, jobs.hpp, log.hpp, pool.hpp, profile.hpp, spsc_queue.hpp,
-     thread_owner.hpp
+  engine/include/engine/core/: actions.hpp, assert.hpp, bench.hpp, clock.hpp, denormals.hpp,
+     fixed_step.hpp, handle.hpp, input.hpp, jobs.hpp, log.hpp, pool.hpp, profile.hpp,
+     spsc_queue.hpp, thread_owner.hpp, timeline.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, pool.hpp, registry.hpp,
      view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -462,8 +465,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
-  engine/src/core/: actions.cpp, clock.cpp, fixed_step.cpp, input.cpp, jobs.cpp, log.cpp,
-     profile.cpp
+  engine/src/core/: actions.cpp, clock.cpp, denormals.cpp, fixed_step.cpp, input.cpp, jobs.cpp,
+     log.cpp, profile.cpp, timeline.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
@@ -496,24 +499,29 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
      phys.cpp, raster.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2063 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2112 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.6 — CPU and GPU Profiling: Case Studies
+next: 9.7 — Custom Allocators: Arena and Pool
 
-      Appended, like 9.1 to 9.5: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Measure our
-      own engine, on both sides. The frame to measure is demos/world (31 passes, 90 ms on lavapipe) and
-      gltf_view --bench (20 ms on four threads). SDL_GPU has no timestamp queries: find out what it does have
-      (debug groups are there since 4.9, fences since 9.5) and say honestly what that cannot tell. What waits for it:
-      the main thread that runs at one of two speeds (verify_94.py, STARTS, has what is ruled out); 219 shadow draws,
-      one by one (9.5 exercise 3): do they matter?; phys.five_crates_stand and substeps (8.11); shadow_map::render
-      and collect_triangles, still serial (9.4 exercise 2). engine/core/profile.hpp exists since 3.10. An ImGui panel
-      for it needs an ImGui backend for SDL_GPU, which imgui has (imgui_impl_sdlgpu3): 9.10 needs that as well, and
-      world_renderer::draw has `on_top` for it.
+      Appended, like 9.1 to 9.6: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The last stop of
+      the memory spiral (new, RAII, handles, allocators). FIRST MEASURE: count allocations per frame (a counting
+      operator new in the test programs, or malloc hooks) in world, gltf_view, stack and collector, and put zones
+      round what allocates. Arena for a frame, pool for equal things; core/pool.hpp exists since 5.4 and is not an
+      allocator. Decide with std::pmr or without (no exceptions, no RTTI: memory_resource has virtual functions and
+      no dynamic_cast is needed). phys' little_world pattern allocates in every step (proxies, grid, manifolds);
+      batch_instances and friends use static thread_local vectors, which is an arena by hand. ASan can poison an
+      arena (ASAN_POISON_MEMORY_REGION), which finds use after reset.
+
+      LEFT BY 9.6 (state/capabilities.md has the detail):
+        - `gather` copies 400 bytes per entity: exercise 4. `fit shadows` is the longest of our stages with a crowd (3.7 ms).
+        - No percentiles and no ring that is always recording: exercise 3. No ImGui panel for the timeline: 9.10 may want one.
+        - gltf_view: shadow and collect are still on one thread, 5.3 ms of 18.5 (9.4 exercise 2).
+        - lavapipe 25.2.8 crashes past about 30,000 draws in a frame.
 
       LEFT BY 9.5 (state/capabilities.md has the detail):
         - material::samp is ignored: every surface is read with one sampler. gpu_scene_renderer takes one per call.

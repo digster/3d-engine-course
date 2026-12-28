@@ -4,6 +4,12 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.6 CPU and GPU Profiling: Case Studies. )
+         SOLVED: 9.4's thread with two speeds. The stack's place in a cache line HAD been the clue; 9.4 ruled it out
+         wrongly. REFUTED: that the courtyard's 219 shadow draws matter (2 ms of 80); that sub-stepping raises
+         phys.five_crates_stand at the price we pay (8 steps x 1 sweep hold 4 crates for 205 us, 1 x 32 hold 7 for
+         130; but 16 x 1 hold 14 for 396, where 1 x 200 hold 8 for 431).
+
 updated: 2026-12-28 (9.5 The Renderer, Assembled. )
          REFUTED: that 6.15's cube maps were right on the GPU (they were right on the CPU, and nothing drew one on the
          card); that a picture that looks right is; that five shadowed point lamps simply lose a shadow (the last pass

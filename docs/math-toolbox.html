@@ -116,6 +116,7 @@
       <li><a href="#casting">Casting, and a character that is not a body</a></li>
       <li><a href="#rays">Rays, trees, and the wedge at an edge</a></li>
       <li><a href="#amdahl">What another processor is worth</a></li>
+      <li><a href="#sampling">How far to trust a sample</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4823,6 +4824,20 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <p>
       With <code>s = 0.346</code> and four threads that is 1.96; with any number of them it is less than
       <code>1 / 0.346 = 2.9</code>. What cannot be shared decides, and not the number of processors.
+    </p>
+  </div>
+
+  <h2 id="sampling"><span class="num">8o</span>How far to trust a sample</h2>
+
+  <div class="card">
+    <h3>The spread of a share <span class="from">Lesson 9.6</span></h3>
+    <div class="eq">
+      \[ \sigma = \sqrt{\frac{p\,(1-p)}{N}} \]
+      <span class="eq-plain">Look N times at something that is true a share p of the time: the share you see is off by about the square root of p times (1 &minus; p) over N.</span>
+    </div>
+    <p>
+      With <code>p = 0.188</code> and <code>N = 4081</code> that is 0.6&nbsp;%. Four times as many samples halve it. It is why
+      a profiler that looks in a thousand times a second is enough, and why a hundred samples already say where to look.
     </p>
   </div>
 

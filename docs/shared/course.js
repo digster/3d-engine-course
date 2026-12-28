@@ -480,7 +480,8 @@
     "9.2": "09-02-testing-strategy.html",
     "9.3": "09-03-multithreading.html",
     "9.4": "09-04-job-system.html",
-    "9.5": "09-05-renderer-assembled.html"
+    "9.5": "09-05-renderer-assembled.html",
+    "9.6": "09-06-profiling.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

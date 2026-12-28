@@ -66,3 +66,15 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Without a swapchain nothing makes you wait.** Keep a fence for each frame.
 - **Check a sentence about an old bug by putting the bug back.** Two of mine were wrong.
 - **A mutant that is a race may escape once.** Run it three times before it is a survivor.
+
+## Lesson 9.6: measuring our own engine
+
+- **Compare two threads, sample by sample.** One address had 766 samples on the slow one and 5 on the fast one.
+- **The compiler's registers have lanes you did not ask for.** What is in them can cost a hundred cycles.
+- **White space in a timeline is a question.** Ours was a millisecond of statistics that nobody read.
+- **Write the cost as a formula and predict a third measurement with it.** Then you know what to optimise, and for whom.
+- **Grouping is not sorting.** Ask whether anybody needs the order.
+- **Compare at the same price.** Small physics steps lose to more sweeps at 130 us and win at 400.
+- **Look at the build's last line before you measure.** I timed the old program and wondered.
+- **Prove a cause by arranging it.** Fill the stack with pointers, and every thread is slow.
+- **`engine::trace` was taken** (a matrix has one). Grep a name before you give it.

@@ -529,4 +529,6 @@ completed:
         (2026-12-28. Code committed before the page.)
   - 9.5 The Renderer, Assembled
         (2026-12-28. Code committed before the page.)
+  - 9.6 CPU and GPU Profiling: Case Studies
+        (2026-12-28. Code committed before the page.)
 ```

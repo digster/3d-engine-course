@@ -5,6 +5,16 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
+    engine/core/timeline.{hpp,cpp}: ENGINE_ZONE, start, stop, lanes, totals (self time), save, add,
+    name_this_thread. engine/core/denormals.{hpp,cpp}. frame_graph::execute_one_by_one, a debug group for each
+    pass. gpu_instanced_depth and depth_batch. batch_instances groups by hash and sorts only the groups (same
+    batches). world --passes, --many, --shadow-size. FIXED: gltf_view measured every HDR frame for nobody.
+    MEASURED: lantern 18.7 to 15.1 ms (one thread, draw), post 4.7 to 3.8; 4,000 things more 237 to 121 ms and
+    12,610 shadow draws to 28; 20,000 things crashed the driver and take 241 ms; choose 3.1 to 1.6 ms; grouping
+    10,000 things 1,722 to 528 us. scratch/verify_96.py: 16 checks in eight parts. Tests: 102 unit, 21 on the card,
+    63 mutants and 16 for the card.
+
   - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
     engine/gfx/world_renderer.{hpp,cpp}: create(window or none, config), set_sky, set_font, draw(world, assets,
     settings, hud, on_top) -> frame_report, step_sparks, changed, forget_unloaded, read_back, log_next_frame.

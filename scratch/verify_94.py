@@ -32,9 +32,9 @@ QUIET = {**os.environ, "SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
 THREADS = min(os.cpu_count() or 2, 4)
 
 # With address randomisation off, `alone` in D takes 34 ms every time; with it on, 23 or 33. The
-# other threads of the same process are never slow. A loop of square roots (B) does the same.
-# Not the cause: the stack's place within a cache line, dirty upper halves of the vector
-# registers, glibc's AVX-512 memcpy, which virtual core it runs on.
+# other threads of the same process are never slow. Lesson 9.6 found out why: a packed division takes two
+# lanes of leftovers from the stack along, and on the main thread they hold old pointers, which as floats
+# are denormal. This program does not call flush_denormals, so it still shows both speeds.
 STARTS = 6
 
 
