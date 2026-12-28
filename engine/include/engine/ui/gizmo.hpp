@@ -75,7 +75,7 @@ public:
     [[nodiscard]] bool dragging() const { return held_ != gizmo_part::none; }
 
     /// By how much the last ring was turned, in radians, and it may be more than once round.
-    [[nodiscard]] float turned() const { return turned_; }
+    [[nodiscard]] float turned() const { return shown_; }
     [[nodiscard]] gizmo_part hot() const { return dragging() ? held_ : hot_; }
 
     /// Queue its lines. As large on the screen wherever it stands, and the part under the mouse in another colour.
@@ -104,6 +104,7 @@ private:
     float amount_ = 0.0f;
     vec3 point_{};
     float turned_ = 0.0f;       ///< since then, and it may be more than once round
+    float shown_ = 0.0f;        ///< the same in half degrees or in steps: what the thing has turned
     float last_angle_ = 0.0f;
 };
 

@@ -239,6 +239,7 @@ void gizmo::pull(const lens& view, const gizmo_mouse& mouse, const mat4& world_f
         last_angle_ = amount;
         const float degree = k_pi / 180.0f;
         const float angle = to_steps(turned_, mouse.snap ? step_degrees * degree : 0.5f * degree);
+        shown_ = angle;
         // The turn is about an axis of the world, and the rotation is seen from the parent. So:
         // out of the parent, turn, and back into it.
         const quat out = transform_from_affine(world_from_parent).value.rotation;
@@ -267,7 +268,7 @@ bool gizmo::update(const lens& view, const gizmo_mouse& mouse, const mat4& world
         held_ = hot_;
         before_ = t;
         start_ = f;
-        turned_ = 0.0f;
+        turned_ = shown_ = 0.0f;
         if (!measure(view, mouse.at, amount_, point_) || (mode == gizmo_mode::scale && held_ != gizmo_part::all && std::fabs(amount_) < 0.05f * f.size)) { held_ = gizmo_part::none; }
         last_angle_ = amount_;
         return true;
