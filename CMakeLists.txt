@@ -28,6 +28,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# compile_commands.json: how every file is compiled, for tools that need to know. Editors read
+# it (clangd), and so does tests/mutate.py (Lesson 9.2). Makefiles and Ninja only.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # AN EMPTY BUILD TYPE MEANS NO OPTIMISATION AT ALL. Makefiles and Ninja build one
 # configuration, chosen here, and with none chosen CMake passes no -O flag. That is
 # a fine way to step through a lesson and the wrong way to judge its speed: the

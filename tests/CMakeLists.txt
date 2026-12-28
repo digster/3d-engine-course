@@ -77,10 +77,12 @@ add_test(NAME unit.every_group_is_listed COMMAND engine_tests --groups ${engine_
 set_tests_properties(unit.every_group_is_listed PROPERTIES LABELS unit)
 
 # For tests/mutate.py: how this program was linked, so that it can be linked again with one
-# object swapped.
-set(link_line "$<TARGET_LINKER_FILE:engine>;$<TARGET_LINKER_FILE:imgui>;$<TARGET_LINKER_FILE:SDL3::SDL3>;-Wl,-rpath,$<TARGET_FILE_DIR:SDL3::SDL3>;-pthread")
-file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link.txt
-     CONTENT "$<TARGET_OBJECTS:engine_tests>\n${link_line}\n" TARGET engine_tests)
+# object swapped. Makefiles and Ninja only, like compile_commands.json, which it also needs.
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    set(link_line "$<TARGET_LINKER_FILE:engine>;$<TARGET_LINKER_FILE:imgui>;$<TARGET_LINKER_FILE:SDL3::SDL3>;-Wl,-rpath,$<TARGET_FILE_DIR:SDL3::SDL3>;-pthread")
+    file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link.txt
+         CONTENT "$<TARGET_OBJECTS:engine_tests>\n${link_line}\n" TARGET engine_tests)
+endif()
 
 # ---- Pictures (Lesson 9.2) ---------------------------------------------------------
 #

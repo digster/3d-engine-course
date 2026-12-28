@@ -31,6 +31,7 @@
 #include <concepts>
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
 #include <vector>
 
 namespace test {
@@ -128,8 +129,12 @@ void for_random(int count, Body&& body)
 
 // ---- What the macros call --------------------------------------------------------
 
-inline bool near(double a, double b, double tolerance, const char* what, const char* file, int line)
+template <class A, class B>
+    requires std::is_arithmetic_v<A> && std::is_arithmetic_v<B>
+bool near(A left, B right, double tolerance, const char* what, const char* file, int line)
 {
+    const auto a = static_cast<double>(left);
+    const auto b = static_cast<double>(right);
     const double off = std::fabs(a - b);
     char detail[160];
     std::snprintf(detail, sizeof detail, "%.9g and %.9g are %.3g apart; %.3g is allowed", a, b, off, tolerance);
