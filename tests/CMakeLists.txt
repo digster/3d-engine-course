@@ -49,3 +49,72 @@ if(NOT MSVC)
     engine_set_warnings(rule_indexes_past_the_end)
     add_test(NAME build_rules.indexes_past_the_end COMMAND rule_indexes_past_the_end)
 endif()
+
+# ---- The unit tests (Lesson 9.2) -------------------------------------------------
+#
+# One program, with a test for ctest per GROUP and not per test: a group is what you run
+# while working on a subsystem, and forty processes would spend longer starting than testing.
+#
+#     ctest --test-dir build -L unit             these
+#     build/tests/engine_tests raster            one group, by hand
+#     python3 tests/mutate.py                    would they notice a bug?
+set(engine_test_groups anim assets audio core gfx math phys raster)
+
+file(GLOB engine_test_sources CONFIGURE_DEPENDS unit/*.cpp)
+add_executable(engine_tests ${engine_test_sources})
+target_link_libraries(engine_tests PRIVATE engine::engine)
+engine_set_warnings(engine_tests STRICT)
+
+# From the source directory, so that "assets/lantern.glb" is the repository's own.
+foreach(group IN LISTS engine_test_groups)
+    add_test(NAME unit.${group} COMMAND engine_tests ${group} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(unit.${group} PROPERTIES LABELS unit)
+endforeach()
+
+# The list above and the groups in the program, compared. A group missing here would never
+# run, and nothing about a test that does not run is red.
+add_test(NAME unit.every_group_is_listed COMMAND engine_tests --groups ${engine_test_groups})
+set_tests_properties(unit.every_group_is_listed PROPERTIES LABELS unit)
+
+# For tests/mutate.py: how this program was linked, so that it can be linked again with one
+# object swapped.
+set(link_line "$<TARGET_LINKER_FILE:engine>;$<TARGET_LINKER_FILE:imgui>;$<TARGET_LINKER_FILE:SDL3::SDL3>;-Wl,-rpath,$<TARGET_FILE_DIR:SDL3::SDL3>;-pthread")
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link.txt
+     CONTENT "$<TARGET_OBJECTS:engine_tests>\n${link_line}\n" TARGET engine_tests)
+
+# ---- Pictures (Lesson 9.2) ---------------------------------------------------------
+#
+# Whole programs, judged by what they draw. They catch what the unit tests cannot see,
+# which is everything BETWEEN the parts, and they cannot say what is wrong. Chosen so that
+# each shows something the others do not; every demo that prints a timing is left out.
+#
+#     ctest --test-dir build -L golden
+#     cmake --build build --target bless      the pictures as they are now become the goldens
+#
+# Blessing is a decision, so look first: the new goldens show up in `git diff`.
+add_executable(golden_compare golden/compare.cpp)
+engine_set_warnings(golden_compare STRICT)
+add_custom_target(bless)
+
+function(engine_golden name demo args)
+    set(run ${CMAKE_COMMAND} -DDEMO=$<TARGET_FILE:${demo}> "-DARGS=${args}" -DCOMPARE=$<TARGET_FILE:golden_compare>
+            -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.ppm -DSHOT=${CMAKE_CURRENT_BINARY_DIR}/${name}.ppm)
+    add_test(NAME golden.${name} COMMAND ${run} -P ${CMAKE_CURRENT_SOURCE_DIR}/golden/run.cmake)
+    set_tests_properties(golden.${name} PROPERTIES LABELS golden)
+    add_custom_target(bless_${name} COMMAND ${run} -DBLESS=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/golden/run.cmake VERBATIM)
+    add_dependencies(bless_${name} ${demo} golden_compare)
+    add_dependencies(bless bless_${name})
+endfunction()
+
+engine_golden(sandbox    sandbox    "")                                              # Modules 2 and 3
+engine_golden(hello_cube hello_cube "")                                              # 5.1
+engine_golden(collector  collector  "--shot-steps 600")                              # 5.12: a game, played
+engine_golden(lantern    gltf_view  "--model lantern.glb --env --hdr --bloom")       # 6.12, 6.13, 6.15, 6.19
+engine_golden(glass      gltf_view  "--alpha --mips --aa 2 --spec-aa --aniso 4")     # 6.10, 6.11, 6.14
+engine_golden(lamps      gltf_view  "--shadow 1024 --cascades 3 --lights --pcf 2")   # 6.8, 6.9, 6.17b
+engine_golden(bumps      gltf_view  "--bumps 6")                                     # 6.7
+engine_golden(mannequin  mannequin  "--clip 1 --time 1.0 --fade 0.5")                # 7.6, 7.7, 7.7b
+engine_golden(bodies     bodies     "--t 2")                                         # 8.2
+engine_golden(ragdoll    ragdoll    "--t 2")                                         # 8.10 to 8.12
+engine_golden(character  character  "--auto --t 6")                                  # 8.13
+engine_golden(courtyard  queries    "--auto --t 5")                                  # 8.14

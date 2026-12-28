@@ -23,6 +23,9 @@
 # has nowhere to be miscounted, `ctest` checks that the rules are still switched on, and
 # the lines a change touches are checked against .clang-format.
 #
+# Lesson 9.2 gave `ctest` something to run: the unit tests, on all four toolchains and under
+# the sanitizers, and twelve pictures. The December review's checks are among them now.
+#
 # `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
 # Linux machine can run exactly what CI runs.
 
@@ -86,6 +89,13 @@ jobs:
         shell: bash
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
 
+      # Not a check: the goldens were made on one machine, and this says how much room the
+      # others need. `always` because the numbers are most interesting when one is too big.
+      - name: How far each picture is from its golden
+        if: always()
+        shell: bash
+        run: ctest --test-dir build -C RelWithDebInfo -L golden -V | grep -E "Test command.*DEMO|furthest|has changed" | sed -E 's/.*GOLDEN=[^"]*golden.([a-z_]+).ppm.*/\1/' || true
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,8 +140,6 @@ jobs:
           cmake -S . -B build
           cmake --build build --parallel 4
 
-      - name: The review's regression checks
-        run: sh scratch/build_verify_review.sh
       - name: The GPU programs, on Vulkan
         run: xvfb-run -a -s "-screen 0 1280x720x24" bash .github/scripts/run-gpu.sh build gpu-out
       - name: Upload logs and pictures
@@ -168,10 +176,8 @@ jobs:
         run: |
           cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=$SAN"
           cmake --build build-asan --parallel 4
-      - name: The review's regression checks, sanitized
-        run: |
-          CXX=clang++ ENGINE_BUILD=build-asan ENGINE_SDL=build-asan/_deps \
-            ENGINE_CFLAGS="-O1 -g $SAN" sh scratch/build_verify_review.sh
+      - name: Tests, sanitized
+        run: ctest --test-dir build-asan --output-on-failure -L unit
       - name: Every software demo's deterministic frame
         run: bash .github/scripts/run-demos.sh build-asan demos-out
       - name: Upload logs and pictures
