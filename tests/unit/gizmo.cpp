@@ -306,6 +306,7 @@ TEST(gizmo, a_click_finds_what_is_drawn_there)
     CHECK(at({2.0f, 2.0f, -5.0f}).owner == ecs::find_named(world, "behind"));
     const pick_hit lantern = at({3.0f, 0.4f, 0.0f});
     CHECK(lantern.hit() && lantern.owner == ecs::find_named(world, "lantern") && lantern.e != lantern.owner);
+    CHECK(view.through(pixel_of(view, {3.0f, 0.4f, 0.0f})).at(lantern.t).z > 0.1f);   // its front, and not its back
     CHECK(!at({-8.0f, 6.0f, 0.0f}).hit());
     CHECK(pick(world, store, {{3.0f, 0.4f, 9.0f}, {0.0f, 0.0f, 90.0f}}).hit() == false);   // away from everything
     const aabb round = bounds_in_world(world, store, ecs::find_named(world, "lantern"));
