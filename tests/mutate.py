@@ -83,6 +83,9 @@ MUTANTS = [
     (SRC + "audio/mixer.cpp", "while (mixes.load(std::memory_order_acquire) == now) { std::this_thread::yield(); }", "", "stop_sound returns while somebody is reading", ""),
     (SRC + "audio/mixer.cpp", "ended[slot].store(ch.generation, std::memory_order_release);", "", "a voice that has ended keeps its slot", ""),
     (INC + "core/spsc_queue.hpp", "if (tail - head_seen_ == ring_.size()) { return false; }", "", "a full queue takes one more", ""),
+    (SRC + "core/jobs.cpp", "    st_->done.wait(hold, [&] { return l.inside == 0; });\n", "", "a loop returns while somebody is still in it", ""),
+    (SRC + "core/jobs.cpp", "[&](const job& j) { return j.group == &group; }", "[&](const job&) { return true; }", "waiting for one job starts another", ""),
+    (SRC + "gfx/soft_renderer.cpp", "row + k_band_rows - 1,", "row + k_band_rows,", "every band draws a row of the next", ""),
     # ---- the picture's last steps, and what decides what is in it
     (SRC + "gfx/frustum.cpp", "signed_distance(pl, positive_vertex(box, pl.normal)) < 0.0f", "signed_distance(pl, negative_vertex(box, pl.normal)) < 0.0f", "a box half off the screen is culled", ""),
     (SRC + "gfx/frustum.cpp", "f.planes[frustum::k_near_z] = {vec3{r2.x, r2.y, r2.z}, r2.w};", "f.planes[frustum::k_near_z] = combine(r3, r2, 1.0f);", "OpenGL's near plane", ""),

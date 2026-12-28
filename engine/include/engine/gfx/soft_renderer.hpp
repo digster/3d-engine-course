@@ -43,6 +43,13 @@
 
 namespace engine {
 
+class job_system;   // engine/core/jobs.hpp
+
+/// How many rows `draw_triangles` gives to a thread at a time. Few enough that a busy part of
+/// the picture is shared out, and enough that looking at every triangle for each band stays
+/// cheap. Even, for the quads of 6.10.
+inline constexpr int k_band_rows = 16;
+
 /// One triangle, already projected, ready to hand to the rasterizer.
 ///
 /// The three vertices carry pixel coordinates AND device depth, which is all the
@@ -435,6 +442,15 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                        const lighting& lights, const render_options& opts,
                        collect_stats* stats = nullptr);
 
+/// Sort the painter's algorithm's triangles, furthest first.
+///
+/// Extracted from `draw_triangles` in Lesson 3.10 so that the demo can run it
+/// under `zone::sort` and `draw_triangles` can still do it for callers that do
+/// not care. **One rule, one place, two callers** — the same discipline
+/// `is_front_facing` established in 3.4: instrumentation may duplicate the
+/// question, never the answer.
+void sort_back_to_front(std::vector<raster_triangle>& tris);
+
 /// Draw a collected list of triangles.
 ///
 /// One function, two algorithms, and the difference between them is two lines —
@@ -449,18 +465,12 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
 ///               bind a pipeline, draw everything that uses it, then bind
 ///               another. A scene with two materials is two batches, and sorting
 ///               draws by pipeline is a real optimisation in Module 6.
-/// Sort the painter's algorithm's triangles, furthest first.
-///
-/// Extracted from `draw_triangles` in Lesson 3.10 so that the demo can run it
-/// under `zone::sort` and `draw_triangles` can still do it for callers that do
-/// not care. **One rule, one place, two callers** — the same discipline
-/// `is_front_facing` established in 3.4: instrumentation may duplicate the
-/// question, never the answer.
-void sort_back_to_front(std::vector<raster_triangle>& tris);
-
+/// @param jobs   threads to share the work with (Lesson 9.4), or nullptr. Each draws all of the
+///               triangles into some of the rows, so no two write the same pixel, and within a
+///               row the triangles still come in their order. The picture is the same to the bit.
 void draw_triangles(framebuffer& fb, depth_buffer* depth,
                     std::vector<raster_triangle>& tris, bool sorted,
                     fill_style style, cull_stats* culled = nullptr,
-                    quad_stats* quads = nullptr);
+                    quad_stats* quads = nullptr, job_system* jobs = nullptr);
 
 }   // namespace engine

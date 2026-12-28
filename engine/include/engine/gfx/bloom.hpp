@@ -100,6 +100,8 @@
 
 namespace engine {
 
+class job_system;   // engine/core/jobs.hpp. Every pass writes row by row, so rows are shared out (9.4).
+
 /// The most pyramid levels anything here will build.
 ///
 /// Six levels from half resolution reaches 2^6 = 64 half-res texels, which is
@@ -272,7 +274,7 @@ private:
 /// is tested. That ordering is deliberate and it is half of the firefly story;
 /// `clamp_max` is the other half.
 void bright_pass(const hdr_buffer& src, hdr_buffer& dst,
-                 const bloom_settings& s, float exposure);
+                 const bloom_settings& s, float exposure, job_system* jobs = nullptr);
 
 /// Halve, by averaging each 2x2 block.
 ///
@@ -282,7 +284,7 @@ void bright_pass(const hdr_buffer& src, hdr_buffer& dst,
 /// identity on real numbers rather than asserting it. That is why
 /// `gpu_bloom`'s sampler is LINEAR where the 6.12 resolve's is deliberately
 /// NEAREST — the filter mode is carrying arithmetic here, not smoothing.
-void downsample(const hdr_buffer& src, hdr_buffer& dst);
+void downsample(const hdr_buffer& src, hdr_buffer& dst, job_system* jobs = nullptr);
 
 /// Double, with a 1-2-1 tent, and ADD into `dst`.
 ///
@@ -296,7 +298,7 @@ void downsample(const hdr_buffer& src, hdr_buffer& dst);
 /// **Added, not assigned**, which is what makes the result a SUM over levels
 /// rather than just the widest one. On the GPU this is the hardware's additive
 /// blend — Lesson 6.11's machinery in a pass with no geometry in it.
-void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius);
+void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius, job_system* jobs = nullptr);
 
 /// Run the whole chain: bright pass, down, up. `py.result()` holds the bloom.
 ///
@@ -312,7 +314,7 @@ void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius);
 ///        the same number in both places or the two halves of the composite are
 ///        photographed at different shutter speeds.
 void compute_bloom(const hdr_buffer& src, bloom_pyramid& py,
-                   const bloom_settings& s, float exposure);
+                   const bloom_settings& s, float exposure, job_system* jobs = nullptr);
 
 /// Total energy in a buffer's red channel — the measurement `verify_613` leans on.
 ///

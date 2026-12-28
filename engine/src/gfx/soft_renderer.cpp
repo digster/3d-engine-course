@@ -2,6 +2,8 @@
 
 #include <engine/gfx/soft_renderer.hpp>
 
+#include <engine/core/jobs.hpp>
+
 #include <engine/gfx/clip.hpp>
 #include <engine/gfx/colour.hpp>
 #include <engine/gfx/texture.hpp>
@@ -470,7 +472,7 @@ void sort_back_to_front(std::vector<raster_triangle>& tris)
 void draw_triangles(framebuffer& fb, depth_buffer* depth,
                     std::vector<raster_triangle>& tris, bool sorted,
                     fill_style style, cull_stats* culled,
-                    quad_stats* quads)
+                    quad_stats* quads, job_system* jobs)
 {
     // The HUD's numbers, and a note on why they are gathered HERE rather than
     // returned by the rasterizer. `fill_triangle` culls internally — that is where
@@ -497,6 +499,39 @@ void draw_triangles(framebuffer& fb, depth_buffer* depth,
     }
 
     if (sorted) { sort_back_to_front(tris); }
+
+    const auto draw_rows = [&](int first_row, int last_row, quad_stats* counts) {
+        fill_style s = style;
+        s.first_row = std::max(style.first_row, first_row);
+        s.last_row = std::min(style.last_row, last_row);
+        for (const raster_triangle& t : tris)
+        {
+            // Before the call and not inside it: most triangles are nowhere near most bands.
+            const auto [top, bottom] = std::minmax({t.v[0].y, t.v[1].y, t.v[2].y});
+            if (bottom < s.first_row || top > s.last_row) { continue; }
+            s.surface = t.surface;
+            fill_triangle(fb, depth, t.v[0], t.v[1], t.v[2], s, counts);
+        }
+    };
+
+    // LESSON 9.4. Everybody draws every triangle, each into rows of their own. The alternative is
+    // to give each thread some of the triangles, and then two threads want the same pixel. The
+    // depth test is a read and a write (3.1), so that would need a lock for every pixel, and who
+    // wins between two at the same depth would depend on the day.
+    if (jobs != nullptr && jobs->threads() > 1)
+    {
+        const std::size_t bands = static_cast<std::size_t>((fb.height() + k_band_rows - 1) / k_band_rows);
+        std::vector<quad_stats> counts(quads != nullptr ? bands : 0);
+        jobs->parallel_for(bands, 1, [&](std::size_t first, std::size_t last) {
+            for (std::size_t b = first; b < last; ++b)
+            {
+                const int row = static_cast<int>(b) * k_band_rows;
+                draw_rows(row, row + k_band_rows - 1, quads != nullptr ? &counts[b] : nullptr);
+            }
+        });
+        for (const quad_stats& c : counts) { *quads += c; }
+        return;
+    }
 
     for (const raster_triangle& t : tris)
     {

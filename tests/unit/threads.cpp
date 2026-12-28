@@ -1,4 +1,4 @@
-// tests/unit/threads.cpp — Lesson 9.3.
+// tests/unit/threads.cpp — Lessons 9.3 and 9.4.
 //
 // A test of threads can only fail by luck: the bad order has to happen while it is looking.
 // So each of these does its work many times and without pausing, and CI runs the whole group a
@@ -8,10 +8,12 @@
 
 #include <engine/audio/mixer.hpp>
 #include <engine/audio/sound.hpp>
+#include <engine/core/jobs.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/spsc_queue.hpp>
 #include <engine/core/thread_owner.hpp>
 #include <engine/ecs/registry.hpp>
+#include <engine/gfx/cubemap.hpp>
 #include <engine/gfx/gltf.hpp>
 #include <engine/gfx/image.hpp>
 #include <engine/phys/query.hpp>
@@ -22,6 +24,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -363,4 +366,192 @@ TEST(threads, an_owner_knows_its_thread)
     CHECK(!there);
     CHECK(after);
     CHECK(!owner.here());
+}
+
+// ---- Jobs (9.4) --------------------------------------------------------------------------
+
+TEST(threads, a_loop_does_every_index_once)
+{
+    for_random(60, [](rng& r) {
+        job_system jobs(r.whole(1, 6));
+        CHECK(jobs.threads() >= 1);
+        for (int k = 0; k < 20; ++k)
+        {
+            const auto count = static_cast<std::size_t>(r.whole(0, 700));
+            const auto grain = static_cast<std::size_t>(r.whole(0, 40));   // 0 is taken for 1
+            std::vector<int> done(count, 0);
+            std::atomic<int> bad{0};
+            jobs.parallel_for(count, grain, [&](std::size_t first, std::size_t last) {
+                // Cut by the grain, whoever is asking.
+                const std::size_t g = std::max<std::size_t>(grain, 1);
+                bad += first % g != 0 || last != std::min(first + g, count) || first >= last ? 1 : 0;
+                bad += job_system::this_thread() < 0 || job_system::this_thread() >= jobs.threads() ? 1 : 0;
+                for (std::size_t i = first; i < last; ++i) { ++done[i]; }
+            });
+            CHECK_EQ(bad.load(), 0);
+            CHECK(std::all_of(done.begin(), done.end(), [](int n) { return n == 1; }));
+        }
+    });
+}
+
+TEST(threads, a_loop_may_be_inside_another)
+{
+    job_system jobs(4);
+    std::array<std::array<int, 50>, 40> done{};
+    for (int k = 0; k < 20; ++k)
+    {
+        jobs.parallel_for(done.size(), 1, [&](std::size_t first, std::size_t last) {
+            for (std::size_t i = first; i < last; ++i)
+            {
+                jobs.parallel_for(done[i].size(), 3, [&](std::size_t f, std::size_t l) {
+                    for (std::size_t j = f; j < l; ++j) { ++done[i][j]; }
+                });
+            }
+        });
+    }
+    CHECK(std::all_of(done.begin(), done.end(), [](const auto& row) { return std::all_of(row.begin(), row.end(), [](int n) { return n == 20; }); }));
+}
+
+TEST(threads, a_sum_does_not_depend_on_who_added_it)
+{
+    // Floats, added in any order, make several sums. In one order they make one.
+    rng r(7);
+    std::vector<float> numbers(5000);
+    for (float& x : numbers) { x = r.range(-1.0f, 1.0f) * std::pow(10.0f, r.range(-4.0f, 4.0f)); }
+    const auto add = [&](std::size_t first, std::size_t last) {
+        float s = 0.0f;
+        for (std::size_t i = first; i < last; ++i) { s += numbers[i]; }
+        return s;
+    };
+    float alone = 0.0f;
+    for (std::size_t i = 0; i < numbers.size(); i += 64) { alone += add(i, std::min<std::size_t>(i + 64, numbers.size())); }
+    for (int threads = 1; threads <= 5; ++threads)
+    {
+        job_system jobs(threads);
+        for (int k = 0; k < 20; ++k)
+        {
+            CHECK(jobs.parallel_reduce(numbers.size(), 64, 0.0f, add, [](float a, float b) { return a + b; }) == alone);
+        }
+    }
+}
+
+TEST(threads, jobs_are_done_once_and_can_be_waited_for)
+{
+    for (int threads = 1; threads <= 4; ++threads)
+    {
+        std::atomic<int> done{0};
+        int after = 0;
+        {
+            job_system jobs(threads);
+            job_group group;
+            CHECK(jobs.finished(group));   // of nothing
+            for (int i = 0; i < 200; ++i)
+            {
+                jobs.submit(group, [&] { done.fetch_add(1, std::memory_order_relaxed); });
+            }
+            jobs.wait(group);
+            CHECK(jobs.finished(group));
+            CHECK_EQ(done.load(), 200);
+
+            // What a job wrote may be read once its group has finished, and no lock is needed.
+            jobs.submit(group, [&] { after = 5; });
+            while (!jobs.finished(group)) { std::this_thread::yield(); }
+            CHECK_EQ(after, 5);
+
+            // And a job may give out others, in the same group.
+            jobs.submit(group, [&] {
+                for (int i = 0; i < 50; ++i)
+                {
+                    jobs.submit(group, [&] { done.fetch_add(1, std::memory_order_relaxed); });
+                }
+            });
+            jobs.wait(group);
+            CHECK_EQ(done.load(), 250);
+        }
+    }
+}
+
+TEST(threads, waiting_does_not_start_somebody_elses_work)
+{
+    // The only worker is busy, and there is a long job behind it in the queue. Waiting for `quick`
+    // must do `quick` here and leave the long one alone, or a frame waits for a level to load.
+    job_system jobs(2);
+    job_group slow;
+    job_group quick;
+    std::atomic<bool> release{false};
+    std::atomic<bool> started{false};
+    std::atomic<int> long_job_ran_on{-1};
+    jobs.submit(slow, [&] {
+        started = true;
+        while (!release.load()) { std::this_thread::yield(); }
+    });
+    while (!started.load()) { std::this_thread::yield(); }
+    jobs.submit(slow, [&] { long_job_ran_on = job_system::this_thread(); });
+    int done = 0;
+    jobs.submit(quick, [&] { ++done; });
+    jobs.wait(quick);
+    CHECK_EQ(done, 1);
+    CHECK_EQ(long_job_ran_on.load(), -1);
+
+    // Nor does a loop need the worker: we do all of it.
+    std::atomic<int> pieces{0};
+    jobs.parallel_for(100, 1, [&](std::size_t, std::size_t) { pieces.fetch_add(1); });
+    CHECK_EQ(pieces.load(), 100);
+    release = true;
+    jobs.wait(slow);
+    CHECK(long_job_ran_on.load() >= 0);
+}
+
+TEST(threads, a_job_system_finishes_what_it_was_given)
+{
+    std::atomic<int> done{0};
+    for (int k = 0; k < 50; ++k)
+    {
+        job_group group;
+        {
+            job_system jobs(1 + k % 4);
+            for (int i = 0; i < 20; ++i)
+            {
+                jobs.submit(group, [&] { done.fetch_add(1); });
+            }
+        }
+        CHECK_EQ(done.load(), 20 * (k + 1));
+    }
+}
+
+TEST(threads, very_many_very_short_loops)
+{
+    // The loop lives on this function's stack, and it is gone the moment `parallel_for` returns.
+    // If anybody were still looking at it, this is where it would show.
+    job_system jobs(4);
+    std::atomic<int> pieces{0};
+    for (int k = 0; k < 20000; ++k)
+    {
+        jobs.parallel_for(static_cast<std::size_t>(2 + k % 7), 1, [&](std::size_t, std::size_t) { pieces.fetch_add(1, std::memory_order_relaxed); });
+    }
+    int want = 0;
+    for (int k = 0; k < 20000; ++k) { want += 2 + k % 7; }
+    CHECK_EQ(pieces.load(), want);
+}
+
+TEST(threads, an_environment_is_the_same_whoever_bakes_it)
+{
+    const cube_map sky = make_sky_environment(8, sky_settings{});
+    const environment alone = bake_environment(sky, 4, 3, 8);
+    job_system jobs(4);
+    const environment shared = bake_environment(sky, 4, 3, 8, &jobs);
+    CHECK(std::ranges::equal(alone.brdf_lut.texels(), shared.brdf_lut.texels()));
+    const auto same = [](const cube_map& a, const cube_map& b, int level) {
+        for (int f = 0; f < k_cube_faces; ++f)
+        {
+            if (!std::ranges::equal(a.face(static_cast<cube_face>(f), level).pixels(), b.face(static_cast<cube_face>(f), level).pixels(),
+                                    [](linear_rgb x, linear_rgb y) { return x.r == y.r && x.g == y.g && x.b == y.b; }))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+    CHECK(same(alone.irradiance, shared.irradiance, 0));
+    for (int level = 0; level < 3; ++level) { CHECK(same(alone.prefiltered, shared.prefiltered, level)); }
 }

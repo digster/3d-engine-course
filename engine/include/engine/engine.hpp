@@ -65,6 +65,7 @@
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/handle.hpp>
 #include <engine/core/input.hpp>
+#include <engine/core/jobs.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>

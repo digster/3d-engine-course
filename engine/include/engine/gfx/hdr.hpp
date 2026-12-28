@@ -72,6 +72,8 @@
 
 namespace engine {
 
+class job_system;   // engine/core/jobs.hpp
+
 class framebuffer;
 
 // ---- Luminance ---------------------------------------------------------------
@@ -361,7 +363,8 @@ struct hdr_stats
 /// cross passes, is Lesson 6.17's frame graph.
 void resolve(const hdr_buffer& src, framebuffer& dst, const tonemap_settings& s,
              encode_mode mode = encode_mode::exact,
-             const hdr_buffer* bloom = nullptr, float bloom_intensity = 0.0f);
+             const hdr_buffer* bloom = nullptr, float bloom_intensity = 0.0f,
+             job_system* jobs = nullptr);
 
 
 // ---------------------------------------------------------------------------

@@ -34,6 +34,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <limits>
 #include <span>   // 6.17b: fill_style::local_lights
 
 // Forward declarations, not includes: every function below takes a framebuffer
@@ -562,6 +563,15 @@ struct fill_style
     /// SDL_GPU makes the same call: a zero-initialised `SDL_GPURasterizerState` has
     /// `SDL_GPU_CULLMODE_NONE`.
     cull_mode cull = cull_mode::none;
+
+    /// Draw only these rows, both included. The whole target, by default.
+    ///
+    /// Lesson 9.4. It is how the rasterizer is shared out: a thread that draws rows 32 to 47 of
+    /// everything touches no pixel and no depth that another one does. A GPU has the same thing
+    /// for other purposes and calls it the scissor rectangle. Start on an even row, so that no
+    /// 2x2 quad (6.10) is cut in half.
+    int first_row = 0;
+    int last_row = std::numeric_limits<int>::max();
 
     // ---- Lesson 3.8: what `shading::lit` needs ----------------------------
     //

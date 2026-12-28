@@ -10,6 +10,7 @@
 #include <engine/gfx/cubemap.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/jobs.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -410,11 +411,23 @@ cube_map make_sky_environment(int size, const sky_settings& s)
     return env;
 }
 
+namespace {
+
+/// `body(face, y)` for every row of every face, on as many threads as there are. Lesson 9.4: each
+/// call writes a row that no other call touches, and everything it reads was finished before.
+template <class Body>
+void for_each_row(job_system* jobs, int size, const Body& body)
+{
+    parallel_each(jobs, k_cube_faces * size, 1, [&](int i) { body(i / size, i % size); });
+}
+
+} // namespace
+
 // ---------------------------------------------------------------------------
 // Integral 1 — irradiance
 // ---------------------------------------------------------------------------
 
-cube_map irradiance_map(const cube_map& env, int out_size)
+cube_map irradiance_map(const cube_map& env, int out_size, job_system* jobs)
 {
     cube_map out(out_size, 1);
     if (!out.valid() || !env.valid()) { return out; }
@@ -449,39 +462,34 @@ cube_map irradiance_map(const cube_map& env, int out_size)
         }
     }
 
-    for (int f = 0; f < k_cube_faces; ++f)
-    {
-        hdr_buffer& img = out.face(static_cast<cube_face>(f), 0);
-        for (int y = 0; y < out_size; ++y)
+    for_each_row(jobs, out_size, [&](int f, int y) {
+        linear_rgb* row = out.face(static_cast<cube_face>(f), 0).row(y);
+        for (int x = 0; x < out_size; ++x)
         {
-            linear_rgb* row = img.row(y);
-            for (int x = 0; x < out_size; ++x)
-            {
-                const vec3 n = cube_to_direction(static_cast<cube_face>(f),
-                                                 texel_centre(x, out_size),
-                                                 texel_centre(y, out_size));
+            const vec3 n = cube_to_direction(static_cast<cube_face>(f),
+                                             texel_centre(x, out_size),
+                                             texel_centre(y, out_size));
 
-                // Accumulate in DOUBLE. A sun disc contributes single samples
-                // around 6,000 into a sum whose other terms are around 1e-4, and
-                // float addition loses the small ones entirely once the running
-                // total is large enough — the classic catastrophic-accumulation
-                // failure, which here would show as an irradiance map that is
-                // correct near the sun and quietly too dark away from it.
-                double r = 0.0, g = 0.0, b = 0.0;
-                for (const sample_point& p : points)
-                {
-                    const float cosine = dot(n, p.dir);
-                    if (cosine <= 0.0f) { continue; }
-                    const double w = static_cast<double>(cosine) * static_cast<double>(p.weight);
-                    r += static_cast<double>(p.radiance.r) * w;
-                    g += static_cast<double>(p.radiance.g) * w;
-                    b += static_cast<double>(p.radiance.b) * w;
-                }
-                row[x] = {static_cast<float>(r), static_cast<float>(g),
-                          static_cast<float>(b)};
+            // Accumulate in DOUBLE. A sun disc contributes single samples
+            // around 6,000 into a sum whose other terms are around 1e-4, and
+            // float addition loses the small ones entirely once the running
+            // total is large enough — the classic catastrophic-accumulation
+            // failure, which here would show as an irradiance map that is
+            // correct near the sun and quietly too dark away from it.
+            double r = 0.0, g = 0.0, b = 0.0;
+            for (const sample_point& p : points)
+            {
+                const float cosine = dot(n, p.dir);
+                if (cosine <= 0.0f) { continue; }
+                const double w = static_cast<double>(cosine) * static_cast<double>(p.weight);
+                r += static_cast<double>(p.radiance.r) * w;
+                g += static_cast<double>(p.radiance.g) * w;
+                b += static_cast<double>(p.radiance.b) * w;
             }
+            row[x] = {static_cast<float>(r), static_cast<float>(g),
+                      static_cast<float>(b)};
         }
-    }
+    });
     return out;
 }
 
@@ -520,7 +528,7 @@ float prefilter_level_for(float roughness, int base_size, int levels)
     return std::clamp(k, 0.0f, static_cast<float>(levels - 1));
 }
 
-cube_map prefilter_environment(const cube_map& env, int levels, int samples)
+cube_map prefilter_environment(const cube_map& env, int levels, int samples, job_system* jobs)
 {
     cube_map out(env.size(), levels);
     if (!out.valid() || !env.valid()) { return out; }
@@ -531,86 +539,81 @@ cube_map prefilter_environment(const cube_map& env, int levels, int samples)
         const float roughness = roughness_for_level(level, levels);
         const float alpha = alpha_from_roughness(roughness);
 
-        for (int f = 0; f < k_cube_faces; ++f)
-        {
-            hdr_buffer& img = out.face(static_cast<cube_face>(f), level);
-            for (int y = 0; y < n; ++y)
+        for_each_row(jobs, n, [&](int f, int y) {
+            linear_rgb* row = out.face(static_cast<cube_face>(f), level).row(y);
+            for (int x = 0; x < n; ++x)
             {
-                linear_rgb* row = img.row(y);
-                for (int x = 0; x < n; ++x)
+                // THE ASSUMPTION, IN ONE LINE: the texel's direction serves
+                // as the normal, the view and the reflection all at once.
+                // Everything the prefilter cannot do follows from this line.
+                const vec3 r = cube_to_direction(static_cast<cube_face>(f),
+                                                 texel_centre(x, n),
+                                                 texel_centre(y, n));
+
+                if (level == 0)
                 {
-                    // THE ASSUMPTION, IN ONE LINE: the texel's direction serves
-                    // as the normal, the view and the reflection all at once.
-                    // Everything the prefilter cannot do follows from this line.
-                    const vec3 r = cube_to_direction(static_cast<cube_face>(f),
-                                                     texel_centre(x, n),
-                                                     texel_centre(y, n));
+                    // ROUGHNESS 0 IS A MIRROR, so level 0 is a copy and not
+                    // a one-sample integral. Running the sampler here would
+                    // be harmless in principle (`alpha` is clamped to
+                    // k_min_alpha, so every sample lands on `r`) and wasteful
+                    // in practice — and it would blur the sun disc by one
+                    // bilinear tap for no reason.
+                    row[x] = env.sample(r, 0);
+                    continue;
+                }
 
-                    if (level == 0)
-                    {
-                        // ROUGHNESS 0 IS A MIRROR, so level 0 is a copy and not
-                        // a one-sample integral. Running the sampler here would
-                        // be harmless in principle (`alpha` is clamped to
-                        // k_min_alpha, so every sample lands on `r`) and wasteful
-                        // in practice — and it would blur the sun disc by one
-                        // bilinear tap for no reason.
-                        row[x] = env.sample(r, 0);
-                        continue;
-                    }
+                vec3 t, b;
+                build_frame(r, t, b);
 
-                    vec3 t, b;
-                    build_frame(r, t, b);
+                double sr = 0.0, sg = 0.0, sb = 0.0, sw = 0.0;
+                for (int s = 0; s < samples; ++s)
+                {
+                    const vec2 xi = hammersley(s, samples);
+                    const vec3 h_t = ggx_importance_sample(xi.x, xi.y, alpha);
+                    const vec3 h = t * h_t.x + b * h_t.y + r * h_t.z;
 
-                    double sr = 0.0, sg = 0.0, sb = 0.0, sw = 0.0;
-                    for (int s = 0; s < samples; ++s)
-                    {
-                        const vec2 xi = hammersley(s, samples);
-                        const vec3 h_t = ggx_importance_sample(xi.x, xi.y, alpha);
-                        const vec3 h = t * h_t.x + b * h_t.y + r * h_t.z;
+                    // `reflect(v, n)` mirrors `v` about the plane with normal
+                    // `n`, so reflecting -r about h gives the light direction
+                    // that a microfacet facing h would send toward r.
+                    const vec3 l = reflect(-r, h);
 
-                        // `reflect(v, n)` mirrors `v` about the plane with normal
-                        // `n`, so reflecting -r about h gives the light direction
-                        // that a microfacet facing h would send toward r.
-                        const vec3 l = reflect(-r, h);
+                    const float n_dot_l = dot(r, l);
+                    if (n_dot_l <= 0.0f) { continue; }
 
-                        const float n_dot_l = dot(r, l);
-                        if (n_dot_l <= 0.0f) { continue; }
+                    // WEIGHTED BY n.l, WHICH IS KARIS'S CHOICE AND NOT A
+                    // DERIVATION. Importance sampling GGX already accounts
+                    // for D and the Jacobian, so the estimator's remaining
+                    // weight ought to include G and the Fresnel — but those
+                    // belong to the OTHER bracket of the split sum, and
+                    // putting them here would double-count. `n.l` is what is
+                    // left, and it is documented in the original 2013 course
+                    // notes as producing a visibly better result than
+                    // uniform weighting rather than as a consequence of
+                    // anything. It is the second fitted step in this lesson,
+                    // and §5.4 marks it as such.
+                    const linear_rgb c = env.sample(l, 0);
+                    sr += static_cast<double>(c.r) * static_cast<double>(n_dot_l);
+                    sg += static_cast<double>(c.g) * static_cast<double>(n_dot_l);
+                    sb += static_cast<double>(c.b) * static_cast<double>(n_dot_l);
+                    sw += static_cast<double>(n_dot_l);
+                }
 
-                        // WEIGHTED BY n.l, WHICH IS KARIS'S CHOICE AND NOT A
-                        // DERIVATION. Importance sampling GGX already accounts
-                        // for D and the Jacobian, so the estimator's remaining
-                        // weight ought to include G and the Fresnel — but those
-                        // belong to the OTHER bracket of the split sum, and
-                        // putting them here would double-count. `n.l` is what is
-                        // left, and it is documented in the original 2013 course
-                        // notes as producing a visibly better result than
-                        // uniform weighting rather than as a consequence of
-                        // anything. It is the second fitted step in this lesson,
-                        // and §5.4 marks it as such.
-                        const linear_rgb c = env.sample(l, 0);
-                        sr += static_cast<double>(c.r) * static_cast<double>(n_dot_l);
-                        sg += static_cast<double>(c.g) * static_cast<double>(n_dot_l);
-                        sb += static_cast<double>(c.b) * static_cast<double>(n_dot_l);
-                        sw += static_cast<double>(n_dot_l);
-                    }
-
-                    if (sw > 0.0)
-                    {
-                        row[x] = {static_cast<float>(sr / sw),
-                                  static_cast<float>(sg / sw),
-                                  static_cast<float>(sb / sw)};
-                    }
-                    else
-                    {
-                        // Every sample landed below the horizon, which can happen
-                        // at high roughness when the frame is unlucky. Falling
-                        // back to the unfiltered value is better than black: it
-                        // is wrong by the blur, not by the whole radiance.
-                        row[x] = env.sample(r, 0);
-                    }
+                if (sw > 0.0)
+                {
+                    row[x] = {static_cast<float>(sr / sw),
+                              static_cast<float>(sg / sw),
+                              static_cast<float>(sb / sw)};
+                }
+                else
+                {
+                    // Every sample landed below the horizon, which can happen
+                    // at high roughness when the frame is unlucky. Falling
+                    // back to the unfiltered value is better than black: it
+                    // is wrong by the blur, not by the whole radiance.
+                    row[x] = env.sample(r, 0);
                 }
             }
-        }
+        });
     }
     return out;
 }
@@ -670,15 +673,14 @@ brdf_terms integrate_brdf(float n_dot_v, float roughness, int samples)
     return {static_cast<float>(scale / samples), static_cast<float>(bias / samples)};
 }
 
-texture make_brdf_lut(int size, int samples)
+texture make_brdf_lut(int size, int samples, job_system* jobs)
 {
     // `texel_space::linear` — see the header. These are integral coefficients,
     // not colours, and an sRGB decode on read would corrupt every one of them.
     texture lut(size, size, 0xFF000000u, texel_space::linear);
     if (size <= 0) { return lut; }
 
-    for (int y = 0; y < size; ++y)
-    {
+    parallel_each(jobs, size, 1, [&](int y) {
         const float roughness = texel_centre(y, size);
         for (int x = 0; x < size; ++x)
         {
@@ -715,7 +717,7 @@ texture make_brdf_lut(int size, int samples)
             // `colour.hpp` has had the right answer since Lesson 1.6.
             lut.set_texel(x, y, pack_argb(to_byte(t.scale), to_byte(t.bias), 0, 255));
         }
-    }
+    });
     return lut;
 }
 
@@ -724,7 +726,7 @@ texture make_brdf_lut(int size, int samples)
 // ---------------------------------------------------------------------------
 
 environment bake_environment(const cube_map& radiance, int irradiance_size,
-                             int prefilter_levels, int lut_size)
+                             int prefilter_levels, int lut_size, job_system* jobs)
 {
     environment env;
     if (!radiance.valid()) { return env; }
@@ -734,9 +736,9 @@ environment bake_environment(const cube_map& radiance, int irradiance_size,
     // came from the same sky. Holding a pointer to someone else's cube map would
     // let the sky change under the three things baked from it.
     env.radiance = radiance;
-    env.irradiance = irradiance_map(radiance, irradiance_size);
-    env.prefiltered = prefilter_environment(radiance, prefilter_levels);
-    env.brdf_lut = make_brdf_lut(lut_size);
+    env.irradiance = irradiance_map(radiance, irradiance_size, jobs);
+    env.prefiltered = prefilter_environment(radiance, prefilter_levels, 64, jobs);
+    env.brdf_lut = make_brdf_lut(lut_size, 1024, jobs);
     return env;
 }
 

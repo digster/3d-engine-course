@@ -5,6 +5,8 @@
 
 #include <engine/gfx/hdr.hpp>
 
+#include <engine/core/jobs.hpp>
+
 // Lesson 6.13: `resolve` composites the bloom, so it needs the bloom's sampler.
 #include <engine/gfx/bloom.hpp>
 
@@ -202,15 +204,15 @@ hdr_stats measure(const hdr_buffer& src)
 }
 
 void resolve(const hdr_buffer& src, framebuffer& dst, const tonemap_settings& s,
-             encode_mode mode, const hdr_buffer* bloom, float bloom_intensity)
+             encode_mode mode, const hdr_buffer* bloom, float bloom_intensity,
+             job_system* jobs)
 {
     // Dimensions must agree. A partial resolve is worse than none: it leaves a
     // frame that is half tonemapped and half whatever was in the target, which
     // looks like a rendering bug in whichever half you notice first.
     if (src.width() != dst.width() || src.height() != dst.height()) { return; }
 
-    for (int y = 0; y < src.height(); ++y)
-    {
+    parallel_each(jobs, src.height(), 8, [&](int y) {
         const linear_rgb* in = src.row(y);
         Uint32* out = dst.row(y);
         for (int x = 0; x < src.width(); ++x)
@@ -253,7 +255,7 @@ void resolve(const hdr_buffer& src, framebuffer& dst, const tonemap_settings& s,
             // arriving with a channel above 1.
             out[x] = to_encoded(mapped, mode);
         }
-    }
+    });
 }
 
 

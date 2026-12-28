@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <utility>
 
 namespace engine {
@@ -202,7 +203,9 @@ struct fill_setup
 /// owns that step. Everything after it is mechanical and identical for every
 /// fill, which is exactly what belongs in a shared helper.
 [[nodiscard]] fill_setup prepare_fill(const framebuffer& fb,
-                                      int x0, int y0, int x1, int y1, int x2, int y2)
+                                      int x0, int y0, int x1, int y1, int x2, int y2,
+                                      int first_row = 0,
+                                      int last_row = std::numeric_limits<int>::max())
 {
     fill_setup s;
 
@@ -211,9 +214,9 @@ struct fill_setup
     // scan), and clipping it here means the inner loop never needs a bounds
     // check — which is why a fill can write through row() instead of put_pixel.
     s.min_x = std::max(0, std::min({x0, x1, x2}));
-    s.min_y = std::max(0, std::min({y0, y1, y2}));
+    s.min_y = std::max({0, first_row, std::min({y0, y1, y2})});   // the rows we were given, 9.4
     s.max_x = std::min(fb.width() - 1, std::max({x0, x1, x2}));
-    s.max_y = std::min(fb.height() - 1, std::max({y0, y1, y2}));
+    s.max_y = std::min({fb.height() - 1, last_row, std::max({y0, y1, y2})});
 
     if (s.empty()) { return s; }   // entirely off-screen
 
@@ -483,7 +486,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         area = -area;
     }
 
-    const fill_setup s = prepare_fill(fb, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y);
+    const fill_setup s = prepare_fill(fb, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y, style.first_row, style.last_row);
     if (s.empty()) { return; }
 
     // One reciprocal for the whole triangle. The weights are edge values over

@@ -1,16 +1,18 @@
-// tests/unit/raster.cpp — Lesson 9.2.
+// tests/unit/raster.cpp — Lessons 9.2 and 9.4.
 //
 // A rasterizer looks untestable: its answer is a picture. But most of what it promises can
 // be said without one. Two triangles that share an edge leave no gap and no overlap. The
 // order of opaque triangles does not matter. A texture lands where a ray would find it.
 #include "check.hpp"
 
+#include <engine/core/jobs.hpp>
 #include <engine/gfx/clip.hpp>
 #include <engine/gfx/colour.hpp>
 #include <engine/gfx/depth_buffer.hpp>
 #include <engine/gfx/framebuffer.hpp>
 #include <engine/gfx/mipmap.hpp>
 #include <engine/gfx/raster.hpp>
+#include <engine/gfx/soft_renderer.hpp>
 #include <engine/gfx/texture.hpp>
 
 #include <algorithm>
@@ -341,4 +343,38 @@ TEST(raster, a_half_covered_texture_stays_half_covered)
     }
     const mip_chain chain = build_mips(leaf);
     for (int i = 1; i < chain.levels(); ++i) { CHECK_NEAR(static_cast<float>(alpha_of(chain.level(i).texel(0, 0))) / 255.0f, 0.5f, 0.01f); }
+}
+
+TEST(raster, a_picture_does_not_say_how_many_threads_drew_it)
+{
+    // 9.4: to the bit, depth and counters included, also where two triangles are equally near and
+    // the first one drawn wins.
+    job_system jobs(4);
+    for_random(60, [&](rng& r) {
+        std::vector<raster_triangle> tris;
+        for (int i = r.whole(1, 60); i > 0; --i)
+        {
+            raster_triangle t;
+            for (vertex& v : t.v) { v = corner(r.whole(-10, 60), r.whole(-10, 80), 0.1f * static_cast<float>(r.whole(1, 9)), r.bits() | 0xFF000000u); }
+            tris.push_back(t);
+        }
+        const int height = r.whole(40, 71);   // the last band is seldom a whole one
+        framebuffer a(k_side, height);
+        framebuffer b(k_side, height);
+        depth_buffer da(k_side, height);
+        depth_buffer db(k_side, height);
+        a.clear(0u);
+        b.clear(0u);
+        da.clear();
+        db.clear();
+        fill_style style;
+        style.traverse = r.chance(0.5f) ? traversal::quad : traversal::scanline;
+        quad_stats qa;
+        quad_stats qb;
+        draw_triangles(a, &da, tris, false, style, nullptr, &qa);
+        draw_triangles(b, &db, tris, false, style, nullptr, &qb, &jobs);
+        CHECK(same_picture(a, b));
+        for (int y = 0; y < height; ++y) { CHECK(std::equal(da.row(y), da.row(y) + k_side, db.row(y))); }
+        CHECK(qa.covered == qb.covered && qa.shaded == qb.shaded && qa.quads == qb.quads);
+    });
 }
