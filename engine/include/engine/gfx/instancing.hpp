@@ -76,6 +76,8 @@
 
 namespace engine {
 
+class arena;
+
 /// One instance's per-object data, as VERTEX ATTRIBUTES rather than uniforms.
 ///
 /// **Field-for-field identical to `object_uniforms`** (gpu_uniform.hpp), and the
@@ -220,6 +222,8 @@ struct batch_report
 ///                 so a steady-state frame allocates nothing (3.10's bargain).
 /// @param out_batches    filled with the runs. Cleared first.
 /// @param report   optional counters
+/// @param scratch  where its own lists live while it runs (9.7). Without one it asks for
+///                 memory and gives it back, every time.
 ///
 /// **A null mesh is skipped; an INVALID one is not checked.** This function
 /// touches no device state — it compares pointers, enums and material bytes —
@@ -237,12 +241,12 @@ void batch_instances(std::span<const gpu_draw_item> items,
                      std::span<const int> visible,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
-                     batch_report* report = nullptr);
+                     batch_report* report = nullptr, arena* scratch = nullptr);
 
 /// Group all of `items`, for a caller that does not cull. Lesson 9.2.
 void batch_instances(std::span<const gpu_draw_item> items,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
-                     batch_report* report = nullptr);
+                     batch_report* report = nullptr, arena* scratch = nullptr);
 
 } // namespace engine

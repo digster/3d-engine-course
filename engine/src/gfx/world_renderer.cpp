@@ -5,6 +5,7 @@
 #include <engine/gfx/world_renderer.hpp>
 
 #include <engine/asset/asset_store.hpp>
+#include <engine/core/arena.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/timeline.hpp>
 #include <engine/ecs/camera.hpp>
@@ -143,6 +144,7 @@ struct world_renderer::state
     SDL_GPUFence* last_frame = nullptr;   ///< of a picture, which no screen makes us wait for
 
     // ---- What a frame is made of. Kept between frames for the memory only (3.10).
+    arena scratch;                              ///< and what is needed for part of one (9.7)
     std::vector<gpu_draw_item> items;
     std::vector<aabb> bounds;
     std::vector<int> visible;
@@ -366,6 +368,7 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
     ENGINE_ZONE("world_renderer::draw");
     state& s = *st_;
     s.report = {};
+    s.scratch.reset();
     s.assets.reset_uploads();
 
     const ecs::entity eye = ecs::find_active_camera(world);
@@ -530,7 +533,7 @@ void world_renderer::state::choose()
     std::stable_sort(by_depth.begin(), by_depth.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     for (const auto& [depth, i] : by_depth) { glass.push_back(items[static_cast<std::size_t>(i)]); }
 
-    batch_instances(items, solid, instances, batches);
+    batch_instances(items, solid, instances, batches, nullptr, &scratch);
 }
 
 /// The placements of everything that is drawn many at a time, for the scene and for every shadow

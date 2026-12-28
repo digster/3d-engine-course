@@ -6,6 +6,8 @@
 
 #include <engine/gfx/instancing.hpp>
 
+#include <engine/core/arena.hpp>
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -156,7 +158,7 @@ void batch_instances(std::span<const gpu_draw_item> items,
                      std::span<const int> visible,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
-                     batch_report* report)
+                     batch_report* report, arena* scratch)
 {
     // `clear()` KEEPS THE CAPACITY, so a steady-state frame allocates nothing.
     // The same bargain `collect_triangles` struck in Lesson 3.10 and for the
@@ -167,15 +169,21 @@ void batch_instances(std::span<const gpu_draw_item> items,
 
     batch_report local;
 
+    // The lists of our own are gone when we return. Until Lesson 9.7 they were six
+    // `static thread_local` vectors: no allocation either, and memory that every thread which
+    // ever came by here kept until the program ended, and that nobody could see.
+    arena own;   // asks for nothing until it is asked
+    arena& memory = scratch != nullptr ? *scratch : own;
+    const arena_scope until_we_return(memory);
+
     // ---- Gather the candidate indices --------------------------------------
     //
     // Exactly the ones asked for. (6.16 let an empty list mean "all", to save a second
     // function. "Nothing was visible" and "nobody looked" are different answers, and a list
     // cannot tell them apart: see the header.)
-    static thread_local std::vector<int> opaque;
-    static thread_local std::vector<int> blended;
-    opaque.clear();
-    blended.clear();
+    arena_vector<int> opaque(memory);
+    arena_vector<int> blended(memory);
+    opaque.reserve(visible.size());
 
     for (const int idx : visible)
     {
@@ -215,13 +223,11 @@ void batch_instances(std::span<const gpu_draw_item> items,
         int count = 0;
         int next = 0;   // where its next instance goes
     };
-    static thread_local std::vector<group> groups;
-    static thread_local std::vector<int> group_of;     // for each of `opaque`
-    static thread_local std::vector<int> table;        // open addressing; -1 is an empty place
-    static thread_local std::vector<int> order;
-    groups.clear();
-    group_of.clear();
-    table.assign(64, -1);
+    arena_vector<group> groups(memory);
+    arena_vector<int> group_of(memory);     // for each of `opaque`
+    arena_vector<int> table(64, -1, memory);   // open addressing; -1 is an empty place
+    groups.reserve(32);
+    group_of.reserve(opaque.size());
 
     const auto place_of = [&](std::uint64_t hash) { return static_cast<std::size_t>(hash) & (table.size() - 1); };
     for (const int idx : opaque)
@@ -257,7 +263,7 @@ void batch_instances(std::span<const gpu_draw_item> items,
         }
     }
 
-    order.resize(groups.size());
+    const std::span<int> order = memory.make_array<int>(groups.size());
     std::iota(order.begin(), order.end(), 0);
     std::sort(order.begin(), order.end(), [&](int a, int b) {
         return key_less(groups[static_cast<std::size_t>(a)].key, groups[static_cast<std::size_t>(b)].key);
@@ -322,12 +328,14 @@ void batch_instances(std::span<const gpu_draw_item> items,
 void batch_instances(std::span<const gpu_draw_item> items,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
-                     batch_report* report)
+                     batch_report* report, arena* scratch)
 {
-    static thread_local std::vector<int> everything;   // kept, so that a frame allocates nothing
-    everything.resize(items.size());
+    arena own;
+    arena& memory = scratch != nullptr ? *scratch : own;
+    const arena_scope until_we_return(memory);
+    const std::span<int> everything = memory.make_array<int>(items.size());
     std::iota(everything.begin(), everything.end(), 0);
-    batch_instances(items, everything, out_instances, out_batches, report);
+    batch_instances(items, everything, out_instances, out_batches, report, &memory);
 }
 
 } // namespace engine

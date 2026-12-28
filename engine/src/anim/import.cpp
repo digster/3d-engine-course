@@ -13,6 +13,7 @@
 
 #include <engine/anim/import.hpp>
 
+#include <engine/core/arena.hpp>
 #include <engine/core/log.hpp>
 #include <engine/math/quat.hpp>
 #include <engine/math/transform.hpp>
@@ -21,6 +22,8 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <span>
+#include <type_traits>
 #include <utility>
 
 namespace engine::anim {
@@ -242,10 +245,14 @@ void build_meshes(const gltf_scene_data& file, int skin_index, const gltf_skin_d
                                                static_cast<float>(std::fabs(sum - 1.0)));
 
             // The four largest, and — when there were more — what the rest cost.
-            // stable_sort, so equal weights keep the file's order and the result
-            // does not depend on the standard library's sort.
-            std::stable_sort(pairs.begin(), pairs.end(),
-                             [](const pair_jw& a, const pair_jw& b) { return a.weight > b.weight; });
+            // Equal weights keep the file's order (`>` and not `>=`), so that the result
+            // does not depend on anybody's idea of a sort.
+            // By hand, for a handful of numbers. `std::stable_sort` asks for a buffer to
+            // merge into, every time, and there is a vertex every time (9.7).
+            for (std::size_t i = 1; i < pairs.size(); ++i)
+            {
+                for (std::size_t k = i; k > 0 && pairs[k].weight > pairs[k - 1].weight; --k) { std::swap(pairs[k], pairs[k - 1]); }
+            }
             if (pairs.size() > static_cast<std::size_t>(k_max_influences))
             {
                 ++report.truncated;
@@ -395,17 +402,18 @@ constexpr int k_probes = 7;
 template <typename T, typename FileFn, typename OurFn, typename DistFn>
 float fit_interval(const gltf_sampler_desc& s, std::size_t k, float limit, int max_split,
                    FileFn file_at, OurFn ours_at, DistFn dist,
-                   std::vector<keyframe<T>>& keys, rig_import_report& report)
+                   std::vector<keyframe<T>>& keys, rig_import_report& report, arena& scratch)
 {
     const float t0 = s.times[k];
     const float t1 = s.times[k + 1];
 
-    std::vector<T> nodes;
+    static_assert(std::is_trivially_destructible_v<T>);
+    const arena_scope until_we_return(scratch);
+    const std::span<T> nodes = scratch.make_array<T>(static_cast<std::size_t>(max_split) + 1u);
     float err = 0.0f;
     int m = 1;
     for (; m <= max_split; ++m)
     {
-        nodes.resize(static_cast<std::size_t>(m) + 1u);
         for (int i = 0; i <= m; ++i)
         {
             nodes[static_cast<std::size_t>(i)] =
@@ -447,7 +455,7 @@ float fit_interval(const gltf_sampler_desc& s, std::size_t k, float limit, int m
 
 /// Convert one sampler into a channel of vec3 keys (translation or scale).
 void convert_vec3(const gltf_sampler_desc& s, bool is_scale, const import_settings& settings,
-                  std::vector<vec3_key>& keys, rig_import_report& report)
+                  std::vector<vec3_key>& keys, rig_import_report& report, arena& scratch)
 {
     const std::size_t n = s.times.size();
     keys.clear();
@@ -482,7 +490,7 @@ void convert_vec3(const gltf_sampler_desc& s, bool is_scale, const import_settin
             [&](std::size_t kk, float u) { return file_vec3(s, kk, u); },
             [](vec3 a, vec3 b, float u) { return lerp(a, b, u); },
             [&](vec3 a, vec3 b) { return distance_of(a, b, is_scale); },
-            keys, report);
+            keys, report, scratch);
         float& worst = is_scale ? report.worst_scale : report.worst_position;
         worst = std::max(worst, err);
     }
@@ -490,7 +498,7 @@ void convert_vec3(const gltf_sampler_desc& s, bool is_scale, const import_settin
 
 /// Convert one sampler into a channel of rotation keys.
 void convert_quat(const gltf_sampler_desc& s, const import_settings& settings,
-                  std::vector<quat_key>& keys, rig_import_report& report)
+                  std::vector<quat_key>& keys, rig_import_report& report, arena& scratch)
 {
     const std::size_t n = s.times.size();
     keys.clear();
@@ -534,7 +542,7 @@ void convert_quat(const gltf_sampler_desc& s, const import_settings& settings,
             [&](std::size_t kk, float u) { return file_quat(s, kk, u); },
             [](quat a, quat b, float u) { return quat_nlerp(a, b, u); },
             [](quat a, quat b) { return angle_between(a, b); },
-            keys, report);
+            keys, report, scratch);
         report.worst_rotation = std::max(report.worst_rotation, err);
     }
 }
@@ -561,7 +569,7 @@ void convert_quat(const gltf_sampler_desc& s, const import_settings& settings,
 /// per joint, whether any channel changes it over time.
 [[nodiscard]] bool build_clip(const gltf_animation_desc& a, const std::vector<int>& joint_of_node,
                               const import_settings& settings, clip& c, std::vector<char>& moves,
-                              rig_import_report& report)
+                              rig_import_report& report, arena& scratch)
 {
     c.name = a.name;
     c.loops = settings.loops;
@@ -620,9 +628,9 @@ void convert_quat(const gltf_sampler_desc& s, const import_settings& settings,
         joint_track& track = c.tracks[static_cast<std::size_t>(j)];
         switch (ch.path)
         {
-        case gltf_path::translation: convert_vec3(s, false, settings, track.position, report); break;
-        case gltf_path::scale:       convert_vec3(s, true, settings, track.scale, report);     break;
-        case gltf_path::rotation:    convert_quat(s, settings, track.rotation, report);        break;
+        case gltf_path::translation: convert_vec3(s, false, settings, track.position, report, scratch); break;
+        case gltf_path::scale:       convert_vec3(s, true, settings, track.scale, report, scratch); break;
+        case gltf_path::rotation:    convert_quat(s, settings, track.rotation, report, scratch); break;
         case gltf_path::weights:     break;
         }
         if (!is_constant(s)) { moves[static_cast<std::size_t>(j)] = 1; }
@@ -680,10 +688,11 @@ rig_import_report import_rig(const gltf_scene_data& file, int skin,
 
     // ---- Clips -------------------------------------------------------------
     std::vector<char> moves(out.sk.size(), 0);
+    arena scratch;   // what fitting a curve needs, given back after every interval (9.7)
     for (const gltf_animation_desc& a : file.animations)
     {
         clip c;
-        if (!build_clip(a, joint_of_node, settings, c, moves, report)) { continue; }
+        if (!build_clip(a, joint_of_node, settings, c, moves, report, scratch)) { continue; }
         report.sign_flips += canonicalise_rotations(c);
         report.keys_out += validate(c, out.sk).keys;
         out.clips.push_back(std::move(c));
