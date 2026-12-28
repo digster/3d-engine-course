@@ -121,8 +121,15 @@ SDL_GPUSampleCount samples_for(const gpu_device& dev, SDL_GPUTextureFormat depth
 /// SDL counts how often it was asked for, so this is harmless if it has.
 struct video_subsystem
 {
-    bool started = SDL_InitSubSystem(SDL_INIT_VIDEO);
+    bool started = SDL_InitSubSystem(SDL_INIT_VIDEO) || without_a_screen();
     video_subsystem() = default;
+    /// A picture can be made where there is no screen: on a server, or in a container. SDL has a driver
+    /// for that and does not take it unasked. (Lesson 9.12. A program with a window has started
+    /// the video before, or stopped, and never comes here.)
+    [[nodiscard]] static bool without_a_screen()
+    {
+        return SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen") && SDL_InitSubSystem(SDL_INIT_VIDEO);
+    }
     ~video_subsystem()
     {
         if (started) { SDL_QuitSubSystem(SDL_INIT_VIDEO); }

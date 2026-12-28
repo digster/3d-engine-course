@@ -210,7 +210,6 @@ jobs:
       - name: Unpack it somewhere else, and try
         shell: bash
         run: |
-          [ "$RUNNER_OS" = Linux ] && export SDL_VIDEODRIVER=offscreen
           python=$(command -v python3 || command -v python)
           "$python" tests/package.py build-ship world --keep package-out ${{ matrix.check }}
       - name: Upload the program
