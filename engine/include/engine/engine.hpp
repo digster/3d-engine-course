@@ -80,6 +80,7 @@
 #include <engine/core/text_tree.hpp>
 #include <engine/core/thread_owner.hpp>
 #include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 
 // ---- Animation: skeletons, and the surfaces they bend ----------------------
 //

@@ -14,10 +14,29 @@
 
 #include <engine/platform/app.hpp>
 
+#include <engine/core/build_tree.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 
 namespace engine {
+namespace {
+
+/// Somebody clicks on a program, and nothing happens. That is the worst error message there is.
+/// Not while it is being worked on (the terminal says it), and never without a window: then a script
+/// is waiting, and nobody would press "OK".
+void say_why(const app_config& cfg)
+{
+    if (this_build().found() || cfg.draw_to == surface::headless) { return; }
+    const char* const name = cfg.identity.name != nullptr ? cfg.identity.name : cfg.title;
+    std::string text = std::string(name) + " has to stop.\n\n";
+    text += first_logged_error().empty() ? "It does not know why." : first_logged_error();
+    if (const std::string log = user_file("log.txt"); !log.empty()) { text += "\n\nThere is more in\n" + log; }
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, name, text.c_str(), nullptr);
+}
+
+} // namespace
+
 
 // ---- The defaults ---------------------------------------------------------
 //
@@ -47,7 +66,7 @@ void app::on_stop() {}
 // ---- The callbacks --------------------------------------------------------
 
 SDL_AppResult app_runner::init(void** appstate, std::unique_ptr<app> instance,
-                               int argc, char* argv[])
+                               int argc, char* argv[], const app_identity& who)
 {
     if (appstate == nullptr) { return SDL_APP_FAILURE; }
     *appstate = nullptr;
@@ -71,6 +90,7 @@ SDL_AppResult app_runner::init(void** appstate, std::unique_ptr<app> instance,
     // configure() runs before SDL exists, which is precisely why it takes argv:
     // a flag that chooses the surface must be read before the surface is made.
     app_config cfg = self->configure(argc, argv);
+    if (cfg.identity.name == nullptr) { cfg.identity = who; }
 
     // Lesson 5.3. Filled in for the app rather than by it: `--log` should work
     // on every program built on the engine, including the ones whose author
@@ -202,6 +222,7 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
 
     if (result == SDL_APP_FAILURE)
     {
+        say_why(owned->sys().config());
         ENGINE_LOG_ERROR(engine::log_platform, "app: shutting down after a failure");
     }
 

@@ -72,6 +72,7 @@ add_library(engine STATIC
     src/core/actions.cpp
     src/core/arena.cpp           # Lesson 9.7
     src/core/build_tree.cpp      # Lesson 9.9
+    src/core/user_files.cpp      # Lesson 9.12
     src/core/file_watcher.cpp
     src/core/save_file.cpp       # Lesson 9.8
     src/core/text_tree.cpp
@@ -464,3 +465,6 @@ message(STATUS "engine: umbrella lists ${engine_umbrella_listed} of "
                "${engine_public_header_count} public headers (1 documented exception)")
 
 engine_set_warnings(engine STRICT)   # Lesson 9.1
+
+# One file says which version this is, so one file is compiled again when it changes.
+set_source_files_properties(src/platform/platform.cpp PROPERTIES COMPILE_DEFINITIONS "ENGINE_VERSION=\"${PROJECT_VERSION}\"")

@@ -31,6 +31,8 @@
 #include <engine/math/quat.hpp>
 #include <engine/math/vec3.hpp>
 
+#include <SDL3/SDL_log.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -137,6 +139,24 @@ void for_random(int count, Body&& body)
     }
     current_seed() = 0;
 }
+
+/// While one of these exists nothing is printed: for tests whose errors are the point.
+class quiet_log
+{
+public:
+    quiet_log()
+    {
+        SDL_GetLogOutputFunction(&before_, &userdata_);
+        SDL_SetLogOutputFunction([](void*, int, SDL_LogPriority, const char*) {}, nullptr);
+    }
+    ~quiet_log() { SDL_SetLogOutputFunction(before_, userdata_); }
+    quiet_log(const quiet_log&) = delete;
+    quiet_log& operator=(const quiet_log&) = delete;
+
+private:
+    SDL_LogOutputFunction before_ = nullptr;
+    void* userdata_ = nullptr;
+};
 
 /// `name`, made different in every run of this program. For anything on disk: two copies of the
 /// tests may be running, and files are as easy to race over as memory (Lesson 9.3).

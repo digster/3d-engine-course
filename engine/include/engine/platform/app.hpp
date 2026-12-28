@@ -195,7 +195,8 @@ struct app_runner
     /// `appstate`, configures and starts the platform, then calls on_start().
     [[nodiscard]] static SDL_AppResult init(void** appstate,
                                             std::unique_ptr<app> instance,
-                                            int argc, char* argv[]);
+                                            int argc, char* argv[],
+                                            const app_identity& who = {});
 
     /// SDL_AppIterate. One whole frame: begin, steps, draw, blit, overlay, present.
     [[nodiscard]] static SDL_AppResult iterate(void* appstate);
@@ -206,6 +207,8 @@ struct app_runner
     /// SDL_AppQuit. Runs on_stop() and destroys the instance: first what your class
     /// owns, and the platform after it, so that a member's destructor may still use
     /// SDL (Lesson 9.4). Called by SDL in every exit path, including a failed init.
+    /// After a failure, a program that is on its own says what was wrong in a window:
+    /// there is nobody at a terminal to read it (Lesson 9.12).
     static void quit(void* appstate, SDL_AppResult result);
 };
 

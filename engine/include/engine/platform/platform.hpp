@@ -101,10 +101,21 @@ enum class surface
 ///
 /// That is Lesson 5.1 §3.1's rule applied to a struct instead of a parameter
 /// list — gather what travels together, and make the defaults correct.
+/// Who a program is, for the system and for whoever has a question about it (Lesson 9.12). A packed
+/// program gets this from `engine_package` in its CMakeLists.txt, and nobody has to fill it in.
+struct app_identity
+{
+    const char* name = nullptr;         ///< "World". Also the directory of its files (`user_files.hpp`)
+    const char* version = nullptr;      ///< "1.0.0"
+    const char* identifier = nullptr;   ///< "org.engine-course.world"
+};
+
 struct app_config
 {
-    /// Window title. Also the SDL application metadata name.
+    /// Window title. Also the program's name, if `identity` does not have one.
     const char* title = "engine";
+
+    app_identity identity{};
 
     /// Window size in *window* coordinates. Note this is not the framebuffer
     /// size: Module 1 has drawn into a small buffer scaled up to fill the window

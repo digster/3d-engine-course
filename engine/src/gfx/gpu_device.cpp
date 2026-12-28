@@ -193,8 +193,18 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
         r.status = gpu_status::no_device;
         char offered[64];
         format_shader_formats(r.asked, offered, sizeof(offered));
-        ENGINE_LOG_ERROR(engine::log_gpu, "SDL_CreateGPUDevice failed: %s (we offered %s)",
-                         SDL_GetError(), offered);
+        // Somebody who plays may read this one (Lesson 9.12). First what they can do something about.
+#if defined(SDL_PLATFORM_APPLE)
+        const char* const needs = "Metal";
+#elif defined(SDL_PLATFORM_WINDOWS)
+        const char* const needs = "Direct3D 12 or Vulkan";
+#else
+        const char* const needs = "Vulkan";
+#endif
+        ENGINE_LOG_ERROR(engine::log_gpu,
+                         "This computer has no graphics driver that we can use. It needs one with %s.\n"
+                         "(SDL_CreateGPUDevice failed: %s; we offered %s)",
+                         needs, SDL_GetError(), offered);
         report_ = r;
         return r;
     }
@@ -223,6 +233,11 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
     r.status = gpu_status::ok;
     r.driver = SDL_GetGPUDeviceDriver(device_);
     r.granted = SDL_GetGPUShaderFormats(device_);
+    const SDL_PropertiesID about = SDL_GetGPUDeviceProperties(device_);
+    ENGINE_LOG_INFO(engine::log_gpu, "%s, on %s, driver %s %s", r.driver,
+                    SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
+                    SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
+                    SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, ""));
 
     // Everything below is a property of the PAIRING, so with no window there is
     // nothing to ask and the fields keep their defaults. Asking anyway would mean

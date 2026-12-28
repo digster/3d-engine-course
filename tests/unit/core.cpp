@@ -14,7 +14,9 @@
 #include <engine/core/log.hpp>
 #include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
+#include <engine/core/save_file.hpp>
 #include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
 
@@ -23,6 +25,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -564,4 +567,45 @@ TEST(core, the_watcher_spreads_its_questions)
     // And after a pause of an hour not a million at once.
     (void)w.update(now + 3'600'000'000'000);
     CHECK(w.questions() - before < 4200);
+}
+
+// ---- A program on its own (Lesson 9.12) ---------------------------------------------------------------
+
+TEST(core, a_log_line_is_in_the_file_before_the_next_instruction)
+{
+    // Whoever crashes closes nothing. So read it while it is open.
+    const auto path = std::filesystem::temp_directory_path() / test::only_ours("engine_tests_crash.log");
+    const auto written = [&] {
+        std::ifstream in(path);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    const test::quiet_log hush;
+    CHECK(set_log_file(path.string().c_str()));
+    ENGINE_LOG_ERROR(log_asset, "the reason");
+    CHECK_EQ(written(), std::string("[error] asset: the reason\n"));
+    ENGINE_LOG_ERROR(log_core, "what came of it");
+    CHECK_EQ(first_logged_error(), std::string("the reason"));
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "a program");   // SDL's categories have names, too
+    CHECK(written().ends_with("[error] app: a program\n"));
+    CHECK(set_log_file(nullptr));
+    CHECK(set_log_file(path.string().c_str()));   // a new file begins without errors
+    CHECK(first_logged_error().empty());
+    CHECK(set_log_file(nullptr));
+    std::filesystem::remove(path);
+}
+
+TEST(core, a_program_may_write_to_its_own_directory)
+{
+    const std::string name = test::only_ours("engine tests \xC3\xA4");
+    CHECK(SDL_SetAppMetadata(name.c_str(), "1", "org.engine-course.tests"));
+    const std::string dir = user_directory();
+    CHECK(!dir.empty() && dir.find(name) != std::string::npos);
+    const std::string file = user_file("save.txt");
+    CHECK(file.starts_with(dir) && save_file(file.c_str(), "here"));
+    std::size_t size = 0;
+    void* const back = SDL_LoadFile(file.c_str(), &size);
+    CHECK_EQ(size, std::size_t{4});
+    SDL_free(back);
+    CHECK(SDL_RemovePath(file.c_str()) && SDL_RemovePath(dir.c_str()));
+    CHECK(SDL_SetAppMetadata(nullptr, nullptr, nullptr));
 }

@@ -143,6 +143,9 @@ MUTANTS = [
     (SRC + "ui/gizmo.cpp", "    f.size = k_arrow_pixels * view.pixel_at(f.centre);", "    f.size = 1.0f;", "handles are far away when the thing is", ""),
     (SRC + "ui/pick.cpp", "phys::triangle{corner(0), corner(1), corner(2)}, best.t);", "phys::triangle{corner(0), corner(1), corner(2)}, 1.0f);", "the last that is found, and not the nearest", ""),
     (SRC + "ui/pick.cpp", "world.alive(best.owner) && world.has<generated>(best.owner)", "false", "a part is selected, and not the whole", ""),
+    # ---- a program on its own (9.12)
+    (SRC + "core/log.cpp", "    without_buffer(file);\n", "", "a crash takes the log with it", ""),
+    (SRC + "core/log.cpp", "priority >= SDL_LOG_PRIORITY_ERROR && g_first_error.empty()", "priority >= SDL_LOG_PRIORITY_ERROR", "the last thing that went wrong is shown, and not the first", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the

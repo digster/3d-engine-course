@@ -59,6 +59,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
+
 namespace engine {
 
 /// The engine's log categories.
@@ -143,7 +145,8 @@ enum log_category : int
 ///
 /// Called for you by `platform::start` before anything else it does, so every
 /// program built on the engine has the flag whether or not it thought about it.
-[[nodiscard]] bool configure_logging(int argc, char* argv[]);
+/// `usual` is what holds where the command line says nothing.
+[[nodiscard]] bool configure_logging(int argc, char* argv[], const char* usual = "warn");
 
 /// Also write every message to `path`, alongside wherever it was already going.
 /// Pass `nullptr` to stop and close the file.
@@ -155,7 +158,15 @@ enum log_category : int
 /// SDL holds a mutex across the output callback, so the file is written from one
 /// thread at a time even when Module 9's job system is pushing messages from
 /// several.
+///
+/// Every line is with the system when the call returns, so it is in the file even
+/// if the program crashes at the next instruction. (Since Lesson 9.12, which
+/// tried it.)
 [[nodiscard]] bool set_log_file(const char* path);
+
+/// The first message of level `error` or above since the log file was opened; empty if there was none.
+/// The first, because one thing goes wrong and then five others do, which only repeat it.
+[[nodiscard]] const std::string& first_logged_error();
 
 /// The lowest priority the macros below will emit, as an `SDL_LogPriority`
 /// value. Anything below it is discarded at compile time and costs nothing.

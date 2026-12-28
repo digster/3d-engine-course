@@ -61,24 +61,6 @@ void together(int n, Body&& body)
     for (std::thread& t : threads) { t.join(); }
 }
 
-/// While one of these exists nothing is printed: for tests whose errors are the point.
-class quiet_log
-{
-public:
-    quiet_log()
-    {
-        SDL_GetLogOutputFunction(&before_, &userdata_);
-        SDL_SetLogOutputFunction([](void*, int, SDL_LogPriority, const char*) {}, nullptr);
-    }
-    ~quiet_log() { SDL_SetLogOutputFunction(before_, userdata_); }
-    quiet_log(const quiet_log&) = delete;
-    quiet_log& operator=(const quiet_log&) = delete;
-
-private:
-    SDL_LogOutputFunction before_ = nullptr;
-    void* userdata_ = nullptr;
-};
-
 /// Too wide to be written in one go, so that a slot read too early is recognisable.
 struct parcel
 {
@@ -317,7 +299,7 @@ TEST(threads, files_may_be_read_by_everybody)
     image_data picture;
     CHECK(load_gltf("assets/lantern.glb", model).ok());
     CHECK(load_image("assets/uv_grid.png", picture).ok());
-    const quiet_log hush;
+    const test::quiet_log hush;
     std::atomic<int> different{0};
     together(4, [&](int i) {
         for (int k = 0; k < 2; ++k)
@@ -337,7 +319,7 @@ TEST(threads, files_may_be_read_by_everybody)
 TEST(threads, a_log_line_is_written_whole)
 {
     const auto path = std::filesystem::temp_directory_path() / test::only_ours("engine_tests_threads.log");
-    const quiet_log hush;   // into the file and not onto the screen
+    const test::quiet_log hush;   // into the file and not onto the screen
     CHECK(set_log_file(path.string().c_str()));
     together(4, [](int i) {
         for (int k = 0; k < 50; ++k) { ENGINE_LOG_ERROR(log_core, "thread %d says %d and then stops", i, k); }
