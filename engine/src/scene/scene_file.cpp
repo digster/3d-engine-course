@@ -4,6 +4,7 @@
 #include <engine/asset/asset_store.hpp>
 #include <engine/core/arena.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/save_file.hpp>
 #include <engine/core/text_tree.hpp>
 #include <engine/core/timeline.hpp>
 #include <engine/ecs/camera.hpp>
@@ -13,7 +14,6 @@
 #include <engine/gfx/renderable.hpp>
 #include <engine/math/euler.hpp>
 
-#include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_stdinc.h>
 
@@ -677,17 +677,7 @@ bool save_scene(const char* path, ecs::registry& world, const asset_store& asset
     scene_report report;
     const std::string text = write_scene(world, assets, types, report);
     for (const scene_problem& p : report.problems) { ENGINE_LOG_WARN(log_asset, "%s: %s", path, p.what.c_str()); }
-
-    // Beside the old one, and then over it in one step. Opening the old one for writing would
-    // empty it first, and from then until the end there would be no copy of the level at all.
-    const std::string beside = std::string(path) + ".new";
-    if (!SDL_SaveFile(beside.c_str(), text.data(), text.size()) || !SDL_RenamePath(beside.c_str(), path))
-    {
-        ENGINE_LOG_ERROR(log_asset, "%s: not saved: %s", path, SDL_GetError());
-        (void)SDL_RemovePath(beside.c_str());
-        return false;
-    }
-    return true;
+    return save_file(path, text);
 }
 
 scene_report load_scene(std::string_view name, ecs::registry& world, asset_store& assets, const component_types& types)

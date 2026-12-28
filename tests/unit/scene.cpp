@@ -19,12 +19,17 @@
 #include <bit>
 #include <clocale>
 #include <cmath>
+#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
+
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 
 using namespace engine;
 using test::for_random;
@@ -521,6 +526,31 @@ TEST(scene, saving_does_not_risk_the_old_file)
     t.store.paths().add_root(dir.string());
     CHECK(load_scene("level.scene", t.world, t.store, k_types).ok());
     CHECK_EQ(t.world.size(), std::size_t{2});
+
+#ifndef _WIN32
+    // The disk is full: here, no file may be longer than fifty bytes. `SDL_SaveFile` (3.4.12) says
+    // that it has saved, because the failure comes when a buffer is emptied (9.8). A short text
+    // fails there and a long one before, so both.
+    for (const int things : {2, 100})
+    {
+        rlimit before{};
+        (void)getrlimit(RLIMIT_FSIZE, &before);
+        const rlimit little{50, before.rlim_max};
+        const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+        loaded more;
+        for (int i = 0; i < things; ++i) { ecs::add_hierarchy_components(more.world, more.world.create(), {}); }
+        (void)setrlimit(RLIMIT_FSIZE, &little);
+        const bool saved = save_scene(path.c_str(), more.world, more.store, k_types);
+        (void)setrlimit(RLIMIT_FSIZE, &before);
+        (void)std::signal(SIGXFSZ, handler);
+        CHECK(!saved);
+        CHECK(!fs::exists(path + ".new"));
+        loaded old;
+        old.store.paths().add_root(dir.string());
+        CHECK(load_scene("level.scene", old.world, old.store, k_types).ok());
+        CHECK_EQ(old.world.size(), std::size_t{2});
+    }
+#endif
 
     // Something is in the way of the new file. The old one must still be whole.
     fs::create_directories(path + ".new");

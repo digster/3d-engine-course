@@ -71,7 +71,8 @@ add_library(engine STATIC
     # about input, which is most of them.
     src/core/actions.cpp
     src/core/arena.cpp           # Lesson 9.7
-    src/core/text_tree.cpp       # Lesson 9.8
+    src/core/save_file.cpp       # Lesson 9.8
+    src/core/text_tree.cpp
     src/core/clock.cpp
     src/core/denormals.cpp    # Lesson 9.6
     src/core/fixed_step.cpp

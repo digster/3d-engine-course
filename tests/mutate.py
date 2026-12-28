@@ -119,7 +119,8 @@ MUTANTS = [
     (SRC + "core/text_tree.cpp", "if (ends_.size() == static_cast<std::size_t>(k_text_depth))", "if (false)", "braces without end", ""),
     (SRC + "scene/scene_file.cpp", "if (p.size() > 0 && !types_.knows(id))", "if (false)", "a component that nobody described is dropped in silence", ""),
     (SRC + "scene/scene_file.cpp", "        if (std::string kept = unknown.take(); !kept.empty()) { world_.add(e, unread_components{std::move(kept)}); }\n", "", "what is not known is not kept", ""),
-    (SRC + "scene/scene_file.cpp", "    const std::string beside = std::string(path) + \".new\";", "    const std::string beside = path;", "a scene is written over the old one", ""),
+    (SRC + "core/save_file.cpp", "write_whole(beside.c_str(), bytes)", "SDL_SaveFile(beside.c_str(), bytes.data(), bytes.size())", "a full disk and nobody says so", ""),
+    (SRC + "core/save_file.cpp", "    const std::string beside = std::string(path) + \".new\";", "    const std::string beside = path;", "a scene is written over the old one", ""),
     (SRC + "scene/scene_file.cpp", "field<&sky_settings::sun_angular_radius_deg>(\"sun_radius\")", "", "a member that is not described", ""),
     (SRC + "asset/asset_store.cpp", "            out = known;\n", "            out.meshes = known.meshes;\n", "a model without places the second time", ""),
 ]

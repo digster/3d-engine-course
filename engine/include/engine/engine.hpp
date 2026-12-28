@@ -73,6 +73,7 @@
 #include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>
+#include <engine/core/save_file.hpp>
 #include <engine/core/spsc_queue.hpp>
 #include <engine/core/text_tree.hpp>
 #include <engine/core/thread_owner.hpp>
