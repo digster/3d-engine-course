@@ -34,7 +34,6 @@ private:
     std::unordered_map<std::uint32_t, aabb> known_;
 };
 
-
 } // namespace
 
 pick_hit pick(ecs::registry& world, const asset_store& assets, const ray& r)

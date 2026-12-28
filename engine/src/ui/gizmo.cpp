@@ -21,7 +21,6 @@ constexpr Uint32 k_hot = pack_argb(255, 214, 72);
 constexpr Uint32 k_middle = pack_argb(225, 225, 230);
 constexpr Uint32 k_axis_colour[3] = {k_axis_x_colour, k_axis_y_colour, k_axis_z_colour};
 
-
 /// The axis of an arrow or a ring, or the one that a plane does not have.
 [[nodiscard]] int axis_of(gizmo_part p)
 {
