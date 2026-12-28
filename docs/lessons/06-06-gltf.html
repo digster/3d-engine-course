@@ -1610,6 +1610,15 @@ out.handle = derive_texture(img.handle, key, to_texture(*pixels));</code></pre>
     one copy, however many materials name it.
   </p>
 
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, found in Lesson 9.8</span>
+    <p>The second call returns the same meshes and leaves <code>placements</code>,
+       <code>materials</code> and <code>mesh_material</code> empty. The check above looked at the
+       handles only. Nothing in this module asks for a model twice, so nothing here is wrong on the
+       screen; put two of one model into a scene, though, and the program reads past the end of those
+       lists. Lesson 9.8 keeps the whole answer, in a second map after all.</p>
+  </div>
+
   <div class="callout">
     <span class="label">Why <code>models_loaded</code> is its own counter</span>
     <p>One model file reads <em>many</em> files: the <code>.gltf</code>, its <code>.bin</code>, and

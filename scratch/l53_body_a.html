@@ -519,6 +519,14 @@ SDL_Log("SDL_SetAppMetadata failed: %s — continuing", SDL_GetError()); // a cu
     above would have been a feature somebody had to think of.
   </p>
 
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, found in Lesson 9.8</span>
+    <p>ERROR is too quiet. It means that none of the engine's <em>warnings</em> is ever seen by anybody who
+       did not ask for them, and a warning is what you did not know you should ask for. From Lesson 9.8 on,
+       <code>configure_logging</code> begins by calling <code>set_log_levels("warn")</code>. If you want that
+       now, it is that one line at the top of the function.</p>
+  </div>
+
   <p>
     What is left for us is genuinely small: names for our own categories, a compile-time floor
     SDL cannot provide, and a flag parser. That is the entire content of
