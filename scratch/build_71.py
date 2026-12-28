@@ -235,9 +235,9 @@ HEAD = """<!DOCTYPE html>
 
 TAIL = """
   <nav class="lesson-nav" aria-label="Lesson navigation (bottom)">
-    <a class="prev-l" href="06-18b-compute-particles.html">
+    <a class="prev-l" href="06-19-rest-of-a-material.html">
       <span class="dir">← Previous</span>
-      <span class="ttl">6.18b — Compute Shaders: GPU Particles</span>
+      <span class="ttl">6.19 — The Rest of a Material</span>
     </a>
     <a class="idx-l" href="../index.html">
       <span class="dir">Index</span>

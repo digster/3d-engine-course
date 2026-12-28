@@ -280,7 +280,7 @@ sub-headings, which are not repeated here.
 - The inverse of a product reverses, and the wrong order is not visibly wrong
 - Writing a lesson out of order needs two trees, and the delta is the finding
 
-### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (36)
+### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (37)
 
 - Colour pipeline facts (Lesson 6.1)
 - Course-infrastructure facts (docs/, Lesson 6.1)
@@ -318,6 +318,7 @@ sub-headings, which are not repeated here.
 - Lesson 6.17b — local lights and their shadows (2026-09-28)
 - Lesson 6.18b — compute shaders and GPU particles (2026-09-29)
 - GPU facts from the first run on Vulkan (December 2026 review)
+- Lesson 6.19: the rest of a material
 
 ### [`learnings/module-7.md`](learnings/module-7.md) — learnings from its lessons (47)
 

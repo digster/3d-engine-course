@@ -1,0 +1,278 @@
+  <h2 id="varies">5. A surface that varies</h2>
+
+  <p>
+    Look again at what 6.4 does with roughness and metalness. Roughness becomes α, which shapes the highlight.
+    Metalness splits the base colour two ways: a metal has no diffuse colour and tints its reflections, and paint has a
+    diffuse colour and reflects a plain 4&nbsp;%. All of it is arithmetic on two numbers, done once per fragment already.
+    The numbers happened to be the same for every fragment. So there is no new lighting in this section. There are two
+    multiplications:
+  </p>
+
+  <div class="eq"><span class="katex-src">\[ \text{roughness} = r_{\text{factor}} \cdot t_g \qquad \text{metallic} = m_{\text{factor}} \cdot t_b \]</span>
+    <span class="eq-plain">roughness = roughnessFactor × texel.g &nbsp;&nbsp; metallic = metallicFactor × texel.b</span></div>
+
+  <p class="worked">
+    <strong>Worked.</strong> A texel stored as (90, 128, 255) in a material whose factors are roughness 0.9 and metallic
+    1. The green channel is 128/255&nbsp;=&nbsp;0.502, so the roughness is 0.452. The blue is 1, so it is bare metal. The
+    red, 0.353, is not this slot's business, and §6 will want it.
+  </p>
+
+  <p>
+    The harness draws a square whose left half is polished paint and whose right half is rough iron, once with a map and
+    once as two separate materials, and compares: no channel is further apart than 9&nbsp;×&nbsp;10<sup>−8</sup>. A mapped
+    surface <em>is</em> the unmapped one, decided per pixel.
+  </p>
+
+  <p>
+    It also draws what you get by ignoring the map, and the result is worth remembering. An exporter that writes a map
+    leaves the factors out, and both default to 1. So <strong>a loader that ignores the map does not draw a plainer
+    version of the material. It draws rough bare metal</strong>, whatever the thing was made of. The painted half comes
+    out at less than half its brightness and the wrong colour. If a downloaded wooden chair looks like dark tin, this is
+    why.
+  </p>
+
+  <p>
+    You will see metalness values between 0 and 1, and nothing real is 40&nbsp;% metal. Those are the texels where paint
+    meets iron, blended by the filter or by the artist, and what they stand for is a pixel that is 40&nbsp;% covered in
+    metal. 6.4's interpolation gives a sensible answer for that. Large areas at 0.4 are a mistake in the asset.
+  </p>
+
+  <h2 id="sky">6. What cannot see the sky</h2>
+
+  <p>
+    Stand at the bottom of a groove. Two kinds of light reach you, and they reach you differently.
+  </p>
+
+  <p>
+    The sun is in one direction. Either the wall of the groove is in the way or it is not, and that is a question about one
+    ray. Lesson 6.8 built a shadow map to answer it. The sky is in <em>every</em> direction, and from the bottom of a
+    groove you can see a strip of it. How much light it gives you is the share of the hemisphere you can see, weighted by
+    the cosine. No shadow map can answer that, because there is no single direction to look along.
+  </p>
+
+  <p>
+    Computing that share for every pixel means casting many rays per pixel. But it depends only on the shape of the
+    object near that point, and for something rigid the shape never changes. So the artist's tool casts the rays once,
+    hours before you run anything, and stores the answer in a picture. That is an <strong>ambient occlusion map</strong>:
+    1 where the whole sky is visible, 0 where none of it is.
+  </p>
+
+@@FIG_SKY@@
+
+  <p>
+    glTF is precise about what to do with it. The map marks areas “that receive less indirect lighting from ambient
+    sources”, and then: “Direct lighting is not affected.” A strength between 0 and 1 says how far to believe it:
+  </p>
+
+  <div class="eq"><span class="katex-src">\[ \text{open} = 1 + s\,(t_r - 1) \qquad L = L_{\text{direct}} + \text{open} \cdot L_{\text{indirect}} \]</span>
+    <span class="eq-plain">open = 1 + strength × (texel.r − 1) &nbsp;&nbsp; light = direct + open × indirect</span></div>
+
+  <p class="worked">
+    <strong>Worked.</strong> A groove that sees 0.349 of the sky, on brown wood, red channel. In the open the wood shows
+    0.2966, of which the sky supplied 0.0610 and the sun 0.2356. In the groove the sky's part becomes
+    0.349&nbsp;×&nbsp;0.0610&nbsp;=&nbsp;0.0213 and the sun's part is untouched, so it shows <strong>0.2569</strong>:
+    87&nbsp;% of the open wood. With a strength of 0.75 instead of 1, <em>open</em> would be
+    1&nbsp;−&nbsp;0.75&nbsp;×&nbsp;0.651&nbsp;=&nbsp;0.512.
+  </p>
+
+  <p>
+    The tempting shortcut is to multiply the finished colour. In the shade it gives the same answer, since there the sky
+    is all there is. In the sun it gives 0.1035, 35&nbsp;%, and every crease and corner turns dark in full sunlight. It
+    looks like dirt painted into the cracks, and a great many games of the 2000s looked exactly like that.
+  </p>
+
+  <p>
+    With image-based lighting (6.15) both halves of the environment term are the sky, the diffuse one and the reflected
+    one, and both are scaled. For the reflection that is an approximation: a mirror at the bottom of a groove, looking
+    straight up, reflects the full sky and not a third of it. Better methods estimate a separate <em>specular
+    occlusion</em> from the view direction and the roughness. The format asks for the simple one, so the simple one is
+    what an artist previewed, and it is what we do.
+  </p>
+
+  <h2 id="glow">7. What gives off light</h2>
+
+  <p>
+    Every term in the lighting equation so far has been some light multiplied by the surface. The last one has no light
+    in it. The surface simply shines:
+  </p>
+
+  <div class="eq"><span class="katex-src">\[ L_o = L_{\text{reflected}} + e_{\text{factor}} \cdot t_{rgb} \]</span>
+    <span class="eq-plain">light leaving = light reflected + emissiveFactor × texel</span></div>
+
+  <p>
+    It is added at the end and multiplied by nothing. No cosine, because it does not arrive from anywhere. No shadow and
+    no occlusion, because nothing is between the surface and itself. The harness turns off every light in the world,
+    closes the occlusion map completely, and the glass still shows its full 6.0.
+  </p>
+
+  <p>
+    That 6 needs explaining, since a glTF factor may not exceed 1 and a picture's texel cannot either. Paper in sunlight
+    is about 1. A lamp is not paper: it should be brighter, and Lesson 6.12's float target exists so that it can be. The
+    format fixed this with an extension, <code>KHR_materials_emissive_strength</code>, which is one more multiplier, and
+    Blender writes it whenever an emission strength is above 1. Without it the lamp is the colour of a lamp and the
+    brightness of a page. With it, 6.13's bloom finds something over its threshold.
+  </p>
+
+@@FIG_ONE@@
+
+  <p>
+    What emission does <em>not</em> do is light anything. The panels of Figure 5 show a glowing lantern standing on a
+    floor that has not noticed. Nothing in a rasterizer carries light from one surface to another: the glow is a picture
+    of a lamp. To make it one, put one of 6.17b's point lights where the flame would be, in the same colour. Every game
+    does both, and you will now notice the ones that forgot the second.
+  </p>
+
+  <h2 id="factors">8. Factors</h2>
+
+  <p>
+    Lesson 6.6 documented one gap it could not close. A glTF material may have a base colour <em>texture</em> and a base
+    colour <em>factor</em>, and the format multiplies them. This engine's <code>tint</code> and
+    <code>albedo_map</code> are alternatives: since 3.9, a bound map wins. So the store kept the map, dropped the factor
+    and logged a warning.
+  </p>
+
+  <p>
+    Changing <code>tint</code> to multiply would be one line, and it would change every material written since Module 3
+    that sets both. The honest reading is that the engine's rule and the format's rule are two different rules, so they
+    get two fields. <code>albedo_factor</code> multiplies the map, is white unless somebody says otherwise, and is what
+    the store fills in. A grey picture (0.5029) with a red factor of (0.8, 0.1, 0.05) is now (0.4023, 0.0503, 0.0251),
+    and used to be grey.
+  </p>
+
+  <p>
+    The normal map has a factor as well, called its <code>scale</code>. A normal in a map is a unit vector
+    <code>(x, y, z)</code> with <code>z</code> pointing out of the surface, and the scale multiplies <code>x</code> and
+    <code>y</code> only, before normalising.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A bump tilts the normal by 20°, so x/z&nbsp;=&nbsp;tan&nbsp;20°&nbsp;=&nbsp;0.364. At scale 2
+    the ratio is 0.728, and the normal is tilted by atan&nbsp;0.728&nbsp;=&nbsp;<strong>36.1°</strong>. At scale 0.5 it is
+    10.3°, and at 0 the surface is flat. The scale multiplies the <em>slope</em> of the bump and not its angle, so no
+    scale however large tilts a normal past the horizon.
+  </p>
+
+  <h2 id="cut">9. More vertices than an index can name</h2>
+
+  <p>
+    A 16-bit index names 65,536 different vertices. A file's indices may be 32-bit. There are three things to do about a
+    primitive with more vertices than that, and one of them must never be done: storing the number in sixteen bits
+    anyway. That wraps index 65,536 round to 0 and <em>draws</em>, as a spray of triangles between the wrong corners of
+    the model. 6.6 refused such a primitive, which was right as far as it went.
+  </p>
+
+  <p>
+    The obvious answer is to make indices 32-bit. SDL_GPU will take them, and it is one <code>typedef</code> and a long
+    afternoon. The cost falls on everybody, though. A closed mesh has about two triangles per vertex, so six indices per
+    vertex: that is 12 bytes in sixteen bits and 24 in thirty-two, against 48 for the vertex itself. Every mesh in the
+    game would pay for that, including the crate with 24 vertices.
+  </p>
+
+  <p>
+    The other answer is to notice what is limited to 65,536. It is not a model. It is one <em>draw</em>. So cut the
+    triangles into groups, each of which uses no more vertices than an index can name, and give each group its own
+    vertex list, numbered from nought. To everything downstream that is a file with several primitives in one mesh,
+    which 6.6 has handled from the beginning.
+  </p>
+
+@@FIG_CUT@@
+
+  <p>
+    Walk the triangles in the file's order. Keep a table from the file's vertex number to this piece's number, empty at
+    the start. For each triangle, count how many of its corners the piece has not met yet; if they would not fit, close
+    the piece and begin another with an empty table. A vertex gets the next free number the first time it is used. A
+    vertex whose triangles fall on both sides of a cut is written into both pieces, and that is the whole cost.
+  </p>
+
+  <p>
+    How large the cost is depends on the order of the triangles, and exporters write neighbouring triangles near one
+    another. A grid of 300&nbsp;×&nbsp;300 becomes two pieces with 301 repeated vertices, a third of one per cent. A
+    subdivided head exported by Blender, 127,073 vertices, becomes two pieces with 422. A cut also adds a draw call and,
+    if the loader has to <em>generate</em> tangents, a line where they are averaged over one side only. A file that
+    carries its own, as the lantern does, has no such line.
+  </p>
+
+  <h3>9.1 — The one that was already wrong</h3>
+
+  <p>
+    While writing the check for this I tried a grid with no normals. glTF allows that, and says what to do: give each
+    triangle a flat normal. A flat normal belongs to one triangle, so a corner shared by six triangles has to become six
+    vertices, and Lesson 3.6's <code>with_normals</code> does that.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A 150&nbsp;×&nbsp;150 grid has 22,500 vertices, a third of the ceiling. It has
+    2&nbsp;×&nbsp;149²&nbsp;=&nbsp;44,402 triangles, and with three vertices each that is <strong>133,206</strong>, twice
+    the ceiling. The check ran on the first number. The indices were made from the second.
+  </p>
+
+  <p>
+    So from 6.6 until today, a mesh with no normals and more than 21,845 triangles had its indices wrapped, by the
+    engine, after the check that existed to prevent it. In this grid 22,557 of the 44,402 triangles have the wrong
+    corners. The lesson in it is a general one: <strong>a limit has to be checked on what comes out, and not on what went
+    in.</strong> The cut now has two ceilings, one on vertices and one on triangles for a primitive whose vertices are
+    about to multiply, and normals are generated piece by piece.
+  </p>
+
+  <h2 id="sampler">10. The sampler, and what we still skip</h2>
+
+  <p>
+    A glTF sampler's <code>minFilter</code> is a number with a history: 9987 is OpenGL's
+    <code>GL_LINEAR_MIPMAP_LINEAR</code>. It says two things, how to read within a mip level and how to read between
+    levels, and two of the seven values say there should be no mipmaps at all. 6.6 came before mipmaps and kept the first
+    half. Mipmaps arrived in 6.10 and nobody went back. All of it is read now.
+  </p>
+
+  <p>
+    What is still missing, so that you can recognise it:
+  </p>
+
+  <ul>
+    <li><strong>A second set of UVs.</strong> A slot may ask for <code>TEXCOORD_1</code>. Baked occlusion sometimes does,
+        because the base colour's UVs repeat and occlusion cannot. We carry one set.</li>
+    <li><strong><code>KHR_texture_transform</code></strong>, which scales and offsets the UVs per slot.</li>
+    <li><strong>One sampler per material.</strong> The file may give each slot its own. A material here has one, the base
+        colour's.</li>
+  </ul>
+
+  <p>
+    The first two are drawn with the wrong coordinates, which looks like a broken model. So the parser counts them in
+    <code>unsupported_texture_views</code>, the store logs the count, and you know in one line whose fault it is. A
+    transform that does nothing, which some exporters write, is not counted.
+  </p>
+
+  <h2 id="gpu">11. The same surface on the GPU</h2>
+
+  <p>
+    In the shader this is three textures and five numbers. The textures take sampler slots 8, 9 and 10, which pushes the
+    list of local lights from <code>t8</code> to <code>t11</code>. SDL's rule is that storage buffers are numbered after
+    the samplers, so the shader changes and the C++ does not: it binds storage slot 0, as before. The numbers take the
+    material block from 48 bytes to 80.
+  </p>
+
+  <p>
+    A draw with no maps binds the one-texel white texture that 4.8 made, three more times. The alternative is a flag per
+    map and a branch, and then two things have to agree that can disagree: the flag and the pointer. Multiplying by white
+    cannot be out of step with itself. (6.7's <code>normal_mapped</code> stays a flag, since a flat normal is not a
+    multiplication by one.)
+  </p>
+
+  <p>
+    The check that matters is that the rasterizer and the shader are the same equation. The harness fills 64&nbsp;×&nbsp;64
+    maps with noise, so that every pixel is a different material, sets every factor to something unusual, and draws the
+    square on both. The worst of 4,096 pixels is out by <strong>1.5&nbsp;×&nbsp;10<sup>−4</sup></strong> of its own
+    value. Then it does it again with each term removed from both sides, so that two mistakes cannot hide each other.
+  </p>
+
+  <p>
+    The first version of that check failed, and the reason is worth a paragraph. Its colour maps were uploaded as sRGB
+    textures, and the pictures differed by up to 1.8&nbsp;%. Taking out one map after another left only the sRGB ones: a
+    driver is allowed to approximate the curve, and this one does. So the comparison now stores its colours as plain
+    numbers, where the two agree, and measures the driver's curve on its own line. Loosening the tolerance until it
+    passed would have hidden the next real mistake under 1.8&nbsp;%.
+  </p>
+
+  <p>
+    The control is the mistake of §4. Upload the packed map as an sRGB texture, one enumerator away, and the worst pixel
+    is 29 times too bright.
+  </p>

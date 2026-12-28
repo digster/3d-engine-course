@@ -261,6 +261,12 @@ model_load asset_store::load_model(std::string_view name)
         ++counters_.loads_failed;
         return out;
     }
+    if (out.report.unsupported_texture_views > 0)
+    {
+        ENGINE_LOG_WARN(log_asset, "model '%s': %d texture slot(s) ask for a second set of coordinates or a "
+                                   "texture transform; they are drawn without it",
+                        key.c_str(), out.report.unsupported_texture_views);
+    }
 
     // ---- Materials, and the two decisions this lesson had to make ----------
     out.materials.reserve(scene.materials.size());
@@ -298,72 +304,50 @@ model_load asset_store::load_model(std::string_view name)
         m.alpha = desc.alpha;
         m.alpha_cutoff = desc.alpha_cutoff;
 
-        // 3. THE IMAGE, if the material named one and the search path can find
-        //    it. A miss is counted, logged once by `load_image`, and NOT fatal:
-        //    the material keeps its base colour and the model draws.
-        if (!desc.base_colour_uri.empty())
-        {
-            const texture_load tex = load_texture(desc.base_colour_uri);
-            if (tex.ok())
-            {
-                m.albedo_map = tex.handle;
-                m.samp = desc.samp;
+        // 3. THE PICTURES. Lesson 6.19: five slots, one loop's worth of code each, where
+        //    6.6 read one and 6.7 a second. Every slot is the same three steps — find the
+        //    image, read it in the slot's colour space, count it — and the only thing that
+        //    differs is the SPACE. The slot is the declaration of what the bytes mean: a
+        //    colour is sRGB-encoded, a measurement is not, and nobody else knows (the
+        //    parser has the bytes and not their use, the caller has neither). Read a
+        //    normal map through the curve and flat, 0.5, comes back as 0.2140; a roughness
+        //    map, the same.
+        //
+        //    A miss is counted, logged once, and NOT fatal: the material keeps its factors
+        //    and the model draws.
+        const auto fetch = [&](const gltf_texture_ref& ref, texel_space space) -> texture_handle {
+            if (!ref.present()) { return {}; }
+            const texture_load got = load_model_texture(key, scene.images[static_cast<std::size_t>(ref.image)],
+                                                        ref.image, space);
+            if (!got.ok()) { ++out.textures_missing; }
+            return got.handle;
+        };
 
-                // THE ONE CONFORMANCE GAP, MEASURED RATHER THAN HIDDEN. With an
-                // image bound, `material::textured()` is true and the fill takes
-                // its albedo from the image alone — so a non-white factor is
-                // silently dropped. Reported here, at the only point that knows
-                // both halves. Making them multiply is a one-line change in
-                // raster.cpp and a matching one in scene.frag.hlsl; it is
-                // Exercise 2, and it is deliberately not made here because it
-                // would move a picture this lesson is claiming does not move.
-                if (!is_white(desc.base_colour))
-                {
-                    ++out.factor_texture_conflicts;
-                    ENGINE_LOG_WARN(log_asset,
-                        "glTF material '%s': baseColorFactor (%.3f %.3f %.3f) is not "
-                        "white and a baseColorTexture is bound. The spec multiplies "
-                        "them; this engine's albedo image REPLACES the tint (3.9), so "
-                        "the factor is dropped.",
-                        desc.name.c_str(), static_cast<double>(desc.base_colour.r),
-                        static_cast<double>(desc.base_colour.g),
-                        static_cast<double>(desc.base_colour.b));
-                }
-            }
-            else
-            {
-                ++out.textures_missing;
-            }
+        m.albedo_map = fetch(desc.base_colour_map, texel_space::srgb);
+        if (m.textured())
+        {
+            m.samp = desc.samp;
+            // THE FACTOR MULTIPLIES THE IMAGE. Until 6.19 the image won and this factor was
+            // dropped with a warning, because `tint` and `albedo_map` are alternatives
+            // (3.9). They still are; `albedo_factor` is the field that multiplies.
+            m.albedo_factor = desc.base_colour;
+            if (!is_white(desc.base_colour)) { ++out.factor_texture_conflicts; }
         }
 
-        // ---- THE NORMAL MAP — Lesson 6.7 ------------------------------------
-        //
-        // The only difference from the albedo above is the second argument, and
-        // it is the whole reason this could not be written a lesson ago:
-        // `texel_space::linear`. A normal map's three channels are a direction
-        // packed into bytes, not a colour, so decoding them through the sRGB
-        // curve is arithmetic on numbers that were never a colour. Read that way
-        // the flat value 0.5 comes back as 0.2140 and every surface tilts.
-        //
-        // Note that the SPACE is supplied here rather than by the caller or by
-        // the parser, and this is the only place that could supply it: the
-        // parser knows the URI and not what it will be used for; the caller
-        // knows neither. The store knows, because it is resolving a
-        // `normalTexture` — the slot the file bound it to IS the declaration of
-        // what the bytes mean.
-        if (!desc.normal_uri.empty())
-        {
-            const texture_load nrm = load_texture(desc.normal_uri, texel_space::linear);
-            if (nrm.ok())
-            {
-                m.normal_map = nrm.handle;
-                ++out.normal_maps_loaded;
-            }
-            else
-            {
-                ++out.textures_missing;
-            }
-        }
+        m.normal_map = fetch(desc.normal_map, texel_space::linear);
+        m.normal_scale = desc.normal_scale;
+        if (m.normal_mapped()) { ++out.normal_maps_loaded; }
+
+        m.metallic_roughness_map = fetch(desc.metallic_roughness, texel_space::linear);
+        if (m.metallic_roughness_map.valid()) { ++out.metallic_roughness_maps_loaded; }
+
+        m.occlusion_map = fetch(desc.occlusion, texel_space::linear);
+        m.occlusion_strength = desc.occlusion_strength;
+        if (m.occlusion_map.valid()) { ++out.occlusion_maps_loaded; }
+
+        m.emissive = desc.emissive_factor;
+        m.emissive_map = fetch(desc.emissive, texel_space::srgb);
+        if (m.emissive_map.valid()) { ++out.emissive_maps_loaded; }
 
         // Namespaced by the file it came from: two models may both call a
         // material "Metal" and they are not the same material.
@@ -425,6 +409,41 @@ model_load asset_store::load_model(std::string_view name)
 // over a FILE. This is a cache over a TRANSFORMATION of a file — and the extra
 // machinery it needs is exactly one thing: a dependency edge, so that unloading
 // the image cannot leave a texture behind pointing at nothing.
+
+/// A texture for one slot of a model's material: from the picture inside the model, or
+/// from the file beside it. Lesson 6.19.
+texture_load asset_store::load_model_texture(const std::string& model, const gltf_image_desc& image,
+                                             int index, texel_space space)
+{
+    if (!image.embedded())
+    {
+        // A URI is relative to the MODEL, not to the search root: "wood.png" in
+        // "props/chair/chair.gltf" is "props/chair/wood.png". (6.6 resolved it against the
+        // root, which is right only while every model lives there.)
+        const std::size_t slash = model.rfind('/');
+        const std::string beside = slash == std::string::npos ? image.uri : model.substr(0, slash + 1) + image.uri;
+        return load_texture(beside, space);
+    }
+
+    // Decode it once, under a name nobody can collide with, and from there it is an image
+    // like any other: `load_texture` finds it resident, and a second slot that reads the
+    // same picture in the other colour space costs a conversion and no decode.
+    const std::string name = model + ":image" + std::to_string(index);
+    if (!find_image(name).valid())
+    {
+        image_data pixels;
+        const image_report r = engine::load_image(image.bytes, name.c_str(), pixels);
+        if (!r.ok())
+        {
+            ++counters_.loads_failed;
+            texture_load miss;
+            miss.report = r;
+            return miss;
+        }
+        (void)insert_image(name, std::move(pixels));
+    }
+    return load_texture(name, space);
+}
 
 std::string asset_store::texture_key(std::string_view name, texel_space space)
 {

@@ -84,6 +84,7 @@
           <tr><td><strong><a href="#local-lights">Local lights</a></strong></td><td><code>intensity</code> = irradiance at 1&nbsp;m (π at 1&nbsp;m is the sun); <code>direction</code> is travel; cube-face cameras are mirrors, never <code>look_at</code></td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#compute">Compute</a></strong></td><td>Storage records are 16-byte rows; <code>cycle</code> only when a pass overwrites what it writes; a new pass between dependent dispatches; random = a hash of a name</td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#gltf-skins">Characters from glTF</a></strong></td><td>File rotations through <code>quat_from_xyzw</code> only; every node above a joint is a joint; the file&rsquo;s inverse binds, identity when absent; curves fitted to a tenth of <code>reduce</code>&rsquo;s tolerance, never judged at the midpoint</td><td class="mono">7</td></tr>
+          <tr><td><strong><a href="#gltf-materials">Materials from glTF</a></strong></td><td>Factor &times; texel; roughness G, metallic B, occlusion R, all linear; occlusion dims the sky and never the sun; emission is added last</td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#units">Units</a></strong></td><td>metres, radians, seconds, kilograms; linear colour internally</td><td class="mono">1</td></tr>
           <tr><td><strong><a href="#euler">Euler angles</a></strong></td><td>Intrinsic <code>y-x-z</code> (yaw, pitch, roll), active, right-handed — an interface, never storage</td><td class="mono">7</td></tr>
           <tr><td><strong><a href="#quat">Quaternions</a></strong></td><td><code>{w, v}</code>, <code>w</code> first, <code>w = cos(θ/2)</code>; rotate by <code>q v q*</code>; <code>q·p</code> means “do <code>p</code>, then <code>q</code>”</td><td class="mono">7</td></tr>
@@ -138,6 +139,7 @@
       <li><a href="#local-lights">Local lights &mdash; units, falloff, the cone, and their shadows</a></li>
       <li><a href="#compute">Compute &mdash; the layout, the rows, and when a buffer keeps its contents</a></li>
       <li><a href="#gltf-skins">Characters from glTF &mdash; the skin, the order, the curves</a></li>
+      <li><a href="#gltf-materials">Materials from glTF &mdash; the slots, the channels, and the curve</a></li>
       <li><a href="#units">Units and angles</a></li>
       <li><a href="#euler">Euler angles &mdash; one of twenty-four</a></li>
       <li><a href="#axis-angle">Axis-angle &mdash; one convention, two ambiguities</a></li>
@@ -2168,7 +2170,8 @@
             <td><strong>agrees</strong></td></tr>
         <tr><td>Index width</td><td>uint8, uint16 or uint32</td>
             <td><code>uint16</code> only (2.12)</td>
-            <td>reported as <code>too_many_vertices</code>, never truncated</td></tr>
+            <td>all read; a primitive over 65,536 vertices is <strong>cut into pieces</strong> that a
+                16-bit index can name (6.19), and never truncated</td></tr>
       </tbody>
     </table>
   </div>
@@ -2764,6 +2767,36 @@
        them as <code>bind_vs_rest</code>: 2.9&nbsp;&times;&nbsp;10<sup>&minus;6</sup> for Blender, which
        writes both from the rest pose. Lesson 7.7b &sect;5.</p>
   </div>
+
+  <h2 id="gltf-materials"><span class="num">7s</span>Materials from glTF &mdash; the slots, the channels, and the curve</h2>
+
+  <p>
+    Lesson 6.19. Every value is a <strong>factor times a texel</strong>. An absent picture is white and an absent factor
+    is 1, so nothing needs a flag; the emissive factor alone defaults to black.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <caption class="visually-hidden">The five glTF material slots: channels, colour space, and what each multiplies</caption>
+      <thead><tr><th>Slot</th><th>Channels</th><th>Colour space</th><th>Used as</th><th>Symptom when wrong</th></tr></thead>
+      <tbody>
+        <tr><td>Base colour</td><td>RGB, A</td><td>sRGB; A linear</td><td>&times; <code>material::albedo_factor</code> (and never <code>tint</code>, which a map replaces)</td><td>The artist&rsquo;s tint is missing</td></tr>
+        <tr><td>Metallic-roughness</td><td>G roughness, B metallic</td><td><strong>linear</strong></td><td>&times; <code>surface.roughness</code>, <code>surface.metallic</code></td><td>Not read: dark grey metal all over. Read as sRGB: needle highlights, 30&times; too bright at 0.5</td></tr>
+        <tr><td>Occlusion</td><td>R</td><td><strong>linear</strong></td><td><code>1 + strength &middot; (R &minus; 1)</code>, on the <strong>ambient or environment term only</strong></td><td>On everything: creases stay black in full sun</td></tr>
+        <tr><td>Emissive</td><td>RGB</td><td>sRGB</td><td>&times; factor &times; <code>KHR_materials_emissive_strength</code>; added last, multiplied by nothing</td><td>It lights nothing else: put a <code>local_light</code> there too</td></tr>
+        <tr><td>Normal</td><td>RGB</td><td><strong>linear</strong></td><td><code>scale</code> multiplies x and y before normalising</td><td>Scaling the angle, or z</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    <strong>Where an image is.</strong> A path relative to <em>the model</em> (percent-decoded), a <code>data:</code>
+    URI, or a buffer view inside the file. The store names an embedded one <code>model.glb:imageN</code>.
+    <strong>What is counted and not done:</strong> <code>TEXCOORD_1</code> and <code>KHR_texture_transform</code>
+    (<code>unsupported_texture_views</code>); one sampler per material, the base colour&rsquo;s.
+    <strong>Shader slots:</strong> t8 metallic-roughness, t9 occlusion, t10 emissive; the light list is t11, and still
+    storage slot 0 in C++.
+  </p>
 
   <h2 id="units"><span class="num">8</span>Units and angles</h2>
 

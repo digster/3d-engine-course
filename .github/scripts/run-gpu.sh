@@ -73,7 +73,7 @@ demo_for 5 sandbox-live  ./sandbox
 # the build in build/, and they judge themselves: the exit code is the verdict.
 if [ "$build" = "$(pwd)/build" ]; then
     mkdir -p scratch/_618b
-    for n in 616 617 617b 618b 68 69; do
+    for n in 616 617 617b 618b 619 68 69; do
         VK_INSTANCE_LAYERS= timeout -k 5 120 sh "scratch/build_verify_$n.sh" > "$out/verify_$n.log" 2>&1
         judge "verify_$n" $?
     done

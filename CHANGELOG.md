@@ -127,6 +127,15 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**6.19 (written 2026-12-28, after 8.14).** A downloaded model looks the way its author made it.
+[6.19](docs/lessons/06-19-rest-of-a-material.html) reads the rest of a glTF material on both renderers:
+images inside a `.glb` or a `data:` URI, metallic-roughness, occlusion and emissive maps, the base colour
+factor and the normal scale, `KHR_materials_emissive_strength`, and the whole of a sampler. A primitive over
+65,536 vertices is cut into pieces instead of refused, and a mesh with no normals and more than 21,845
+triangles no longer draws as confetti, which it had since 6.6. `gltf_view --model lantern.glb --env --hdr
+--bloom` shows a lantern baked in Blender; `--without mr|occlusion|emissive|normal|factors` takes one thing
+away. **Module 6 is complete.**
+
 **8.14 (written 2026-12-28).** The engine can be **asked**, and the level can be **triangles**. A ray, a
 swept shape or a volume, against every body through 8.8's grid and every triangle of a mesh through a tree:
 [8.14](docs/lessons/08-14-scene-queries.html) moves 8.13's sweep out of the character and gives it to

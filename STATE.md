@@ -10,10 +10,11 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (8.14 Scene Queries and a Static Mesh Collider; MODULE 8 COMPLETE AGAIN —
-         100 of 115 lessons published, ~809 h). Before it, the December 2026 review: The course ran on Linux, Vulkan and DXC for the
+updated: 2026-12-28 (6.19 The Rest of a Material, inserted; 8.14 is still the last page.
+         MODULES 0-8 COMPLETE, ONLY MODULE 9 IS LEFT —
+         101 of 115 lessons published, ~812 h). Before it, 8.14 the same day; before that, the December 2026 review: The course ran on Linux, Vulkan and DXC for the
          first time: eleven defects fixed, each in its own commit, test first; CI runs the
-         programs; every page has search; 6.19 and 9.5 planned. History: state/updated.md.)
+         programs; every page has search; 9.5 planned. History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -24,6 +25,8 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   publish_complete: SHARED STATE MUST MAKE SENSE AT EVERY UNLOCK, NOT ONLY AT THE END OF THE FUNCTION.
   file_counts: A COUNT FROM A FILE IS BOUNDED BEFORE IT SIZES ANYTHING.
   headless_time: A HEADLESS FRAME IS ONE FIXED STEP LONG; THE FIRST SHOWS t = 0.
+  gltf_material: *** A VALUE IS A FACTOR TIMES A TEXEL; THE SLOT DECIDES THE COLOUR SPACE; OCCLUSION DIMS THE SKY AND NEVER THE SUN.
+  index_ceiling: SIXTEEN BITS LIMIT A DRAW AND NOT A MODEL: CUT IT, AND CHECK THE CEILING ON WHAT COMES OUT.
   gltf_rotation: A FILE ROTATION IS x, y, z, w AND BECOMES A quat ONLY THROUGH quat_from_xyzw.
   gltf_skeleton: EVERY NODE ABOVE A JOINT IS A JOINT, THE FILE'S INVERSE BINDS WIN, AND ABSENT MEANS IDENTITY.
   curve_import: A FILE CURVE BECOMES OURS BY SPLITTING TO A TENTH OF reduce's TOLERANCE, JUDGED AT SEVEN PROBES AND NEVER AT THE MIDPOINT.
@@ -123,7 +126,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~809 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~812 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -212,7 +215,8 @@ completed:
   - 6.17b Local Lights: Point and Spot, and Their Shadows   (inserted; written 2026-09-28, after 8.13)
   - 6.18 Text and 2D Overlay Rendering
   - 6.18b Compute Shaders: GPU Particles   (inserted; written 2026-09-29, after 8.13)
-  (Module 6 is "in progress" again: 20 of 21 published, ~162 h; 6.19 was planned 2026-12-28.)
+  - 6.19 The Rest of a Material   (inserted; written 2026-12-28, after 8.14)
+  ===> MODULE 6 COMPLETE — 21 lessons, ~177 h. <===
   - 7.1  Euler Angles and Their Pathologies
   - 7.3  Complex Numbers Rotate the Plane
   - 7.2  Axis-Angle and Rodrigues' Rotation Formula
@@ -257,6 +261,7 @@ capabilities:   (the first headline of each lesson, verbatim; every entry in ful
   - 8.2 THE ENGINE HAS BODIES, and can be told what is pushing on what.
   - 8.1 THE ENGINE CAN ADVANCE A STATE THROUGH TIME, and can say whether the step size you chose is one that works.
   - 7.8 THE ENGINE CAN HEAR.
+  - 6.19 A MODEL SOMEBODY ELSE MADE LOOKS THE WAY THEY MADE IT, AT ANY SIZE.
   - 7.7b THE ENGINE CAN PLAY A CHARACTER IT DID NOT BUILD.
   - 7.7 THE ENGINE CAN PLAY RECORDED MOTION.
   - 7.6 THE ENGINE CAN DEFORM A SURFACE, which is categorically not what 5.9's hierarchy does: that PLACES objects, and t…
@@ -339,8 +344,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      PROMPT.md, README.md, STATE.md
   .github/scripts/: build-shadercross.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
-  assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, mannequin.glb, quirks.obj, shapes.glb,
-     torus.obj, twisted.obj, uv_grid.png
+  assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lantern.glb, mannequin.glb, quirks.obj,
+     shapes.glb, torus.obj, twisted.obj, uv_grid.png
   assets/fonts/: Karla-Regular.ttf, OFL.txt
   cmake/: EngineHelpers.cmake, Shaders.cmake
   demos/: CMakeLists.txt
@@ -378,7 +383,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      06-09-cascaded-shadows.html, 06-10-mipmaps.html, 06-11-transparency.html,
      06-12-hdr-tonemapping.html, 06-13-bloom-post-stack.html, 06-14-antialiasing.html,
      06-15-skybox-ibl.html, 06-16-frustum-culling.html, 06-17-frame-graph.html,
-     06-17b-local-lights.html, 06-18-text-overlay.html, 06-18b-compute-particles.html,
+     06-17b-local-lights.html, 06-18-text-overlay.html, 06-18b-compute-particles.html, 06-19-rest-of-a-material.html,
      07-01-euler-angles.html, 07-02-axis-angle.html,
      07-03-complex-numbers.html, 07-04-quaternions.html, 07-05-slerp.html,
      07-06-skeletal-animation.html, 07-07-sampling-blending.html,
@@ -443,23 +448,25 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      textured.frag.hlsl, textured.vert.hlsl, tonemap.frag.hlsl, triangle.frag.hlsl,
      triangle.vert.hlsl, uniform_probe.frag.hlsl, uniform_probe.vert.hlsl
   memory/: 62 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1761 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 1854 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-8.md, tooling.md
   state/: updated.md, conventions.md, curriculum.md, completed.md, capabilities.md, decisions.md, files.md, roadmap.md, README.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 6.19 — The Rest of a Material: Metallic-Roughness, Occlusion, Emissive, and Textures Inside a .glb
+next: 9.1 — Hardening the Build
 
-      An inserted lesson (authoring guide §17), the last of Module 6 in course order, after
-      6.18b. The carry: its hunks in gltf.*, engine.hpp and the CMake lists go forward into the
-      later pins that list those files whole — 7.7b (gltf.*, engine/CMakeLists.txt, engine.hpp,
-      demos/CMakeLists.txt) and Modules 7-8's lists, 8.14's included. It re-points 6.18b's
-      `next` and 7.1's `prev`, and takes Module 6's project tree from 6.18b's Recap. Module 6
-      then reads "complete" again. What it inherits, sampler slots included: state/roadmap.md,
-      "PLANNED 2026-12-28".
-      Then Module 9 from 9.1 Hardening the Build; what 9.1, 9.2 and 9.5 inherit is in the same place.
+      The first lesson of Module 9, appended: from here on there is no insertion protocol and no
+      carry; a lesson's pins are the working tree's files. What 9.1, 9.2 and 9.5 inherit:
+      state/roadmap.md, "PLANNED 2026-12-28".
+
+      LEFT BY 6.19 (state/capabilities.md has the detail):
+        - No program draws a glTF through gpu_scene_renderer; the harness is what holds the shader
+          to the rasterizer. 9.5 assembles it, and must upload base colour and emissive as _SRGB and
+          the other maps as UNORM: `texture::space()` says which.
+        - `gltf_texture_ref::wants_mips` is read and nobody acts on it; one sampler per material.
+        - No TEXCOORD_1, no KHR_texture_transform (counted). Generated tangents are per piece.
 
       LEFT BY 8.14 (state/capabilities.md has the detail):
         - Fast props still pass through a mesh at 1 - r/(v h); exercise 4 is the sweep that stops it.

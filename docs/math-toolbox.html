@@ -2362,6 +2362,45 @@
     </div>
   </div>
 
+  <div class="tool">
+    <h3>Occlusion as a share of the hemisphere <span class="from">Lesson 6.19</span></h3>
+    <div class="eq">
+      <span>\[ \text{open} = 1 + s\,(o - 1), \qquad L = L_{\text{sun}} + \text{open}\cdot L_{\text{sky}} \]</span>
+      <span class="eq-plain">open = 1 + strength &times; (texel &minus; 1); light = sun + open &times; sky</span>
+    </div>
+    <p>
+      A light in one direction is blocked or it is not. A light from every direction is blocked in proportion, and the
+      proportion is what an occlusion map stores.
+    </p>
+    <div class="worked">
+      <p>
+        <strong>Worked.</strong> The sun gives 0.2356 and the sky 0.0610; a groove sees 0.349 of the sky. In it:
+        0.2356&nbsp;+&nbsp;0.349&nbsp;&times;&nbsp;0.0610&nbsp;=&nbsp;<strong>0.2569</strong>, 87&nbsp;% of the open
+        surface. Scaling the sum instead gives 0.1035, 35&nbsp;%.
+      </p>
+    </div>
+  </div>
+
+  <div class="tool">
+    <h3>How many triangles fit under an index ceiling <span class="from">Lesson 6.19</span></h3>
+    <div class="eq">
+      <span>\[ 1 - (1 - f)^6 = \frac{65536}{V} \]</span>
+      <span class="eq-plain">1 &minus; (1 &minus; f)&#8310; = 65,536 / V, for triangles in random order</span>
+    </div>
+    <p>
+      In a closed mesh a vertex belongs to about six triangles. In good order a piece of 65,536 vertices holds about
+      131,000 triangles; in random order, the fraction <em>f</em> above of all of them; with a flat normal per triangle,
+      three vertices each, exactly 21,845.
+    </p>
+    <div class="worked">
+      <p>
+        <strong>Worked.</strong> 90,000 vertices, 178,802 triangles, shuffled: 65,536/90,000&nbsp;=&nbsp;0.728, so
+        <em>f</em>&nbsp;=&nbsp;1&nbsp;&minus;&nbsp;0.272<sup>1/6</sup>&nbsp;=&nbsp;0.195, which is
+        <strong>34,900</strong> triangles. Counted: 35,100 to 35,400.
+      </p>
+    </div>
+  </div>
+
   <h2 id="tangent"><span class="num">7f</span>Tangent space</h2>
 
   <p>

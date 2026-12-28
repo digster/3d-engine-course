@@ -86,6 +86,7 @@ bool batch_key::matches(const batch_key& other) const
     return mesh == other.mesh
         && texture == other.texture
         && normal_map == other.normal_map
+        && maps == other.maps
         && style == other.style
         && blend == other.blend
         && std::memcmp(&material, &other.material, sizeof(material)) == 0;
@@ -109,6 +110,11 @@ namespace {
     {
         return std::less<const void*>{}(a.normal_map, b.normal_map);
     }
+    for (SDL_GPUTexture* gpu_surface_maps::*slot : {&gpu_surface_maps::metallic_roughness,
+                                                    &gpu_surface_maps::occlusion, &gpu_surface_maps::emissive})
+    {
+        if (a.maps.*slot != b.maps.*slot) { return std::less<const void*>{}(a.maps.*slot, b.maps.*slot); }
+    }
     if (a.style != b.style) { return a.style < b.style; }
     if (a.blend != b.blend) { return a.blend < b.blend; }
     return std::memcmp(&a.material, &b.material, sizeof(a.material)) < 0;
@@ -116,7 +122,7 @@ namespace {
 
 [[nodiscard]] batch_key key_of(const gpu_draw_item& item)
 {
-    return {item.mesh, item.texture, item.normal_map, item.style, item.blend, item.material};
+    return {item.mesh, item.texture, item.normal_map, item.style, item.blend, item.material, item.maps};
 }
 
 } // namespace
@@ -201,7 +207,8 @@ void batch_instances(std::span<const gpu_draw_item> items,
                 const batch_key& prev = out_batches.back().key;
                 if (prev.mesh != key.mesh) { ++local.split_by_mesh; }
                 else if (prev.texture != key.texture
-                         || prev.normal_map != key.normal_map) { ++local.split_by_texture; }
+                         || prev.normal_map != key.normal_map
+                         || !(prev.maps == key.maps)) { ++local.split_by_texture; }
                 else if (prev.style != key.style || prev.blend != key.blend)
                 {
                     ++local.split_by_style;

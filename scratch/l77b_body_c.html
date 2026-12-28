@@ -510,7 +510,7 @@
     <li><strong>A cubic rotation whose keys change sign</strong> interpolates through a near-zero
         quaternion exactly as the specification's formula does. The specification forbids exporters to
         write one, and the importer follows the formula rather than second-guessing it.</li>
-    <li><strong>The 65,536-vertex ceiling</strong> of <code>mesh_data</code>'s 16-bit indices (6.6) still
-        applies per primitive. A production character exceeds it; splitting or widening is 6.6's
-        exercise.</li>
+    <li><strong>The 65,536-vertex ceiling</strong> of <code>mesh_data</code>'s 16-bit indices still
+        applies to one draw. Lesson 6.19 cuts a larger primitive into several, and
+        <code>cut_into_pieces</code> now carries each vertex's joints and weights along with it.</li>
   </ul>

@@ -37,6 +37,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -169,6 +170,14 @@ struct image_report
 /// error line produces two entries for one problem, and the second one has less
 /// information than the first.
 [[nodiscard]] image_report load_image(const char* path, image_data& out);
+
+/// Decode a picture that is already in memory: the bytes of a PNG or a JPEG, whoever
+/// read them. Lesson 6.19, for images carried inside a `.glb`. `label` is for the log.
+///
+/// The bytes are a FILE, not pixels: nothing here takes a width. Everything the version
+/// above promises about formats and limits holds, because it is that one's second half.
+[[nodiscard]] image_report load_image(std::span<const std::byte> file, const char* label,
+                                      image_data& out);
 
 /// Write a framebuffer to `path` as a binary PPM (P6). Returns false and logs on
 /// failure.

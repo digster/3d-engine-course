@@ -1,0 +1,435 @@
+  <h2 id="implementation">12. Writing it</h2>
+
+  <h3>12.1 — The images</h3>
+
+  <p>
+    The parser describes and does not decode, which has been its rule since 6.6. For an image that means a name, a type,
+    and either a path or the encoded bytes:
+  </p>
+
+@@SNIP:images@@
+
+  <p>
+    <code>cgltf_validate</code> has already checked that a buffer view lies inside its buffer, so the pointer arithmetic
+    is safe by the time this runs. The base64 decoder is cgltf's own; what it needs from us is the decoded size, which
+    is three quarters of the characters once the <code>=</code> padding is taken off.
+  </p>
+
+  <h3>12.2 — A slot</h3>
+
+  <p>
+    Five slots of the same shape want one type. A slot names a <em>texture</em>, a texture names an image and a sampler,
+    and what we keep is the image's index:
+  </p>
+
+@@SNIP:ref@@
+
+  <p>
+    The store then turns each reference into a texture handle, and this is where the meaning of the bytes is decided:
+  </p>
+
+@@SNIP:fetch@@
+
+  <h3>12.3 — The cut</h3>
+
+@@SNIP:cut@@
+
+  <p>
+    Indices are read into 32 bits first and narrowed only once they fit. The common case, a primitive under both
+    ceilings, never comes here. Two details are easy to get wrong. <code>local</code> has to be reset between pieces, and
+    resetting all of it would cost the whole vertex count every time, so <code>used</code> remembers which entries to
+    clear. And <code>fresh</code> counts a corner twice if a degenerate triangle names it twice, which can only close a
+    piece slightly early, and never late.
+  </p>
+
+  <h3>12.4 — The rasterizer</h3>
+
+@@SNIP:raster@@
+
+  <p>
+    <code>sample</code> knows from the texture whether to decode, so this code cannot make the mistake of §4: whoever
+    loaded the texture has already made it or not. The occlusion is applied at the end. Without an environment map the
+    ambient term is already inside the sum, so what it lost is taken away again:
+  </p>
+
+@@SNIP:open@@
+
+  <h3>12.5 — The shader</h3>
+
+  <p>
+    The same three lines, in the places the CPU version has them. Before the lighting:
+  </p>
+
+@@SNIP:hlslmr@@
+
+  <p>
+    and after it:
+  </p>
+
+@@SNIP:hlslao@@
+
+@@SNIP:hlslem@@
+
+  <p>
+    6.4's <code>surface_brdf</code> and 6.17b's <code>shade_local_lights</code> used to read <code>roughness</code> from
+    the constant buffer directly. They take it as an argument now. A global that every function can read is convenient
+    until the day it stops being constant, and then every one of those reads is a bug that compiles.
+  </p>
+
+  <h3>12.6 — One small correction, and one large file</h3>
+
+  <p>
+    <code>gltf.cpp</code> below also refuses a file whose <code>extensionsRequired</code> names something we do not
+    implement, which it has to do now that it implements one, and bounds every accessor's count before allocating for
+    it. Lesson 7.7b tells how those two were found.
+  </p>
+
+  <!-- LISTINGS -->
+  <h2 id="listings">13. Complete code listings</h2>
+
+  <p>
+    Every file this lesson changed or created, whole, as it stands at this point in the course.
+    <code>assets/lantern.glb</code> is binary: take it from the repository, or make it with the script.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 6.19</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/gfx/gltf.hpp</code></td><td>modified</td><td>images, texture slots, the pieces, five counters</td></tr>
+      <tr><td><code>engine/src/gfx/gltf.cpp</code></td><td>modified</td><td>images from anywhere, every slot, the whole sampler, <code>cut_into_pieces</code></td></tr>
+      <tr><td><code>engine/include/engine/gfx/image.hpp</code>, <code>image.cpp</code></td><td>modified</td><td><code>load_image</code> from bytes in memory</td></tr>
+      <tr><td><code>engine/include/engine/gfx/material.hpp</code></td><td>modified</td><td>three maps, four factors, <code>bind_surface_maps</code></td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_uniform.hpp</code></td><td>modified</td><td>the material block, 80 bytes</td></tr>
+      <tr><td><code>engine/include/engine/gfx/raster.hpp</code>, <code>raster.cpp</code></td><td>modified</td><td>a surface per fragment; occlusion; emission</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_scene.hpp</code>, <code>gpu_scene.cpp</code></td><td>modified</td><td><code>gpu_surface_maps</code>; eleven samplers in one bind</td></tr>
+      <tr><td><code>engine/include/engine/gfx/instancing.hpp</code>, <code>instancing.cpp</code></td><td>modified</td><td>three more textures that must agree for a batch</td></tr>
+      <tr><td><code>engine/include/engine/asset/asset_store.hpp</code>, <code>asset_store.cpp</code></td><td>modified</td><td>a texture per slot, in the slot's colour space</td></tr>
+      <tr><td><code>shaders/scene.frag.hlsl</code></td><td>modified</td><td>three maps, two registers</td></tr>
+      <tr><td><code>demos/gltf_view/main.cpp</code></td><td>modified</td><td>binds the maps; <code>--without</code></td></tr>
+      <tr><td><code>assets/lantern.glb</code></td><td>new, binary</td><td>the lantern: 3,848 triangles, four 512² images</td></tr>
+      <tr><td><code>scratch/make_lantern.py</code></td><td>new</td><td>models, bakes and exports it, in Blender</td></tr>
+      <tr><td><code>scratch/verify_619.cpp</code>, <code>build_verify_619.sh</code></td><td>new</td><td>the harness: @@CHECKS@@ checks</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">14. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/demos/gltf_view --model lantern.glb --env --hdr --bloom
+sh scratch/build_verify_619.sh</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config Release
+.\build\demos\Release\gltf_view.exe --model lantern.glb --env --hdr --bloom</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    The lantern of Figure 1, on the right, turning on a white floor. The first line in the console is the one to read
+    whenever a model looks wrong:
+  </p>
+
+  <pre><code class="lang-text">gltf_view: lantern.glb -&gt; 1 primitive(s), 3251 vertices, 3848 triangles, 1 material(s)  [.glb]
+  materials     : 1 metallic-roughness, 1 occlusion, 1 emissive, 1 normal map(s); 4 of 4 image(s) were inside the file</code></pre>
+
+  <p>
+    Then take its maps away one at a time with <code>--without mr</code>, <code>occlusion</code>,
+    <code>emissive</code>, <code>normal</code> or <code>factors</code>, and look for what you expect to change. Add
+    <code>--lights</code> for the fourth panel of Figure 5. The harness ends with
+    <code>PASS: @@CHECKS@@ checks, 0 failures</code>; without a GPU device it says so and skips §11's. Then load a model
+    of your own: any <code>.glb</code> will do, and <code>build_verify_619.sh --big model.glb</code> checks the cut on a
+    large one.
+  </p>
+
+  <h2 id="pitfalls">15. Common pitfalls &amp; debugging</h2>
+
+  <h3>A downloaded model is dark grey metal all over</h3>
+  <p>
+    <strong>Cause:</strong> its metallic-roughness map was not read or not bound, so metallic and roughness are both 1,
+    the defaults. <strong>Fix:</strong> read the <code>materials</code> line. If it counts a map, the map is not reaching
+    the draw.
+  </p>
+
+  <h3>Everything looks wet, or covered in tiny sparkling highlights</h3>
+  <p>
+    <strong>Cause:</strong> the roughness map went through the sRGB curve (§4). <strong>Fix:</strong>
+    <code>texel_space::linear</code> on the CPU, a format without <code>_SRGB</code> on the GPU. If a black and white
+    test map looked right, this is still the first thing to check.
+  </p>
+
+  <h3>Metal and roughness look swapped, or the whole object is metal in its grooves</h3>
+  <p>
+    <strong>Cause:</strong> the wrong channel. Roughness is green and metallic is blue, and older engines used other
+    orders, so an asset converted from one may really be packed differently. <strong>Fix:</strong> look at the three
+    channels one at a time, as in Figure 2. A metal map is nearly all black and white, a roughness map is grey, and an
+    occlusion map is white with dark corners.
+  </p>
+
+  <h3>Corners are black in full sunlight</h3>
+  <p>
+    <strong>Cause:</strong> occlusion multiplies the final colour (§6). <strong>Fix:</strong> scale the ambient or
+    environment term only.
+  </p>
+
+  <h3>The emissive map does nothing</h3>
+  <p>
+    <strong>Cause:</strong> the emissive factor is black, its default, and the exporter or the converter left it out.
+    <strong>Fix:</strong> in the asset. The harness has a check for this case because it is so often reported as a
+    renderer's bug.
+  </p>
+
+  <h3>A lamp glows and the wall beside it is dark</h3>
+  <p>
+    <strong>Cause:</strong> none; that is what emission is (§7). <strong>Fix:</strong> put a <code>local_light</code>
+    where the flame is.
+  </p>
+
+  <h3>Textures appear in the wrong places on part of a model</h3>
+  <p>
+    <strong>Cause:</strong> that slot wants a second UV set or a texture transform. <strong>Fix:</strong> look for the
+    store's warning. In Blender, use one UV map for every image and apply the mapping node's scale to the UVs.
+  </p>
+
+  <h3>Local lights vanish, or the lights are nonsense, after adding a texture to a shader</h3>
+  <p>
+    <strong>Cause:</strong> the storage buffer's register is counted after the samplers, so a new sampler moves it.
+    <strong>Fix:</strong> renumber it in the HLSL. The C++ slot stays as it was.
+  </p>
+
+  <h2 id="exercises">16. Exercises</h2>
+
+  <h3>1 — See a channel (guided)</h3>
+  <p>
+    Add <code>--show occlusion|roughness|metallic|emissive</code> to <code>gltf_view</code>, drawing that value as grey
+    instead of the lit surface.
+  </p>
+  <p>
+    <em>Hint:</em> you do not need a new shading mode. A material whose emissive map is the picture you want, whose
+    emissive factor is 1, and which no light reaches, is already it. <em>Solution sketch:</em> turn the key light and the
+    ambient off, bind the packed map as <code>emissive_map</code>, and use the emissive factor as a channel mask: (1, 0,
+    0) shows occlusion in red. For grey you need the swizzle, which is one line in <code>raster.cpp</code>.
+  </p>
+
+  <h3>2 — The worst order (guided)</h3>
+  <p>
+    §9's cost depends on the order of the triangles. Shuffle the 300&nbsp;×&nbsp;300 grid's triangles in the harness
+    before writing the file. How many pieces, how many repeated vertices? Predict first.
+  </p>
+  <p>
+    <em>Hint:</em> each vertex belongs to six triangles, so after a random fraction <em>f</em> of the triangles a share
+    1&nbsp;−&nbsp;(1&nbsp;−&nbsp;<em>f</em>)<sup>6</sup> of the vertices has been used. Solve that for the share that
+    fills a piece. <em>Solution:</em> 65,536 of 90,000 is 0.728, so <em>f</em> is 0.195 and a piece is full after about
+    35,000 triangles. That makes six pieces, and 245,567 repeated vertices: 2.7 times the mesh. This is why
+    exporters and tools such as meshoptimizer order triangles for locality, for this and for the GPU's vertex cache.
+  </p>
+
+  <h3>3 — A second set of UVs (engine challenge)</h3>
+  <p>
+    Read <code>TEXCOORD_1</code> and let the occlusion slot use it. Decide where it lives: a second array in
+    <code>mesh_data</code>, a wider GPU vertex, or a second vertex buffer bound only when needed.
+  </p>
+  <p>
+    <em>Hint:</em> 6.7 widened the vertex to 48 bytes for everyone. Work out what 8 more would cost the meshes that have
+    no second set. <em>Solution sketch:</em> a separate stream is the answer that charges only its users, at the price
+    of a second pipeline. On the CPU, the rasterizer interpolates one more pair. Test it with an occlusion map baked over
+    UVs that do not repeat while the base colour's do.
+  </p>
+
+  <h3>4 — Specular occlusion (engine challenge)</h3>
+  <p>
+    §6 scaled the reflected half of the environment by the same number as the diffuse half. Implement the estimate from
+    Lagarde and de Rousiers' Frostbite notes, which uses the view angle and the roughness as well, and compare the two on
+    the lantern with <code>--env</code>.
+  </p>
+  <p>
+    <em>Hint:</em> <code>saturate(pow(n_dot_v + ao, exp2(-16 * roughness - 1)) - 1 + ao)</code>. <em>Solution
+    sketch:</em> a rough surface should keep nearly the plain occlusion, and a polished one looking straight out of the
+    groove should lose almost nothing. Add both limits to the harness as checks before you look at the picture.
+  </p>
+
+  <h2 id="recap">17. Recap &amp; next — and Module 6's project tree</h2>
+
+  <p>
+    A material is a set of numbers and a set of pictures, and each pair is multiplied. The pictures may be inside the
+    model, and an image found there is an ordinary image under an invented name. Which of them are colours is decided by
+    the slot and by nothing else. Roughness and metalness vary per pixel, with no new lighting. Occlusion dims the sky
+    and not the sun; emission is added at the end and lights nobody. The base colour factor and the normal scale are
+    honoured. Any size of mesh loads, in pieces a 16-bit index can name, and a mesh without normals no longer turns to
+    confetti past 21,845 triangles. Both renderers agree, to 1.5 parts in ten thousand at the worst pixel.
+  </p>
+
+  <p>
+    One thing is still missing, and no demo hides it: no program in this repository draws a glTF scene through the
+    <em>GPU</em> renderer. <code>gltf_view</code> is the software one, and the harness is what holds the shader to it.
+    Lesson 9.5 puts every piece of this module in one frame behind one object, and this lesson's materials are part of
+    what it draws.
+  </p>
+
+  <h3>Module 6, complete</h3>
+
+  <p>
+    This is the last lesson of Module 6, so the module's summary and its project tree are here.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What each lesson of Module 6 added to the engine</caption>
+    <thead>
+      <tr><th>lesson</th><th>the engine gained</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><a href="06-01-linear-and-srgb.html">6.1</a></td><td>linear light end to end: decode at the input edge, encode once at the output</td></tr>
+      <tr><td><a href="06-02-what-a-brdf-is.html">6.2</a></td><td>radiometry, and Lambert re-understood as a BRDF</td></tr>
+      <tr><td><a href="06-03-microfacet-theory.html">6.3</a></td><td>the microfacet model: distribution, masking–shadowing and Fresnel, each visualised</td></tr>
+      <tr><td><a href="06-04-cook-torrance.html">6.4</a></td><td>Cook–Torrance, assembled from those three terms</td></tr>
+      <tr><td><a href="06-05-material-system.html">6.5</a></td><td>materials that refer to textures by handle, and the per-draw material block</td></tr>
+      <tr><td><a href="06-06-gltf.html">6.6</a></td><td>glTF 2.0 through cgltf, behind the engine's own types</td></tr>
+      <tr><td><a href="06-07-normal-mapping.html">6.7</a></td><td>normal maps and the tangent frame</td></tr>
+      <tr><td><a href="06-08-shadow-mapping.html">6.8</a></td><td>shadow maps on both renderers: bias, acne, PCF</td></tr>
+      <tr><td><a href="06-09-cascaded-shadows.html">6.9</a></td><td>cascades fitted to the camera's frustum</td></tr>
+      <tr><td><a href="06-10-mipmaps.html">6.10</a></td><td>mip chains, level selection, trilinear and anisotropic filtering</td></tr>
+      <tr><td><a href="06-11-transparency.html">6.11</a></td><td>alpha modes, premultiplied blending and draw order</td></tr>
+      <tr><td><a href="06-12-hdr-tonemapping.html">6.12</a></td><td>the float target, exposure and tonemapping</td></tr>
+      <tr><td><a href="06-13-bloom-post-stack.html">6.13</a></td><td>bloom, and the post-processing stack</td></tr>
+      <tr><td><a href="06-14-antialiasing.html">6.14</a></td><td>geometric and shading antialiasing</td></tr>
+      <tr><td><a href="06-15-skybox-ibl.html">6.15</a></td><td>the skybox and image-based lighting</td></tr>
+      <tr><td><a href="06-16-frustum-culling.html">6.16</a></td><td>frustum culling and instanced submission</td></tr>
+      <tr><td><a href="06-17-frame-graph.html">6.17</a></td><td>the frame graph: order, load and store ops, lifetimes, derived</td></tr>
+      <tr><td><a href="06-17b-local-lights.html">6.17b</a></td><td>point and spot lights and their shadows, on both renderers</td></tr>
+      <tr><td><a href="06-18-text-overlay.html">6.18</a></td><td>text: a font atlas and an overlay, on both renderers</td></tr>
+      <tr><td><a href="06-18b-compute-particles.html">6.18b</a></td><td>compute pipelines, a GPU particle system, and buffers in the frame graph</td></tr>
+      <tr><td>6.19</td><td>the rest of a glTF material: images inside the file, metallic-roughness, occlusion and emissive maps, and meshes of any size</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    That is the renderer the course set out to build: an SDL_GPU forward PBR renderer with shadow-mapped
+    directional, point and spot lights, HDR, tonemapping, bloom in a post-processing stack, a skybox and
+    image-based lighting, antialiasing, culling and instancing, text, a compute path, and materials as an
+    artist's tools write them — every piece of it held to the software rasterizer the first three modules built, which still draws every
+    picture Module 6 drew. The repository at the end of Module 6, in course order: directories outside
+    Module 6 compactly, and <code>gfx/</code>'s Module 6 files a line each with the lesson that added
+    them.
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">the repository after Module 6</span>
+      <span class="lang" data-lang="text">tree</span></figcaption>
+<pre><code class="lang-text">3d-engine-course/
+├── CMakeLists.txt              top level: engine, demos, shaders (0.4, 5.1)
+├── cmake/                      EngineHelpers.cmake  Shaders.cmake
+├── shaders/                    HLSL, cross-compiled by SDL_shadercross (4.3) — 32 files
+│   Module 6 added:             shadow.vert/.frag (6.8)  fullscreen.vert  tonemap.frag (6.12)
+│                               bloom_bright/_down/_up.frag (6.13)  skybox.vert/.frag (6.15)
+│                               scene_instanced.vert (6.16)  overlay.vert/.frag (6.18)
+│                               particles_step/_clear/_compact/_probe.comp  particle.vert/.frag (6.18b)
+├── assets/                     meshes, a texture and a font the demos load
+│   cube.bin  cube.gltf  cube.obj  fonts/Karla-Regular.ttf  fonts/OFL.txt
+│   lantern.glb (6.19)  quirks.obj  shapes.glb  torus.obj  twisted.obj  uv_grid.png
+├── engine/                     the static library (5.1)
+│   ├── CMakeLists.txt          sources and warnings
+│   ├── include/engine/         the public API — the only thing demos may include
+│   │   ├── engine.hpp          the umbrella
+│   │   ├── asset/              5.5  (2)  asset_store.hpp  search_path.hpp
+│   │   ├── core/               Modules 1 and 5  (10)  actions.hpp  assert.hpp  bench.hpp
+│   │   │                       clock.hpp  fixed_step.hpp  handle.hpp  input.hpp  log.hpp
+│   │   │                       pool.hpp  profile.hpp
+│   │   ├── ecs/                5.6–5.9  (6)  camera.hpp  entity.hpp  hierarchy.hpp  pool.hpp
+│   │   │                       registry.hpp  view.hpp
+│   │   ├── gfx/                Modules 2–6  (51)
+│   │   │   microfacet.hpp      6.3   the surface as a distribution of mirrors
+│   │   │   material.hpp        6.5   what a surface is, textures by handle; 6.19 the rest of the maps
+│   │   │   cull.hpp            6.5   which faces to throw away
+│   │   │   gltf.hpp            6.6   glTF 2.0, behind the engine's own types; 6.19 every slot, any size
+│   │   │   bounds.hpp          6.8   an axis-aligned box (Module 8 moves it to math/)
+│   │   │   shadow.hpp          6.8   the shadow map; 6.17b the lamps' maps and bias
+│   │   │   gpu_shadow.hpp      6.8   the depth pass on the GPU; 6.17b local shadows
+│   │   │   cascade.hpp         6.9   cascades fitted to the camera
+│   │   │   mipmap.hpp          6.10  mip chains and level selection
+│   │   │   blend.hpp           6.11  what alpha means, and over
+│   │   │   draw_order.hpp      6.11  buckets and back-to-front sorting
+│   │   │   hdr.hpp             6.12  exposure, the tonemap curves, the CPU resolve
+│   │   │   gpu_post.hpp        6.12  the resolve pass; 6.13 the post stack
+│   │   │   bloom.hpp           6.13  the bloom's filters and chain
+│   │   │   antialias.hpp       6.14  coverage and shading prefilters
+│   │   │   cubemap.hpp         6.15  environment maps, irradiance, the split sum
+│   │   │   frustum.hpp         6.16  six planes from clip_from_world
+│   │   │   instancing.hpp      6.16  a culled set grouped into instanced draws
+│   │   │   frame_graph.hpp     6.17  the frame, declared; 6.18b buffers and compute passes
+│   │   │   font.hpp            6.18  stb_truetype, baked to an atlas
+│   │   │   overlay.hpp         6.18  quads for text, composited on the CPU
+│   │   │   gpu_overlay.hpp     6.18  the same quads on the GPU
+│   │   │   particles.hpp       6.18b the particle system's specification, on the CPU
+│   │   │   gpu_compute.hpp     6.18b compute pipelines and group arithmetic
+│   │   │   gpu_particles.hpp   6.18b the particle system on the GPU
+│   │   │   and from Modules 2–5: clip  colour  debug_draw  debug_lines  depth_buffer
+│   │   │   framebuffer  gpu_buffer  gpu_debug  gpu_device  gpu_mesh  gpu_pipeline
+│   │   │   gpu_present  gpu_scene  gpu_shader  gpu_texture  gpu_uniform  image  light
+│   │   │   mesh  obj  projector  raster  renderable  scene  soft_renderer  texture
+│   │   │   viewport  (.hpp)
+│   │   ├── math/               Modules 1–5, header-only  (7)  mat2.hpp  mat3.hpp  mat4.hpp
+│   │   │                       transform.hpp  vec2.hpp  vec3.hpp  vec4.hpp
+│   │   ├── platform/           5.2  (3)  app.hpp  main.hpp  platform.hpp
+│   │   └── ui/                 5.11  (1)  debug_ui.hpp
+│   └── src/                    one .cpp per header that is not header-only
+│       asset/ (2)  core/ (6)  gfx/ (43)  platform/ (2)  ui/ (1)
+├── demos/                      executables: the public API only (5.1)
+│   ├── CMakeLists.txt
+│   ├── collector/              5.12  the Module 5 checkpoint game
+│   ├── common/                 4.6   shared content (demo_scene, pong)
+│   ├── ecs_swarm/              5.8   a world built of components
+│   ├── gltf_view/              6.6   the asset system's acceptance test; the CPU renderer's showcase; 6.19 --without
+│   ├── hello_cube/             5.1   the smallest program past the boundary
+│   ├── particles/              6.18b sparks the CPU never touches; the first frame declared
+│   ├── pong/                   1.8   the Module 1 checkpoint
+│   └── sandbox/                2.1   every rasterizer demo, and the GPU scene of Modules 4–6
+├── docs/                       this course: index, conventions, math toolbox, lessons (no build step)
+├── scratch/                    harnesses, builders, figures, pins
+├── memory/                     a summary of each session's work
+└── ARCHITECTURE.md  README.md  STATE.md  LEARNINGS.md  PROMPT.md  CLAUDE.md  LICENSE</code></pre>
+  </div>
+
+  <p>
+    <strong>Next: <a href="07-01-euler-angles.html">7.1 — Euler Angles and Their Pathologies</a>.</strong>
+    Module 6 ends here with a renderer that lights, shadows, blooms, writes text, computes, and draws what
+    an artist made the way they made it.
+    Everything it has rotated so far — the camera's orbit, the torus standing on edge, a light's cone
+    axis — was rotated by a matrix written down whole or by <code>look_at</code>. Module 7 asks what a
+    rotation <em>is</em>, starting with the three angles everyone reaches for first and the way they
+    fail: two axes that line up, a degree of freedom that disappears, and a camera that cannot turn.
+  </p>
+
+  <h2 id="reading">18. Further reading</h2>
+
+  <ul class="reading">
+    <li>Khronos, <a href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html">glTF 2.0 Specification</a>:
+        the parts called <em>Images</em>, <em>Samplers</em> and <em>Materials</em>, a few pages worth reading whole.
+        The appendix on BRDF implementation gives the metallic-roughness model as code.</li>
+    <li>Khronos, <a href="https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_emissive_strength/README.md">KHR_materials_emissive_strength</a>
+        and <a href="https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_texture_transform/README.md">KHR_texture_transform</a>:
+        one we implement and one we count.</li>
+    <li>Khronos, <a href="https://github.com/KhronosGroup/glTF-Sample-Assets">glTF Sample Assets</a>: models that each
+        test one thing. <em>OrientationTest</em>, <em>TextureSettingsTest</em> and <em>EmissiveStrengthTest</em> are the
+        ones for this lesson. Check each one's own licence before shipping it.</li>
+    <li>Sébastien Lagarde and Charles de Rousiers,
+        <a href="https://seblagarde.wordpress.com/wp-content/uploads/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf">Moving
+        Frostbite to Physically Based Rendering</a>, SIGGRAPH 2014: §4.10.2 on what occlusion should and should not
+        multiply, and Exercise 4's formula.</li>
+    <li>Hayden Landis, “Production-Ready Global Illumination”, SIGGRAPH 2002: where baked ambient occlusion comes from,
+        for the planes in <em>Pearl Harbor</em>.</li>
+    <li>Arseny Kapoulkine, <a href="https://github.com/zeux/meshoptimizer">meshoptimizer</a>: ordering triangles for
+        locality, and <em>meshlets</em>, which are §9's cut taken down to about a hundred triangles, on purpose.</li>
+    <li><code>SDL_gpu.h</code>, the comment above <code>SDL_CreateGPUShader</code>: the order of samplers, storage
+        textures and storage buffers within a set, which is why <code>t8</code> became <code>t11</code>.</li>
+  </ul>

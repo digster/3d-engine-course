@@ -806,6 +806,25 @@ struct fill_style
     /// nothing at all"; a fill with neither target is a no-op the caller should
     /// not have issued.
     bool depth_only = false;
+
+    // ---- Lesson 6.19: the rest of the material --------------------------------
+    //
+    // Unbound maps and factors of one, which is the whole of "off": a fill that sets
+    // none of these draws the picture it always drew, bit for bit.
+
+    /// Roughness (G) and metallic (B) per fragment, multiplying `surface`'s.
+    texture_binding metallic_roughness{};
+
+    /// How open the hemisphere is (R). Scales the ambient or environment term.
+    texture_binding occlusion{};
+    float occlusion_strength = 1.0f;
+
+    /// Light given off, times its picture if there is one. Added to the sum last.
+    linear_rgb emissive{0.0f, 0.0f, 0.0f};
+    texture_binding emissive_map{};
+
+    linear_rgb albedo_factor{1.0f, 1.0f, 1.0f};   ///< multiplies `albedo`'s image
+    float normal_scale = 1.0f;                    ///< multiplies the normal map's x and y
 };
 
 /// Fill a triangle whose corners carry their own attributes — the shaded fill.

@@ -150,16 +150,33 @@ SamplerComparisonState  spot_shadow_cmp    : register(s6, space2);
 TextureCubeArray<float> point_shadows      : register(t7, space2);
 SamplerComparisonState  point_shadow_cmp   : register(s7, space2);
 
+// ---- LESSON 6.19: THE REST OF THE MATERIAL -----------------------------------
+//
+// Three more pictures of the surface, and no flags to say whether they are there: an
+// absent one is a WHITE texel, and every one of these multiplies something. Compare
+// `textured` in the block below, which exists because the albedo map REPLACES the tint.
+//
+// The formats matter more than the slots. `emissive_map` is a colour and is uploaded
+// `_SRGB`, so the sampler decodes it. The other two are measurements and are uploaded
+// plain UNORM: read through the sRGB curve, a roughness of 0.5 comes back as 0.21.
+Texture2D<float4> metallic_roughness_map     : register(t8, space2);   // G rough, B metal
+SamplerState      metallic_roughness_sampler : register(s8, space2);
+Texture2D<float4> occlusion_map              : register(t9, space2);   // R
+SamplerState      occlusion_sampler          : register(s9, space2);
+Texture2D<float4> emissive_map               : register(t10, space2);
+SamplerState      emissive_sampler           : register(s10, space2);
+
 // ---- The light list: this shader's first STORAGE buffer ----------------------
 //
 // A `StructuredBuffer` and not a cbuffer, for Lesson 4.6's measured reason: a
 // push is copied into a 32 KiB block and Vulkan binds 4 KiB of it, and a list
-// whose length the SCENE decides does not belong in either. `register(t8)` and
+// whose length the SCENE decides does not belong in either. `register(t11)` and
 // not `t0` of some new space: SDL_gpu.h lays a fragment shader's resources out
 // as sampled textures, THEN storage textures, THEN storage buffers, in one `t`
-// sequence in space2 — eight samplers above make this t8, and the C++ side
+// sequence in space2 — eleven samplers above make this t11, and the C++ side
 // binds it at storage slot 0 (`bind_local_lights`). The two numbers name the
-// same thing from two conventions.
+// same thing from two conventions. (It was t8 until Lesson 6.19 added three
+// samplers. The C++ did not change: slot 0 is still the first storage buffer.)
 //
 // Every member a `float4`, so DXC's, glslang's and SPIRV-Cross's layouts all
 // agree (gpu_uniform.hpp's `gpu_local_light` carries the static_asserts), and
@@ -179,7 +196,7 @@ struct LocalLight
     float4 shadow_row3;
 };
 
-StructuredBuffer<LocalLight> local_lights : register(t8, space2);
+StructuredBuffer<LocalLight> local_lights : register(t11, space2);
 
 // ---- Per FRAME: the cascades — Lesson 6.9 ----------------------------------
 //
@@ -316,6 +333,12 @@ cbuffer Material : register(b1, space3)
     // variation across this pixel; see below.
     float  specular_aa;
     float  alpha_pad1;    // 44
+
+    // ---- Lesson 6.19: two registers, and every default leaves the picture alone --
+    float3 emissive;            // 48 — LINEAR light the surface gives off; may exceed 1
+    float  occlusion_strength;  // 60 — 0 ignores the map, 1 believes it
+    float3 albedo_factor;       // 64 — multiplies `albedo_map`, as glTF asks
+    float  normal_scale;        // 76 — how steep the normal map is; 1 as authored
 };
 
 // ---- Lesson 6.2 -------------------------------------------------------------
@@ -615,9 +638,9 @@ float3 image_based_light(float3 n, float3 v, float3 diffuse_albedo, float3 f0,
 
 /// The microfacet width this pixel should use: roughness squared, floored,
 /// widened by Lesson 6.14's specular antialiasing when it is on.
-float specular_alpha(float3 n)
+float specular_alpha(float3 n, float rough)
 {
-    float alpha = max(k_min_alpha, saturate(roughness) * saturate(roughness));
+    float alpha = max(k_min_alpha, saturate(rough) * saturate(rough));
 
     // ---- SPECULAR ANTIALIASING (Lesson 6.14) ----------------------------
     //
@@ -660,7 +683,7 @@ float specular_alpha(float3 n)
 /// What the surface does with light arriving along `l` — per steradian, so
 /// the caller multiplies by what the light delivers. `engine::surface_brdf`.
 float3 surface_brdf(float3 n, float3 v, float3 l, float n_dot_l, float3 base,
-                    float3 diffuse_albedo, float3 spec_f0, float ct_alpha)
+                    float3 diffuse_albedo, float3 spec_f0, float rough, float ct_alpha)
 {
     float3 f_r = float3(0.0f, 0.0f, 0.0f);
 
@@ -704,7 +727,7 @@ float3 surface_brdf(float3 n, float3 v, float3 l, float n_dot_l, float3 base,
         // side, and reading the SAME material through Lesson 6.3's mapping — the
         // demonstration that the old parameters were the new ones badly spelled.
         // `2/alpha^2 - 2` is `blinn_exponent_from_alpha` on the CPU side.
-        const float alpha = max(k_min_alpha, saturate(roughness) * saturate(roughness));
+        const float alpha = max(k_min_alpha, saturate(rough) * saturate(rough));
         const float shininess = 2.0f / (alpha * alpha) - 2.0f;
 
         float lobe = 0.0f;
@@ -922,7 +945,7 @@ float point_shadow_visibility(LocalLight L, float3 p, float3 gn, float geo_cos)
 /// Every lamp's `f_r * E`, summed. `raster.cpp`'s loop, in the same order:
 /// where the lamp is, an early out if none of it arrives, THEN the shadow.
 float3 shade_local_lights(float3 p, float3 n, float3 gn, float3 v, float3 base,
-                          float3 diffuse_albedo, float3 spec_f0, float ct_alpha)
+                          float3 diffuse_albedo, float3 spec_f0, float rough, float ct_alpha)
 {
     float3 sum = float3(0.0f, 0.0f, 0.0f);
     const int count = (int)local_light_count;
@@ -956,7 +979,7 @@ float3 shade_local_lights(float3 p, float3 n, float3 gn, float3 v, float3 base,
         }
 
         const float3 e = L.radiance.xyz * (att * n_dot_l * vis);
-        sum += surface_brdf(n, v, l, n_dot_l, base, diffuse_albedo, spec_f0, ct_alpha) * e;
+        sum += surface_brdf(n, v, l, n_dot_l, base, diffuse_albedo, spec_f0, rough, ct_alpha) * e;
     }
     return sum;
 }
@@ -997,7 +1020,8 @@ float4 main(Input input) : SV_Target0
     // is an offset — which is why an unperturbed normal map is lavender:
     // (0, 0, 1) stores as (0.5, 0.5, 1.0).
     const float3 packed = normal_map.Sample(normal_sampler, input.uv).rgb;
-    const float3 tn = packed * 2.0f - 1.0f;
+    // 6.19: `normal_scale` steepens x and y and leaves z, glTF's rule, normalised below.
+    const float3 tn = (packed * 2.0f - 1.0f) * float3(normal_scale, normal_scale, 1.0f);
 
     // TANGENT SPACE -> WORLD, written as a matrix multiply's own definition: a
     // matrix IS where the basis vectors land (Lesson 2.5), and these three ARE
@@ -1039,7 +1063,18 @@ float4 main(Input input) : SV_Target0
     // `engine::sample` was on the CPU side.
     const float4 sampled4 = albedo_map.Sample(albedo_sampler, input.uv);
     const float3 sampled = sampled4.rgb;
-    const float3 base = lerp(albedo, sampled, textured);
+    // LESSON 6.19: `albedo_factor` is glTF's `baseColorFactor` when there is an image.
+    // The format multiplies them; until now the image simply won.
+    const float3 base = lerp(albedo, sampled * albedo_factor, textured);
+
+    // ---- The surface, point by point (Lesson 6.19) --------------------------
+    //
+    // The factor times the picture, here and for the two maps further down. The
+    // channels are glTF's: roughness in GREEN, metal in BLUE, and RED left alone, which
+    // is where exporters put occlusion, so that one image serves all three.
+    const float3 mr = metallic_roughness_map.Sample(metallic_roughness_sampler, input.uv).rgb;
+    const float rough = roughness * mr.g;
+    const float metal = metallic * mr.b;
 
     // ---- The coverage, and the test (Lesson 6.11) ---------------------------
     //
@@ -1103,8 +1138,8 @@ float4 main(Input input) : SV_Target0
     // leaving is the mirrored part — which means the colour has to live in F0.
     // A dielectric reflects a grey 4% and scatters the rest coloured. One albedo
     // field serves both, and `metallic` says which question it is answering.
-    const float3 spec_f0 = lerp(float3(f0, f0, f0), base, metallic);
-    const float3 diffuse_albedo = base * (1.0f - metallic);
+    const float3 spec_f0 = lerp(float3(f0, f0, f0), base, metal);
+    const float3 diffuse_albedo = base * (1.0f - metal);
 
     // ---- LESSON 6.17b: THE SURFACE'S HALF, NOW A FUNCTION --------------------
     //
@@ -1114,9 +1149,9 @@ float4 main(Input input) : SV_Target0
     // computed ONCE here and shared: it depends on how fast the normal turns
     // across this pixel, which no light can change, and `ddx` must not be
     // called from inside a loop whose trip count varies per pixel.
-    const float ct_alpha = specular_alpha(n);
+    const float ct_alpha = specular_alpha(n, rough);
     const float3 f_r = surface_brdf(n, v, l, n_dot_l, base, diffuse_albedo, spec_f0,
-                                    ct_alpha);
+                                    rough, ct_alpha);
 
     // ---- THE AMBIENT TERM, AND LESSON 6.15 PAYS THE DEBT --------------------
     //
@@ -1139,12 +1174,22 @@ float4 main(Input input) : SV_Target0
     if (ibl_intensity > 0.0f)
     {
         ambient_term = image_based_light(n, v, diffuse_albedo, spec_f0,
-                                         saturate(roughness)) * ibl_intensity;
+                                         saturate(rough)) * ibl_intensity;
     }
     else
     {
         ambient_term = base * ambient;
     }
+
+    // ---- LESSON 6.19: WHAT CANNOT SEE THE SKY ---------------------------------
+    //
+    // The occlusion map says how much of the hemisphere is open above each point, and
+    // the hemisphere is where `ambient_term` comes from — both halves of it. It does
+    // NOT touch `e`: whether the sun reaches a point is a question about one direction,
+    // and the shadow map has already answered it. Multiply the sum instead and the
+    // bottom of every groove is dark in full sunlight, which reads as dirt.
+    const float open = occlusion_map.Sample(occlusion_sampler, input.uv).r;
+    ambient_term *= 1.0f + occlusion_strength * (open - 1.0f);
 
     float3 lit = f_r * e + ambient_term;
 
@@ -1158,8 +1203,16 @@ float4 main(Input input) : SV_Target0
     if (local_light_count > 0.5f)
     {
         lit += shade_local_lights(input.world, n, geometric, v, base, diffuse_albedo,
-                                  spec_f0, ct_alpha);
+                                  spec_f0, rough, ct_alpha);
     }
+
+    // ---- LESSON 6.19: AND WHAT IT GIVES OFF ITSELF ----------------------------
+    //
+    // Added last and multiplied by nothing: not by a cosine, a shadow, an occlusion or
+    // an albedo. A lamp shines the same with every other light in the world turned off.
+    // It lights nothing ELSE, though — this is a picture of a lamp and not a lamp, and
+    // 6.17b's `local_light` beside it is what makes the wall behind it glow.
+    lit += emissive * emissive_map.Sample(emissive_sampler, input.uv).rgb;
 
     // ---- The last place light exists — Lesson 6.1 ---------------------------
     //

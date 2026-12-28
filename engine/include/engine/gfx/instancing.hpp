@@ -140,7 +140,7 @@ struct batch_key
     surface_style style = surface_style::solid;
     blend_style blend = blend_style::opaque;
 
-    /// The 32-byte material block, compared BY VALUE.
+    /// The material block, compared BY VALUE (32 bytes when this was written, 80 now).
     ///
     /// Two objects that were authored with the same material but reached here as
     /// separate copies still batch, because the comparison is on the bytes and
@@ -148,6 +148,8 @@ struct batch_key
     /// also why a future material HANDLE (Module 9's asset work) would make this
     /// comparison one pointer instead of eight floats.
     material_uniforms material{};
+
+    gpu_surface_maps maps{};   ///< Lesson 6.19: three more textures that must agree
 
     [[nodiscard]] bool matches(const batch_key& other) const;
 };

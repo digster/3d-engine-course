@@ -5,6 +5,7 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 (8.14 measured 15 h against 11 planned, 2026-12-28: the course is ~809 h.)
+(6.19 measured 15 h against 12 planned, 2026-12-28: Module 6 is ~177 h and the course ~812 h.)
 RESHAPED 2026-12-28 (December 2026 review): 115 lessons, ~805 h. 6.19 and 9.5 planned; old
   9.5-9.13 are 9.6-9.14. Per module: M6 21 (~174 h), M9 14 (~76 h), the rest unchanged. Why, and what
   each inherits: state/roadmap.md, "PLANNED 2026-12-28".

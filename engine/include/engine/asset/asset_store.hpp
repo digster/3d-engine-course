@@ -197,8 +197,8 @@ struct model_load
     int textures_missing = 0;
 
     /// Materials whose base colour factor is not white AND which also carry a
-    /// base colour texture — see `asset_store::load_model` for why that
-    /// combination is the one conformance gap this importer has.
+    /// base colour texture. **A gap from 6.6 to 6.19, when the factor was dropped; now a
+    /// count of the materials that use both**, multiplied as the format says.
     int factor_texture_conflicts = 0;
 
     /// Materials that got a normal map — Lesson 6.7. Counted rather than
@@ -207,6 +207,11 @@ struct model_load
     /// search path could not find) and this number tells them apart alongside
     /// `textures_missing`.
     int normal_maps_loaded = 0;
+
+    /// The same three counts for the slots Lesson 6.19 reads.
+    int metallic_roughness_maps_loaded = 0;
+    int occlusion_maps_loaded = 0;
+    int emissive_maps_loaded = 0;
 
     [[nodiscard]] bool ok() const { return !meshes.empty(); }
 };
@@ -474,6 +479,9 @@ private:
     /// The cache key for a texture: its name, plus its space when that is not
     /// the default. See `load_texture` — and note the shape is deliberately
     /// `asset_key`'s (5.5), because it is the same rule.
+    [[nodiscard]] texture_load load_model_texture(const std::string& model, const gltf_image_desc& image,
+                                                  int index, texel_space space);
+
     [[nodiscard]] static std::string texture_key(std::string_view name, texel_space space);
 
     search_path paths_;

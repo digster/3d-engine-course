@@ -142,6 +142,12 @@ completed:
        (2026-09-29: COMPLETE AGAIN at 20 lessons, ~162 h measured, once the review's two
         insertions landed — 6.17b's lamps and 6.18b's compute. Its project tree, which the
         module never had, is on 6.18b's Recap.)
+  - 6.19 The Rest of a Material   (inserted; written 2026-12-28, after 8.14)
+        (§17's carry: gltf.hpp and gltf.cpp into 7.7b's pins, gltf_view/main.cpp into 7.5's and 8.4's.
+         No new engine file, so no build list moved. The pins of gltf.* are the 6.18b tree plus this
+         lesson: a three-way merge with the skins taken out, plus the December loader fixes, compiled
+         and tested in that tree. Module 6's project tree moved here from 6.18b's Recap.)
+  ===> MODULE 6 COMPLETE AGAIN — 21 lessons, ~177 h. <===
   - 7.1  Euler Angles and Their Pathologies
         (Appended at the time. check-curriculum.py caught 6.18's TWO dead `next`
          links the moment the page existed — exactly what STATE predicted, and

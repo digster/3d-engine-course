@@ -4,6 +4,16 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (6.19 The Rest of a Material. 101 of 115 published, ~812 h; Modules 0-8 complete.)
+         Changed: gltf.*, image.*, material.hpp, gpu_uniform.hpp, raster.*, gpu_scene.*, instancing.*,
+         asset_store.*, scene.frag.hlsl, gltf_view. New: assets/lantern.glb. No new engine files. 6
+         figures, three with real renders in them (JPEG data URIs in the SVG). REFUSED: 32-bit indices
+         (twice the memory for every mesh, against a third of a per cent on the ones that need it);
+         shader flags for the new maps; tint multiplying the image (it would change every material since
+         Module 3). FOUND BY THE HARNESS: a CPU-GPU check at 2e-3 failed, and the cause was Mesa's
+         approximate sRGB decode (1.8e-2 at worst), not the shading (1.5e-4): the check now takes the
+         curve out instead of widening the tolerance.
+
 updated: 2026-12-28 (8.14 Scene Queries and a Static Mesh Collider. 100 of 115 published, ~809 h.)
          New engine files: math/ray.hpp, phys/{raycast,triangle,mesh_collider,query}.{hpp,cpp}. Changed:
          broadphase.* (three queries, make_pairs), character.* (sweep is a shapecast; meshes; a grid).

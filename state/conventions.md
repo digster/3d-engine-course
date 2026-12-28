@@ -34,6 +34,21 @@ conventions:
   headless_time: A HEADLESS FRAME IS ONE FIXED STEP LONG; THE FIRST SHOWS t = 0.
         (2026-12-28.) platform::begin_frame gives the accumulator h, not the clock, when there is no
         window. The first frame gets zero, which is what `--shot` at the default time always showed. 5.2.
+  gltf_material: *** A VALUE IS A FACTOR TIMES A TEXEL; THE SLOT DECIDES THE COLOUR SPACE; OCCLUSION DIMS
+        THE SKY AND NEVER THE SUN. *** (6.19.) Absent picture = white, absent factor = 1, so there is no
+        flag to disagree with a pointer; emissiveFactor alone defaults to BLACK. Roughness G, metallic B,
+        occlusion R, all LINEAR; base colour and emissive sRGB. The asset store decides, at the slot; an
+        image file cannot say. Read as sRGB a roughness of 0.5 is 0.2140 and its highlight 30x too high,
+        and a black-and-white test map shows nothing. An ignored map leaves metallic 1, roughness 1: bare
+        metal, not a plainer material. open = 1 + strength (R - 1), on ambient or on BOTH halves of the
+        IBL, never on a lamp. Emission is added last, times KHR_materials_emissive_strength, and lights
+        nothing. `albedo_factor` multiplies the image; `tint` is still what an image REPLACES (3.9).
+        normal_scale multiplies x and y. t8 MR, t9 occlusion, t10 emissive, t11 the lights (storage slot 0).
+  index_ceiling: SIXTEEN BITS LIMIT A DRAW AND NOT A MODEL: CUT IT, AND CHECK THE CEILING ON WHAT COMES
+        OUT. (6.19.) cut_into_pieces walks triangles in file order and renames vertices from 0 per piece:
+        0.33 % repeated on a 300 x 300 grid and on a 127,073-vertex Blender head, against twice the index
+        memory for every mesh. 6.6 checked the ceiling on the FILE's vertices and generated flat normals
+        after it, three vertices a triangle: a 22,500-vertex grid wrapped 22,557 of 44,402 triangles.
   gltf_rotation: A FILE ROTATION IS x, y, z, w AND BECOMES A quat ONLY THROUGH quat_from_xyzw.
         7.7b, gfx/gltf.hpp (quat_from_xyzw) + docs/conventions.html §7r. The spec (§3.5.3):
         "rotation is a unit quaternion value, XYZW ... where W is the scalar"; quat is {w, v}.

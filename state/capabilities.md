@@ -416,6 +416,24 @@ capabilities:
     purpose — a shared_ptr would put a refcount decrement, and therefore possibly
     a free, on the audio thread.
 
+  - 6.19 A MODEL SOMEBODY ELSE MADE LOOKS THE WAY THEY MADE IT, AT ANY SIZE. MODULE 6 IS COMPLETE.
+    gfx/gltf.hpp: gltf_image_desc {name, uri, mime, bytes}, gltf_texture_ref {image, samp, wants_mips,
+    tex_coord}; gltf_material_desc gains five references, occlusion_strength, emissive_factor (strength
+    extension included); gltf_scene_data::images; report: split_primitives, repeated_vertices,
+    embedded_images, unsupported_texture_views; skipped_too_large is always 0 and too_many_vertices is
+    never returned. gfx/image.hpp: load_image(span<const byte>, label, out). gfx/material.hpp:
+    albedo_factor, normal_scale, metallic_roughness_map, occlusion_map, occlusion_strength, emissive,
+    emissive_map (108 bytes); surface_bindings, bind_surface_maps. gfx/raster.hpp: fill_style gains the
+    same, at the end. gfx/gpu_scene.hpp: gpu_surface_maps on gpu_draw_item and batch_key; eleven
+    samplers in one bind. material_uniforms is 80 bytes. asset_store: model_load counts three more maps.
+    demos/gltf_view --without mr|occlusion|emissive|normal|factors. assets/lantern.glb (980,608 bytes,
+    scratch/make_lantern.py: Blender models it, Cycles bakes it, the exporter packs it).
+    scratch/verify_619.cpp: 58 checks (56 in course order without --big), CPU against GPU included.
+    Every earlier picture is byte-identical (42 demo shots; stack's differs in a printed time).
+    FIXED: 16-bit indices wrapped when flat normals un-shared more than 21,845 triangles (since 6.6);
+    "%20" in a path; a texture path resolved against the asset root and not the model; the mip half of
+    minFilter; baseColorFactor dropped when there was an image.
+
   - 7.7b THE ENGINE CAN PLAY A CHARACTER IT DID NOT BUILD.
     108 -> 109 public headers, 74 -> 75 sources (anim/import), one demo (mannequin), one
     Blender-authored asset. 36 checks green (verify_77b §A-§L), 9 labelled controls.

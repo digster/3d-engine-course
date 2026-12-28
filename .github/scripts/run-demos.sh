@@ -57,6 +57,7 @@ gjk --preset 3
 gltf_view --shadow 1 --cascades 3 --hdr --bloom --env --lights --pcf 2 --bumps 1
 gltf_view --alpha --mips --aa 2 --spec-aa --aniso 4
 gltf_view --model twisted.obj
+gltf_view --model lantern.glb --env --hdr --bloom
 hello_cube
 impulse --t 1
 impulse --scene 1 --t 1

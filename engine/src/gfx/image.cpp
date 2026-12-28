@@ -89,6 +89,16 @@ image_report load_image(const char* path, image_data& out)
         ENGINE_LOG_ERROR(log_asset, "load_image: cannot read %s (%s)", path, SDL_GetError());
         return report;
     }
+    report = load_image({static_cast<const std::byte*>(file), file_bytes}, path, out);
+    SDL_free(file);
+    return report;
+}
+
+image_report load_image(std::span<const std::byte> file, const char* path, image_data& out)
+{
+    out = image_data{};
+    image_report report;
+    const std::size_t file_bytes = file.size();
     report.file_bytes = file_bytes;
 
     int w = 0;
@@ -97,12 +107,11 @@ image_report load_image(const char* path, image_data& out)
 
     // Ask what is in there BEFORE decoding, so an absurd size is refused rather
     // than allocated. stbi_info_from_memory does not decode; it reads the header.
-    if (stbi_info_from_memory(static_cast<const stbi_uc*>(file),
-                              static_cast<int>(file_bytes), &w, &h, &channels_in_file) == 0)
+    const auto* encoded = reinterpret_cast<const stbi_uc*>(file.data());
+    if (stbi_info_from_memory(encoded, static_cast<int>(file_bytes), &w, &h, &channels_in_file) == 0)
     {
         ENGINE_LOG_ERROR(log_asset, "load_image: %s is not a format we decode (%s)",
                          path, stbi_failure_reason());
-        SDL_free(file);
         report.status = image_status::bad_format;
         return report;
     }
@@ -120,17 +129,14 @@ image_report load_image(const char* path, image_data& out)
     {
         ENGINE_LOG_ERROR(log_asset, "load_image: %s is %dx%d, beyond the %zu-texel ceiling",
                          path, w, h, k_max_image_texels);
-        SDL_free(file);
         report.status = image_status::too_large;
         return report;
     }
 
     // The 4 is not a preference, it is the whole point: whatever the file held,
     // what comes out is RGBA8, so nothing downstream branches on the file's shape.
-    stbi_uc* decoded = stbi_load_from_memory(static_cast<const stbi_uc*>(file),
-                                             static_cast<int>(file_bytes),
+    stbi_uc* decoded = stbi_load_from_memory(encoded, static_cast<int>(file_bytes),
                                              &w, &h, &channels_in_file, 4);
-    SDL_free(file);
 
     if (decoded == nullptr)
     {

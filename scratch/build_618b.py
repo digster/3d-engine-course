@@ -312,9 +312,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="07-01-euler-angles.html">
+    <a class="next-l" href="06-19-rest-of-a-material.html">
       <span class="dir">Next →</span>
-      <span class="ttl">7.1 — Euler Angles and Their Pathologies</span>
+      <span class="ttl">6.19 — The Rest of a Material</span>
     </a>
   </nav>
 

@@ -1,0 +1,148 @@
+verify_619 — the rest of a glTF material
+
+§3  A PICTURE INSIDE A FILE
+------------------------------------------------------------------------------
+  [PASS] A1: the lantern parses
+  assets/lantern.glb: 4 image(s), written by "Khronos glTF Blender I/O v4.2.57"
+    lantern_glow     image/png    37222 bytes inside the file -> 512 x 512
+  [PASS] A1: ...and an image in it decodes from memory
+    lantern_normal   image/png   205481 bytes inside the file -> 512 x 512
+  [PASS] A1: ...and an image in it decodes from memory
+    lantern_orm      image/png   307877 bytes inside the file -> 512 x 512
+  [PASS] A1: ...and an image in it decodes from memory
+    lantern_base     image/png   248705 bytes inside the file -> 512 x 512
+  [PASS] A1: ...and an image in it decodes from memory
+  found by its path, which is all that was read before this lesson: 0 of 4
+  [PASS] A1: every picture was inside; not one has a path
+  the same picture as a bufferView, as a data: URI and as "_619 texture.png": equal, byte for byte
+  [PASS] A2: a data: URI is the same picture
+  [PASS] A2: and so is a path with %20 in it
+  in the asset store: 4 images decoded, 4 textures made for 5 slots; occlusion and metallic-roughness are one texture
+  [PASS] A3: four pictures, four textures, five slots
+  [PASS] A3: a shared picture is shared
+  [PASS] A3: nothing is missing
+
+§4  WHAT THE BYTES MEAN
+------------------------------------------------------------------------------
+  the lantern's packed map, averaged over all 262144 texels
+                                  R occlusion   G roughness   B metallic
+    read as data                    0.4224        0.3023        0.2274
+    read through the sRGB curve     0.3453        0.1073        0.1811
+  a stored 0.5 comes back as 0.2140; the most any roughness here is off by is 0.287
+  [PASS] B1: half, through the curve, is 0.2140
+  [PASS] B1: read as a colour, the whole lantern is polished
+  a highlight at roughness 0.5 read as 0.2140: 30 times as bright at its centre
+  [PASS] B2: and its highlights are needles
+
+§5  A SURFACE THAT VARIES
+------------------------------------------------------------------------------
+  one draw with a map against two draws without: worst channel 8.94e-08 apart
+  [PASS] C1: a mapped surface is the unmapped one, decided per pixel
+  the painted half: (0.283 0.109 0.042) with its map; (0.130 0.053 0.022) from the factors alone, which are
+    1 and 1 in a file that has a map: rough bare metal, everywhere
+  [PASS] C2: ignored, the map leaves the wrong material and not a plain one
+  [PASS] C3: white maps change no bit of the picture
+  software rasterizer: 104 ns a pixel without maps, 146 with all three
+
+§6  WHAT CANNOT SEE THE SKY
+------------------------------------------------------------------------------
+  a groove that sees 0.349 of the sky, on painted wood; red channel
+                         open      in the groove    if it dimmed everything
+    in sun and sky      0.2966      0.2569  (87 %)     0.1035  (35 %)
+    in shade            0.0610      0.0213  (35 %)     0.0213  (35 %)
+  [PASS] D1: in the shade, the groove gets its share of the sky
+  [PASS] D1: in the sun, the sun arrives undiminished
+  [PASS] D1: ...because the map never touched it
+  [PASS] D2: at strength 0 the map is not believed
+  [PASS] D3: dimming everything is a different picture
+    lit by a sky map    0.0907      0.0316  (35 %)
+  [PASS] D4: a sky map is dimmed the same, reflection included
+
+§7  WHAT GIVES OFF LIGHT
+------------------------------------------------------------------------------
+  no light in the world: the glass shows (6.0000 3.0173 0.0000), six times its picture's (1 0.5029 0)
+  [PASS] E1: emission needs no light
+  [PASS] E1: ...and no view of the sky
+  [PASS] E2: a map with no factor gives off nothing: the factor defaults to black
+  [PASS] E2: and the strength extension multiplies it, past one
+  the lantern's emissive factor, strength included: (6 6 6). An 8-bit target clips it at 1.
+  [PASS] E3: the lantern's strength came through
+
+§8  FACTORS
+------------------------------------------------------------------------------
+  a grey picture (0.5029) with a red factor (0.8 0.1 0.05): (0.4023 0.0503 0.0251). Until this lesson: (0.5029 0.5029 0.5029)
+  [PASS] F1: the factor multiplies the picture
+  a normal tilted 20 degrees, drawn at scale:  x0 0.0  x0.5 10.3  x1 20.0  x2 36.1  x4 55.5 degrees
+  [PASS] F2: the scale multiplies the tangent of the tilt
+  drawn square-on to the light: scale 2 against scale 1 is 0.8603 as bright; the cosines say 0.8604
+  [PASS] F3: and the rasterizer applies it
+
+§9  MORE VERTICES THAN AN INDEX CAN NAME
+------------------------------------------------------------------------------
+      grid    vertices   triangles   pieces   repeated            index bytes: ours   32-bit
+    255^2       65025      129032        1          0 (0.00 %)            774192   1548384
+  [PASS] G1: every triangle, in the file's order, in pieces that fit
+  [PASS] G1: and cut only when it has to be
+    256^2       65536      130050        1          0 (0.00 %)            780300   1560600
+  [PASS] G1: every triangle, in the file's order, in pieces that fit
+  [PASS] G1: and cut only when it has to be
+    257^2       66049      131072        2        257 (0.39 %)            786432   1572864
+  [PASS] G1: every triangle, in the file's order, in pieces that fit
+  [PASS] G1: and cut only when it has to be
+    300^2       90000      178802        2        301 (0.33 %)           1072812   2145624
+  [PASS] G1: every triangle, in the file's order, in pieces that fit
+  [PASS] G1: and cut only when it has to be
+    700^2      490000      977202        8       4907 (1.00 %)           5863212  11726424
+  [PASS] G1: every triangle, in the file's order, in pieces that fit
+  [PASS] G1: and cut only when it has to be
+
+  a 150 x 150 grid with NO normals: 22500 vertices, well under the ceiling, and 44402 triangles that each need
+    three of their own: 133206. Made in one go, 22557 triangles have the wrong corners. Cut first: 3 pieces, none
+  [PASS] G2: un-sharing vertices can overflow what sharing did not
+  [PASS] G2: so the ceiling is on what comes out
+  the 300 x 300 grid, skinned: 90301 vertices checked, 0 with somebody else's joints
+  [PASS] G3: a vertex keeps its joints and weights
+  the glTF models this course ships: 161232 bytes of vertices, 23304 of 16-bit indices. Widened: +13 %
+
+  big.glb: largest primitive 127073 vertices, 251904 triangles; 1 cut, 2 pieces, 422 repeated (0.33 %)
+  [PASS] G4: a real one loads
+
+§10  THE SAMPLER
+------------------------------------------------------------------------------
+    minFilter                       between levels   mipmaps
+        0 (unsaid)                  linear           yes
+     9728 NEAREST                   linear           no
+     9729 LINEAR                    linear           no
+     9984 NEAREST_MIPMAP_NEAREST    nearest          yes
+     9985 LINEAR_MIPMAP_NEAREST     nearest          yes
+     9986 NEAREST_MIPMAP_LINEAR     linear           yes
+     9987 LINEAR_MIPMAP_LINEAR      linear           yes
+  [PASS] H1: all seven minFilters say what they mean
+  three slots, one on TEXCOORD_1, one scaled by 2, one transformed by nothing: 2 reported
+  [PASS] H2: what we cannot do is counted, and what is harmless is not
+
+§11  THE SAME SURFACE ON THE GPU
+------------------------------------------------------------------------------
+  device: vulkan
+  [PASS] I0: the maps upload
+  4,096 different materials, every map and factor at once. The worst pixel is out by 1.5e-04 of itself
+  [PASS] I1: the shader and the rasterizer are one equation
+    without metallic-roughness   6.4e-07
+  [PASS] I2: ...and with one term removed from both
+    without occlusion            1.4e-04
+  [PASS] I2: ...and with one term removed from both
+    without emission             1.5e-04
+  [PASS] I2: ...and with one term removed from both
+    without the base factor      1.5e-04
+  [PASS] I2: ...and with one term removed from both
+    without the normal scale     1.2e-04
+  [PASS] I2: ...and with one term removed from both
+  with the colour maps read through the driver's own sRGB curve: 1.8e-02
+  [PASS] I3: and the driver's curve is close to the real one
+  the packed map uploaded as an _SRGB texture: a pixel 29 times too bright
+  [PASS] I3: the format is part of the material
+  [PASS] I4: no map and a white map are the same picture
+  eight draws of one material: 1 texture bind(s), 2128 bytes of uniforms
+  [PASS] I5: eleven textures are still one bind, and it is still skipped
+
+PASS: 58 checks, 0 failures

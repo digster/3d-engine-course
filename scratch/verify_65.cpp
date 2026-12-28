@@ -103,10 +103,15 @@ void section_a_split()
     // map's handle, 6.10 three sampler fields, 6.11 the alpha mode, alpha and
     // cutoff. The claim was never "40"; it was "small enough to copy", and the
     // honest line for that is one cache line — which is exactly where it sits.
-    checkf(sizeof(engine::material) <= 64,
-           "the whole material is %zu bytes — within one 64-byte cache line, small "
+    //
+    // AND AGAIN IN 6.19, which added three texture handles and four factors: 108
+    // bytes, two cache lines. Still a value, still copied; and 6.5's other sentence,
+    // that many objects sharing one material should share a HANDLE, is now worth
+    // more than it was.
+    checkf(sizeof(engine::material) <= 128,
+           "the whole material is %zu bytes — within two 64-byte cache lines, small "
            "enough to copy wherever there is one of them, which is what "
-           "`scene_object` does (6.5 shipped it at most 40; 6.7, 6.10 and 6.11 grew it)",
+           "`scene_object` does (6.5 shipped it at most 40; 6.7, 6.10, 6.11 and 6.19 grew it)",
            sizeof(engine::material));
 
     // A DEFAULT MATERIAL IS THE ONE THAT CHANGES NOTHING, which is the same rule
@@ -240,12 +245,13 @@ void section_d_uniform()
     // lesson moved who fills the block, not what it is) and has been false since
     // 6.11 bought a third register for alpha. The contract is whatever the engine
     // and its shader agree on, and the engine states it: gpu_uniform.hpp
-    // static_asserts 48. A harness that hard-codes a different number is checking
+    // static_asserts it (48 then, 80 since 6.19). A harness that hard-codes a different number is checking
     // a lesson that has since moved, not the layout.
-    checkf(sizeof(engine::material_uniforms) == 48,
-           "material_uniforms is exactly 48 bytes — three registers, as gpu_uniform.hpp "
+    checkf(sizeof(engine::material_uniforms) == 80,
+           "material_uniforms is exactly 80 bytes — five registers, as gpu_uniform.hpp "
            "asserts. Lesson 6.5 changed WHO fills it and not WHAT it was (then 32); "
-           "6.11 bought the third register, and the shader moved with it");
+           "6.11 bought the third register, 6.19 the fourth and fifth, and the shader "
+           "moved with it both times");
 }
 
 // ===========================================================================
