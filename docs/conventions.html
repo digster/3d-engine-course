@@ -162,6 +162,7 @@
       <li><a href="#character">The character controller &mdash; a question, not a body</a></li>
       <li><a href="#queries">Queries and meshes &mdash; asking the world, and standing on it</a></li>
       <li><a href="#colour">Colour and diagram conventions</a></li>
+      <li><a href="#build-rules">The build&rsquo;s rules &mdash; and who enforces them</a></li>
       <li><a href="#code">Code organization &mdash; the boundary</a></li>
       <li><a href="#verified">The verified-facts table</a></li>
     </ol>
@@ -4446,6 +4447,34 @@
 
   <!-- ===================================================================== -->
   <!-- ===================================================================== -->
+  <h2 id="build-rules"><span class="num">10c</span>The build&rsquo;s rules &mdash; and who enforces them</h2>
+
+  <p>
+    Lesson 9.1. Every row is checked by the compiler or by <code>ctest</code>, on four toolchains.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Where</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><strong>No exceptions, no RTTI, in the whole program</strong></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td>A throw that crosses code compiled without them runs no destructors, and <code>noexcept</code> does not stop
+                it. A game that throws catches before it returns to the engine.</td></tr>
+        <tr><td><strong>A warning is an error in CI</strong>, and not on your machine</td><td><code>-DENGINE_WERROR=ON</code></td>
+            <td>Nothing is left to count, and a new compiler does not stop your evening.</td></tr>
+        <tr><td>The engine is <code>STRICT</code>; demos get <code>-Wall -Wextra -Wshadow</code></td><td><code>engine_set_warnings</code></td>
+            <td>Everybody includes the engine&rsquo;s headers. Nobody builds on a demo.</td></tr>
+        <tr><td><strong>The standard library checks every index</strong>, except in <code>Release</code></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td>One to four per cent, against reading past the end.</td></tr>
+        <tr><td>Every rule has a program that breaks it</td><td><code>tests/build_rules/</code></td>
+            <td>A flag can be deleted and nothing breaks. The test looks for the compiler&rsquo;s words, never a flag&rsquo;s
+                name.</td></tr>
+        <tr><td><code>git clang-format</code>, on changed lines only</td><td><code>.clang-format</code></td>
+            <td>The settings describe the code there is.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
   <h2 id="code"><span class="num">10b</span>Code organization &mdash; the boundary</h2>
 
   <p>

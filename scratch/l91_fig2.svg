@@ -1,0 +1,72 @@
+<svg viewBox="0 0 990 316" role="img" aria-labelledby="k2-t k2-d">
+  <title id="k2-t">Where an exception goes when the code in the middle was compiled without them</title>
+  <desc id="k2-d">Three call stacks. In the first the exception leaves the game's callback, the engine's guard is destroyed, and main catches it. In the second it passes the engine without destroying the guard and main still catches it. In the third nothing in the program can catch, and it stops at the throw.</desc>
+  <defs>
+    <marker id="e-i-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-amber-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-grey-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="26" y="26" class="sm" text-anchor="start">the engine has exceptions</text>
+<text x="26" y="43" class="xs muted" text-anchor="start">main has a catch</text>
+<rect x="26" y="60" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="36" y="77" class="xs mono" text-anchor="start">game_callback()</text>
+<text x="36" y="92" class="xs mono muted" text-anchor="start">throw</text>
+<rect x="26" y="112" width="210" height="40" rx="3" fill="none" stroke="#5082e6" stroke-width="1.3"/>
+<text x="36" y="129" class="xs mono" text-anchor="start">engine_frame()</text>
+<text x="36" y="144" class="xs mono muted" text-anchor="start">guard g;</text>
+<rect x="26" y="164" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="36" y="181" class="xs mono" text-anchor="start">SDL, in C</text>
+<text x="36" y="196" class="xs mono muted" text-anchor="start"></text>
+<rect x="26" y="216" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="36" y="233" class="xs mono" text-anchor="start">main()</text>
+<text x="36" y="248" class="xs mono muted" text-anchor="start">try … catch</text>
+<line x1="262.00" y1="80.00" x2="262.00" y2="236.00" stroke="#f0961e" stroke-width="2.2" marker-end="url(#e-amber-k2)"/>
+<line x1="238.0" y1="80.0" x2="262.0" y2="80.0" stroke="#f0961e" stroke-width="2.2" fill="none"/>
+<line x1="262.0" y1="236.0" x2="238.0" y2="236.0" stroke="#f0961e" stroke-width="2.2" fill="none"/>
+<rect x="176" y="121" width="52" height="22" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.5"/>
+<text x="202" y="136" class="xs mono" text-anchor="middle">~guard</text>
+<text x="26" y="290" class="xs muted" text-anchor="start">the guard is released, then main catches it</text>
+<text x="348" y="26" class="sm mono" text-anchor="start">-fno-exceptions</text>
+<text x="348" y="43" class="xs muted" text-anchor="start">main has a catch</text>
+<rect x="348" y="60" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="358" y="77" class="xs mono" text-anchor="start">game_callback()</text>
+<text x="358" y="92" class="xs mono muted" text-anchor="start">throw</text>
+<rect x="348" y="112" width="210" height="40" rx="3" fill="none" stroke="#5082e6" stroke-width="1.3"/>
+<text x="358" y="129" class="xs mono" text-anchor="start">engine_frame()</text>
+<text x="358" y="144" class="xs mono muted" text-anchor="start">guard g;</text>
+<rect x="348" y="164" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="358" y="181" class="xs mono" text-anchor="start">SDL, in C</text>
+<text x="358" y="196" class="xs mono muted" text-anchor="start"></text>
+<rect x="348" y="216" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="358" y="233" class="xs mono" text-anchor="start">main()</text>
+<text x="358" y="248" class="xs mono muted" text-anchor="start">try … catch</text>
+<line x1="584.00" y1="80.00" x2="584.00" y2="236.00" stroke="#f0961e" stroke-width="2.2" marker-end="url(#e-amber-k2)"/>
+<line x1="560.0" y1="80.0" x2="584.0" y2="80.0" stroke="#f0961e" stroke-width="2.2" fill="none"/>
+<line x1="584.0" y1="236.0" x2="560.0" y2="236.0" stroke="#f0961e" stroke-width="2.2" fill="none"/>
+<rect x="498" y="121" width="52" height="22" rx="3" fill="none" stroke="#e05c5c" stroke-width="1.3" stroke-dasharray="3 3"/>
+<text x="524" y="136" class="xs mono t-bad" text-anchor="middle">~guard</text>
+<text x="348" y="290" class="xs muted" text-anchor="start">main catches it; the guard never ran</text>
+<text x="670" y="26" class="sm mono" text-anchor="start">-fno-exceptions, everywhere</text>
+<text x="670" y="43" class="xs muted" text-anchor="start">no catch in the program</text>
+<rect x="670" y="60" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="680" y="77" class="xs mono" text-anchor="start">game_callback()</text>
+<text x="680" y="92" class="xs mono muted" text-anchor="start">throw</text>
+<rect x="670" y="112" width="210" height="40" rx="3" fill="none" stroke="#5082e6" stroke-width="1.3"/>
+<text x="680" y="129" class="xs mono" text-anchor="start">engine_frame()</text>
+<text x="680" y="144" class="xs mono muted" text-anchor="start">guard g;</text>
+<rect x="670" y="164" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="680" y="181" class="xs mono" text-anchor="start">SDL, in C</text>
+<text x="680" y="196" class="xs mono muted" text-anchor="start"></text>
+<rect x="670" y="216" width="210" height="40" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="680" y="233" class="xs mono" text-anchor="start">main()</text>
+<text x="680" y="248" class="xs mono muted" text-anchor="start"></text>
+<line x1="882.0" y1="80.0" x2="902.0" y2="80.0" stroke="#f0961e" stroke-width="2.2" fill="none"/>
+<line x1="902.0" y1="71.0" x2="902.0" y2="89.0" stroke="#e05c5c" stroke-width="3.0" fill="none"/>
+<text x="910" y="84" class="xs mono t-bad" text-anchor="start">abort</text>
+<text x="670" y="290" class="xs muted" text-anchor="start">the program ends here, with the stack</text>
+<text x="670" y="305" class="xs muted" text-anchor="start">standing</text>
+</svg>

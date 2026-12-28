@@ -465,3 +465,7 @@ sub-headings, which are not repeated here.
 - Figure data sampled in array order draws the array's order (6.18b, 2026-09-29)
 - Lesson 7.7b's tooling notes (2026-09-30)
 - What a second platform finds (December 2026 review)
+
+### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (1)
+
+- Lesson 9.1: what a flag does not say

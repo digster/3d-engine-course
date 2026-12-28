@@ -1,0 +1,64 @@
+# .clang-format — a description of the code we have, not a style somebody else chose.
+#
+# Lesson 9.1 §8. Nothing reformats the repository: `.github/scripts/check-format.sh` looks
+# only at lines a change touches, so a file is brought into line by being worked on.
+#
+#     git clang-format            # format what you have staged
+#
+# ColumnLimit 0 leaves line breaks where the author put them. That is deliberate: a line
+# break in a formula says what belongs together, and no tool knows that.
+BasedOnStyle: Google
+Standard: c++20
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 0
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: false
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: false
+  BeforeWhile: true
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+AllowShortBlocksOnASingleLine: Always
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortEnumsOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AlignOperands: AlignAfterOperator
+AlignAfterOpenBracket: Align
+AlignTrailingComments: Leave
+AlignConsecutiveAssignments: None
+SortIncludes: Never
+IncludeBlocks: Preserve
+SpacesBeforeTrailingComments: 1
+IndentCaseLabels: false
+IndentPPDirectives: None
+FixNamespaceComments: false
+ReflowComments: false
+Cpp11BracedListStyle: true
+DerivePointerAlignment: false
+PointerAlignment: Left
+SpaceAfterTemplateKeyword: true
+KeepEmptyLinesAtTheStartOfBlocks: true
+MaxEmptyLinesToKeep: 2
+BreakBeforeBinaryOperators: All
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+AlignEscapedNewlines: Right
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+PackConstructorInitializers: Never
+BreakConstructorInitializers: BeforeColon
+AlignArrayOfStructures: None
+PenaltyBreakAssignment: 100

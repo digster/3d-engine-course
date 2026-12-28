@@ -1,0 +1,312 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="08-14-scene-queries.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.2 — A Testing Strategy for Engine Code (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.1</div>
+    <h1>Hardening the Build</h1>
+    <p class="deck">
+      This course has had three rules since its first page: no exceptions in the engine, no RTTI, every warning fixed.
+      <strong>Not one of them was ever switched on.</strong> A <code>throw</code> in the engine compiled. The style guide
+      said CI treated warnings as errors, and it did not; it counted them, and for three months it reported none on
+      Windows while the compiler was complaining about four lines of ours. This lesson hands the rules to the compiler. On the way, two things I
+      believed turn out to be false. Switching exceptions off does not stop one: thrown on the far side of the engine it
+      goes <strong>straight through</strong>, and runs no destructors on the way. And it does not make the engine faster.
+      Then the tests for the rules have a bug of their own, which is that they could not fail. By the end the machine
+      checks what the documents only said, and you know which of five nets would catch which of ten bugs.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="00-04-cmake-from-zero.html">0.4 — CMake From Zero</a>,
+          <a href="05-01-the-refactor.html">5.1 — The Refactor</a>,
+          <a href="05-03-logging-and-errors.html">5.3 — Logging, Assertions, and Errors Without Exceptions</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>CMakeLists.txt</code>, <code>cmake/BuildRules.cmake</code> <em>(new)</em>,
+            <code>cmake/EngineHelpers.cmake</code>, <code>engine/CMakeLists.txt</code>,
+            <code>tests/CMakeLists.txt</code> and six files in <code>tests/build_rules/</code> <em>(new)</em>,
+            <code>.clang-format</code> <em>(new)</em>, <code>.github/workflows/ci.yml</code>,
+            <code>.github/scripts/check-format.sh</code> <em>(new)</em>,
+            twelve engine sources with their warnings fixed (§13 lists them),
+            <code>scratch/verify_91.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>The engine builds with warnings as errors on four toolchains, a <code>throw</code> in it does not compile, and
+            <code>ctest</code> notices if anybody takes a rule away. <strong>@@CHECKS@@ checks.</strong></dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…say what an exception does when it meets a function compiled without them, and design so that it never does.</li>
+      <li>…argue for and against exceptions in an engine from measurements, including the ones that go the other way.</li>
+      <li>…choose a set of warning flags, justify each, and turn down the ones that cost more than they find.</li>
+      <li>…set a rule for a whole project in CMake, in the place where a new target cannot forget it.</li>
+      <li>…write a test that something does <em>not</em> compile, and prove that the test can fail.</li>
+      <li>…name the kinds of bug that warnings, a checked standard library, sanitizers and tests each find, and miss.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a rule in a document</a></li>
+      <li><a href="#intuition">Building intuition: five nets</a></li>
+      <li><a href="#through">A throw through code that cannot</a></li>
+      <li><a href="#cost">What it costs, honestly</a></li>
+      <li><a href="#warnings">Which warnings</a></li>
+      <li><a href="#tests">A rule needs a test, and the test needs one too</a></li>
+      <li><a href="#library">A standard library that checks</a></li>
+      <li><a href="#format">Format</a></li>
+      <li><a href="#ci">Errors where nobody is thinking</a></li>
+      <li><a href="#implementation">Writing it</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: a rule in a document</h2>
+
+  <p>
+    Open the course's <a href="../cpp-style.html">C++ style guide</a>, as it stood this morning, and read it as a list of
+    claims about the build.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What the style guide said about the build, and what was true</caption>
+    <thead><tr><th>the guide says</th><th>the build does</th></tr></thead>
+    <tbody>
+      <tr><td>“The engine core is built with exceptions and RTTI <strong>disabled</strong>.”</td><td>No flag, anywhere. Both are on.</td></tr>
+      <tr><td>“We do not set <code>-Werror</code> in normal development builds… CI turns it on.”</td><td>CI counts warnings and always succeeds.</td></tr>
+      <tr><td>“SDL, ImGui, and stb are included as <strong>system</strong> headers.”</td><td>None of the three is.</td></tr>
+      <tr><td>“All warnings are fixed.”</td><td>True on Linux and macOS. On Windows, four lines were not.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Nobody lied. Each of those was a decision, and each was written down in the same afternoon as it was made, and then the
+    document was finished and the build was not. In a hundred lessons nobody noticed, because <strong>nothing about a
+    missing rule looks wrong</strong>. The code was written by somebody who knew the rule and mostly kept it. A rule like
+    that holds until the day it is needed, which is the day somebody new arrives, or the day you are tired.
+  </p>
+
+  <p>
+    So: four small programs, each breaking one rule, compiled with yesterday's flags and today's.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Four programs that break a rule, before and after</caption>
+    <thead><tr><th></th><th>before</th><th>after</th></tr></thead>
+    <tbody>
+      <tr><td>a <code>throw</code> in the engine</td><td>compiles</td><td>refused</td></tr>
+      <tr><td>a <code>dynamic_cast</code></td><td>compiles</td><td>refused</td></tr>
+      <tr><td>an inner variable hiding the answer</td><td>compiles</td><td>refused</td></tr>
+      <tr><td>a frame counter in a <code>float</code></td><td>compiles</td><td>refused</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The rest of this lesson is how to get the right-hand column, what it is worth, and what it cannot do.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: five nets</h2>
+
+  <p>
+    There is a temptation to look for <em>the</em> tool: the flag, the analyser, the sanitizer that finds the bugs. Think
+    of nets instead, with holes of different shapes, one behind another. A bug that goes through one may stop in the next.
+    The useful question about a net is not how many bugs it catches. It is <em>which</em>, and what it costs to leave it
+    hanging there.
+  </p>
+
+  <p>
+    Here are ten bugs, each in the shape that a lesson of this course met or warned about, cut down to a few lines. The
+    harness compiles and runs every one through five nets.
+  </p>
+
+@@FIG_NETS@@
+
+  <p>
+    Read the columns first.
+  </p>
+
+  <ul>
+    <li><strong>The compiler's warnings</strong> read the program without running it, so they see every path and know
+        nothing about values. They are good at a statement that is suspicious in itself: a conversion that can lose
+        something, a name that hides a name. What we had caught two of ten. The strict set catches five.</li>
+    <li><strong>A checked standard library</strong> knows one thing, whether an index is inside its container, and asks it
+        every time. It costs so little that you can leave it on (§7).</li>
+    <li><strong>The sanitizers</strong> watch memory itself. They found the span that outlived its vector, which nothing
+        else could. They cost a factor of two or three, so they run in CI.</li>
+    <li><strong>A test</strong> compares an answer with the right answer. It is the only net that knows what the program
+        is <em>for</em>.</li>
+  </ul>
+
+  <p>
+    Then read three rows. <em>Past the end, inside the capacity</em>: the vector has room for 64 and holds 3, and the
+    program reads the fourth. The memory is really allocated, so the sanitizer is content. The value there was zero, so
+    the test was content. Only the library knew that 3 is not less than 3.
+  </p>
+
+  <p>
+    <em>One over zero</em>: the slab test of Lesson 8.14 gives the right answer, on every machine we have, by way of
+    something the language leaves undefined.
+  </p>
+
+  <p>
+    And <em>65,536 stored in sixteen bits</em>, Lesson 6.19's silent index. The programmer wrote the cast. A cast is how
+    you tell the compiler that you know what you are doing, so the compiler said nothing; the value was in range of
+    everything that looked at it; and the triangles were wrong. Only a test finds that one, which is where the next
+    lesson begins.
+  </p>
+
+  <h2 id="through">3. A throw through code that cannot</h2>
+
+  <p>
+    A short reminder of the machinery. When a function is compiled with exceptions, the compiler writes two things beside
+    it: a <strong>table</strong> saying, for each point in the function, how to find the caller's stack frame, and a
+    <strong>list</strong> saying which destructors to run if something is thrown at that point, and whether anybody here
+    catches it. Neither is touched while things go well. A <code>throw</code> walks up the stack twice. The first walk
+    reads the lists, looking for a <code>catch</code>. The second runs the destructors on the way to it.
+  </p>
+
+  <p>
+    <code>-fno-exceptions</code> forbids <code>throw</code>, <code>try</code> and <code>catch</code> in the code you are
+    compiling, and leaves out the list. I expected the consequence to be that a throw arriving from somewhere else would
+    stop there, there being nobody to deal with it. That is worth checking, because the engine is exactly in the middle:
+    SDL calls the engine, the engine calls your game, and your game is your business.
+  </p>
+
+@@FIG_THROW@@
+
+  <p>
+    It does not stop. The walk needs the <em>table</em> to get past a function, and the table is still there, since
+    debuggers and profilers need it as well. Only the list is gone. So the engine's frame looks like a function with
+    <strong>nothing to clean up</strong>, the exception goes past it to whatever <code>catch</code> it can find, and the
+    engine's guard is never released. Whatever it was guarding stays locked, or open, or half-written.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What happens to an exception thrown through the engine, four ways</caption>
+    <thead><tr><th>the engine has</th><th>main has</th><th><code>engine_frame()</code></th><th>the same, <code>noexcept</code></th></tr></thead>
+    <tbody>
+      <tr><td>exceptions</td><td>a <code>catch</code></td><td>guard released, then caught</td><td>ends at the throw</td></tr>
+      <tr><td>exceptions</td><td>none</td><td>ends at the throw</td><td>ends at the throw</td></tr>
+      <tr><td><code>-fno-exceptions</code></td><td>a <code>catch</code></td><td><strong>caught; guard not released</strong></td><td><strong>caught; guard not released</strong></td></tr>
+      <tr><td><code>-fno-exceptions</code></td><td>none</td><td>ends at the throw</td><td>ends at the throw</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The last column is the one that surprised me most. <code>noexcept</code> means “if an exception tries to leave, end
+    the program”, and it is the tool you would reach for to protect the boundary. It is implemented as an entry in that
+    same list. Compile without the list and <code>noexcept</code> is a comment.
+  </p>
+
+  <p>
+    What works is in the bottom row. If there is no <code>catch</code> <em>anywhere</em> in the program, the first walk
+    finds none, and the runtime ends the program right there. The second walk never begins, so nothing is half cleaned
+    up, and a debugger shows you the stack with the throw at the top of it. That is the best thing that can happen to an
+    exception nobody planned for. So the rule has to be about the program:
+  </p>
+
+  <div class="callout">
+    <span class="label">The rule</span>
+    <p>
+      Exceptions are off in everything we build: the engine, the demos, the tests. If you write a game against this
+      engine and want them in your own code, you may have them, on one condition. <strong>Catch before you return to the
+      engine.</strong> That includes the callbacks you hand it, like 8.14's <code>query_filter::accept</code>.
+    </p>
+  </div>
+
+  <p>
+    Two throws are still possible. The standard library was compiled with exceptions, long before you got it: a
+    <code>new</code> that finds no memory throws <code>std::bad_alloc</code>, and <code>vector::at</code> out of range
+    throws too. In a program with no <code>catch</code> both mean the end. That is what we want of the second, which is a
+    bug, and what a game wants of the first, since there is nothing sensible to draw when there is no memory to draw it
+    with.
+  </p>
+
+  <h2 id="cost">4. What it costs, honestly</h2>
+
+  <p>
+    Lesson 5.3 is called <em>Errors Without Exceptions</em> and never says why without. The style guide gives a reason,
+    “no hidden unwinding on a frame budget”, and it is the usual one: speed. Here is the measurement: a function that calls itself a few times and either works or fails at the
+    bottom, reporting it by a throw or by a returned code.
+  </p>
+
+@@FIG_COST@@
+
+  <p>
+    <strong>When nothing fails, exceptions are the faster of the two</strong>, or level. The returned code has to be tested
+    after every call, and the throwing version tests nothing, because the information about failure is in a table nobody
+    is reading. “Zero-cost exceptions” is an accurate name. When something does fail, the throw costs a microsecond and a
+    half where the code costs a few nanoseconds, two hundred times as much.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> One call deep, throwing saves 1.8&nbsp;−&nbsp;1.1&nbsp;=&nbsp;0.7&nbsp;ns on every success and
+    costs 932&nbsp;−&nbsp;1&nbsp;=&nbsp;931&nbsp;ns on every failure. They are level when failures are one call in
+    931&nbsp;/&nbsp;0.7&nbsp;≈&nbsp;<strong>1,300</strong>. A file that is missing at startup is far rarer than that. An
+    exception per missing file would cost nothing you could find.
+  </p>
+
+  <p>
+    And the engine itself, on the right of Figure 3: 3&nbsp;% smaller without exceptions, and no faster. RTTI is a sharper
+    disappointment. Switching it off saved <strong>no code at all</strong>, and thirty bytes of data, because there are
+    hardly any classes with virtual functions here to describe. Lesson 5.6 made that so on purpose, and the flag gets no
+    credit for it.
+  </p>
+
+  <p>
+    So why do it? The reasons that survive the measurements are these.
+  </p>
+
+  <ul>
+    <li><strong>You can see it.</strong> <code>image_report load_image(…)</code> says in its type that it can fail, and
+        <code>[[nodiscard]]</code> makes ignoring that a warning, which is now an error. A function that may throw looks
+        like a function that may not.</li>
+    <li><strong>The engine is in the middle.</strong> SDL is C, the audio callback runs on SDL's thread, and nothing thrown
+        there has anywhere to go. A program that must not let exceptions cross half its boundaries is easier to reason
+        about without them.</li>
+    <li><strong>Some platforms say no</strong>, or say yes and mean it slowly. Most engines you may one day work on have
+        them off, and that is a reason to know how to live without.</li>
+    <li><strong>A failure is an answer.</strong> Most failures here are ordinary: a file is not there, a format is not
+        supported, and the next line does something about it. Those want a value.</li>
+  </ul>
+
+  <p>
+    And what it costs. A constructor cannot fail, so every GPU object has a <code>create()</code> and a state in which it
+    has not been called. Every call that can fail is followed by an <code>if</code>. You cannot report an error through a
+    function that has no room for one without changing it. If you are writing a compiler, a server or a tool that parses
+    what strangers send it, that price is higher and the four reasons are weaker, and I would leave exceptions on.
+  </p>

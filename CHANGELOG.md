@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.1 (written 2026-12-28).** The build keeps the rules the documents only stated.
+[9.1](docs/lessons/09-01-hardening-the-build.html) switches exceptions and RTTI off in everything of ours, turns on
+ten more warnings and makes them errors in CI (`-DENGINE_WERROR=ON`), has the standard library check every index
+outside `Release`, and adds `tests/`, whose first six programs must not compile or must not finish:
+`ctest --test-dir build --output-on-failure`. `git clang-format` formats what you changed and nothing else.
+
 **6.19 (written 2026-12-28, after 8.14).** A downloaded model looks the way its author made it.
 [6.19](docs/lessons/06-19-rest-of-a-material.html) reads the rest of a glTF material on both renderers:
 images inside a `.glb` or a `data:` URI, metallic-roughness, occlusion and emissive maps, the base colour

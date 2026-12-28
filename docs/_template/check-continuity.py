@@ -83,7 +83,7 @@ assert _spec.loader is not None
 sys.modules[_spec.name] = curriculum
 _spec.loader.exec_module(curriculum)
 
-ROOT_DIRS = ("engine/", "demos/", "shaders/", "cmake/")
+ROOT_DIRS = ("engine/", "demos/", "shaders/", "cmake/", "tests/")   # tests/ since Lesson 9.1
 SOURCE_EXT = (".hpp", ".cpp", ".h", ".c", ".inl", ".hlsl", ".cmake")
 
 LISTING_RE = re.compile(

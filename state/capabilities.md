@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
+    cmake/BuildRules.cmake (new); engine_set_warnings STRICT, engine_system_headers; ENGINE_WERROR;
+    tests/ (new) with six build-rule tests, `ctest --test-dir build`; .clang-format fitted to the code (2.2 % of
+    lines differ, against 78 % for Google's or LLVM's style); .github/scripts/check-format.sh; CI builds
+    with warnings as errors on GCC, Clang, Apple Clang and MSVC and runs ctest on all four.
+    94 GCC warnings in 11 engine files fixed, and 4 statements in actions.cpp that only MSVC objected to;
+    none was a bug; all 42 demo shots byte-identical. frame_graph.cpp's `pass` parameters hid the type.
+    scratch/verify_91.py: 27 checks (24 without --engine). scratch/pin.py N writes a lesson's pins.
+
   - 8.14 THE WORLD CAN BE ASKED — RAY, SWEPT SHAPE, OVERLAP — AND THE LEVEL CAN BE A
     TRIANGLE MESH. MODULE 8 IS COMPLETE.
     math/ray.hpp (new): ray {origin, displacement, at, length}; ray_between; ray_through (a pixel's

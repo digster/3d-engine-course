@@ -1,0 +1,356 @@
+  <h2 id="warnings">5. Which warnings</h2>
+
+  <p>
+    A compiler has hundreds of warnings, and <code>-Wall</code>, whatever its name says, is a selection somebody else made
+    so as not to annoy most programs. Making a better one is a matter of trying them on your own code and asking two
+    questions of each: what would it catch, and what does it ask of code that is fine?
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Warning flags tried on the engine, and what was decided about each</caption>
+    <thead><tr><th>flag</th><th>said</th><th>it is for</th><th></th></tr></thead>
+    <tbody>
+      <tr><td><code>-Wshadow</code></td><td>23</td><td>an inner name hiding an outer one</td><td>on, everywhere</td></tr>
+      <tr><td><code>-Wconversion</code></td><td>25</td><td>an int put in a float, a double in a float</td><td>on, engine</td></tr>
+      <tr><td><code>-Wsign-conversion</code></td><td>30</td><td>a negative put in an unsigned</td><td>on, engine</td></tr>
+      <tr><td><code>-Wdouble-promotion</code></td><td>16</td><td>arithmetic done in double by accident</td><td>on, engine</td></tr>
+      <tr><td><code>-Wold-style-cast</code>, <code>-Wnon-virtual-dtor</code>,<br><code>-Woverloaded-virtual</code>, <code>-Wcast-qual</code>,<br><code>-Wcast-align</code>, <code>-Wundef</code></td><td>0</td><td>things we already do not do</td><td>on, engine</td></tr>
+      <tr><td><code>-Wuseless-cast</code></td><td>12</td><td>a cast to the type a thing already has</td><td>off</td></tr>
+      <tr><td>clang-tidy, “incorrect roundings”</td><td>17</td><td><code>(int)(x + 0.5f)</code></td><td>off</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Ninety-four warnings in eleven files, and here is the honest part: <strong>not one of them was a bug</strong>. A
+    hundred lessons of sanitizers, harnesses and reviews had already been over this code. You turn a flag on for the next
+    bug.
+  </p>
+
+  <p>
+    They were not worthless either. All eighteen of the warnings in <code>frame_graph.cpp</code> were one thing: the class
+    has a type called <code>pass</code>, and every function had a parameter called <code>pass</code>. The parameter hides
+    the type. Somebody met that in Lesson 6.17, could not write <code>pass&amp; p</code>, found that
+    <code>struct pass&amp; p</code> gets round it, and did so twelve times without wondering why it was needed. The
+    parameter is called <code>id</code> now. And ten copies of <code>(x + 0.5f) / size</code> in
+    <code>cubemap.cpp</code>, each with two silent conversions, turned out to be a function that nobody had named.
+  </p>
+
+  <h3>5.1 — The two we turned down</h3>
+
+  <p>
+    <code>-Wuseless-cast</code> is right every time and would make the code worse. <code>static_cast&lt;std::size_t&gt;</code>
+    of a <code>Uint64</code> is useless on Linux, where they are one type, and necessary on macOS, where they are not.
+    Take the advice and you have a program that compiles without warnings on one platform. A flag whose verdict depends on
+    the machine cannot be an error.
+  </p>
+
+  <p>
+    clang-tidy's seventeen are more interesting, because they are correct. <code>static_cast&lt;int&gt;(x + 0.5f)</code> is
+    not rounding. The largest float below one half is 0.49999997, and adding 0.5 to it gives 1 exactly, because the true
+    sum lies between two floats and the tie goes up. So it rounds to 1. It is an error of one step in a colour channel for
+    one input in many millions. Fixing it would move pixels in every picture this course has published, for nothing
+    anybody could see. I left it, knowing. Turning down a true report is allowed, if you can say what it costs to be
+    wrong.
+  </p>
+
+  <h3>5.2 — The ones that nobody counted</h3>
+
+  <p>
+    CI has built this engine with Microsoft's compiler since September and published a count of the warnings in our code.
+    The count for Windows was 0, every time. The log beside it held this:
+  </p>
+
+  <pre><code class="lang-text">…\MSVC\14.44.35207\include\xutility(5310,24): warning C4244: '=': conversion from 'const _Ty'
+    to 'unsigned char', possible loss of data</code></pre>
+
+@@FIG_XUTILITY@@
+
+  <p>
+    A function template is compiled where it is <em>used</em>, and its warnings are reported where it is
+    <em>written</em>. Four of our lines passed an unsigned int to fill an array of bytes. They share one template, so
+    there was one complaint for all of them. The statement that loses the digits is inside the library, so that is the
+    file the compiler names, and the counter looked for lines naming
+    <code>engine/</code> or <code>demos/</code>. The bug here is small. The false zero is not: it was printed at the top
+    of every report for three months, and I believed it.
+  </p>
+
+  <p>
+    An error has no such problem. It does not need counting, and a build either stops or it does not.
+  </p>
+
+  <h3>5.3 — Other people's code</h3>
+
+  <p>
+    None of this is any use if it also shouts about SDL. A header included with <code>-isystem</code> instead of
+    <code>-I</code> is somebody else's, and the compiler keeps quiet about it. CMake writes that when an include directory
+    is marked <code>SYSTEM</code>. The guide said ours were; they were not, and with the old flags nobody could tell,
+    because SDL and stb happen to be clean under <code>-Wall</code> with GCC and Clang. MSVC's log had forty-one
+    warnings from inside cgltf and stb.
+  </p>
+
+  <h2 id="tests">6. A rule needs a test, and the test needs one too</h2>
+
+  <p>
+    A flag in a CMake file is one line, and deleting it breaks nothing. That is how we got here. So each rule gets a small
+    program that breaks it, and a test which succeeds when that program <em>fails to compile</em>.
+  </p>
+
+  <p>
+    The program must be compiled the way the engine is, or it proves nothing. So the test asks the build system to do it:
+    each file is a CMake target like any other, left out of the ordinary build, and the test runs
+    <code>cmake&nbsp;--build</code> on it.
+  </p>
+
+  <p>
+    “It failed” is not enough, since a missing semicolon fails too. The test has to see that it failed <em>for the
+    reason</em>. CTest can look for a pattern in the output, so I gave it one per rule: <code>Wshadow</code> for the
+    shadowed variable, <code>fno-rtti</code> for the cast, and so on. All passed.
+  </p>
+
+  <p>
+    They would have passed whatever happened. When a build tool reports an error it prints <strong>the command that
+    failed</strong>, and the command has every flag in it. The text <code>-Wshadow</code> is in the output of any failure
+    at all. I had written four tests that could not fail, for rules whose whole trouble was that nothing could tell
+    whether they were working.
+  </p>
+
+  <div class="callout">
+    <span class="label">Break it on purpose</span>
+    <p>
+      A test you have never seen fail is a guess. Take away the thing it protects, watch it go red, and put it back. The
+      harness does that for all four rules: with the rule, the test sees its reason; without the rule, it does not; and an
+      unrelated typo, command line and all, does not fool it. Lesson 9.2 has a name for this.
+    </p>
+  </div>
+
+  <p>
+    The patterns now are phrases only a diagnostic contains, <code>Werror=shadow</code> and <code>not permitted
+    with</code>, in the words of all three compilers.
+  </p>
+
+  <h3>6.1 — And the test found something</h3>
+
+  <p>
+    The first time CI ran these on a Mac, one failed: the frame counter in a float <em>compiled</em>. Everywhere else
+    <code>-Wconversion</code> includes a warning about putting an int in a float. Apple's build of Clang leaves that one
+    out of the group and does not mention it. The flag was there, the build was green, and the rule was not in force. One
+    more line in CMake names the warning by itself. No amount of reading our own files would have found that.
+  </p>
+
+  <h2 id="library">7. A standard library that checks</h2>
+
+  <p>
+    <code>v[i]</code> does not check <code>i</code>. That is a decision from a time when the check was expensive, and it
+    makes “one past the end” the most productive source of wrong answers and security holes the language has. All three
+    standard libraries now have a mode in which <code>vector</code>, <code>span</code>, <code>array</code> and
+    <code>optional</code> check, and end the program if the answer is no. It has three names:
+  </p>
+
+  <pre><code class="lang-text">_GLIBCXX_ASSERTIONS                                     GCC's library
+_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST      Clang's
+_MSVC_STL_HARDENING=1                                   Microsoft's</code></pre>
+
+  <p>
+    None of them changes how a container is laid out in memory, so code compiled with and without can be linked together.
+    (Each library also has a much heavier debugging mode that does change the layout. Mixing <em>that</em> is a crash with
+    no explanation.)
+  </p>
+
+  <p>
+    What does it cost? The rasterizer, whose inner loop does little besides indexing, slows by 1.2&nbsp;%. Building
+    8.14's tree slows by 3.9&nbsp;%. The engine grows by a tenth, nearly all of it the text of the messages. I had
+    expected to argue for this mode in debug builds only. At that price it is on everywhere except <code>Release</code>,
+    which includes the optimised build that testers and CI run. When I turned it on, every demo ran, and none stopped.
+    That is a measurement too: 42 programs, no index out of range on any path they take.
+  </p>
+
+  <h2 id="format">8. Format</h2>
+
+  <p>
+    Arguments about where the brace goes are the cheapest kind, which is why there are so many. A formatter ends them. It
+    also rewrites every file you have, so the usual advice is to do it on the first day. This is the hundred-and-second
+    lesson, and every one before it prints the engine's files in full. Reformatting them would make every page of this
+    course wrong.
+  </p>
+
+  <p>
+    So the formatter has to learn the code's style and not the other way round. I started from Google's settings, looked
+    at what it wanted to change, and changed the settings, until it stopped wanting much:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Lines three clang-format styles would change in a third of the engine</caption>
+    <thead><tr><th>settings</th><th>lines it would change</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Google's, as they come</td><td>9,606 of 12,290</td><td>78 %</td></tr>
+      <tr><td>LLVM's, as they come</td><td>9,588 of 12,290</td><td>78 %</td></tr>
+      <tr><td>ours</td><td>269 of 12,290</td><td>2.2 %</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The last two per cent are places where a person lined something up to be read, and no setting describes them. Leave
+    them. <code>git&nbsp;clang-format</code> formats only the lines a change touches, and CI checks only those. A file is
+    brought into line by being worked on.
+  </p>
+
+  <p>
+    One setting is worth defending: <code>ColumnLimit: 0</code>. It tells the tool to leave line breaks where they are. A
+    formatter with a column limit breaks a formula where it gets long. A person breaks it at the plus sign.
+  </p>
+
+  <h2 id="ci">9. Errors where nobody is thinking</h2>
+
+  <p>
+    If a warning is always an error, then a new compiler release, with one new warning, stops everybody's work until
+    somebody has fixed code that was fine yesterday. And while you are in the middle of something, an unused variable is a
+    state of affairs and not a mistake. If a warning is never an error, you get this lesson's first section.
+  </p>
+
+  <p>
+    So it depends on who is looking. <code>ENGINE_WERROR</code> is <strong>off</strong> on your machine, where you will
+    see the warning and can decide, and <strong>on</strong> in CI, where the only reader is a colour. CMake has had a
+    portable property for it since 3.24, which is the version we require: <code>COMPILE_WARNING_AS_ERROR</code> writes
+    <code>-Werror</code> or <code>/WX</code>.
+  </p>
+
+  <h2 id="implementation">10. Writing it</h2>
+
+  <h3>10.1 — A rule for everything that comes after</h3>
+
+@@SNIP:rules@@
+
+  <p>
+    There are two ways to say something to every target in CMake. A function each one calls, like our
+    <code>engine_set_warnings</code>, is explicit, and it has a hole in it the shape of every target whose author forgot.
+    <code>add_compile_options</code> belongs to the <em>directory</em>: it reaches every target created after it, there
+    and below, including ones nobody has thought of yet. For a rule about the whole program that is what we want. SDL was
+    created before it, and is not reached.
+  </p>
+
+  <p>
+    Microsoft's half needs one more step. CMake's default flags for it contain <code>/EHsc</code>, which asks for
+    exceptions, and two flags that disagree are a warning on every file. So the default comes out first.
+  </p>
+
+  <h3>10.2 — Warnings, and whose they are</h3>
+
+@@SNIP:warnings@@
+
+  <p>
+    <code>STRICT</code> is for the library. The demos get <code>-Wshadow</code> and the usual pair. That is a judgement
+    about cost: the demos would need 28 edits, nearly all of them <code>static_cast&lt;double&gt;</code> inside a printed
+    message, and nobody builds on a demo.
+  </p>
+
+@@SNIP:system@@
+
+  <h3>10.3 — A program that must not compile</h3>
+
+@@SNIP:test@@
+
+@@SNIP:shadows@@
+
+  <p>
+    Read that one as a bug and not as a test. It returns 10<sup>30</sup> for any input, it is laid out sensibly, and it
+    passes every review done by somebody in a hurry.
+  </p>
+
+  <h3>10.4 — And the engine</h3>
+
+  <p>
+    The changes in the twelve source files are the dull kind, and all 42 demo pictures are the same afterwards, byte for
+    byte. One of them is worth looking at, because the gate caught me while I was building it. In
+    <code>raycast.cpp</code> I replaced three long lines by a lambda with parameters <code>p, q, r, s</code>. The ray it
+    is written inside is called <code>r</code>. The build stopped, ten minutes after I had switched the rule on.
+  </p>
+
+  <h2 id="pitfalls">11. Common pitfalls &amp; debugging</h2>
+
+  <h3>“exception handling disabled” in a header that is not yours</h3>
+  <p>
+    <strong>Cause:</strong> a library that throws in its headers, such as a JSON parser. <strong>Fix:</strong> most have a
+    switch, often called <code>…_NOEXCEPTION</code>. Otherwise compile the one file that uses it in a library of its own,
+    with exceptions on, and catch everything before returning from it.
+  </p>
+
+  <h3>The program ends with “terminate called after throwing std::bad_alloc”</h3>
+  <p>
+    <strong>Cause:</strong> memory did run out, or much more often a size was wrong: a negative number that became an
+    enormous unsigned one. <strong>Fix:</strong> look one frame up. The stack is intact, which is what §3 was for.
+  </p>
+
+  <h3>MSVC warns D9025, “overriding /EHsc with /EHs-c-”</h3>
+  <p>
+    <strong>Cause:</strong> both flags are present. <strong>Fix:</strong> take <code>/EHsc</code> out of
+    <code>CMAKE_CXX_FLAGS</code>, before the targets are created.
+  </p>
+
+  <h3>Hundreds of warnings from SDL or stb</h3>
+  <p>
+    <strong>Cause:</strong> their include directory is not <code>SYSTEM</code>. <strong>Fix:</strong>
+    <code>engine_system_headers</code>. Look for <code>-isystem</code> in the output of <code>cmake --build build
+    --verbose</code>.
+  </p>
+
+  <h3>“Assertion '__n &lt; this-&gt;size()' failed”, in a file called <code>stl_vector.h</code></h3>
+  <p>
+    <strong>Cause:</strong> an index out of range, and the library's checks did their job. <strong>Fix:</strong> run it in
+    a debugger and go up the stack to the first function of ours.
+  </p>
+
+  <h3>CI is red and your machine is green</h3>
+  <p>
+    <strong>Cause:</strong> CI's warnings are errors. <strong>Fix:</strong> configure once with
+    <code>-DENGINE_WERROR=ON</code>. If it is still green, CI has a different compiler: read which one.
+  </p>
+
+  <h2 id="exercises">12. Exercises</h2>
+
+  <h3>1 — A sixth rule (guided)</h3>
+  <p>
+    Add a test that ignoring an <code>image_report</code> does not compile.
+  </p>
+  <p>
+    <em>Hint:</em> <code>[[nodiscard]]</code> is on by default as a warning, and the build rules make warnings errors.
+    <em>Solution:</em> a file that calls <code>engine::load_image("x.png", data);</code> as a statement, a target that
+    links <code>engine::engine</code>, and the pattern <code>unused-result|unused-value|C4834</code>. Then delete the
+    attribute from <code>image.hpp</code> and see the test go red.
+  </p>
+
+  <h3>2 — An eleventh bug (guided)</h3>
+  <p>
+    Find a bug that every column of Figure 1 misses, add it to <code>BUGS</code> in the harness, and say which lesson's
+    technique would find it.
+  </p>
+  <p>
+    <em>Hint:</em> two threads. <em>Solution sketch:</em> one thread writes a pair of values and another reads them. No
+    warning can see it, the library's checks see valid indices, AddressSanitizer sees valid memory, and the test gets the
+    right answer nearly always. ThreadSanitizer is a sixth net, and Lesson 9.3 hangs it up.
+  </p>
+
+  <h3>3 — Protect the boundary (engine challenge)</h3>
+  <p>
+    §3's rule for games that do use exceptions, “catch before you return”, is a rule in a document. Enforce it. Make a
+    callback that throws end the program at the throw, even if the game's <code>main</code> has a <code>catch</code>.
+  </p>
+  <p>
+    <em>Hint:</em> <code>noexcept</code> works in code compiled <em>with</em> exceptions, and a template in a header is
+    compiled by whoever includes it. <em>Solution sketch:</em> <code>engine::callback&lt;F&gt;</code>, a small wrapper in
+    a public header whose <code>operator()</code> is <code>noexcept</code>. In the game's translation unit it has its
+    list, and the wall stands. Check with §3's harness, and check what it costs when nothing throws.
+  </p>
+
+  <h3>4 — What does the format cost in history? (open)</h3>
+  <p>
+    Suppose you had to reformat everything. <code>git blame</code> would then say you wrote every line. Look up
+    <code>.git-blame-ignore-revs</code>, try it on a branch, and write down which of this repository's own tools would
+    still break.
+  </p>
+  <p>
+    <em>Hint:</em> <code>check-continuity.py</code> compares the pages with the files.
+  </p>

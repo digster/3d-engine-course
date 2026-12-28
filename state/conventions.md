@@ -5,6 +5,31 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  checked_stl: THE STANDARD LIBRARY CHECKS EVERY INDEX EXCEPT IN Release.
+        (9.1.) _GLIBCXX_ASSERTIONS, _LIBCPP_HARDENING_MODE_FAST, _MSVC_STL_HARDENING. No ABI change, 1-4 % of
+        time, 75 KB of messages. Never _GLIBCXX_DEBUG or _ITERATOR_DEBUG_LEVEL by halves: those change layouts.
+  format: .clang-format DESCRIBES THE CODE THERE IS, AND CHECKS ONLY THE LINES A CHANGE TOUCHES.
+        (9.1.) `git clang-format` before committing; .github/scripts/check-format.sh in CI. ColumnLimit 0:
+        line breaks are the author's. Never reformat a file wholesale: every page prints whole files.
+  compile_fail: A RULE HAS A PROGRAM THAT BREAKS IT, AND THE TEST LOOKS FOR THE COMPILER'S WORDS, NEVER A FLAG'S NAME.
+        (9.1.) tests/build_rules/, ctest, each file an OBJECT target built by the real build. The failing
+        command line is echoed with every flag in it, so a pattern like "Wshadow" matches any failure. See
+        each test fail once with its rule taken away. MSVC says "warning C4456" after "error C2220".
+  warnings: A WARNING IS AN ERROR IN CI AND A SUGGESTION ON YOUR MACHINE; THE ENGINE IS STRICT, THE DEMOS ARE NOT.
+        (9.1.) ENGINE_WERROR (COMPILE_WARNING_AS_ERROR). engine_set_warnings(t STRICT) adds -Wconversion
+        -Wsign-conversion -Wdouble-promotion -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual
+        -Wcast-qual -Wcast-align -Wundef, and names -Wimplicit-int-float-conversion for Clang because Apple's
+        leaves it out of -Wconversion. Not -Wuseless-cast: its verdict depends on the platform's typedefs.
+        Third-party headers are SYSTEM through engine_system_headers. A template's warning is reported
+        against the file it is WRITTEN in: never count warnings by path.
+  build_rules: EXCEPTIONS AND RTTI ARE OFF IN THE WHOLE PROGRAM, AND THE DIRECTORY SAYS SO, NOT EACH TARGET.
+        (9.1.) cmake/BuildRules.cmake, included after the third-party targets and before engine/. A throw
+        that meets code compiled with -fno-exceptions does NOT stop: the unwind table is still there and the
+        handler list is not, so it goes past, runs no destructors, and `noexcept` (an entry in that list) is
+        ignored. With no `catch` in the program it ends at the throw, stack intact. A game that uses exceptions
+        catches before returning to the engine, callbacks included. MSVC: strip /EHsc from CMAKE_CXX_FLAGS
+        first, then /EHs-c- /GR- and _HAS_EXCEPTIONS=0. add_compile_definitions reaches targets that already
+        exist in the directory; add_compile_options does not. The reasons are about seeing failure, not speed.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
         (2026-12-28.) sandbox and particles released objects through a freed device: silent on Metal,
         a hang on exit on Vulkan (the release takes a lock inside the device). In a function, declare

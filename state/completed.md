@@ -516,4 +516,7 @@ completed:
          and one borderline cull (2.76 -> 2.77 candidates on the stairs). verify_813 reports 2 of 90
          failures on x86-64/GCC, before and after: B3's grazes, last-bit differences from the Mac.)
   ===> MODULE 8 COMPLETE AGAIN — 14 lessons, ~160 h. <===
+  - 9.1 Hardening the Build
+        (2026-12-28. The first appended lesson of Module 9. The engine changes landed in their own commits
+        before the page. check-continuity.py owns tests/ from here on.)
 ```

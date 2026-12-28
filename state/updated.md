@@ -4,6 +4,13 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.1 Hardening the Build. )
+         REFUTED BY MEASUREMENT: -fno-exceptions stops a passing exception (it does not, and disables noexcept);
+         exceptions are slow (level or faster when nothing fails, ~1 us when something does); RTTI costs
+         something (30 bytes here); CI's Windows warning count of 0 (two messages about four of our lines,
+         attributed to xutility). FOUND BY THE NEW TESTS: Apple Clang's -Wconversion lacks int-to-float. The
+         style guide's claims about SYSTEM headers, -Werror and RTTI were all false and are now true.
+
 updated: 2026-12-28 (6.19 The Rest of a Material. 101 of 115 published, ~812 h; Modules 0-8 complete.)
          Changed: gltf.*, image.*, material.hpp, gpu_uniform.hpp, raster.*, gpu_scene.*, instancing.*,
          asset_store.*, scene.frag.hlsl, gltf_view. New: assets/lantern.glb. No new engine files. 6

@@ -10,14 +10,17 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (6.19 The Rest of a Material, inserted; 8.14 is still the last page.
-         MODULES 0-8 COMPLETE, ONLY MODULE 9 IS LEFT —
-         101 of 115 lessons published, ~812 h). Before it, 8.14 the same day; before that, the December 2026 review: The course ran on Linux, Vulkan and DXC for the
-         first time: eleven defects fixed, each in its own commit, test first; CI runs the
-         programs; every page has search; 9.5 planned. History: state/updated.md.)
+updated: 2026-12-28 (9.1 Hardening the Build;
+         MODULES 0-8 COMPLETE, MODULE 9 STARTED —
+         102 of 115 lessons published, ~811 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
+  build_rules: EXCEPTIONS AND RTTI ARE OFF IN THE WHOLE PROGRAM, AND THE DIRECTORY SAYS SO, NOT EACH TARGET.
+  warnings: A WARNING IS AN ERROR IN CI AND A SUGGESTION ON YOUR MACHINE; THE ENGINE IS STRICT, THE DEMOS ARE NOT.
+  compile_fail: A RULE HAS A PROGRAM THAT BREAKS IT, AND THE TEST LOOKS FOR THE COMPILER'S WORDS, NEVER A FLAG'S NAME.
+  format: .clang-format DESCRIBES THE CODE THERE IS, AND CHECKS ONLY THE LINES A CHANGE TOUCHES.
+  checked_stl: THE STANDARD LIBRARY CHECKS EVERY INDEX EXCEPT IN Release.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -126,12 +129,13 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~812 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~811 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
+  - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
   - 0.1  What a Game Engine Actually Is
   - 0.2  How This Course Works
   - 0.3  Setting Up Your Toolchain
@@ -241,6 +245,7 @@ completed:
   - 8.9  Impulse Response: Restitution and Friction
   - 8.13 A Character Controller
   - 8.14 Scene Queries and a Static Mesh Collider   (written 2026-12-28, after 7.7b)
+  - 9.1 Hardening the Build
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -340,23 +345,23 @@ decisions:   (headlines; full: state/decisions.md)
   builder-byte-count: 46 OF 47 BUILDERS PRINT A CHARACTER COUNT AND CALL IT BYTES.
 
 files:   (paths only, from `git ls-files`; commentary: state/files.md)
-  /: .gitignore, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CMakeLists.txt, LEARNINGS.md, LICENSE,
-     PROMPT.md, README.md, STATE.md
-  .github/scripts/: build-shadercross.sh, run-demos.sh, run-gpu.sh
+  /: .clang-format, .gitignore, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CMakeLists.txt,
+     LEARNINGS.md, LICENSE, PROMPT.md, README.md, STATE.md
+  .github/scripts/: build-shadercross.sh, check-format.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
   assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lantern.glb, mannequin.glb, quirks.obj,
      shapes.glb, torus.obj, twisted.obj, uv_grid.png
   assets/fonts/: Karla-Regular.ttf, OFL.txt
-  cmake/: EngineHelpers.cmake, Shaders.cmake
+  cmake/: BuildRules.cmake, EngineHelpers.cmake, Shaders.cmake
   demos/: CMakeLists.txt
-  demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm,
-     epa, gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
+  demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm, epa,
+     gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
      particles, plane, pong, queries, ragdoll, rig, sandbox, spin, stack
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
   docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
-     check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt, estimate-hours.py,
-     lesson-template.html
+     check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt,
+     estimate-hours.py, lesson-template.html
   docs/_template/tests/: test_checkers.py
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
      00-03-toolchain.html, 00-04-cmake-from-zero.html, 00-05-first-window.html,
@@ -366,33 +371,32 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      02-01-lines.html, 02-02-triangle-edge-functions.html, 02-03-barycentric.html,
      02-04-attribute-interpolation.html, 02-05-matrices.html, 02-06-mat4.html,
      02-07-homogeneous.html, 02-08-space-chain.html, 02-09-view-matrix.html,
-     02-10-perspective.html, 02-11-viewport.html, 02-12-wireframe-mesh.html,
-     03-01-z-buffer.html, 03-02-perspective-correct.html, 03-03-near-plane-clipping.html,
-     03-04-back-face-culling.html, 03-05-obj-loader.html, 03-06-normals-and-lambert.html,
-     03-07-specular-blinn-phong.html, 03-08-shading-models.html, 03-09-textures.html,
-     03-10-profiling-capstone.html, 04-01-how-gpus-work.html, 04-02-sdl-gpu-model.html,
-     04-03-shader-toolchain.html, 04-04-first-triangle.html, 04-05-vertex-buffers.html,
-     04-06-uniforms.html, 04-07-textures-and-depth.html, 04-08-porting-the-scene.html,
-     04-09-renderdoc.html, 05-01-the-refactor.html, 05-02-platform-layer.html,
-     05-03-logging-and-errors.html, 05-04-handles.html, 05-05-asset-system.html,
-     05-06-data-oriented-design.html, 05-07-ecs-storage.html, 05-08-ecs-runtime.html,
-     05-09-transform-hierarchy.html, 05-10-input-mapping.html, 05-11-imgui-debug-draw.html,
-     05-12-checkpoint-game.html, 06-01-linear-and-srgb.html, 06-02-what-a-brdf-is.html,
-     06-03-microfacet-theory.html, 06-04-cook-torrance.html, 06-05-material-system.html,
-     06-06-gltf.html, 06-07-normal-mapping.html, 06-08-shadow-mapping.html,
-     06-09-cascaded-shadows.html, 06-10-mipmaps.html, 06-11-transparency.html,
-     06-12-hdr-tonemapping.html, 06-13-bloom-post-stack.html, 06-14-antialiasing.html,
-     06-15-skybox-ibl.html, 06-16-frustum-culling.html, 06-17-frame-graph.html,
-     06-17b-local-lights.html, 06-18-text-overlay.html, 06-18b-compute-particles.html, 06-19-rest-of-a-material.html,
-     07-01-euler-angles.html, 07-02-axis-angle.html,
-     07-03-complex-numbers.html, 07-04-quaternions.html, 07-05-slerp.html,
-     07-06-skeletal-animation.html, 07-07-sampling-blending.html,
-     07-07b-gltf-characters.html, 07-08-audio.html,
+     02-10-perspective.html, 02-11-viewport.html, 02-12-wireframe-mesh.html, 03-01-z-buffer.html,
+     03-02-perspective-correct.html, 03-03-near-plane-clipping.html, 03-04-back-face-culling.html,
+     03-05-obj-loader.html, 03-06-normals-and-lambert.html, 03-07-specular-blinn-phong.html,
+     03-08-shading-models.html, 03-09-textures.html, 03-10-profiling-capstone.html,
+     04-01-how-gpus-work.html, 04-02-sdl-gpu-model.html, 04-03-shader-toolchain.html,
+     04-04-first-triangle.html, 04-05-vertex-buffers.html, 04-06-uniforms.html,
+     04-07-textures-and-depth.html, 04-08-porting-the-scene.html, 04-09-renderdoc.html,
+     05-01-the-refactor.html, 05-02-platform-layer.html, 05-03-logging-and-errors.html,
+     05-04-handles.html, 05-05-asset-system.html, 05-06-data-oriented-design.html,
+     05-07-ecs-storage.html, 05-08-ecs-runtime.html, 05-09-transform-hierarchy.html,
+     05-10-input-mapping.html, 05-11-imgui-debug-draw.html, 05-12-checkpoint-game.html,
+     06-01-linear-and-srgb.html, 06-02-what-a-brdf-is.html, 06-03-microfacet-theory.html,
+     06-04-cook-torrance.html, 06-05-material-system.html, 06-06-gltf.html,
+     06-07-normal-mapping.html, 06-08-shadow-mapping.html, 06-09-cascaded-shadows.html,
+     06-10-mipmaps.html, 06-11-transparency.html, 06-12-hdr-tonemapping.html,
+     06-13-bloom-post-stack.html, 06-14-antialiasing.html, 06-15-skybox-ibl.html,
+     06-16-frustum-culling.html, 06-17-frame-graph.html, 06-17b-local-lights.html,
+     06-18-text-overlay.html, 06-18b-compute-particles.html, 06-19-rest-of-a-material.html,
+     07-01-euler-angles.html, 07-02-axis-angle.html, 07-03-complex-numbers.html,
+     07-04-quaternions.html, 07-05-slerp.html, 07-06-skeletal-animation.html,
+     07-07-sampling-blending.html, 07-07b-gltf-characters.html, 07-08-audio.html,
      08-01-integrators.html, 08-02-forces-and-bodies.html, 08-03-angular-dynamics.html,
      08-04-collision-primitives.html, 08-05-gjk.html, 08-06-epa.html,
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
-     08-13-character-controller.html, 08-14-scene-queries.html
+     08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -410,8 +414,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      gpu_overlay.hpp, gpu_particles.hpp, gpu_pipeline.hpp, gpu_post.hpp, gpu_present.hpp,
      gpu_scene.hpp, gpu_shader.hpp, gpu_shadow.hpp, gpu_texture.hpp, gpu_uniform.hpp, hdr.hpp,
      image.hpp, instancing.hpp, light.hpp, material.hpp, mesh.hpp, microfacet.hpp, mipmap.hpp,
-     obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp, renderable.hpp, scene.hpp, shadow.hpp, soft_renderer.hpp,
-     texture.hpp, viewport.hpp
+     obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp, renderable.hpp, scene.hpp,
+     shadow.hpp, soft_renderer.hpp, texture.hpp, viewport.hpp
   engine/include/engine/math/: axis_angle.hpp, bounds.hpp, complex.hpp, euler.hpp, mat2.hpp,
      mat3.hpp, mat4.hpp, quat.hpp, ray.hpp, rotation.hpp, transform.hpp, vec2.hpp, vec3.hpp,
      vec4.hpp
@@ -431,35 +435,47 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      gpu_debug.cpp, gpu_device.cpp, gpu_mesh.cpp, gpu_overlay.cpp, gpu_particles.cpp,
      gpu_pipeline.cpp, gpu_post.cpp, gpu_present.cpp, gpu_scene.cpp, gpu_shader.cpp,
      gpu_shadow.cpp, gpu_texture.cpp, hdr.cpp, image.cpp, instancing.cpp, mesh.cpp, mipmap.cpp,
-     obj.cpp, overlay.cpp, particles.cpp, raster.cpp,
-     renderable.cpp, shadow.cpp, soft_renderer.cpp, texture.cpp
-  engine/src/phys/: broadphase.cpp, cast.cpp, character.cpp, collide.cpp, constraint.cpp,
-     epa.cpp, gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp,
-     ragdoll.cpp, raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
+     obj.cpp, overlay.cpp, particles.cpp, raster.cpp, renderable.cpp, shadow.cpp,
+     soft_renderer.cpp, texture.cpp
+  engine/src/phys/: broadphase.cpp, cast.cpp, character.cpp, collide.cpp, constraint.cpp, epa.cpp,
+     gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp, ragdoll.cpp,
+     raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
   engine/src/ui/: debug_ui.cpp
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
-     depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl,
-     matrix_probe.frag.hlsl, mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl,
-     overlay.vert.hlsl, particle.frag.hlsl, particle.vert.hlsl, particles_clear.comp.hlsl,
-     particles_compact.comp.hlsl, particles_probe.comp.hlsl, particles_step.comp.hlsl,
-     scene.frag.hlsl, scene.vert.hlsl, scene_instanced.vert.hlsl, shadow.frag.hlsl,
-     shadow.vert.hlsl, skybox.frag.hlsl, skybox.vert.hlsl, texture_probe.frag.hlsl,
-     textured.frag.hlsl, textured.vert.hlsl, tonemap.frag.hlsl, triangle.frag.hlsl,
-     triangle.vert.hlsl, uniform_probe.frag.hlsl, uniform_probe.vert.hlsl
-  memory/: 62 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1854 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
-  learnings/: foundations.md, module-2.md … module-8.md, tooling.md
-  state/: updated.md, conventions.md, curriculum.md, completed.md, capabilities.md, decisions.md, files.md, roadmap.md, README.md
+     depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, matrix_probe.frag.hlsl,
+     mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl, overlay.vert.hlsl, particle.frag.hlsl,
+     particle.vert.hlsl, particles_clear.comp.hlsl, particles_compact.comp.hlsl,
+     particles_probe.comp.hlsl, particles_step.comp.hlsl, scene.frag.hlsl, scene.vert.hlsl,
+     scene_instanced.vert.hlsl, shadow.frag.hlsl, shadow.vert.hlsl, skybox.frag.hlsl,
+     skybox.vert.hlsl, texture_probe.frag.hlsl, textured.frag.hlsl, textured.vert.hlsl,
+     tonemap.frag.hlsl, triangle.frag.hlsl, triangle.vert.hlsl, uniform_probe.frag.hlsl,
+     uniform_probe.vert.hlsl
+  tests/: CMakeLists.txt
+  tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
+     shadows.cpp, throws.cpp
+  memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
+  scratch/: 1893 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  learnings/: foundations.md, module-2.md … module-9.md, tooling.md
+  state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.1 — Hardening the Build
+next: 9.2 — A Testing Strategy for Engine Code
 
-      The first lesson of Module 9, appended: from here on there is no insertion protocol and no
-      carry; a lesson's pins are the working tree's files. What 9.1, 9.2 and 9.5 inherit:
-      state/roadmap.md, "PLANNED 2026-12-28".
+      Appended: no insertion protocol, no carry; a lesson's pins are the working tree's files
+      (scratch/pin.py N). tests/ exists since 9.1, with build_rules/ and ctest on all four toolchains; 9.2
+      fills it. It inherits scratch/verify_review.cpp, .github/scripts/, the golden-image measurement and the
+      list of harnesses that are only on the author's machine: state/roadmap.md, "PLANNED 2026-12-28". 9.1 §6
+      promises that 9.2 names "break it on purpose" (mutation testing), and §2 that it starts from 6.19's
+      sixteen-bit bug, which only a test catches.
+
+      LEFT BY 9.1 (state/capabilities.md has the detail):
+        - Demos are not STRICT: 28 conversions, nearly all inside printed messages.
+        - clang-tidy reports 17 `(int)(x + 0.5f)`, correctly; left, because fixing them moves published pixels.
+        - ThreadSanitizer is the sixth net (9.1 exercise 2): 9.3.
+        - Nothing stops a throwing callback when the game compiles with exceptions: 9.1 exercise 3 (engine::callback).
 
       LEFT BY 6.19 (state/capabilities.md has the detail):
         - No program draws a glTF through gpu_scene_renderer; the harness is what holds the shader
