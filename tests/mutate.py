@@ -146,6 +146,14 @@ MUTANTS = [
     # ---- a program on its own (9.12)
     (SRC + "core/log.cpp", "    without_buffer(file);\n", "", "a crash takes the log with it", ""),
     (SRC + "core/log.cpp", "priority >= SDL_LOG_PRIORITY_ERROR && g_first_error.empty()", "priority >= SDL_LOG_PRIORITY_ERROR", "the last thing that went wrong is shown, and not the first", ""),
+    # ---- what a game stands on (9.14)
+    (SRC + "core/input.cpp", "keys_[i] = keys_[i] || tapped_[i];", "", "a short tap is no tap", ""),
+    (SRC + "scene/physics_scene.cpp", "mirrored ? 2 : 1", "mirrored ? 1 : 1", "one falls through a mirror image", ""),
+    (SRC + "scene/physics_scene.cpp", " - rotate(turn, middle_[i]);", ";", "a thing jumps to the middle of its box", ""),
+    (SRC + "scene/physics_scene.cpp", "k_knock_speed = 0.6f", "k_knock_speed = 0.1f", "one hears things lie", ""),
+    (SRC + "scene/physics_scene.cpp", "lerp(before_[i].position, b.state.position, alpha)", "b.state.position", "pictures show steps, and nothing in between", ""),
+    (SRC + "scene/figure.cpp", ' + "@" + std::to_string(owner.bits)', "", "two figures share a skin", ""),
+    (SRC + "scene/figure.cpp", "blend_poses(from_, to_, weight, pose_)", "blend_poses(from_, to_, 1.0f - weight, pose_)", "a blend goes the wrong way", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the

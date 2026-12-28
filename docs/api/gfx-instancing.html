@@ -80,7 +80,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="batch_key-mesh"><span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>* mesh = <span class="api-k">nullptr</span></span>
 <span id="batch_key-texture">SDL_GPUTexture* texture = <span class="api-k">nullptr</span></span>
 <span id="batch_key-normal_map">SDL_GPUTexture* normal_map = <span class="api-k">nullptr</span></span>
-<span id="batch_key-style"><a href="gfx-gpu_scene.html#surface_style">surface_style</a> style = surface_style::solid</span>
+<span id="batch_key-style"><a href="gfx-gpu_scene.html#surface_style">surface_style</a> style = <a href="scene-physics_scene.html#solid">surface_style::solid</a></span>
 <span id="batch_key-blend"><a href="gfx-gpu_scene.html#blend_style">blend_style</a> blend = blend_style::opaque</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="batch_key-material"><a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a> material{}</span></code></pre><div class="api-doc"><p>The material block, compared BY VALUE (32 bytes when this was written, 80 now).</p>
 <p>Two objects that were authored with the same material but reached here as separate copies still batch, because the comparison is on the bytes and not on an identity. That is the right call for a value type — and it is also why a future material HANDLE (Module 9's asset work) would make this comparison one pointer instead of eight floats.</p></div></div>

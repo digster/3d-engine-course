@@ -8,7 +8,7 @@ namespace engine {
 
 void input::feed_event(const SDL_Event& event)
 {
-    // Only the wheel is handled here, and it is worth being precise about why.
+    // Two things are handled here, and it is worth being precise about why.
     //
     // Keys and mouse buttons have a *current state* SDL will hand us on demand,
     // so update() just asks. The wheel has no current state: there is no such
@@ -16,6 +16,11 @@ void input::feed_event(const SDL_Event& event)
     // movement that is not caught as it goes past is gone forever. Anything with
     // that shape — the wheel, typed text, relative mouse motion — has to be
     // accumulated from events. Everything else should be polled.
+    //
+    // The other thing is a key that goes down and up again between two frames. Asked
+    // for its state it says "up", twice, and nobody ever hears of the tap (Lesson 9.14).
+    if (event.type == SDL_EVENT_KEY_DOWN && valid(event.key.scancode)) { tapped_[static_cast<std::size_t>(event.key.scancode)] = true; }
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) { tapped_buttons_ |= mask(event.button.button); }
     if (event.type == SDL_EVENT_MOUSE_WHEEL)
     {
         // A wheel event carries a direction flag. On "natural scrolling" systems
@@ -59,11 +64,14 @@ void input::update()
     // number and a buffer overrun.
     const int n = std::min(key_count, static_cast<int>(keys_.size()));
     std::copy_n(sdl_keys, n, keys_.begin());
+    for (std::size_t i = 0; i < keys_.size(); ++i) { keys_[i] = keys_[i] || tapped_[i]; }
+    tapped_.fill(false);
 
     // Mouse buttons and position arrive together, in one call. The coordinates
     // are floats relative to the window's top-left, matching SDL3's float-based
     // render geometry.
-    buttons_ = SDL_GetMouseState(&mouse_x_, &mouse_y_);
+    buttons_ = SDL_GetMouseState(&mouse_x_, &mouse_y_) | tapped_buttons_;
+    tapped_buttons_ = 0;
 
     // ---- 3. Publish the accumulated event-only deltas -----------------------
     // The drain has finished, so the accumulator holds this frame's complete

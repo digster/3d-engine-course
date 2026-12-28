@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scene/figure.hpp · Engine API</title>
+<meta name="description" content="somebody from a file, dressed, and moving.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="scene-component_types.html"><span class="dir">← Previous</span><span class="ttl">scene/component_types.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="scene-live_reload.html"><span class="dir">Next →</span><span class="ttl">scene/live_reload.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · scene</div>
+    <h1>scene/<wbr>figure.hpp</h1>
+  </div>
+<p class="deck">somebody from a file, dressed, and moving.</p>
+<pre class="api-sig"><code>#include &lt;engine/scene/figure.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#figure"><code>figure</code></a> A skinned model on an entity.</li></ul></details>
+<div class="api-about"><p>Lesson 9.14. 7.7b reads a skeleton, its skins and its clips out of a glTF file, and 9.5's <code>world</code> hung them on an entity with sixty lines of its own. A game with three figures would have them three times. So:</p>
+<pre class="api-as-is"><code>engine::figure hero;
+hero.dress(world, assets, entity, &quot;mannequin.glb&quot;);            // the meshes hang on `entity` now
+...
+hero.pose(hero.clip(&quot;walk&quot;), seconds);
+hero.blend(hero.clip(&quot;wave&quot;), seconds, 0.3f);                  // three tenths of the way to this one
+hero.show(assets, &amp;view);                                      // once for each picture</code></pre>
+<p>The skin is calculated on the CPU (<a href="../lessons/07-06-skeletal-animation.html">7.6</a>), so each figure costs time for each of its corners. The meshes are <a href="gfx-renderable.html#generated"><code>generated</code></a>: a level does not contain them.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="figure">figure</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> figure</code></pre>
+<p>A skinned model on an entity. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-dress"><span class="api-k">bool</span> dress(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <a href="ecs-entity.html#entity">ecs::entity</a> owner,
+    std::string_view file)</span></code></pre><div class="api-doc"><p>Read <code>file</code> and hang its meshes on <code>owner</code>. False, with the reason in the log, if it has no skeleton or cannot be read. Two figures from one file have a mesh each, because they stand differently.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-dressed"><span class="api-k">bool</span> dressed() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-clip"><span class="api-k">int</span> clip(std::string_view <a href="ecs-name.html#name">name</a>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The number of a clip by its name, or -1.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-seconds"><span class="api-k">float</span> seconds(<span class="api-k">int</span> <a href="anim-clip.html#clip">clip</a>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How long it is, in seconds. After that it begins again.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-pose"><span class="api-k">void</span> pose(<span class="api-k">int</span> <a href="anim-clip.html#clip">clip</a>, <span class="api-k">float</span> seconds)</span></code></pre><div class="api-doc"><p>Stand as in this clip at that time. With -1, as the file was made.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-blend"><span class="api-k">void</span> blend(<span class="api-k">int</span> <a href="anim-clip.html#clip">clip</a>, <span class="api-k">float</span> seconds, <span class="api-k">float</span> weight)</span></code></pre><div class="api-doc"><p>Go <code>weight</code> of the way from the present pose to one of another clip (<a href="../lessons/07-07-sampling-blending.html">7.7</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-show"><span class="api-k">void</span> show(<a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets, <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>* <a href="ecs-view.html#view">view</a>)</span></code></pre><div class="api-doc"><p>Put the skin over the bones, and tell the renderer that it is another one.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="figure-bones">std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; bones()</span>
+<span id="figure-rig"><span class="api-k">const</span> <a href="anim-import.html#imported_rig">anim::imported_rig</a>&amp; rig() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>For whoever wants more: the bones themselves, each as seen from the one above it.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

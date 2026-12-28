@@ -11,6 +11,7 @@
 #include <engine/core/denormals.hpp>
 #include <engine/core/file_watcher.hpp>
 #include <engine/core/fixed_step.hpp>
+#include <engine/core/input.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
@@ -614,4 +615,32 @@ TEST(core, a_program_may_write_to_its_own_directory)
     SDL_free(back);
     CHECK(SDL_RemovePath(file.c_str()) && SDL_RemovePath(dir.c_str()));
     CHECK(SDL_SetAppMetadata(nullptr, nullptr, nullptr));
+}
+
+TEST(core, a_short_tap_is_a_tap)
+{
+    // Down and up again between two frames, as when a frame takes a tenth of a second (Lesson 9.14).
+    input in;
+    const auto key = [&](SDL_EventType type, SDL_Scancode which) {
+        SDL_Event e{};
+        e.type = type;
+        e.key.scancode = which;
+        in.feed_event(e);
+    };
+    in.update();
+    key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_R);
+    key(SDL_EVENT_KEY_UP, SDL_SCANCODE_R);
+    SDL_Event click{};
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    in.feed_event(click);
+    in.update();
+    CHECK(in.key_down(SDL_SCANCODE_R) && in.key_pressed(SDL_SCANCODE_R) && !in.key_released(SDL_SCANCODE_R));
+    CHECK(in.mouse_down(SDL_BUTTON_LEFT) && in.mouse_pressed(SDL_BUTTON_LEFT) && !in.mouse_down(SDL_BUTTON_RIGHT));
+    CHECK(!in.key_down(SDL_SCANCODE_E));
+    in.update();   // and it is over
+    CHECK(!in.key_down(SDL_SCANCODE_R) && !in.key_pressed(SDL_SCANCODE_R) && in.key_released(SDL_SCANCODE_R));
+    CHECK(!in.mouse_down(SDL_BUTTON_LEFT) && in.mouse_released(SDL_BUTTON_LEFT));
+    in.update();
+    CHECK(!in.key_released(SDL_SCANCODE_R) && !in.mouse_released(SDL_BUTTON_LEFT));
 }

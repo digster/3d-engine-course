@@ -304,7 +304,9 @@
 // Lesson 9.8. `component_types.hpp` says what a component consists of, and `scene_file.hpp` writes
 // and reads whatever has been described that way.
 #include <engine/scene/component_types.hpp>
+#include <engine/scene/figure.hpp>
 #include <engine/scene/live_reload.hpp>
+#include <engine/scene/physics_scene.hpp>
 #include <engine/scene/scene_file.hpp>
 
 // ---- Tooling ---------------------------------------------------------------
