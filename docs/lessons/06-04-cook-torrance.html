@@ -9941,10 +9941,30 @@ int run_gpu_probe(SDL_Window* window)
     // holds the geometry. The measurement is 4.3&#x27;s unanswered question — that
     // lesson found SDL_CreateGPUShader takes eight microseconds, which cannot
     // include a compile, and predicted the compile happens HERE.
+    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
+    // and this machine turns out not to support D24_UNORM at all, which is
+    // precisely the assumption a desktop renderer would have made.
+    const SDL_GPUTextureFormat depth_wanted[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+    };
+    const SDL_GPUTextureFormat depth_format =
+        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
+
     engine::pipeline_desc desc(gpu, shaders[0].handle(), shaders[1].handle());
     desc.vertex_buffer(0, sizeof(gpu_vertex))
         .attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_vertex, x))
         .attribute(1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(gpu_vertex, r));
+
+    // LESSON 4.7. The mesh brought a depth attachment into the pass this triangle is
+    // drawn in, and a pipeline must describe EVERY attachment of the pass it runs in,
+    // whether it uses it or not. The test stays off: this triangle is an overlay.
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;
+    }
 
     engine::gpu_pipeline triangle_pipeline;
     const bool pipeline_ok = shader_state.loaded[0] &amp;&amp; shader_state.loaded[1]
@@ -10048,17 +10068,6 @@ int run_gpu_probe(SDL_Window* window)
                         / static_cast&lt;double&gt;(mesh_indexed.total_bytes()));
         }
     }
-
-    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
-    // and this machine turns out not to support D24_UNORM at all, which is
-    // precisely the assumption a desktop renderer would have made.
-    const SDL_GPUTextureFormat depth_wanted[] = {
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
-        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
-    };
-    const SDL_GPUTextureFormat depth_format =
-        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
 
     SDL_Log(&quot;  depth format    : %s (%d bits)%s&quot;, engine::name_of(depth_format),
             engine::depth_bits(depth_format),
@@ -10563,7 +10572,9 @@ int run_gpu_probe(SDL_Window* window)
                 SDL_GPUDepthStencilTargetInfo depth_info{};
                 bool have_depth = false;
 
-                if (want_mesh &amp;&amp; depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+                // Attached even when only the triangle is showing, so that one pass
+                // has one description and every pipeline here can match it.
+                if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
                 {
                     if (!depth_target.valid() || depth_w != swap_w || depth_h != swap_h)
                     {

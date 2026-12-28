@@ -276,6 +276,36 @@
     nobody resized the window.
   </p>
 
+  <p>
+    There is a second thing to match, and it is easier to miss. <strong>A pipeline has to describe
+    every attachment of the pass it runs in, including the ones it does not use.</strong> Lesson
+    4.4's triangle is still drawn in this pass, on top of the mesh, and it wants no depth test. It
+    must declare the depth target all the same:
+  </p>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">src/main.cpp</span>
+      <span class="tag">excerpt</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;</code></pre>
+  </figure>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      The triangle's pipeline first went unchanged from Lesson 4.4, declaring no depth target, and
+      the picture was right on every machine we had. It was also invalid. The first run under
+      Vulkan's validation layer reported it once per frame —
+      <code>VUID-vkCmdDraw-renderPass-02684</code>, <em>RenderPasses incompatible</em> — and a
+      driver that takes the specification at its word may draw nothing, or worse. Declaring a
+      target and leaving its test off costs nothing. So that one pass has one description, the depth
+      target is now attached whenever anything is drawn, not only when the mesh is.
+    </p>
+  </div>
+
   <h3 id="impl-probe">4.5 Instruments for a question with no API</h3>
 
   <p>
