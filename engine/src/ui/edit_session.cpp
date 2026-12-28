@@ -49,7 +49,10 @@ edit_session::step edit_session::now(std::string_view what)
     scene_report report;
     step s;
     s.what = what;
-    s.text = write_scene(world_, assets_, types_, report);
+    // A copy, because that is exactly as long as it has to be, and this is kept. The string that
+    // was written has grown by doubling. (`shrink_to_fit` is a wish, and GCC's library does not
+    // grant it in a program without exceptions.)
+    s.text = std::string(std::string_view(write_scene(world_, assets_, types_, report)));
     // By its place in the text. The number of an entity is another one after reading; its place
     // is not, because that is the order in which they are made.
     const auto it = std::find(report.order.begin(), report.order.end(), selected_);
