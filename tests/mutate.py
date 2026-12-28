@@ -85,7 +85,7 @@ MUTANTS = [
     (SRC + "audio/mixer.cpp", "ended[slot].store(ch.generation, std::memory_order_release);", "", "a voice that has ended keeps its slot", ""),
     (INC + "core/spsc_queue.hpp", "if (tail - head_seen_ == ring_.size()) { return false; }", "", "a full queue takes one more", ""),
     (SRC + "core/jobs.cpp", "    st_->done.wait(hold, [&] { return l.inside == 0; });\n", "", "a loop returns while somebody is still in it", ""),
-    (SRC + "core/jobs.cpp", "[&](const job& j) { return j.group == &group; }", "[&](const job&) { return true; }", "waiting for one job starts another", ""),
+    (SRC + "core/jobs.cpp", "while (ours != nullptr && ours->group != &group)", "while (false)", "waiting for one job starts another", ""),
     (SRC + "gfx/soft_renderer.cpp", "row + k_band_rows - 1,", "row + k_band_rows,", "every band draws a row of the next", ""),
     # ---- the picture's last steps, and what decides what is in it
     (SRC + "gfx/frustum.cpp", "signed_distance(pl, positive_vertex(box, pl.normal)) < 0.0f", "signed_distance(pl, negative_vertex(box, pl.normal)) < 0.0f", "a box half off the screen is culled", ""),
@@ -107,6 +107,12 @@ MUTANTS = [
     (SRC + "core/jobs.cpp", "                flush_denormals();\n", "", "workers compute with denormals", "on Linux a thread inherits the setting from the one that made it; elsewhere it does not"),
     (SRC + "gfx/instancing.cpp", "if (groups.size() * 2 > table.size())", "if (groups.size() + 1 > table.size())", "the table of kinds fills up before it grows", "it only gets slow: with one place left a search still ends"),
     (SRC + "gfx/instancing.cpp", "out_instances[static_cast<std::size_t>(next++)]", "out_instances[static_cast<std::size_t>(next)]", "every instance of a batch in the same place", ""),
+    # ---- memory (9.7)
+    (SRC + "core/arena.cpp", "std::size_t at = align_up(used_, align);", "std::size_t at = used_;", "an arena forgets to align", ""),
+    (SRC + "core/arena.cpp", "        first_block_ = std::max(first_block_, all);\n        add_block(all);", "        add_block(1);", "an arena that was too small is so in every frame", ""),
+    (SRC + "core/arena.cpp", "    used_ = m.used;", "    used_ = 0;", "a scope gives back what was there before it", ""),
+    (INC + "core/block_pool.hpp", "        std::destroy_at(p);\n", "", "a pool forgets the destructor", ""),
+    (INC + "core/jobs.hpp", "            std::destroy_at(&w);\n", "", "what a job captured is never destroyed", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the

@@ -70,6 +70,7 @@ add_library(engine STATIC
     # version would put that loop in every translation unit that asks a question
     # about input, which is most of them.
     src/core/actions.cpp
+    src/core/arena.cpp           # Lesson 9.7
     src/core/clock.cpp
     src/core/denormals.cpp    # Lesson 9.6
     src/core/fixed_step.cpp

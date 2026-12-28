@@ -59,7 +59,9 @@
 
 // ---- Core: time, input, diagnostics and storage ----------------------------
 #include <engine/core/actions.hpp>
+#include <engine/core/arena.hpp>
 #include <engine/core/assert.hpp>
+#include <engine/core/block_pool.hpp>
 #include <engine/core/bench.hpp>
 #include <engine/core/clock.hpp>
 #include <engine/core/denormals.hpp>
@@ -68,6 +70,7 @@
 #include <engine/core/input.hpp>
 #include <engine/core/jobs.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>
 #include <engine/core/spsc_queue.hpp>

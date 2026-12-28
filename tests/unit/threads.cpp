@@ -26,6 +26,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -556,6 +557,29 @@ TEST(threads, an_environment_is_the_same_whoever_bakes_it)
     };
     CHECK(same(alone.irradiance, shared.irradiance, 0));
     for (int level = 0; level < 3; ++level) { CHECK(same(alone.prefiltered, shared.prefiltered, level)); }
+}
+
+TEST(threads, what_a_job_has_captured_dies_with_it)
+{
+    // It lives in the job itself, 64 bytes of it (9.7), and no destructor runs by itself there.
+    const auto witness = std::make_shared<std::atomic<int>>(0);
+    {
+        job_system jobs(3);
+        job_group group;
+        for (int i = 0; i < 2000; ++i)
+        {
+            jobs.submit(group, [witness, i, more = std::array<int, 8>{i}] { witness->fetch_add(more[0] == i ? 1 : 0); });
+        }
+        jobs.wait(group);
+        CHECK_EQ(witness->load(), 2000);
+        CHECK_EQ(witness.use_count(), 1l);
+    }
+    // And with nobody to hand it to, it is done at once.
+    job_system alone(1);
+    job_group group;
+    alone.submit(group, [witness] { witness->store(-1); });
+    CHECK_EQ(witness->load(), -1);
+    CHECK_EQ(witness.use_count(), 1l);
 }
 
 TEST(threads, every_worker_writes_its_own_timeline)

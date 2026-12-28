@@ -6,15 +6,20 @@
 #include "check.hpp"
 
 #include <engine/core/actions.hpp>
+#include <engine/core/arena.hpp>
+#include <engine/core/block_pool.hpp>
 #include <engine/core/denormals.hpp>
 #include <engine/core/fixed_step.hpp>
+#include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/timeline.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -318,4 +323,133 @@ TEST(core, denormals_count_as_nothing)
     std::vector<float> fading{1.0e-30f};
     for (int i = 0; i < 40; ++i) { fading.push_back(fading.back() * 0.5f); }
     CHECK_EQ(fading.back(), 0.0f);    // 9e-43 would still have been a number
+}
+
+// ---- Memory of our own (Lesson 9.7) -------------------------------------------------------------
+
+TEST(core, an_arena_never_gives_out_the_same_byte_twice)
+{
+    for_random(200, [](rng& r) {
+        arena a(static_cast<std::size_t>(r.whole(1, 4096)));
+        struct piece
+        {
+            unsigned char* p;
+            std::size_t n;
+            unsigned char mark;
+        };
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            std::vector<piece> pieces;
+            for (int i = 0; i < 100; ++i)
+            {
+                const std::size_t align = std::size_t{1} << r.whole(0, 6);
+                const std::size_t n = static_cast<std::size_t>(r.whole(0, 300));
+                auto* const p = static_cast<unsigned char*>(a.allocate(n, align));
+                CHECK_EQ(reinterpret_cast<std::uintptr_t>(p) % align, std::uintptr_t{0});
+                const auto mark = static_cast<unsigned char>(i + 1);
+                std::memset(p, mark, n);
+                pieces.push_back({p, n, mark});
+            }
+            // Everything is still what it was, so nothing lies on top of anything else.
+            for (const piece& q : pieces)
+            {
+                CHECK(std::all_of(q.p, q.p + q.n, [&](unsigned char c) { return c == q.mark; }));
+            }
+            CHECK(a.used() <= a.capacity() && a.used() <= a.most_used());
+            a.reset();
+            CHECK_EQ(a.used(), std::size_t{0});
+            CHECK_EQ(a.block_count(), std::size_t{1});   // however many it took
+        }
+    });
+}
+
+TEST(core, an_arena_that_was_too_small_is_so_once)
+{
+    arena a(256);
+    const auto frame = [&] {
+        for (int i = 0; i < 50; ++i) { (void)a.make_array<float>(100); }
+    };
+    frame();
+    CHECK(a.block_count() > 1);
+    a.reset();
+    const std::size_t held = a.capacity();
+    for (int i = 0; i < 10; ++i)
+    {
+        frame();
+        CHECK_EQ(a.block_count(), std::size_t{1});
+        a.reset();
+    }
+    CHECK_EQ(a.capacity(), held);
+}
+
+TEST(core, a_scope_gives_back_what_was_taken_in_it)
+{
+    arena a(128);
+    const std::span<int> kept = a.make_array<int>(8);
+    CHECK_EQ(kept[7], 0);
+    kept[7] = 42;
+    const std::size_t before = a.used();
+    for (int i = 0; i < 5; ++i)
+    {
+        const arena_scope outer(a);
+        arena_vector<int> v(a);
+        for (int k = 0; k < 1000; ++k) { v.push_back(k); }   // it grows, and into other blocks
+        {
+            const arena_scope inner(a);
+            (void)a.make_array<double>(500);
+        }
+        CHECK_EQ(v[999], 999);
+    }
+    CHECK_EQ(a.used(), before);
+    CHECK_EQ(kept[7], 42);
+}
+
+TEST(core, what_was_given_back_is_forbidden)
+{
+#ifdef ENGINE_ASAN
+    // Only the sanitizer's build can say, and CI has one.
+    const auto forbidden = [](const void* p) { return __asan_address_is_poisoned(p) != 0; };
+#else
+    const auto forbidden = [](const void*) { return true; };
+#endif
+    arena a;
+    const std::span<double> old = a.make_array<double>(4);
+#ifdef ENGINE_ASAN
+    CHECK(!forbidden(&old[3]));
+    CHECK(forbidden(&old[3] + 1));   // one past the end is nobody's yet
+#endif
+    a.reset();
+    CHECK(forbidden(&old[0]) && forbidden(&old[3]));
+
+    block_pool<std::pair<double, double>> pool;
+    std::pair<double, double>* const p = pool.create(1.0, 2.0);
+    pool.destroy(p);
+    CHECK(forbidden(&p->second));    // the first half is a link of the free list
+}
+
+TEST(core, a_block_pool_uses_its_blocks_again)
+{
+    for_random(50, [](rng& r) {
+        block_pool<std::pair<int, std::shared_ptr<int>>> pool(static_cast<std::size_t>(r.whole(1, 20)));
+        const auto witness = std::make_shared<int>(7);
+        std::vector<std::pair<int, std::shared_ptr<int>>*> mine;
+        std::size_t most = 0;
+        for (int i = 0; i < 1000; ++i)
+        {
+            if (mine.empty() || r.chance(0.55f)) { mine.push_back(pool.create(i, witness)); }
+            else
+            {
+                const std::size_t k = static_cast<std::size_t>(r.whole(0, static_cast<int>(mine.size()) - 1));
+                pool.destroy(mine[k]);
+                mine[k] = mine.back();
+                mine.pop_back();
+            }
+            most = std::max(most, mine.size());
+            CHECK_EQ(pool.living(), mine.size());
+            CHECK_EQ(static_cast<std::size_t>(witness.use_count()), mine.size() + 1);   // destroyed, and once
+        }
+        CHECK(pool.capacity() <= 2 * most + 40);   // twice, for the doubling, and not a thousand
+        for (auto* p : mine) { pool.destroy(p); }
+        CHECK_EQ(witness.use_count(), 1l);
+    });
 }

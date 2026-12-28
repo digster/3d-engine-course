@@ -27,9 +27,11 @@
 #pragma once
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
-#include <functional>
 #include <memory>
+#include <new>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -99,7 +101,29 @@ public:
 
     /// Run `work` on some thread, soon, and count it in `group`. For what may take long: loading,
     /// decoding, compiling. A loop never waits for one of these.
-    void submit(job_group& group, std::function<void()> work);
+    ///
+    /// What it captures is kept in the job, which has room for 64 bytes. (Until Lesson 9.7 a
+    /// `std::function` was, and asked for memory here that another thread then gave back: ten
+    /// times as long as all the rest.) If that is not enough, capture a pointer.
+    template <std::invocable Work>
+    void submit(job_group& group, Work work)
+    {
+        static_assert(sizeof(Work) <= sizeof(job::room) && alignof(Work) <= alignof(std::max_align_t),
+                      "a job has 64 bytes for what it captures: capture a pointer to the rest");
+        if (threads() == 1)
+        {
+            work();   // there is no other thread, and nobody may ever call `wait`
+            return;
+        }
+        job* const j = new_job(group);
+        ::new (static_cast<void*>(j->room)) Work(std::move(work));
+        j->run = [](void* room) {
+            Work& w = *std::launder(static_cast<Work*>(room));
+            w();
+            std::destroy_at(&w);
+        };
+        push_job(j);
+    }
 
     /// Have all of the group's jobs been done? If so, what they wrote may be read.
     [[nodiscard]] bool finished(const job_group& group) const;
@@ -109,6 +133,18 @@ public:
     void wait(job_group& group);
 
 private:
+    /// Something to do, with everything it needs inside. A link of the list of those that wait.
+    struct job
+    {
+        alignas(std::max_align_t) std::byte room[64];
+        void (*run)(void* room) = nullptr;
+        job_group* group = nullptr;
+        job* before = nullptr;
+        job* after = nullptr;
+    };
+    [[nodiscard]] job* new_job(job_group& group);
+    void push_job(job* j);
+
     using piece_function = void (*)(const void* body, std::size_t first, std::size_t last);
     void run_loop(std::size_t count, std::size_t grain, piece_function call, const void* body);
 

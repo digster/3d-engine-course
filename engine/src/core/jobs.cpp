@@ -7,6 +7,7 @@
 #include <engine/core/jobs.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/block_pool.hpp>
 #include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/spsc_queue.hpp>   // k_cache_line
@@ -16,7 +17,6 @@
 
 #include <atomic>
 #include <condition_variable>
-#include <deque>
 #include <mutex>
 #include <thread>
 
@@ -76,12 +76,6 @@ struct loop
     }
 };
 
-struct job
-{
-    std::function<void()> work;
-    job_group* group = nullptr;
-};
-
 } // namespace
 
 struct job_system::state
@@ -91,7 +85,12 @@ struct job_system::state
     std::condition_variable done;   ///< "something has been finished"
 
     std::vector<loop*> loops;       ///< The newest last.
-    std::deque<job> jobs;
+    // The jobs that nobody has taken yet, the oldest first, and where their memory comes from. Both
+    // are touched under the lock, on whichever thread; that is what lets one thread ask for a job
+    // and another give it back without the heap hearing of it (9.7).
+    job* oldest = nullptr;
+    job* newest = nullptr;
+    block_pool<job> memory{64};
     bool stopping = false;
     int asleep = 0;                 ///< Workers waiting on `work`.
 
@@ -112,17 +111,18 @@ struct job_system::state
     }
 
     /// Do one job. Called with the lock held; it is not while the job runs.
-    void do_job(std::unique_lock<std::mutex>& hold, std::deque<job>::iterator which)
+    void do_job(std::unique_lock<std::mutex>& hold, job* j)
     {
-        const job j = std::move(*which);
-        jobs.erase(which);
+        (j->before != nullptr ? j->before->after : oldest) = j->after;
+        (j->after != nullptr ? j->after->before : newest) = j->before;
         hold.unlock();
         {
             ENGINE_ZONE("job");
-            j.work();
+            j->run(j->room);   // and what it had captured is destroyed
         }
         hold.lock();
-        if (--j.group->left_ == 0) { done.notify_all(); }
+        if (--j->group->left_ == 0) { done.notify_all(); }
+        memory.destroy(j);
     }
 
     void look_for_work()
@@ -139,9 +139,9 @@ struct job_system::state
                 if (--l->inside == 0) { done.notify_all(); }
                 continue;
             }
-            if (!jobs.empty())
+            if (oldest != nullptr)
             {
-                do_job(hold, jobs.begin());
+                do_job(hold, oldest);
                 continue;
             }
             if (stopping) { return; }
@@ -267,17 +267,22 @@ void job_system::run_loop(std::size_t count, std::size_t grain, piece_function c
     st_->done.wait(hold, [&] { return l.inside == 0; });
 }
 
-void job_system::submit(job_group& group, std::function<void()> work)
+job_system::job* job_system::new_job(job_group& group)
 {
-    if (st_->threads.empty())
-    {
-        work();   // there is no other thread, and nobody may ever call `wait`
-        return;
-    }
+    const std::scoped_lock hold(st_->door);
+    ++group.left_;
+    job* const j = st_->memory.create();
+    j->group = &group;
+    return j;
+}
+
+void job_system::push_job(job* j)
+{
     {
         const std::scoped_lock hold(st_->door);
-        ++group.left_;
-        st_->jobs.push_back({std::move(work), &group});
+        j->before = st_->newest;
+        (st_->newest != nullptr ? st_->newest->after : st_->oldest) = j;
+        st_->newest = j;
         st_->news.fetch_add(1, std::memory_order_relaxed);
     }
     st_->work.notify_one();
@@ -294,8 +299,9 @@ void job_system::wait(job_group& group)
     std::unique_lock hold(st_->door);
     while (group.left_ != 0)
     {
-        const auto ours = std::find_if(st_->jobs.begin(), st_->jobs.end(), [&](const job& j) { return j.group == &group; });
-        if (ours != st_->jobs.end()) { st_->do_job(hold, ours); }
+        job* ours = st_->oldest;
+        while (ours != nullptr && ours->group != &group) { ours = ours->after; }
+        if (ours != nullptr) { st_->do_job(hold, ours); }
         else { st_->done.wait(hold); }   // the rest are running somewhere
     }
 }
