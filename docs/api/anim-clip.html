@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anim/clip.hpp · Engine API</title>
+<meta name="description" content="motion, recorded and played back.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="anim-import.html"><span class="dir">Next →</span><span class="ttl">anim/import.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · anim</div>
+    <h1>anim/<wbr>clip.hpp</h1>
+  </div>
+<p class="deck">motion, recorded and played back.</p>
+<pre class="api-sig"><code>#include &lt;engine/anim/clip.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#keyframe"><code>keyframe</code></a> One recorded sample: a time, and what the value was at that time.</li><li><a href="#vec3_key"><code>vec3_key</code></a> A translation or scale key: 16 bytes.</li><li><a href="#quat_key"><code>quat_key</code></a> A rotation key: 20 bytes, because <a href="math-quat.html#quat"><code>quat</code></a> is four floats and <code>float time</code> makes five.</li><li><a href="#joint_track"><code>joint_track</code></a> Everything one joint does, as three independent channels.</li><li><a href="#clip"><code>clip</code></a> A named piece of recorded motion.</li><li><a href="#track_cursor"><code>track_cursor</code></a> Where each of one joint's three channels was looked up last time.</li><li><a href="#clip_report"><code>clip_report</code></a> What <a href="gfx-mesh.html#validate"><code>validate</code></a> found.</li><li><a href="#pose_blend_report"><code>pose_blend_report</code></a> What a pose blend just did.</li><li><a href="#reduction_limits"><code>reduction_limits</code></a> How much a channel is allowed to move before <a href="anim-clip.html#reduce"><code>reduce</code></a> must keep a key.</li><li><a href="#validate"><code>validate</code></a> Check a clip's structure, measure what it weighs, and measure its loop seam.</li><li><a href="#canonicalise_rotations"><code>canonicalise_rotations</code></a> Put every rotation key on the same half of the sphere as its predecessor.</li><li><a href="#wrap_time"><code>wrap_time</code></a> Map any time onto the clip: wrapping if it loops, clamping if it does not.</li><li><a href="#reset_cursors"><code>reset_cursors</code></a> Resize <code>cursors</code> to the clip and set every one of them to the start.</li><li><a href="#sample"><code>sample</code></a> <strong>Sample the clip into a local pose</strong> — the span every function in <code>anim/skeleton.hpp</code> already takes.</li><li><a href="#sample_at"><code>sample_at</code></a> The same sample, with a binary search instead of a cursor.</li><li><a href="#blend_poses"><code>blend_poses</code></a> **Cross-fade: the pose <code>w</code> of the way from <code>a</code> to <code>b</code>**, joint by joint.</li><li><a href="#reduce"><code>reduce</code></a> Drop every key the sampler could have reconstructed anyway.</li><li><a href="#key_bytes"><code>key_bytes</code></a> What the keys weigh, in bytes, excluding the containers around them.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a>. <code>anim/skeleton.hpp</code> turns a POSE into a palette and <code>anim/skin.hpp</code> spends the palette on vertices. Neither of them has any idea where a pose comes from, and that was on purpose: every function in both files takes <code>std::span&lt;const transform&gt;</code> and asks no further questions. Lesson <a href="../lessons/07-06-skeletal-animation.html">7.6</a> filled that span from two sliders. This file fills it from data.</p>
+<pre class="api-as-is"><code>a clip is a function from TIME to POSE</code></pre>
+<p>That sentence is the whole design, and the interesting part is the word "function" — because a clip does not STORE poses. It stores a handful of samples per channel and reconstructs everything between them, which is the difference between 3.6 MB and 40 KB for the same thirty seconds of motion.</p>
+<p>THE LAYOUT IS THE FIRST DECISION, AND IT IS NOT THE OBVIOUS ONE. The obvious layout is an array of poses, one per frame: <code>pose[frame][joint]</code>. It is simple, it samples in constant time, and it is what a naive recorder produces. It is also wrong in two ways that compound. It forces every joint to be sampled at the same rate as the busiest one, and it cannot express "this joint never moves" — which is most of them, because a rig animates rotation nearly everywhere and translation almost nowhere. The layout below is glTF's, and every other format's: one independent track per joint, and inside it one independent channel per field, each with ITS OWN times.</p>
+<pre class="api-as-is"><code>clip
+ +- tracks[j]                       joint j
+      +- position  [ (t, v) ... ]   its own times
+      +- rotation  [ (t, q) ... ]   its own times
+      +- scale     [ (t, v) ... ]   its own times</code></pre>
+<p>An EMPTY channel means "use the skeleton's bind value" and costs nothing. A channel with ONE key is a constant. Both are common, and together they are where most of the saving is: §9 of the lesson measures a walk-shaped clip at 33.3% of its channels carrying any data at all.</p>
+<p>WHAT IS NOT IN THE CLIP, AND WHY IT MATTERS MORE THAN IT SOUNDS. There is no playback time here, and no cursor. A clip is an ASSET: one copy, shared by every character playing it, immutable once loaded. Putting <code>float time</code> in this struct would mean two characters could not play the same walk out of phase, and putting the search cursor here would mean they could not play it at all without fighting over a <code>std::uint32_t</code>. The mutable half lives in the caller, in a <code>std::vector&lt;track_cursor&gt;</code>, exactly as <a href="anim-skeleton.html#compose_pose"><code>compose_pose</code></a>'s scratch arrays do. It is the same split <a href="anim-skeleton.html#skeleton"><code>skeleton</code></a> and <code>pose</code> already make, one level up: the shared thing is static and the per-instance thing is a span the caller owns.</p>
+<p>THE INTERPOLATION RULES LIVE IN <code>math/transform.hpp</code>, not here, and that file's Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a> block comment is where the three decisions — lerp the position, nlerp the rotation, lerp the scale — are argued out with their numbers.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="keyframe">keyframe</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">struct</span> <a href="anim-clip.html#keyframe">keyframe</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>One recorded sample: a time, and what the value was at that time.</p>
+<p><strong>A template, and it is the smallest useful one in the engine</strong>, so it is worth saying what a template buys here that a macro or two hand-written structs would not. <code>keyframe&lt;vec3&gt;</code> and <code>keyframe&lt;quat&gt;</code> are two distinct types with two distinct sizes (16 and 20 bytes), generated once from one definition, with no runtime dispatch and no common base class — the compiler stamps out exactly the two it is asked for. That is the C++ feature this course has been avoiding until it paid for itself: a container of a type that varies, where every variant is known at compile time.</p>
+<p>The time is ABSOLUTE, in seconds from the start of the clip, rather than a delta from the previous key. Deltas would save nothing (the field is the same four bytes) and would cost the sampler a running sum, which is the sort of state that makes a random seek impossible.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="keyframe-time"><span class="api-k">float</span> time = 0.0f</span>
+<span id="keyframe-value">T value{}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="vec3_key">vec3_key</h3>
+<pre class="api-sig"><code><span class="api-k">using</span> <a href="anim-clip.html#vec3_key">vec3_key</a> = <a href="anim-clip.html#keyframe">keyframe</a>&lt;<a href="math-vec3.html#vec3">vec3</a>&gt;</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>A translation or scale key: 16 bytes.</p>
+</section>
+<section class="api-i"><h3 id="quat_key">quat_key</h3>
+<pre class="api-sig"><code><span class="api-k">using</span> <a href="anim-clip.html#quat_key">quat_key</a> = <a href="anim-clip.html#keyframe">keyframe</a>&lt;<a href="math-quat.html#quat">quat</a>&gt;</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>A rotation key: 20 bytes, because <a href="math-quat.html#quat"><code>quat</code></a> is four floats and <code>float time</code> makes five. The extra four bytes over a <a href="anim-clip.html#vec3_key"><code>vec3_key</code></a> are the reason §9's storage table separates the two rather than quoting one number per key.</p>
+</section>
+<section class="api-i"><h3 id="joint_track">joint_track</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#joint_track">joint_track</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Everything one joint does, as three independent channels.</p>
+<p>**Parallel to <a href="anim-skeleton.html#skeleton"><code>skeleton::joints</code></a> by INDEX**, which is the same contract the inverse bind array keeps and the same one it has to earn: an exporter's joint order is not ours (glTF's <code>skins.joints</code> is an arbitrary permutation), so the importer that reorders the skeleton must reorder the tracks in the same pass or every joint in the character is animated by its neighbour. A clip with FEWER tracks than the skeleton has joints is legal and useful — an upper-body clip is exactly that — and the joints past the end take their bind values.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_track-position">std::vector&lt;<a href="anim-clip.html#vec3_key">vec3_key</a>&gt; position</span></code></pre><div class="api-doc"><p>Where the joint sits, in its parent's space. Usually EMPTY: a limb does not slide along its parent, it pivots, so the only joints that genuinely translate are the root (which carries the character across the ground) and the handful an animator has deliberately offset.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_track-rotation">std::vector&lt;<a href="anim-clip.html#quat_key">quat_key</a>&gt; <a href="math-mat2.html#rotation">rotation</a></span></code></pre><div class="api-doc"><p>Which way the joint faces. The channel that carries nearly all of the motion, and nearly all of the bytes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_track-scale">std::vector&lt;<a href="anim-clip.html#vec3_key">vec3_key</a>&gt; scale</span></code></pre><div class="api-doc"><p>How big. Almost always empty, and when it is not, it is usually a squash on one or two joints for a few frames.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_track-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_track-keys">std::size_t keys() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="clip">clip</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#clip">clip</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>A named piece of recorded motion.</p>
+<p>**<code>duration</code> is authored, not derived, and the difference is the loop seam.** The obvious definition — the largest time on any key — is wrong for exactly the clips people care most about. A two-second walk cycle authored at 30 Hz has its last key at frame 59, which is <code>59/30 = 1.9667 s</code>, and a loop that restarts there is a loop that is 1/30th of a second short and lands one frame out of step every cycle. The exporter knows the intended length; the key times only know where somebody happened to put a key. <a href="gfx-mesh.html#validate"><code>validate</code></a> measures what the stated duration actually costs (<code>loop_gap_position</code>, <code>loop_gap_radians</code>) so a wrong one is visible rather than merely felt.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>What it is called, and the reason it is a <code>std::string</code> rather than an index: a clip is looked up by name by gameplay code, by a debug UI, and by the importer that made it, and "clip 7" is not a bug report.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-duration"><span class="api-k">float</span> duration = 0.0f</span></code></pre><div class="api-doc"><p>Length in seconds. See above — authored, and not the last key's time.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-loops"><span class="api-k">bool</span> loops = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Whether <a href="anim-clip.html#wrap_time"><code>wrap_time</code></a> wraps or clamps past the end.</p>
+<p>A property of the CLIP and not of the playback, which is a choice worth defending: a walk cycle loops and a death animation does not, and that fact belongs to the motion rather than to whoever is playing it. A caller that wants to override it can wrap the time itself and pass the result.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-tracks">std::vector&lt;<a href="anim-clip.html#joint_track">joint_track</a>&gt; tracks</span></code></pre><div class="api-doc"><p>One per joint, by index; may be shorter than the skeleton.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-size">std::size_t size() <span class="api-k">const</span></span>
+<span id="clip-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip-clear"><span class="api-k">void</span> clear()</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="track_cursor">track_cursor</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#track_cursor">track_cursor</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Where each of one joint's three channels was looked up last time.</p>
+<p><strong>The entire optimisation of §4, and it is twelve bytes.</strong> Finding the two keys that bracket a time is a search, and a binary search over <code>n</code> keys is <code>log2(n)</code> unpredictable branches per channel per joint per frame. Playback is not a random access pattern: the next frame's time is a few milliseconds after this one's, which is either the same interval or the next one. Remembering where you were turns the search into a comparison that is almost always false.</p>
+<p>It lives in the CALLER, never in the clip — see this file's header comment. One <code>std::vector&lt;track_cursor&gt;</code> per playing character: 12 bytes a joint, so 1.2 KB for a hundred-joint rig, against a clip that may be megabytes and is shared by all of them.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="track_cursor-position">std::uint32_t position = 0</span>
+<span id="track_cursor-rotation">std::uint32_t <a href="math-mat2.html#rotation">rotation</a> = 0</span>
+<span id="track_cursor-scale">std::uint32_t scale = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="clip_report">clip_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#clip_report">clip_report</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>What <a href="gfx-mesh.html#validate"><code>validate</code></a> found. Counts rather than a bool, like every other report in this engine, because "how" is the question you ask next.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-tracks">std::size_t tracks = 0</span></code></pre><div class="api-doc"><p>joints the clip has something to say about</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-channels">std::size_t channels = 0</span></code></pre><div class="api-doc"><p>of a possible 3 x tracks, how many carry keys</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-constant_channels">std::size_t constant_channels = 0</span></code></pre><div class="api-doc"><p>…of which these hold exactly one key</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-keys">std::size_t keys = 0</span></code></pre><div class="api-doc"><p>every key in every channel</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-key_bytes">std::size_t <a href="anim-clip.html#key_bytes">key_bytes</a> = 0</span></code></pre><div class="api-doc"><p>what those keys weigh</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-container_bytes">std::size_t container_bytes = 0</span></code></pre><div class="api-doc"><p>what the std::vectors around them weigh</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-unsorted">std::size_t unsorted = 0</span></code></pre><div class="api-doc"><p>Keys whose time is <strong>not strictly greater</strong> than their predecessor's.</p>
+<p>The precondition the bracket search relies on and cannot afford to re-check per frame. glTF states it as a <strong>MUST</strong>: "The values represent time in seconds with <code>time[0] &gt;= 0.0</code>, and strictly increasing values, i.e., <code>time[n + 1] &gt; time[n]</code>." Two equal times make the segment length zero and the normalised parameter a division by zero; a decreasing pair makes the cursor walk the wrong way and never arrive.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-out_of_range">std::size_t out_of_range = 0</span></code></pre><div class="api-doc"><p>Keys before 0 or after <code>duration</code>.</p>
+<p>Not fatal — the sampler clamps — but it means either the duration is wrong or the export trimmed the wrong range, and both of those show up as a character that freezes for a moment at one end of its loop.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-unnormalised">std::size_t unnormalised = 0</span></code></pre><div class="api-doc"><p>Rotation keys that are not unit quaternions, beyond float tolerance.</p>
+<p>glTF requires unit rotations ("If defined, the rotation quaternion <strong>MUST</strong> be unit"). A non-unit key is not a rotation at all: <a href="math-quat.html#quat_nlerp"><code>quat_nlerp</code></a> normalises its result so the pose stays finite, but the SCHEDULE is wrong in proportion to how far off unit the endpoints are, which reads as a joint that eases oddly on one interval and correctly on the next.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-sign_flips">std::size_t sign_flips = 0</span></code></pre><div class="api-doc"><p>Adjacent rotation keys on <strong>opposite halves of the sphere</strong>.</p>
+<p>Not an error, and deliberately not part of <code>ok()</code>: <code>q</code> and <code>-q</code> are the same orientation (Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> §8) and an exporter has no obligation to keep the signs consistent. It is counted because it is the single most expensive-looking cheap bug in animation — interpolate across such a pair without <a href="math-quat.html#nearest"><code>nearest</code></a> and the character takes the 359-degree route between two poses one degree apart, for exactly one keyframe interval. See <a href="anim-clip.html#canonicalise_rotations"><code>canonicalise_rotations</code></a>, which is how you pay for it once instead of every frame forever.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-beyond_skeleton">std::size_t beyond_skeleton = 0</span></code></pre><div class="api-doc"><p>Tracks past the end of the skeleton: the clip animates joints that do not exist. Almost always an importer that reordered one array and not the other.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-loop_gap_position"><span class="api-k">float</span> loop_gap_position = 0.0f</span>
+<span id="clip_report-loop_gap_radians"><span class="api-k">float</span> loop_gap_radians = 0.0f</span></code></pre><div class="api-doc"><p><strong>The discontinuity a loop would step over</strong>, in units and in radians.</p>
+<p>Sample the clip at <code>t = 0</code> and at <code>t = duration</code> and compare the two poses. A clip that loops cleanly has both of these at float noise, because its last key repeats its first. A clip whose duration is one frame short — the <code>59/30</code> case in <a href="anim-clip.html#clip"><code>clip</code></a>'s comment above — has a gap the size of one frame of motion, which is a visible tick once per cycle and is very hard to diagnose by looking at the character, because the animation is correct everywhere except at a single instant.</p>
+<p>Zero for a clip that does not loop, where the question is not asked.</p>
+<p><strong>THE ROOT JOINTS ARE EXCLUDED, AND FINDING OUT WHY IS WORTH THE FIELD BELOW.</strong> The first version of this measurement included them and reported a 1.200-unit seam on a walk cycle that is perfect — because the root carries the character forward, so it is <em>supposed</em> to end the cycle 1.2 units from where it started. An instrument that cannot tell root motion from a broken loop reports every correct walk as broken. So the travel is split out and named.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-root_travel"><span class="api-k">float</span> root_travel = 0.0f</span></code></pre><div class="api-doc"><p><strong>How far the root joints move over one cycle: root motion, measured.</strong></p>
+<p>Not a defect — it is the distance the character is meant to cover, and a walk cycle with zero here is one that moonwalks on the spot. It is reported because an animation system has to do something deliberate with it: apply it to the character's WORLD transform and subtract it from the pose, or the character snaps back to the origin every time the clip wraps. This engine does neither yet; Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a> §10 says so plainly and names it as the gap it is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Nothing structural is wrong. <code>sign_flips</code> and the loop gaps are measurements, not verdicts: the first is legal data and the second depends on what the clip is for.</p></div></div>
+</section>
+<section class="api-i"><h3 id="pose_blend_report">pose_blend_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#pose_blend_report">pose_blend_report</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>What a pose blend just did. Returned rather than stored, because it is a property of one call and not of anything that persists.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="pose_blend_report-joints">std::size_t joints = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pose_blend_report-worst_arc"><span class="api-k">float</span> worst_arc = 0.0f</span></code></pre><div class="api-doc"><p><strong>The largest angle between the two inputs' LOCAL orientations, in radians</strong> — the whole rotation angle, not the quaternion half-angle.</p>
+<p><em>Local</em>, and that word does real work. Two poses of a six-joint chain that differ by 20 degrees at every joint report 20 degrees here, not the 100 the tip has accumulated, because the thing being interpolated is the per-joint transform and the per-joint arc is what sets nlerp's error. The number that grows down the chain is a property of the composition, and §7 of the lesson measures what it does — but it is not this number and substituting one for the other would over-report the error by the depth of the skeleton.</p>
+<p>This is the number that says whether <a href="math-transform.html#transform_blend"><code>transform_blend</code></a>'s nlerp is the right rule for the blend you are actually doing. Lesson <a href="../lessons/07-05-slerp.html">7.5</a>'s table, restated: under 30 degrees the nlerp and slerp schedules differ by 0.13 degrees, at 90 by 4.07, at 150 by 26.34. A cross-fade between two clips at the same phase of the same walk reports a few degrees; a cross-fade between a walk and a ragdoll recovery reports over a hundred, and that is a blend which wants <a href="math-transform.html#transform_blend_slerp"><code>transform_blend_slerp</code></a> — or, better, a shorter fade.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pose_blend_report-flips">std::size_t flips = 0</span></code></pre><div class="api-doc"><p>Joints where <a href="math-quat.html#nearest"><code>nearest</code></a> had to negate one of the two quaternions.</p>
+<p>Zero says the two poses' sign conventions agree; a large count says they came from different exporters, which is harmless here and is worth knowing before you go looking for a bug elsewhere.</p></div></div>
+</section>
+<section class="api-i"><h3 id="reduction_limits">reduction_limits</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-clip.html#reduction_limits">reduction_limits</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>How much a channel is allowed to move before <a href="anim-clip.html#reduce"><code>reduce</code></a> must keep a key.</p>
+<p><strong>The units are the content's, not a percentage</strong>, which is deliberate: a tolerance of "0.1%" means something different on a joint two metres from the root than on one two centimetres from it, and the thing an animator can actually judge is "half a degree" or "a millimetre".</p>
+<div class="api-m"><pre class="api-sig"><code><span id="reduction_limits-position"><span class="api-k">float</span> position = 1.0e-3f</span></code></pre><div class="api-doc"><p>Metres (or whatever the rig's unit is). 1 mm at the engine's 1 unit = 1 m.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="reduction_limits-rotation"><span class="api-k">float</span> <a href="math-mat2.html#rotation">rotation</a> = 8.72665e-3f</span></code></pre><div class="api-doc"><p>Radians. Half a degree by default — about the smallest rotation of a limb a viewer can see on a moving character at gameplay distance.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="reduction_limits-scale"><span class="api-k">float</span> scale = 1.0e-3f</span></code></pre><div class="api-doc"><p>A ratio-free absolute tolerance on each scale component, matching the componentwise lerp the sampler uses.</p></div></div>
+</section>
+<section class="api-i"><h3 id="validate">validate</h3>
+<pre class="api-sig"><code><a href="anim-clip.html#clip_report">clip_report</a> validate(<span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c, <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Check a clip's structure, measure what it weighs, and measure its loop seam.</p>
+<p>O(keys) plus two samples of the whole clip, so it is a load-time tool. Pass the skeleton's joint count so that <code>beyond_skeleton</code> can be answered; pass the skeleton itself to <a href="anim-clip.html#sample_at"><code>sample_at</code></a> if you want the poses the loop gap is measured from.</p>
+</section>
+<section class="api-i"><h3 id="canonicalise_rotations">canonicalise_rotations</h3>
+<pre class="api-sig"><code>std::size_t <a href="anim-clip.html#canonicalise_rotations">canonicalise_rotations</a>(<a href="anim-clip.html#clip">clip</a>&amp; c)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Put every rotation key on the same half of the sphere as its predecessor.</p>
+<p><strong>Paying for the double cover once, at load, instead of every frame forever.</strong> <a href="math-quat.html#nearest"><code>nearest</code></a> inside the sampler is one dot product and one conditional negate per rotation key sampled, which is per joint per frame per character; the same fix applied here is one dot product per key in the file, total, and it is the version that can also REPORT what it found. After this runs, every adjacent pair in every rotation channel has a non-negative dot product, so <a href="math-quat.html#nearest"><code>nearest</code></a> inside the sampler becomes a test that is never true.</p>
+<p><strong>The sampler keeps calling it anyway</strong>, and that is not an oversight. A clip can arrive from anywhere — a procedural generator, a network stream, a tool that edited keys after this ran — and the cost of being wrong (a whole-body 359-degree spin lasting one keyframe interval) is enormously out of proportion to the cost of a comparison that predicts perfectly. What this function buys is not the cycles; it is the COUNT, which tells you something about your content pipeline that the runtime cannot.</p>
+<p>Returns the number of keys it negated. Cross-fades between two clips are NOT covered by this — two separately canonicalised clips can still disagree with each other, which is what <a href="anim-clip.html#pose_blend_report"><code>pose_blend_report::flips</code></a> is for.</p>
+</section>
+<section class="api-i"><h3 id="wrap_time">wrap_time</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="anim-clip.html#wrap_time">wrap_time</a>(<span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c, <span class="api-k">float</span> t)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Map any time onto the clip: wrapping if it loops, clamping if it does not.</p>
+<p>**<code>std::fmod</code> is not this function, and the gap is a real bug.** <code>std::fmod(-0.1f, 2.0f)</code> is <code>-0.1f</code>, not <code>1.9f</code> — C's <code>fmod</code> takes the sign of the dividend. A clip played with a negative time, which happens the moment anything scrubs backwards, runs time dilation below 1.0 with an offset, or starts a cross-fade with a negative lead-in, then hands the sampler a time before its first key.</p>
+<p><strong>WHICH OF TWO DIFFERENT WRONG THINGS HAPPENS THEN IS DECIDED THREE FUNCTIONS AWAY</strong>, by whether the sampler clamps its normalised parameter. This one does, so the character FREEZES on the clip's first pose for as long as the time stays negative — a walk cycle that locks up for a tenth of a second every time something nudges its clock below zero, and resumes perfectly afterwards. Without that clamp the parameter goes negative instead and the pose EXTRAPOLATES backwards out of the start of the clip, which is worse for exactly the reason Lesson <a href="../lessons/07-05-slerp.html">7.5</a> gives: it is finite, it is smooth, it moves in a plausible direction, and it is wrong. Section B of the harness measures both.</p>
+<p>A duration of zero or NaN returns 0 rather than dividing.</p>
+</section>
+<section class="api-i"><h3 id="reset_cursors">reset_cursors</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-clip.html#reset_cursors">reset_cursors</a>(<span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c, std::vector&lt;<a href="anim-clip.html#track_cursor">track_cursor</a>&gt;&amp; cursors)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Resize <code>cursors</code> to the clip and set every one of them to the start.</p>
+<p>Call it when the clip changes, and after any seek large enough that walking backwards from where the cursor is would cost more than starting over. Not needed for an ordinary loop wrap: the backward walk in <a href="gfx-texture.html#sample"><code>sample</code></a> is bounded by the track length and happens once per cycle, which §4 measures at a cost too small to design around.</p>
+</section>
+<section class="api-i"><h3 id="sample">sample</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> sample(
+    <span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c,
+    <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk,
+    <span class="api-k">float</span> time,
+    std::vector&lt;<a href="anim-clip.html#track_cursor">track_cursor</a>&gt;&amp; cursors,
+    std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p><strong>Sample the clip into a local pose</strong> — the span every function in <code>anim/skeleton.hpp</code> already takes.</p>
+<p><code>out</code> is resized to the skeleton's joint count and every joint is written, so the result is always a complete, composable pose. A joint with no track, or a track whose channel is empty, takes its value from <code>sk.joints[j].local_bind</code> — which is what makes an upper-body clip a legal clip rather than a way to lose the legs.</p>
+<p><code>time</code> is wrapped by <a href="anim-clip.html#wrap_time"><code>wrap_time</code></a> before anything else, so any float is a legal argument and the caller's clock never has to know the duration.</p>
+<p><code>cursors</code> is grown to the clip's track count if it is short, so a default <code>std::vector&lt;track_cursor&gt;{}</code> is a valid first call. It is read AND written: this is the mutable half of playback and two characters must not share one.</p>
+</section>
+<section class="api-i"><h3 id="sample_at">sample_at</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-clip.html#sample_at">sample_at</a>(<span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c, <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk, <span class="api-k">float</span> time, std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>The same sample, with a binary search instead of a cursor.</p>
+<p>Identical output, and that identity is <code>verify_77.cpp</code> section C's whole job: two different search strategies over the same data must agree to the bit, or one of them is finding the wrong interval. Use it for one-off lookups — a reference pose for an additive layer, a thumbnail at t = 0, the two samples <a href="gfx-mesh.html#validate"><code>validate</code></a> takes to measure the loop seam — where there is no previous frame for a cursor to remember and <code>log2(n)</code> beats resetting one.</p>
+</section>
+<section class="api-i"><h3 id="blend_poses">blend_poses</h3>
+<pre class="api-sig"><code><a href="anim-clip.html#pose_blend_report">pose_blend_report</a> <a href="anim-clip.html#blend_poses">blend_poses</a>(
+    std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; a,
+    std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; b,
+    <span class="api-k">float</span> w,
+    std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>**Cross-fade: the pose <code>w</code> of the way from <code>a</code> to <code>b</code>**, joint by joint.</p>
+<p><code>w = 0</code> is <code>a</code>, <code>w = 1</code> is <code>b</code>, and each joint is <a href="math-transform.html#transform_blend"><code>transform_blend</code></a>.</p>
+<p><strong>* THIS IS NOT THE SAME WEIGHTED SUM AS LINEAR BLEND SKINNING, AND THE DIFFERENCE IS THE POINT OF LESSON <a href="../lessons/07-07-sampling-blending.html">7.7</a> §7. </strong>* Both blend "two poses", and they blend different objects. <code>anim/skin.hpp</code> sums MATRICES, which is forced on it — a vertex is influenced by several joints at once and there is no other place to put the weights — and the price is that the sum of two rotations is not a rotation, so a twisted limb collapses to <code>cos(theta/2)</code> of its radius. This function sums TRANSFORMS, one joint at a time, and a blended <a href="math-transform.html#transform"><code>transform</code></a> still has a unit quaternion in it. So bone lengths are preserved EXACTLY, the character cannot shrink, and the collapse that dominates §9 of Lesson <a href="../lessons/07-06-skeletal-animation.html">7.6</a> simply does not arise.</p>
+<p>The cheap wrong version of this function blends the composed model matrices instead — same inputs, one line later in the pipeline — and it is LBS one level up, with the accumulated whole-chain angle in place of the per-joint one. §7 measures a six-joint chain shortening by 0.46 units out of 5 on a blend two poses are 100 degrees apart at the tip; the error grows down the chain, so it is worst at hands and feet, which is where anything a player holds is attached.</p>
+<p>Spans of unequal length blend over the shorter and copy the rest from <code>a</code>, which keeps a partial upper-body blend renderable.</p>
+</section>
+<section class="api-i"><h3 id="reduce">reduce</h3>
+<pre class="api-sig"><code>std::size_t <a href="anim-clip.html#reduce">reduce</a>(<a href="anim-clip.html#clip">clip</a>&amp; c, <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk, <span class="api-k">const</span> <a href="anim-clip.html#reduction_limits">reduction_limits</a>&amp; limits)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>Drop every key the sampler could have reconstructed anyway.</p>
+<p>A greedy fit-and-split over each channel independently: keep the first key, then extend a candidate span as far as it can go while every key strictly inside it is within <code>limits</code> of the straight-line (or nlerp) value the sampler would have produced from the span's two endpoints; when one is not, close the span at the previous key and start again from there.</p>
+<p><strong>THE ERROR IS MEASURED WITH THE SAMPLER'S OWN RULE, and that is not pedantry.</strong> Reduction's entire job is to replace many small steps with one large one, so it MANUFACTURES exactly the long arcs on which nlerp and slerp disagree — the thing Lesson <a href="../lessons/07-05-slerp.html">7.5</a> measured at 0.13 degrees over 30 and 4.07 over</p>
+<ol><li>Fit against slerp and play back with nlerp and the playback error can</li></ol>
+<p>exceed the tolerance you asked for, by a margin that grows with how well the reduction worked. Section G of the harness measures it.</p>
+<p><strong>Three stages, and only the first is the algorithm.</strong> A channel whose keys never depart from its first value by more than <code>limits</code> collapses to ONE key; if that one value is also the joint's bind value, it collapses to NONE, and the sampler's fallback reproduces it exactly. Those two stages are where the bytes go on real content — a rig animates rotation nearly everywhere and translation almost nowhere, so most of the 3N channels are not merely cheap but absent — and they are why this takes the skeleton.</p>
+<p>Returns the number of keys removed.</p>
+<p><strong>NOT A FIXED POINT, AND MEASURED RATHER THAN ASSUMED.</strong> A second pass fits against the first pass's output rather than against the original curve, so in principle the tolerances could add — a pipeline that reduces on export and again on import would be spending the budget twice. Run to convergence on the harness's walk clip it does not: pass two removes 4 more keys of 191, pass three removes none, and the playback error stays at 0.4918 degrees to four decimal places. The greedy anchors move; the curve they are approximating does not. Worth knowing rather than worth fearing — but check it on your own content before you chain two reducers, because the argument that it is safe is a measurement and not a proof.</p>
+</section>
+<section class="api-i"><h3 id="key_bytes">key_bytes</h3>
+<pre class="api-sig"><code>std::size_t <a href="anim-clip.html#key_bytes">key_bytes</a>(<span class="api-k">const</span> <a href="anim-clip.html#clip">clip</a>&amp; c)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>What the keys weigh, in bytes, excluding the containers around them.</p>
+<p>The exclusion is the interesting part and §9 spends a paragraph on it: three <code>std::vector</code>s per joint are 72 bytes of headers on this implementation, and a well-elided clip can carry MORE header than data. That is not an argument against elision; it is an argument for a flat arena with offsets, which is Module 9's custom-allocator lesson arriving early and uninvited.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

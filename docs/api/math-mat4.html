@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/mat4.hpp · Engine API</title>
+<meta name="description" content="a 3x3 in the corner, and a fourth column that now works.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-mat3.html"><span class="dir">← Previous</span><span class="ttl">math/mat3.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-quat.html"><span class="dir">Next →</span><span class="ttl">math/quat.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>mat4.hpp</h1>
+  </div>
+<p class="deck">a 3x3 in the corner, and a fourth column that now works.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/mat4.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#mat4"><code>mat4</code></a> A 4x4 matrix, stored as its four columns.</li><li><a href="#to_mat4"><code>to_mat4</code></a> Put a 3x3 in the top-left corner and leave the rest as the identity.</li><li><a href="#op-mul"><code>operator*</code></a> Transform a vector: the same recipe, one term wider again.</li><li><a href="#op-mul-2"><code>operator*</code></a> Compose.</li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li><li><a href="#translation"><code>translation</code></a> Move everything by <code>t</code>.</li><li><a href="#affine"><code>affine</code></a> A linear transformation followed by a translation — a full <strong>affine</strong> transform.</li><li><a href="#translation_of"><code>translation_of</code></a> The offset an affine transform applies — i.e. where it sends the origin.</li><li><a href="#look_at"><code>look_at</code></a> The view matrix for a camera at <code>eye</code>, looking at <code>target</code>, with <code>up_hint</code> telling it which way is up.</li><li><a href="#is_rigid"><code>is_rigid</code></a> Undo a RIGID placement — a rotation and a translation, with no scale.</li><li><a href="#rigid_inverse"><code>rigid_inverse</code></a> The inverse of a matrix that only turns and moves (<a href="math-mat4.html#is_rigid"><code>is_rigid</code></a>): transpose the turn, and move back in the turned space (<a href="../lessons/02-09-view-matrix.html">2.9</a>).</li><li><a href="#perspective"><code>perspective</code></a> A perspective projection.</li><li><a href="#orthographic"><code>orthographic</code></a> An <strong>orthographic</strong> projection: the box <code>[l, r] x [b, t] x [-near, -far]</code> in view space, mapped onto the same clip cube <a href="math-mat4.html#perspective"><code>perspective</code></a> targets.</li><li><a href="#linear_of"><code>linear_of</code></a> The upper-left 3x3: everything the transform does that is <strong>not</strong> translation.</li><li><a href="#normal_matrix"><code>normal_matrix</code></a> The matrix that transforms <strong>normals</strong>, given a model matrix.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/02-05-matrices.html">2.5</a> proved that no matrix can translate: every linear transformation sends the origin to the origin. Lesson <a href="../lessons/02-06-mat4.html">2.6</a> built this file, put a translation in the fourth column, and watched it do absolutely nothing.</p>
+<p>Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> fixed that, and it is worth being precise about HOW, because the answer is not what people expect: <strong>not one line of arithmetic in this file changed.</strong> <a href="math-complex.html#op-mul"><code>operator*</code></a> below is byte for byte the function Lesson <a href="../lessons/02-06-mat4.html">2.6</a> wrote. What changed is the fourth component of the vectors handed to it.</p>
+<pre class="api-as-is"><code>w = 1   a POSITION  -&gt; the fourth column is added in full  -&gt; it translates
+w = 0   a DIRECTION -&gt; the fourth column is multiplied by 0 -&gt; it does not</code></pre>
+<p>Both are correct, and neither is a special case: translation should move a position and should not move a direction, and one number in the input selects between them. Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.2.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="mat4">mat4</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-mat4.html#mat4">mat4</a></code></pre>
+<p>A 4x4 matrix, stored as its four columns.</p>
+<p>Same shape as <a href="math-mat2.html#mat2"><code>mat2</code></a> and <a href="math-mat3.html#mat3"><code>mat3</code></a>: columns are the images of the basis vectors, storage is column-major because the columns are the meaningful objects, and the sixteen floats sit in memory as <code>c0.x, c0.y, c0.z, c0.w, c1.x, …</code>.</p>
+<p>That layout is not only ours. It is what SDL_GPU and HLSL constant buffers expect, which is why Module 4 will be able to upload one of these with a plain <code>memcpy</code> and no transpose at the boundary — the single most common place for a transform to get flipped exactly once.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mat4-c0"><a href="math-vec4.html#vec4">vec4</a> c0{1.0f, 0.0f, 0.0f, 0.0f}</span>
+<span id="mat4-c1"><a href="math-vec4.html#vec4">vec4</a> c1{0.0f, 1.0f, 0.0f, 0.0f}</span>
+<span id="mat4-c2"><a href="math-vec4.html#vec4">vec4</a> c2{0.0f, 0.0f, 1.0f, 0.0f}</span>
+<span id="mat4-c3"><a href="math-vec4.html#vec4">vec4</a> c3{0.0f, 0.0f, 0.0f, 1.0f}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat4-identity"><span class="api-k">static</span> <span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> identity()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat4-at"><span class="api-k">constexpr</span> <span class="api-k">float</span> at(<span class="api-k">int</span> row, <span class="api-k">int</span> col) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Element in written notation: <code>at(row, col)</code>, both 0-based.</p></div></div>
+</section>
+<h2 id="part-1">Building</h2>
+
+<section class="api-i"><h3 id="to_mat4">to_mat4</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#to_mat4">to_mat4</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>Put a 3x3 in the top-left corner and leave the rest as the identity.</p>
+<p>The three original columns gain a fourth component of 0, and a fourth column arrives as <code>(0, 0, 0, 1)</code>. Both are forced: any other fourth component on the first three columns would corrupt <code>w</code> as a side effect of rotating, and any other fourth column would translate when we asked only to rotate.</p>
+<p>That bottom row of <code>(0, 0, 0, 1)</code> is what makes <code>w</code> survive the trip — see <a href="math-mat4.html#affine"><code>affine()</code></a> below, and Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.3.</p>
+</section>
+<h2 id="part-2">Applying and composing</h2>
+
+<section class="api-i"><h3 id="op-mul">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m, <a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
+<p>Transform a vector: the same recipe, one term wider again.</p>
+<p>Look carefully at the last term. <code>c3</code> is multiplied by <code>v.w</code>, and that single multiplication is the whole of homogeneous coordinates:</p>
+<ul><li>a <strong>position</strong> carries <code>w = 1</code>, so <code>c3 * 1</code> adds the fourth column in full — which is exactly "add a constant offset", i.e. a translation;</li><li>a <strong>direction</strong> carries <code>w = 0</code>, so <code>c3 * 0</code> contributes nothing and the direction is rotated and scaled but never moved.</li></ul>
+<p>One function, no branch, no special case. The type of the thing being transformed is carried <em>in the thing itself</em>, and the arithmetic reads it.</p>
+<p><strong>This function is unchanged since Lesson <a href="../lessons/02-06-mat4.html">2.6</a>.</strong> It was always correct; what was missing was a reason for <code>w</code> to be anything in particular.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-2">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; a, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; b)</code></pre>
+<p>Compose. <code>A * B</code> still means apply B first — the argument never depended on the size.</p>
+</section>
+<h2 id="part-3">Comparison</h2>
+
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; a, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; b)
+<span id="op-not-eq-is"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; a, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; b)</span></code></pre>
+
+</section>
+<h2 id="part-4">Affine transformations</h2>
+
+<section class="api-i"><h3 id="translation">translation</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#translation">translation</a>(<a href="math-vec3.html#vec3">vec3</a> t)</code></pre>
+<p>Move everything by <code>t</code>. The transformation Lessons <a href="../lessons/02-05-matrices.html">2.5</a> and 2.6 could not express.</p>
+<p>The linear part is the identity — nothing is rotated or scaled — and the offset sits in the fourth column, where it is multiplied by <code>w</code>. Applied to a position it adds <code>t</code>; applied to a direction it does nothing at all.</p>
+</section>
+<section class="api-i"><h3 id="affine">affine</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#affine">affine</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; linear, <a href="math-vec3.html#vec3">vec3</a> t)</code></pre>
+<p>A linear transformation followed by a translation — a full <strong>affine</strong> transform.</p>
+<p>This is the shape of essentially every transform in a scene: rotate and scale the model, then put it where it belongs. Building it as <a href="math-mat4.html#translation"><code>translation(t) * to_mat4(linear)</code></a> gives the same answer; this spells it out so the structure is visible, and so nobody has to remember which order those two go in.</p>
+<p>**The bottom row stays <code>(0, 0, 0, 1)</code>, and that is load-bearing.** It is what makes the transformed <code>w</code> equal the original <code>w</code> — the last component of the result is <code>0*x + 0*y + 0*z + 1*w</code>. So a position comes out as a position, a direction comes out as a direction, and this survives any amount of composing: multiply two matrices with that bottom row and the product has it too. Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.3 proves it; a matrix that breaks it is a projection, and that is Lesson <a href="../lessons/02-10-perspective.html">2.10</a>.</p>
+</section>
+<section class="api-i"><h3 id="translation_of">translation_of</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-mat4.html#translation_of">translation_of</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m)</code></pre>
+<p>The offset an affine transform applies — i.e. where it sends the origin.</p>
+<p>Reading it back out is a one-liner because it is simply the fourth column, and it is worth having a name for: "where does this transform put the origin" is the question you ask when a scene graph has gone wrong.</p>
+</section>
+<h2 id="part-5">The view matrix</h2>
+
+<section class="api-i"><h3 id="look_at">look_at</h3>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#look_at">look_at</a>(<a href="math-vec3.html#vec3">vec3</a> eye, <a href="math-vec3.html#vec3">vec3</a> target, <a href="math-vec3.html#vec3">vec3</a> up_hint)</code></pre>
+<p>The view matrix for a camera at <code>eye</code>, looking at <code>target</code>, with <code>up_hint</code> telling it which way is up. Takes world-space coordinates to VIEW space, where the camera sits at the origin looking down its own −z axis.</p>
+<p>This is <code>view_from_world</code>, and the one idea behind it (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>) is that a camera is just another object with a placement: it has a <code>world_from_camera</code> matrix like anything else, and looking <em>through</em> it means undoing that placement. <strong>The view matrix is the inverse of the camera's model matrix.</strong></p>
+<p>We never call a general 4×4 inverse, because a camera has no size — its placement is a rotation <code>R</code> (columns <code>right, up, backward</code>) plus a translation <code>eye</code>, and the inverse of such a rigid transform is written down directly: <code>R</code> is orthonormal, so its inverse is its transpose, and the whole inverse is <a href="math-mat4.html#affine"><code>affine(transpose(R), −transpose(R)·eye)</code></a>. Spelling that out, row <code>k</code> of the result is camera-axis <code>k</code> followed by <code>−(axis · eye)</code> — which is exactly "measure the world point along each camera axis, relative to the eye". That is the construction below, stored column-major so the columns read as written.</p>
+<p>The <code>−z forward</code> convention (conventions.html) is why <code>backward = eye − target</code> rather than the reverse: the camera looks down <code>−z</code>, so its <code>+z</code> axis points back toward the viewer. Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> §3.4 derives every sign.</p>
+</section>
+<section class="api-i"><h3 id="is_rigid">is_rigid</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="math-mat4.html#is_rigid">is_rigid</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m, <span class="api-k">float</span> tolerance = 1e-3f)</code></pre>
+<p>Undo a RIGID placement — a rotation and a translation, with no scale.</p>
+<p>**This is <a href="math-mat4.html#look_at"><code>look_at</code></a>'s derivation, extracted so a camera can be an object rather than a special case** (Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a>). <a href="math-mat4.html#look_at"><code>look_at</code></a> takes an eye and a target because in Module 2 that was the only way to place a camera; once a camera is an entity with a <a href="math-transform.html#transform"><code>transform</code></a>, its placement already exists as a matrix and the view matrix is simply that matrix inverted.</p>
+<p>The same argument as in <a href="math-mat4.html#look_at"><code>look_at</code></a> applies, and it is why there is still no general 4×4 inverse in this file: for <code>M = affine(R, t)</code> with <code>R</code> orthonormal, the inverse is written down directly —</p>
+<pre class="api-as-is"><code>M⁻¹ = affine(Rᵀ, −Rᵀ·t)</code></pre>
+<p>— which is nine multiplies for the transpose (free, it is a relabelling) and nine more for the offset. A general inverse would be forty-odd and would answer a question we never ask.</p>
+<p><strong>The precondition is real and is not checked here</strong>: <a href="math-mat4.html#linear_of"><code>linear_of(m)</code></a> must be orthonormal. A camera with a scale is not a thing (it would change the field of view by changing the units), and a camera with a <em>non-uniform</em> scale would make this function silently return something that is not an inverse. Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a>'s camera code asserts orthonormality at the one place it matters, in a debug build, rather than paying for the check on every frame of every build.</p>
+<p>Round-trip identity, which is what verify_59 §D checks: <a href="math-mat4.html#rigid_inverse"><code>rigid_inverse(affine(R, eye))</code></a> equals <a href="math-mat4.html#look_at"><code>look_at(eye, eye − R·ẑ, R·ŷ)</code></a>. Is <code>m</code> a rigid placement — a rotation and a translation, with no scale, shear or reflection?</p>
+<p>The precondition <a href="math-mat4.html#rigid_inverse"><code>rigid_inverse</code></a> cannot afford to check on every call, offered so that the one place it matters (a camera, Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a>) can assert it in a debug build. Three columns of unit length, mutually perpendicular; the tolerance is generous because these matrices are composed from other matrices and a chain sixteen deep accumulates real error.</p>
+<p>A reflection passes this test and is not a rotation — its determinant is −1. Left out on purpose: a reflected camera is a legitimate thing (a mirror), the inverse is still correct for it, and the check exists to catch SCALE.</p>
+</section>
+<section class="api-i"><h3 id="rigid_inverse">rigid_inverse</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#rigid_inverse">rigid_inverse</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m)</code></pre>
+<p>The inverse of a matrix that only turns and moves (<a href="math-mat4.html#is_rigid"><code>is_rigid</code></a>): transpose the turn, and move back in the turned space (<a href="../lessons/02-09-view-matrix.html">2.9</a>). Much cheaper than <a href="math-transform.html#inverse_affine"><code>inverse_affine</code></a>, and wrong as soon as there is a scale.</p>
+</section>
+<h2 id="part-6">The projection matrix</h2>
+
+<section class="api-i"><h3 id="perspective">perspective</h3>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#perspective">perspective</a>(<span class="api-k">float</span> fovy_radians, <span class="api-k">float</span> aspect, <span class="api-k">float</span> near_z, <span class="api-k">float</span> far_z)</code></pre>
+<p>A perspective projection. Takes view-space coordinates to CLIP space, where a later divide by <code>w</code> (the perspective divide, <a href="math-vec4.html#perspective_divide"><code>perspective_divide</code></a> in vec4.hpp) produces normalized device coordinates.</p>
+<p>This is the matrix Lesson <a href="../lessons/02-10-perspective.html">2.10</a> derives, and the derivation is entirely similar triangles: a point at view-space depth <code>-z</code> in front of the camera projects onto a plane by scaling with <code>1/(-z)</code>, so distant things shrink. The matrix does not do that divide — it cannot, a matrix is linear — it instead **writes <code>-z</code> into <code>w</code>**, and the divide happens afterwards. That is the whole trick, and it is why <code>w</code> finally stops being 1 here (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a>'s third case).</p>
+<p>The output matches SDL_GPU's clip space exactly, verified against the Conventions page, so the Module 4 port is an API change and not a maths change:</p>
+<ul><li><code>x</code>, <code>y</code> land in <code>[-1, 1]</code> after the divide (<code>+y</code> up, no flip here — the framebuffer's <code>+y</code>-down flip is the viewport's job, Lesson <a href="../lessons/02-11-viewport.html">2.11</a>);</li><li><code>z</code> lands in <code>[0, 1]</code>, with <code>0</code> at the near plane and <code>1</code> at the far plane (this is the D3D/Vulkan/Metal depth range SDL_GPU uses, NOT OpenGL's <code>[-1, 1]</code>);</li><li>view space is right-handed and clip space is left-handed, and <strong>this matrix is where that handedness flip happens</strong> (Conventions §5).</li></ul>
+<dl class="api-params"><dt><code>fovy_radians</code></dt><dd>vertical field of view, top to bottom, in radians.</dd><dt><code>aspect</code></dt><dd>viewport width / height. Bakes the wider-than-tall shape into <code>x</code> so a square renders square on a 16:9 view.</dd><dt><code>near_z</code></dt><dd>distance to the near plane, &gt; 0. Depth <code>0</code> maps here.</dd><dt><code>far_z</code></dt><dd>distance to the far plane, &gt; near. Depth <code>1</code> maps here.</dd></dl>
+</section>
+<section class="api-i"><h3 id="orthographic">orthographic</h3>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="math-mat4.html#orthographic">orthographic</a>(<span class="api-k">float</span> l, <span class="api-k">float</span> r, <span class="api-k">float</span> b, <span class="api-k">float</span> t, <span class="api-k">float</span> near_z, <span class="api-k">float</span> far_z)</code></pre>
+<p>An <strong>orthographic</strong> projection: the box <code>[l, r] x [b, t] x [-near, -far]</code> in view space, mapped onto the same clip cube <a href="math-mat4.html#perspective"><code>perspective</code></a> targets.</p>
+<p>Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>, and it arrives because a <strong>directional light has no position</strong>. A shadow map is a depth buffer rendered from the light, and the sun's rays are parallel — there is no eye for them to converge on, so there is no <code>fovy</code> to ask for and no <code>1/(-z)</code> to divide by. What replaces the pyramid is a <strong>box</strong>, and a box maps onto the clip cube by scale-and-offset alone.</p>
+<p><strong>THE DERIVATION IS ONE LINE PER AXIS, and it is remapping an interval.</strong> For x we need <code>l -&gt; -1</code> and <code>r -&gt; +1</code>. Any map taking one interval to another affinely is "subtract the start, divide by the width, scale to the new width, add the new start":</p>
+<pre class="api-as-is"><code>x_ndc = 2 * (x - l) / (r - l) - 1
+      = (2 / (r - l)) * x  -  (r + l) / (r - l)</code></pre>
+<p>which is a multiply and an add, so it fits in a matrix row with no <code>w</code> trick at all. y is identical. z is the one that carries our conventions: the near plane sits at <code>z = -near</code> and must land at <strong>0</strong>, the far plane at <code>z = -far</code> and must land at <strong>1</strong> (conventions §4 — SDL_GPU's depth range, not OpenGL's):</p>
+<pre class="api-as-is"><code>z_ndc = (-z - near) / (far - near)
+      = (-1 / (far - near)) * z  -  near / (far - near)</code></pre>
+<p>The bottom row stays <code>(0, 0, 0, 1)</code>, so **<code>w</code> comes out 1<strong> and the divide that follows is the identity. That single fact is worth more than the matrix: it means everything downstream of an orthographic projection is </strong>affine in the world position**, which is why §5 can recover a fragment's light-space coordinate from its interpolated world position for free, and why §4's depth precision is <em>uniform</em> here where <a href="math-mat4.html#perspective"><code>perspective</code></a> crowds it all against the near plane.</p>
+<p><strong>Worked example</strong> (Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a> §3.4). A 10-unit-wide box, <code>l = -5, r = 5, b = -5, t = 5, near = 1, far = 21</code>. Then <code>2/(r-l) = 0.2</code>, <code>(r+l)/(r-l) = 0</code>, and the depth row is <code>-1/20</code> with offset <code>-1/20</code>. The view-space point <code>(2.5, 0, -6)</code> maps to <code>x_ndc = 0.5</code>, <code>z_ndc = (6 - 1)/20 = 0.25</code> — a quarter of the way through the box, which is exactly where 6 is between 1 and 21. Push the same point through <a href="math-mat4.html#perspective"><code>perspective</code></a> and the depth comes out 0.792.</p>
+<dl class="api-params"><dt><code>l,r</code></dt><dd>left and right edges of the box, in view space.</dd><dt><code>b,t</code></dt><dd>bottom and top edges.</dd><dt><code>near_z</code></dt><dd>distance to the near plane, along -z. May be negative: an orthographic box has no divide, so nothing forbids the near plane being <em>behind</em> the eye, and a light fitted to a scene routinely wants that. <a href="math-mat4.html#perspective"><code>perspective</code></a> cannot say the same.</dd><dt><code>far_z</code></dt><dd>distance to the far plane. Must differ from <code>near_z</code>.</dd></dl>
+</section>
+<h2 id="part-7">The linear part, and the matrix that transforms normals</h2>
+
+<section class="api-i"><h3 id="linear_of">linear_of</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <a href="math-mat4.html#linear_of">linear_of</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m)</code></pre>
+<p>The upper-left 3x3: everything the transform does that is <strong>not</strong> translation.</p>
+<p>A 4x4 affine matrix is a 3x3 linear map plus an offset (<a href="math-mat4.html#affine"><code>affine()</code></a>, above). Directions — normals, tangents, velocities — are unaffected by the offset, which is exactly what the <code>w = 0</code> convention of Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> encodes. Pulling the 3x3 out says the same thing in the type system: the result cannot be translated, because there is nowhere left to put a translation.</p>
+</section>
+<section class="api-i"><h3 id="normal_matrix">normal_matrix</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-mat4.html#normal_matrix">normal_matrix</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; model)</code></pre>
+<p>The matrix that transforms <strong>normals</strong>, given a model matrix. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>.</p>
+<p>This is the first result in the course where the obvious answer is wrong, and it is worth carrying the reason rather than the formula.</p>
+<p>A normal is not an arrow drawn on the surface — it is defined by a <em>relationship</em>: it is perpendicular to every tangent. Transform the surface and that relationship is what has to survive. So write it down. If tangents go to <code>M·t</code> and normals go to <code>X·n</code> for some matrix <code>X</code> we are looking for, we need</p>
+<pre class="api-as-is"><code>(M·t) · (X·n) = 0   whenever   t · n = 0</code></pre>
+<p>A dot product is <code>aᵀb</code>, so the left side is <code>tᵀ Mᵀ X n</code>. That equals <code>tᵀ n</code> for every <code>t</code> exactly when <code>Mᵀ X = I</code>, which gives</p>
+<pre class="api-as-is"><code>X = (Mᵀ)⁻¹ = (M⁻¹)ᵀ        the INVERSE TRANSPOSE</code></pre>
+<p><strong>When it does not matter.</strong> For a pure rotation <code>R</code>, the inverse is the transpose, so <code>X = (Rᵀ)ᵀ = R</code> — the normal matrix <em>is</em> the model matrix. For a uniform scale <code>sR</code> it comes out as <code>(1/s)R</code>, which points the same way and we normalise anyway. So the whole issue is invisible until a <strong>non-uniform</strong> scale appears, at which point normals tilt the wrong way and lighting is quietly wrong on exactly the objects that have been squashed. Engines that know their scales are uniform legitimately skip this; engines that assume it get bug reports.</p>
+<p>Translation is dropped before inverting, which is not an approximation: a normal has no position, and including the offset would ask what happens when you move a direction.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/scene.hpp · Engine API</title>
+<meta name="description" content="a thing in the world, and where it is.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-renderable.html"><span class="dir">← Previous</span><span class="ttl">gfx/renderable.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-shadow.html"><span class="dir">Next →</span><span class="ttl">gfx/shadow.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>scene.hpp</h1>
+  </div>
+<p class="deck">a thing in the world, and where it is.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/scene.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#trs_order"><code>trs_order</code></a> Which order the model matrix is composed in. [O] cycles.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#model_matrix"><code>model_matrix</code></a> Build a model matrix in a chosen — possibly wrong — order.</li><li><a href="#scene_object"><code>scene_object</code></a> One thing in the world: where it is, and what shape it is.</li></ul></details>
+<div class="api-about"><p>The smallest description of something worth drawing: a placement, a shape, and the handful of surface parameters the shading needs. Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> lifted it out of the demo, and the argument for doing so is the one that decides most of these questions: BOTH renderers consume it. The software rasterizer walks a list of these; so does the GPU path, after a translation step. A type that two renderers agree on is the engine's, whoever typed it first.</p>
+<p>It is deliberately NOT the final answer. Module 5's ECS replaces the struct with components, and Module 6 pulls the surface fields out into a material. Both of those are named in the comments below where the seams already show.</p></div>
+<h2 id="part-1">Lesson 2.8 — model space, world space, and the order of T, R and S</h2>
+
+<section class="api-i"><h3 id="trs_order">trs_order</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-scene.html#trs_order">trs_order</a></code></pre>
+<p>Which order the model matrix is composed in. [O] cycles.</p>
+<p>Only the first is right. The other two are here because they are the two mistakes people actually make, and because each one fails in a specific, nameable way that is far more instructive than being told the correct answer.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="trs_order-trs">trs</span></code></pre><div class="api-doc"><p>T * R * S — scale, then rotate, then translate. Correct.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="trs_order-tsr">tsr</span>
+<span id="trs_order-rts">rts</span></code></pre><div class="api-doc"><p>T * S * R — rotate first, then scale along WORLD axes. Deforms. R * T * S — translate before rotating. Orbits the world origin.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-scene.html#trs_order">trs_order</a> o)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="model_matrix">model_matrix</h3>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="gfx-scene.html#model_matrix">model_matrix</a>(<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&amp; t, <a href="gfx-scene.html#trs_order">trs_order</a> order)</code></pre>
+<p>Build a model matrix in a chosen — possibly wrong — order.</p>
+<p><a href="math-transform.html#parent_from_local"><code>parent_from_local()</code></a> in transform.hpp always builds T*R*S, because that is the only order an engine should ever offer. This function exists purely so the demo can put the wrong answers on screen next to the right one; it is the same bargain struck for <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> (<a href="../lessons/02-01-lines.html">2.1</a>), Pong's unswept collision (<a href="../lessons/01-08-pong.html">1.8</a>), <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>) and the <code>w</code> toggles (<a href="../lessons/02-07-homogeneous.html">2.7</a>). A failure you can summon on a keypress teaches more than a paragraph describing it.</p>
+</section>
+<section class="api-i"><h3 id="scene_object">scene_object</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-scene.html#scene_object">scene_object</a></code></pre>
+<p>One thing in the world: where it is, and what shape it is.</p>
+<p>A transform plus a mesh. That pairing is the smallest useful definition of a renderable object, and it is deliberately kept OUT of <a href="math-transform.html#transform"><code>engine::transform</code></a> — a transform is a placement, not a thing, and Module 5's ECS will attach geometry to a transform as a separate component for exactly this reason. Here it is a two-field demo struct, which is the honest amount of machinery for three objects.</p>
+<p><strong>Lesson <a href="../lessons/05-04-handles.html">5.4</a> changed one word here and it is the most consequential word in the struct.</strong> <code>geometry</code> used to be a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> — three pointers and three lengths, borrowed from whoever happened to own the arrays, valid for exactly as long as that owner said nothing and moved nothing. It is now a <a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a>: four bytes, owning nothing, borrowing nothing, and answerable. A <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> can now be copied, stored, serialized and outlive its geometry, and every one of those is a thing it could not do yesterday.</p>
+<p>The cost is real and is named rather than hidden: a handle is meaningless without its pool, so everything that draws a <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> now needs the <a href="gfx-mesh.html#mesh_pool"><code>mesh_pool</code></a> too. <a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a> grew a parameter for it. Module 5's ECS eventually folds the pools into a <code>world</code> that carries them together — but a context object invented before three callers have asked for one is a guess, so for now the dependency is spelled out at every call site where it exists.</p>
+<p>Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> adds a <code>tint</code>. Triangles are filled now, and a fill needs a colour; there is no lighting until 3.6, so each object simply carries one.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_object-xform"><a href="math-transform.html#transform">transform</a> xform</span>
+<span id="scene_object-geometry"><a href="gfx-mesh.html#mesh_handle">mesh_handle</a> geometry</span>
+<span id="scene_object-name"><span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_object-mat"><a href="gfx-material.html#material">material</a> mat{}</span></code></pre><div class="api-doc"><p><strong>What this surface looks like</strong> — Lesson <a href="../lessons/06-05-material-system.html">6.5</a>.</p>
+<p><code>tint</code> and <a href="platform-platform.html#surface"><code>surface</code></a> used to be two loose fields here, and the comment that lived on the second said the quiet part out loud: <em>"that is two different kinds of data wearing one struct, and the second kind has a name: a material."</em> This is that name.</p>
+<p>Nothing about the values changed — <code>mat.tint</code> is the old <code>tint</code> and <code>mat.surface</code> is the old <a href="platform-platform.html#surface"><code>surface</code></a> — which is why the reference render comes out byte-identical across this lesson. That is the whole claim a refactor is allowed to make, and 5.1's rule for making it: <strong>move without changing, then change without moving, verifying separately.</strong></p>
+<p><strong>By value, not by handle.</strong> A <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> has exactly one material and a material is 36 bytes; a handle would add a lookup to save nothing. The pool exists for where objects <em>share</em> one, which <code>ecs_swarm</code> demonstrates with two hundred drones. The rule that decides between them is about sharing, not about size.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_object-closed"><span class="api-k">bool</span> closed = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Is this geometry a <strong>closed surface</strong> — a solid with an inside you can never see into? Added in Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>, because it is the precondition for back-face culling and nothing else in the engine knows it.</p>
+<p>The cube and the icosahedron are closed. A quad is not, and neither is the ground plane: they are infinitely thin sheets with two visible sides, so culling their back faces makes them disappear when seen from behind. That is not a bug in the culler, it is culling being applied to geometry that does not satisfy its assumption.</p>
+<p><strong>LESSON <a href="../lessons/06-05-material-system.html">6.5</a> CORRECTED THE COMMENT THAT USED TO BE HERE.</strong> It predicted this field would move onto the material in Module 6 — "because cull mode is pipeline state and pipeline state is what a material <em>is</em>". Building the material is what showed that to be wrong twice over. Cull mode is pipeline state and a material is explicitly <em>not</em> pipeline state (see <code>gfx/material.hpp</code>); and <code>closed</code> is not cull mode anyway, it is a fact about the MESH — a cube is closed whatever colour you paint it — which <a href="gfx-mesh.html#validate"><code>validate()</code></a> reports, as <code>mesh_report::closed()</code>, from the geometry rather than taking anyone's word.</p>
+<p>So it stays, as the <em>intent</em> half of that pair: the mesh supplies the fact, this supplies the choice, and <a href="gfx-material.html#cull_of"><code>cull_of()</code></a> is the one place the rule lives. The two are genuinely different questions, because a closed mesh may still be drawn two-sided on purpose — to look inside it, or to debug a winding.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/text_tree.hpp · Engine API</title>
+<meta name="description" content="text that people and programs can both read.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-spsc_queue.html"><span class="dir">← Previous</span><span class="ttl">core/spsc_queue.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-thread_owner.html"><span class="dir">Next →</span><span class="ttl">core/thread_owner.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>text_<wbr>tree.hpp</h1>
+  </div>
+<p class="deck">text that people and programs can both read.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/text_tree.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#text_node"><code>text_node</code></a> One line, and what stands in its braces.</li><li><a href="#text_tree"><code>text_tree</code></a> A text that has been read: its outermost lines, or what was wrong with it.</li><li><a href="#k_text_depth"><code>k_text_depth</code></a> Braces inside braces, at most.</li><li><a href="#parse_text"><code>parse_text</code></a> Read <code>text</code>.</li><li><a href="#read_number"><code>read_number</code></a> A number, all of the word and nothing else.</li><li><a href="#text_writer"><code>text_writer</code></a> Writes what <a href="core-text_tree.html#parse_text"><code>parse_text</code></a> reads, always the same way: four spaces, one fact a line.</li><li><a href="#write_node"><code>write_node</code></a> Write a node as it was read, with everything in it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>. A line is a name and some values. Braces hold the lines that belong to it:</p>
+<pre class="api-as-is"><code>// The lamp over the door.
+entity lamp {
+    transform {
+        position 1.5 0.6 1.2
+    }
+    model &quot;old lantern.glb&quot;
+}</code></pre>
+<p>That is the whole language. It has no numbers, no lists and no types: everything is a word, and whoever reads it knows what word to expect. One line for each fact, because that is what version control shows, merges and blames. (Two on a line, with a ';' between them, can be read as well. We never write that.)</p>
+<p>The parser builds a tree in an arena (<a href="../lessons/09-07-allocators.html">9.7</a>) and knows nothing about scenes. It will not recurse and will not crash, whatever the file says; its tests throw damaged files at it.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="text_node">text_node</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-text_tree.html#text_node">text_node</a></code></pre>
+<p>One line, and what stands in its braces.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-name">std::string_view <a href="ecs-name.html#name">name</a></span>
+<span id="text_node-values">std::span&lt;<span class="api-k">const</span> std::string_view&gt; values</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-first"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* first = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>the first line inside</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-next"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* next = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>the next one beside it</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-line"><span class="api-k">int</span> line = 0</span></code></pre><div class="api-doc"><p>where it stands in the file, from 1</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-find"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* find(std::string_view child) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The first line inside with that name, or null.</p></div></div>
+</section>
+<section class="api-i"><h3 id="text_tree">text_tree</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-text_tree.html#text_tree">text_tree</a></code></pre>
+<p>A text that has been read: its outermost lines, or what was wrong with it. The nodes lie in the arena that <a href="core-text_tree.html#parse_text"><code>parse_text</code></a> was given, and point into the text itself.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="text_tree-first"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* first = <span class="api-k">nullptr</span></span>
+<span id="text_tree-error_line"><span class="api-k">int</span> error_line = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_tree-error">std::string error</span></code></pre><div class="api-doc"><p>empty if the text could be read</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_tree-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="k_text_depth">k_text_depth</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="core-text_tree.html#k_text_depth">k_text_depth</a> = 100</code></pre>
+<p>Braces inside braces, at most. Whoever walks the tree may recurse, because of this number.</p>
+</section>
+<section class="api-i"><h3 id="parse_text">parse_text</h3>
+<pre class="api-sig"><code><a href="core-text_tree.html#text_tree">text_tree</a> <a href="core-text_tree.html#parse_text">parse_text</a>(std::string_view text, <a href="core-arena.html#arena">arena</a>&amp; memory)</code></pre>
+<p>Read <code>text</code>. Everything in the tree, the words too, lives in <code>memory</code>, and <code>text</code> may go.</p>
+</section>
+<section class="api-i"><h3 id="read_number">read_number</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-text_tree.html#read_number">read_number</a>(std::string_view word, <span class="api-k">double</span>&amp; out)</code></pre>
+<p>A number, all of the word and nothing else. No infinity, no "nan", and a point is a point whatever country the computer is set to.</p>
+</section>
+<section class="api-i"><h3 id="text_writer">text_writer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-text_tree.html#text_writer">text_writer</a></code></pre>
+<p>Writes what <a href="core-text_tree.html#parse_text"><code>parse_text</code></a> reads, always the same way: four spaces, one fact a line.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-node"><a href="core-text_tree.html#text_writer">text_writer</a>&amp; node(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Begin a line.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-word"><a href="core-text_tree.html#text_writer">text_writer</a>&amp; word(std::string_view w)</span></code></pre><div class="api-doc"><p>Add a value to it, in quotes if it needs them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-number"><a href="core-text_tree.html#text_writer">text_writer</a>&amp; number(<span class="api-k">float</span> v, <span class="api-k">double</span> unit = 1.0)</span></code></pre><div class="api-doc"><p>Add the shortest number that is read back as exactly <code>v</code>. With a <code>unit</code> the file has <code>v / unit</code>: give pi/180 and an angle in radians is written in degrees. <code>v</code> must be finite.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-open"><span class="api-k">void</span> open()</span>
+<span id="text_writer-close"><span class="api-k">void</span> close()</span></code></pre><div class="api-doc"><p>The lines from here to <code>close</code> belong to this one. If there are none, no braces.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-gap"><span class="api-k">void</span> gap()</span></code></pre><div class="api-doc"><p>An empty line before the next.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="text_writer-take">std::string take()</span></code></pre><div class="api-doc"><p>The text, and the writer is empty again.</p></div></div>
+</section>
+<section class="api-i"><h3 id="write_node">write_node</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-text_tree.html#write_node">write_node</a>(<a href="core-text_tree.html#text_writer">text_writer</a>&amp; to, <span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>&amp; n)</code></pre>
+<p>Write a node as it was read, with everything in it. Comments are not in the tree.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

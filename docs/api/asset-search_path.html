@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>asset/search_path.hpp · Engine API</title>
+<meta name="description" content="where an asset name turns into a file.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="asset-asset_store.html"><span class="dir">← Previous</span><span class="ttl">asset/asset_store.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="audio-mixer.html"><span class="dir">Next →</span><span class="ttl">audio/mixer.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · asset</div>
+    <h1>asset/<wbr>search_<wbr>path.hpp</h1>
+  </div>
+<p class="deck">where an asset name turns into a file.</p>
+<pre class="api-sig"><code>#include &lt;engine/asset/search_path.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#resolved_path"><code>resolved_path</code></a> What <a href="gfx-hdr.html#resolve"><code>resolve()</code></a> found, or did not.</li><li><a href="#search_path"><code>search_path</code></a> An ordered list of directories, and the rule for finding a name inside them.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>. Until now this engine has had THREE different answers to "where do files live", and none of them knew about the others:</p>
+<p>engine::asset_path()      (gfx/obj.hpp, Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>) — SDL_GetBasePath() plus "assets/". Its own comment calls itself "a placeholder for Module 5's asset system". the demo                  assembles std::strings around that call, once per load, at three call sites. the shader loader         (gfx/gpu_shader.cpp) has its own copy of the same SDL_GetBasePath() logic for "shaders/".</p>
+<p>Three copies of one idea is the usual sign that the idea has no name. Its name is a SEARCH PATH: an ordered list of roots, and a rule for turning a NAME into the first file that answers to it.</p>
+<p>WHY ORDERED, AND WHY THAT IS THE WHOLE FEATURE. A single directory needs no list. What a list buys is OVERRIDE: put a directory in front and everything in it shadows the shipped asset of the same name, without moving, renaming or deleting anything. That one property is how every one of these works:</p>
+<ul><li>mods and user content            (front root = the mod folder)</li><li>a localisation or platform pack  (front root = assets_ja/, assets_lowend/)</li><li>editing an asset while the game runs, out of the source tree rather than out of the copy CMake made next to the binary (Module 9's hot reload)</li><li>a test fixture standing in for a real asset, which is what verify_55 does</li></ul>
+<p>A NAME IS NOT A PATH, and keeping them different types in your head is what makes the rest of the asset system possible. <code>&quot;torus.obj&quot;</code> is a name: it is stable, it is what a scene file records, and it is the key the asset store caches on. <code>/Users/…/build/demos/assets/torus.obj</code> is where that name resolved TODAY, on this machine, with these roots. Store the first; compute the second.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="resolved_path">resolved_path</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-search_path.html#resolved_path">resolved_path</a></code></pre>
+<p>What <a href="gfx-hdr.html#resolve"><code>resolve()</code></a> found, or did not.</p>
+<p>A report rather than a bare string, for the reason Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> settled: the failure needs to say enough for somebody to act on it, and "" says nothing. A missing asset is usually a missing <em>root</em>, and the caller cannot tell those apart from an empty string.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="resolved_path-path">std::string path</span></code></pre><div class="api-doc"><p>the absolute path, or empty if not found</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="resolved_path-root_index"><span class="api-k">int</span> root_index = -1</span></code></pre><div class="api-doc"><p>which root answered; -1 if none did</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="resolved_path-bytes">std::uint64_t bytes = 0</span></code></pre><div class="api-doc"><p>the file's size, which SDL hands us for free</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="resolved_path-refused"><span class="api-k">bool</span> refused = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>The name was rejected before any root was tried — absolute, empty, or containing <code>..</code>. Distinguished from "not found" because the two are different problems with different fixes, and because <a href="gfx-hdr.html#resolve"><code>resolve</code></a> has already logged this one: a caller that logs a second line for it produces two entries for one failure, which Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> forbade.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="resolved_path-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="search_path">search_path</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="asset-search_path.html#search_path">search_path</a></code></pre>
+<p>An ordered list of directories, and the rule for finding a name inside them.</p>
+<p>Copyable and cheap to pass; there is no global one, deliberately (see the argument in <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a>). A program that wants two — a game and its editor, say — simply has two.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-search_path"><a href="asset-search_path.html#search_path">search_path</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-standard"><span class="api-k">static</span> <a href="asset-search_path.html#search_path">search_path</a> standard()</span></code></pre><div class="api-doc"><p>The standard arrangement: <code>&lt;base&gt;/assets/</code>, where base is where the executable lives.</p>
+<p><strong>Next to the binary, never relative to the working directory.</strong> CMake copies <code>assets/</code> beside every executable after each build, and <code>SDL_GetBasePath()</code> finds it wherever the user happened to be standing when they launched the program. That distinction is the difference between "works when I run it from the build folder" and "works" — it is Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>'s argument, kept, and now stated in one place instead of three.</p>
+<p><strong>And before that the originals</strong>, if the program still stands where it was built (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>). What you edit is then what it reads. A program that was packed has only the first.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-beside_executable"><span class="api-k">static</span> <a href="asset-search_path.html#search_path">search_path</a> beside_executable(std::string_view subdir)</span></code></pre><div class="api-doc"><p>A path with one root: <code>&lt;base&gt;/&lt;subdir&gt;</code>, where base is where the executable lives.</p>
+<p>**The only place in the engine that calls <code>SDL_GetBasePath()</code>.** Assets, shaders and (Module 7) sounds each want their own root; they want the same <em>rule</em> for finding it, and one function is how you get one rule. Before Lesson <a href="../lessons/05-05-asset-system.html">5.5</a> there were two copies of these four lines in two subsystems, and the second was written by copying the first — which is how you end up with two answers to a question that has one.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-add_root"><span class="api-k">void</span> add_root(std::string dir)</span></code></pre><div class="api-doc"><p>Add a root to be searched LAST. Use for additional content.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-prepend_root"><span class="api-k">void</span> prepend_root(std::string dir)</span></code></pre><div class="api-doc"><p>Add a root to be searched FIRST. Use for overrides — a mod, a test fixture, a live edit out of the source tree.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-roots">std::span&lt;<span class="api-k">const</span> std::string&gt; roots() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="search_path-resolve"><a href="asset-search_path.html#resolved_path">resolved_path</a> <a href="gfx-hdr.html#resolve">resolve</a>(std::string_view <a href="ecs-name.html#name">name</a>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Find <a href="ecs-name.html#name"><code>name</code></a> in the roots, in order. The first hit wins.</p>
+<p>Existence is checked with <code>SDL_GetPathInfo(path, &amp;info)</code>, which SDL3 documents as returning false when the file does not exist — and which fills in the size at the same time, so a caller that wants to know how big an asset is does not pay for a second look at the filesystem.</p>
+<p>**A name containing <code>..</code> is refused.** Names come from scene files, from configuration, and eventually from users; a name that can climb out of every root is a name that can read <code>/etc/passwd</code>. This is the cheapest possible check and it belongs at the boundary where a name becomes a path, which is here.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

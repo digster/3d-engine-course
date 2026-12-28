@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecs/registry.hpp · Engine API</title>
+<meta name="description" content="the world: one id space, N component pools.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ecs-pool.html"><span class="dir">← Previous</span><span class="ttl">ecs/pool.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ecs-view.html"><span class="dir">Next →</span><span class="ttl">ecs/view.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ecs</div>
+    <h1>ecs/<wbr>registry.hpp</h1>
+  </div>
+<p class="deck">the world: one id space, N component pools.</p>
+<pre class="api-sig"><code>#include &lt;engine/ecs/registry.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#component_id"><code>component_id</code></a> A component type's index into the registry's pool vector.</li><li><a href="#component_id_of"><code>component_id_of</code></a> The id of component type <code>T</code>, assigned on first use and stable thereafter.</li><li><a href="#registry"><code>registry</code></a> The world.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>. <code>entity.hpp</code> mints ids and knows nothing about components; <code>pool.hpp</code> stores components and knows nothing about which ids exist. Neither is usable alone, and that is deliberate — each is testable without the other. This file is the twenty lines that make them one thing:</p>
+<pre class="api-as-is"><code>registry
+  ├── entity_allocator          which ids are live
+  └── vector&lt;unique_ptr&lt;pool_base&gt;&gt;   one pool per component TYPE,
+                                      indexed by that type&#x27;s component id</code></pre>
+<p>THE ONE HARD PROBLEM IN THIS FILE is that vector. It holds pools of different types — <code>pool&lt;transform&gt;</code>, <code>pool&lt;velocity&gt;</code>, <code>pool&lt;material&gt;</code> — and it must be able to say "erase this entity from all of you" without knowing what any of them stores. That is type erasure, and C++ offers two ways to do it:</p>
+<ol><li>RTTI: store <code>std::type_index</code> keys, recover types with <code>dynamic_cast</code>. NOT AVAILABLE — the engine core is built with RTTI off (Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>), and that was not a decision made in order to be difficult: <code>dynamic_cast</code> is a runtime type-graph walk, and a lookup keyed by <code>type_index</code> is a hash of a string-ish key on a path that should be an array index.</li><li>A number we assign ourselves. <code>component_id_of&lt;T&gt;()</code> hands each component type a small integer the first time it is asked, that integer indexes the vector, and the concrete type is recovered with <code>static_cast</code> — safe because the id is what CREATED the pool, so the type at that slot was established by construction rather than guessed at use.</li></ol>
+<p>The second is what is below, it is what every production ECS does, and its entire cost is one function-local static per component type.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="component_id">component_id</h3>
+<pre class="api-sig"><code><span class="api-k">using</span> <a href="ecs-registry.html#component_id">component_id</a> = std::uint32_t</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>A component type's index into the registry's pool vector.</p>
+</section>
+<section class="api-i"><h3 id="component_id_of">component_id_of</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <a href="ecs-registry.html#component_id">component_id</a> <a href="ecs-registry.html#component_id_of">component_id_of</a>()</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>The id of component type <code>T</code>, assigned on first use and stable thereafter.</p>
+<p><strong>The ids are global to the program, not to a registry</strong>, and that is worth stating because it has one visible consequence: a registry that uses only the tenth type ever registered still allocates a pool vector eleven entries long, ten of which are null pointers. Eighty wasted bytes, once, per registry — and in exchange the lookup is <code>pools_[id]</code> rather than a hash. The alternative (per-registry ids) needs a map from type to id inside every registry, which puts a hash on the path this design exists to keep as an array index.</p>
+<p>The <code>static</code> initialiser inside a function template is one object across every translation unit — the language guarantees that, and it is what makes the id the same number in the demo and in the test harness. It is initialised on first call, thread-safely (C++11 magic statics), but the counter increment itself is not atomic: <strong>register your component types from one thread</strong>, which in practice means "touch each type once before the job system starts", and is the same constraint every container in this engine carries until Module 9.</p>
+</section>
+<section class="api-i"><h3 id="registry">registry</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="ecs-registry.html#registry">registry</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>The world. Creates entities, attaches components, answers queries.</p>
+<p>This is the public face of the ECS and the only class most code should touch. It is a plain value: construct one on the stack, hold several at once, throw one away. <strong>Not a singleton</strong>, for the reason Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>'s asset store was not one — the verification harness holds four registries in a single function, and a design that cannot do that is a design that cannot be tested.</p>
+<p><strong>Not thread-safe.</strong></p>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-registry"><a href="ecs-registry.html#registry">registry</a>()= <span class="api-k">default</span></span>
+<span id="registry-not-registry">~<a href="ecs-registry.html#registry">registry</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-registry-2"><a href="ecs-registry.html#registry">registry</a>(<span class="api-k">const</span> <a href="ecs-registry.html#registry">registry</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="registry-op-eq"><a href="ecs-registry.html#registry">registry</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="ecs-registry.html#registry">registry</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="registry-registry-3"><a href="ecs-registry.html#registry">registry</a>(<a href="ecs-registry.html#registry">registry</a>&amp;&amp;)= <span class="api-k">default</span></span>
+<span id="registry-op-eq-2"><a href="ecs-registry.html#registry">registry</a>&amp; <span class="api-k">operator</span>=(<a href="ecs-registry.html#registry">registry</a>&amp;&amp;)= <span class="api-k">default</span></span></code></pre></div>
+<h4>Entities</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-create"><a href="ecs-entity.html#entity">entity</a> create()</span></code></pre><div class="api-doc"><p>Mint an entity with no components. Null if the id space is exhausted.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-destroy"><span class="api-k">bool</span> destroy(<a href="ecs-entity.html#entity">entity</a> e)</span></code></pre><div class="api-doc"><p>Destroy <code>e</code> and every component filed under it. False if <code>e</code> was already null or stale.</p>
+<p><strong>This is the operation the type erasure exists for.</strong> Erasing an entity means visiting every pool in the world, because the registry has no record of which components a given entity holds — that record would be a second source of truth, and the pools are the first. The cost is one virtual call per component TYPE, not per component: a world with ten types pays ten calls to destroy an entity that had two components, and eight of those return immediately from a single array read. That is the price of not keeping a per-entity component mask, and at ten types it is nothing; an engine with three hundred component types would keep the mask and Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §9 says so.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-alive"><span class="api-k">bool</span> alive(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is <code>e</code> a live entity of this world?</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-size">std::size_t size() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many entities are live.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Destroy everything: all components, then all ids. Generations are kept, so every entity anyone is still holding goes stale rather than starting to resolve to a new occupant.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-entities"><span class="api-k">const</span> <a href="ecs-entity.html#entity_allocator">entity_allocator</a>&amp; entities() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The allocator, for diagnostics — slot counts, free counts, generation wraps. Const, because minting an id behind the registry's back would file components under an entity the registry does not know it has.</p></div></div>
+<h4>Components</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-add"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; T* <a href="core-timeline.html#add">add</a>(<a href="ecs-entity.html#entity">entity</a> e, T value)</span></code></pre><div class="api-doc"><p>Attach a <code>T</code> to <code>e</code>. Returns a pointer to it, or nullptr if <code>e</code> is not alive.</p>
+<p>Adding to a dead entity asserts in a debug build and is REFUSED in a release one. Refusing rather than filing it is the important half: a component filed under a dead id is invisible to every query (nothing will ever name that id again) and is never erased (<code>destroy</code> already ran), so it is a leak whose only symptom is a pool that keeps growing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-remove"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">bool</span> remove(<a href="ecs-entity.html#entity">entity</a> e)</span></code></pre><div class="api-doc"><p>Detach <code>e</code>'s <code>T</code>. False if it did not have one, or is not alive.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-has"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">bool</span> has(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Does <code>e</code> have a <code>T</code>?</p>
+<p>Note the deliberate absence of an aliveness check: a stale entity fails this anyway, because <code>pool&lt;T&gt;::contains</code> compares the full entity word and a stale id never matches a live row. Adding an <code>alive()</code> call would be a second, slower way to reach the same answer on the hottest path there is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-get"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; T* get(<a href="ecs-entity.html#entity">entity</a> e)</span></code></pre><div class="api-doc"><p><code>e</code>'s <code>T</code>, or nullptr if it has none.</p>
+<p><strong>Valid until the next change to that pool, and not one instruction longer</strong> — Lesson <a href="../lessons/05-04-handles.html">5.4</a>'s rule, unchanged: resolve late, use immediately, never store.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-get-2"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">const</span> T* get(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Const overload; same rules.</p></div></div>
+<h4>Storage and queries</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-storage"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; pool&lt;T&gt;&amp; storage()</span></code></pre><div class="api-doc"><p>The pool for <code>T</code>, created if this world has never seen the type.</p>
+<p>Public because a system that walks one component type wants the dense array directly — <code>for (velocity&amp; v : world.storage&lt;velocity&gt;().components())</code> is the fastest loop this design can produce, and hiding it behind a one-type view would only add a layer. It is also how a test reaches <code>sparse_extent()</code> to check the memory story.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-storage_if"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; pool&lt;T&gt;* storage_if()</span></code></pre><div class="api-doc"><p>The pool for <code>T</code>, or nullptr if this world has never used the type.</p>
+<p>The non-creating half of <code>storage()</code>, and every read path uses it. A query for a component nobody has ever attached must not allocate a pool as a side effect of asking — that would make <code>has&lt;T&gt;()</code> a mutating operation and would grow the pool vector by simply looking.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-storage_if-2"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">const</span> pool&lt;T&gt;* storage_if() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Const overload.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-view"><span class="api-k">template</span> &lt;<span class="api-k">typename</span>... Ts&gt; <a href="ecs-view.html#view">engine::ecs::view</a>&lt;Ts...&gt; <a href="ecs-view.html#view">view</a>()</span></code></pre><div class="api-doc"><p>Every entity that has all of <code>Ts</code>.</p>
+<pre class="api-as-is"><code>world.view&lt;transform, velocity&gt;().each([](transform&amp; t, velocity&amp; v) {
+    t.position += v.linear;
+});</code></pre>
+<p>Uses <code>storage_if</code>, so a view naming a type nobody has ever attached is empty rather than a pool-creating side effect. The view picks the smallest of the named pools to lead with — Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a>'s rule 3, implemented in <code>view.hpp</code>'s constructor.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-each_pool"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> F&gt; <span class="api-k">void</span> each_pool(F&amp;&amp; f) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Call <code>f(id, pool)</code> for every type of component that this world has a pool for. For tools that must not forget one: the writer of a scene (<a href="../lessons/09-08-scene-format.html">9.8</a>), an editor.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-pool_count">std::size_t pool_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many component types this world has actually created a pool for. Diagnostics: the gap between this and the global id counter is how many types some <em>other</em> registry in the program uses.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="registry-component_count">std::size_t component_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many components are stored across every pool — the world's total row count, which is what a memory report wants.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

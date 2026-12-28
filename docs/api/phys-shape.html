@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/shape.hpp · Engine API</title>
+<meta name="description" content="what a body is SHAPED like.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-rigid_body.html"><span class="dir">← Previous</span><span class="ttl">phys/rigid_body.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-solver.html"><span class="dir">Next →</span><span class="ttl">phys/solver.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>shape.hpp</h1>
+  </div>
+<p class="deck">what a body is SHAPED like.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/shape.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#shape_kind"><code>shape_kind</code></a> Which of the primitives a <a href="phys-shape.html#shape"><code>shape</code></a> is.</li><li><a href="#name_of"><code>name_of</code></a> <code>&quot;sphere&quot;</code>, <code>&quot;box&quot;</code>, <code>&quot;capsule&quot;</code>.</li><li><a href="#shape"><code>shape</code></a> A collision primitive <strong>in body axes, centred on the centre of mass</strong>.</li><li><a href="#sphere_shape"><code>sphere_shape</code></a> A ball of radius <code>r</code>.</li><li><a href="#box_shape"><code>box_shape</code></a> A box with the given half extents — half, not full.</li><li><a href="#cube_shape"><code>cube_shape</code></a> A cube of side <code>side</code>.</li><li><a href="#capsule_shape"><code>capsule_shape</code></a> A capsule along body <strong>+y</strong>: a segment of half-length <code>half_height</code>, inflated by <code>radius</code>.</li><li><a href="#volume_of"><code>volume_of</code></a> Cubic metres.</li><li><a href="#bounding_radius"><code>bounding_radius</code></a> The radius of the smallest sphere centred on the shape's centre that contains it — <code>radius</code> for a sphere, the half-diagonal for a box.</li><li><a href="#inertia_of"><code>inertia_of</code></a> The inertia tensor of this shape, at uniform density, about its centre, in body axes.</li><li><a href="#obb"><code>obb</code></a> An <strong>oriented</strong> bounding box: a centre, three unit axes, three half extents.</li><li><a href="#world_obb"><code>world_obb</code></a> Place a box shape in the world.</li><li><a href="#world_sphere"><code>world_sphere</code></a> Place a sphere shape in the world.</li><li><a href="#bounds_of"><code>bounds_of</code></a> The axis-aligned box that contains this oriented one.</li><li><a href="#bounds_of-2"><code>bounds_of</code></a> The axis-aligned box that contains this shape, placed here, facing this way.</li><li><a href="#as_obb"><code>as_obb</code></a> The AABB read as an OBB with identity axes.</li><li><a href="#support"><code>support</code></a> The farthest point of the box in direction <code>d</code>.</li><li><a href="#support-2"><code>support</code></a> The farthest point of the sphere in direction <code>d</code>.</li><li><a href="#capsule"><code>capsule</code></a> A capsule placed in the world: a segment, inflated by a radius.</li><li><a href="#hull"><code>hull</code></a> A convex point set placed in the world — <strong>the shape that has no formula</strong>.</li><li><a href="#world_capsule"><code>world_capsule</code></a> Place a capsule shape in the world.</li><li><a href="#world_hull"><code>world_hull</code></a> Place a point set in the world.</li><li><a href="#support-3"><code>support</code></a> The farthest point of the capsule in direction <code>d</code>.</li><li><a href="#support-4"><code>support</code></a> The farthest point of the hull in direction <code>d</code>.</li><li><a href="#support_local"><code>support_local</code></a> The farthest point of the box in direction <code>d</code>, **relative to <code>box.centre</code>**.</li><li><a href="#support_local-2"><code>support_local</code></a> The farthest point of the sphere in direction <code>d</code>, relative to its centre.</li><li><a href="#support_local-3"><code>support_local</code></a> The farthest point of the capsule in direction <code>d</code>, relative to its centre.</li><li><a href="#support_local-4"><code>support_local</code></a> The farthest point of the hull in direction <code>d</code>, relative to its centre.</li><li><a href="#bounds_of-3"><code>bounds_of</code></a> The axis-aligned box that contains this capsule.</li><li><a href="#bounds_of-4"><code>bounds_of</code></a> The axis-aligned box that contains this hull.</li><li><a href="#k_max_face_vertices"><code>k_max_face_vertices</code></a> The most vertices <code>support_face</code> will return.</li><li><a href="#k_max_gathered_vertices"><code>k_max_gathered_vertices</code></a> The most vertices <code>support_face(hull)</code> will gather before it gives up and decimates.</li><li><a href="#k_face_gather_sin"><code>k_face_gather_sin</code></a> How far off a face normal a query direction may be and still be answered with that face, as a <strong>sine</strong> — so <code>0.05</code> is about 2.87 degrees.</li><li><a href="#contact_face"><code>contact_face</code></a> The feature a convex shape presents in a direction: a point, a segment, or a polygon.</li><li><a href="#support_face"><code>support_face</code></a> The whole face of the box in direction <code>d</code>.</li><li><a href="#support_face-2"><code>support_face</code></a> The single point of the sphere in direction <code>d</code>.</li><li><a href="#support_face-3"><code>support_face</code></a> The feature of the capsule in direction <code>d</code>: the side segment when <code>d</code> is within <a href="phys-shape.html#k_face_gather_sin"><code>k_face_gather_sin</code></a> of perpendicular to the spine, one point otherwise.</li><li><a href="#support_face-4"><code>support_face</code></a> The vertices of the hull on its supporting plane in direction <code>d</code>, wound CCW.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-04-collision-primitives.html">8.4</a>. Eighty-six lessons in, no object in this engine has a size that the simulation knows about. A <a href="phys-rigid_body.html#rigid_body"><code>rigid_body</code></a> has a mass, an inertia tensor, a position and an orientation, and every one of those describes how it MOVES. Nothing describes how much room it takes up — which is why, if you drop two of 8.2's crates on the same spot, they arrive at the same spot and stay there, occupying the same cubic metre of the world, forever.</p>
+<p>The gap is visible in the constructor. <a href="phys-rigid_body.html#make_box"><code>make_box(position, mass, half)</code></a> takes half extents, uses them to build an inertia tensor, and <strong>throws them away</strong>. The body then knows exactly how hard it is to spin a 0.5 x 1.0 x 1.5 metre box and has no idea that it is 0.5 x 1.0 x 1.5 metres. This file is the missing half, and the split is deliberate:</p>
+<pre class="api-as-is"><code>a SHAPE is geometry            — where the surface is
+a BODY is dynamics             — how the thing responds to a push
+a COLLIDER is the pair of them — which Lesson 8.6 introduces, because a
+                                 pair is only useful once something walks
+                                 a list of them looking for candidates</code></pre>
+<p>So there is no <a href="phys-shape.html#shape"><code>shape</code></a> member on <a href="phys-rigid_body.html#rigid_body"><code>rigid_body</code></a> yet, and that is not an oversight to be tidied later. Collision detection is a query over <em>geometry</em>: every function in <code>collide.hpp</code> takes shapes and placements and returns an answer, and none of them has any business knowing what the geometry weighs or which way it is moving. Keeping the dependency pointed that way is what lets 8.5's GJK, 8.7's manifold cache and 8.8's broadphase each take the piece they need without dragging the dynamics along.</p>
+<p class="api-sub">Why these three primitives</p>
+<p>A sphere, an axis-aligned box and an oriented box. They are not an arbitrary starter set; they are the three points on a single curve, and the curve is "how much does this shape know about which way round it is?".</p>
+<p>SPHERE  knows nothing, and does not need to. A rotation does not change it, so its test is four floats and one comparison and stays correct however wildly the body tumbles. It is the cheapest true answer in collision detection and the reason every broadphase starts with one.</p>
+<p>AABB    knows the world's axes and nothing else. Its test is three interval comparisons, its storage is two corners, and it is what a spatial grid, a BVH and a frustum culler all actually index. Its weakness is the same as its strength: <strong>it cannot turn</strong>. Rotate the object inside it and the box has to be rebuilt, larger.</p>
+<p>OBB     an AABB that brought its own axes. Six floats plus an orientation, exactly as tight as the object under any rotation, and the price is that its overlap test is no longer three comparisons — it is the Separating Axis Theorem, which is the subject of <code>collide.hpp</code> and the mathematical heart of this lesson.</p>
+<p>Everything past this file is a generalisation of the OBB case: 8.5's GJK answers the same question for any convex shape, and 8.6 puts the spheres and the AABBs back in front of it as a filter.</p>
+<p class="api-sub">What a shape is not</p>
+<p>It is not a mesh. The visual model and the collision shape are separate assets in every engine that ships, and the reason is not laziness: a barrel drawn with 4,000 triangles collides as a cylinder because a cylinder is 6 floats and a convex primitive, and 4,000 triangles are neither. A player cannot see the difference and the solver can.</p>
+<p>It is also not a transform. A shape is defined in its own BODY AXES, centred on the centre of mass, and it is placed in the world by a position and an orientation supplied at the call site. <a href="phys-shape.html#world_obb"><code>world_obb</code></a> below is that placement, and it is a function rather than stored state because a shape outlives any particular place it happens to be.</p></div>
+<h2 id="part-1">The shape itself</h2>
+
+<section class="api-i"><h3 id="shape_kind">shape_kind</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-shape.html#shape_kind">shape_kind</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Which of the primitives a <a href="phys-shape.html#shape"><code>shape</code></a> is.</p>
+<p>A plain tag rather than a class hierarchy, and that is the engine-core rule from 5.2 rather than a stylistic preference: no RTTI and no virtual dispatch in the simulation, because a collision test is called tens of thousands of times a frame and a vtable lookup per call buys nothing here. There are two shapes; there will be three or four; a <code>switch</code> is the right tool for that and stays the right tool at the scale this engine works at.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="shape_kind-sphere"><a href="math-bounds.html#sphere">sphere</a></span></code></pre><div class="api-doc"><p>A ball. Rotation-invariant, four floats.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shape_kind-box">box</span></code></pre><div class="api-doc"><p>A rectangular box, centred, in body axes. Six floats.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shape_kind-capsule"><a href="phys-shape.html#capsule">capsule</a></span></code></pre><div class="api-doc"><p>A segment along body +y, inflated by a radius. Two floats.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-shape.html#shape_kind">shape_kind</a> kind)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><code>&quot;sphere&quot;</code>, <code>&quot;box&quot;</code>, <code>&quot;capsule&quot;</code>. For logs and debug UI.</p>
+</section>
+<section class="api-i"><h3 id="shape">shape</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-shape.html#shape">shape</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A collision primitive <strong>in body axes, centred on the centre of mass</strong>.</p>
+<p>Twenty-four bytes, laid out as a tag plus the union of what the primitives need — written as plain members rather than as a <code>union</code>, because a <code>union</code> here would save twelve bytes and cost every reader a moment of doubt about which member is live. If a primitive with a large payload ever arrives, that trade changes; today it does not. Lesson <a href="../lessons/08-05-gjk.html">8.5</a>'s <a href="phys-shape.html#hull"><code>hull</code></a> is exactly such a primitive, and note where it went: it is NOT a <a href="phys-shape.html#shape_kind"><code>shape_kind</code></a>, because it is a span of somebody else's vertices and a <a href="phys-shape.html#shape"><code>shape</code></a> is a value you can copy into a save file. See <a href="phys-shape.html#hull"><code>hull</code></a> below.</p>
+<p><strong>Centred is a requirement, not a convention.</strong> Every tensor in <code>inertia.hpp</code> is taken about the centre of mass, <a href="phys-rigid_body.html#rigid_body"><code>rigid_body::state.position</code></a> <em>is</em> the centre of mass, and a torque is <code>r × F</code> with <code>r</code> measured from it. A shape whose geometric centre is somewhere else would put all three of those quietly out of step. When a real asset needs an off-centre collider — and they do — the offset belongs in the collider that pairs shape with body (Lesson <a href="../lessons/08-06-epa.html">8.6</a>), where it can be applied once, in one place, visibly.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="shape-kind"><a href="phys-shape.html#shape_kind">shape_kind</a> kind = <a href="math-bounds.html#sphere">shape_kind::sphere</a></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shape-radius"><span class="api-k">float</span> radius = 0.5f</span></code></pre><div class="api-doc"><p>Metres. Meaningful when <code>kind == sphere</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shape-half_extents"><a href="math-vec3.html#vec3">vec3</a> half_extents{0.5f, 0.5f, 0.5f}</span></code></pre><div class="api-doc"><p>Metres, half the full width on each body axis. Meaningful when <code>kind == box</code> — so a unit cube is <code>{0.5f, 0.5f, 0.5f}</code>, not <code>{1, 1, 1}</code>.</p>
+<p>Half extents rather than a full size for the same reason a box is stored as centre-and-extent rather than as two corners in the physics code: the projection formula in <code>collide.hpp</code> is a sum of half extents times absolute dot products, and every line of the SAT wants the half. Storing the full width would put a <code>* 0.5f</code> on fifteen consecutive lines of the hottest loop in the module.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shape-half_height"><span class="api-k">float</span> half_height = 0.5f</span></code></pre><div class="api-doc"><p>Metres, half the length of the <strong>segment</strong> — not of the whole capsule. Meaningful when <code>kind == capsule</code>, where the total height along body <code>y</code> is <code>2*half_height + 2*radius</code>.</p>
+<p>Lesson <a href="../lessons/08-05-gjk.html">8.5</a>. The half again, and for the same reason as <code>half_extents</code>: a capsule's support function is <code>sign(d.y) * half_height * y + radius * normalise(d)</code>, and the half is what appears in it. A capsule with <code>half_height == 0</code> is a sphere, exactly — <a href="phys-shape.html#volume_of"><code>volume_of</code></a>, <code>inertia_of</code> and <a href="phys-shape.html#support"><code>support</code></a> all reduce to the sphere case with no special-casing, which is the first hint that these two primitives are the same family.</p></div></div>
+</section>
+<section class="api-i"><h3 id="sphere_shape">sphere_shape</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#shape">shape</a> <a href="phys-shape.html#sphere_shape">sphere_shape</a>(<span class="api-k">float</span> radius)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A ball of radius <code>r</code>.</p>
+</section>
+<section class="api-i"><h3 id="box_shape">box_shape</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#shape">shape</a> <a href="phys-shape.html#box_shape">box_shape</a>(<a href="math-vec3.html#vec3">vec3</a> half_extents)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A box with the given half extents — half, not full. See <a href="phys-shape.html#shape"><code>shape::half_extents</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="cube_shape">cube_shape</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#shape">shape</a> <a href="phys-shape.html#cube_shape">cube_shape</a>(<span class="api-k">float</span> side)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A cube of side <code>side</code>. A convenience, because <a href="phys-shape.html#box_shape"><code>box_shape({s/2, s/2, s/2})</code></a> is where the factor of two gets dropped.</p>
+</section>
+<section class="api-i"><h3 id="capsule_shape">capsule_shape</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#shape">shape</a> <a href="phys-shape.html#capsule_shape">capsule_shape</a>(<span class="api-k">float</span> radius, <span class="api-k">float</span> half_height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A capsule along body <strong>+y</strong>: a segment of half-length <code>half_height</code>, inflated by <code>radius</code>. Total height <code>2*(half_height + radius)</code>.</p>
+<p>Lesson <a href="../lessons/08-05-gjk.html">8.5</a>. <strong>+y and not an arbitrary axis</strong>, because conventions.html §2 makes <code>y</code> up and a capsule's overwhelming job in this engine is to stand upright under a character controller (<a href="../lessons/08-13-character-controller.html">8.13</a>). An arbitrary axis is a rotation, and a shape already has one at placement time.</p>
+</section>
+<section class="api-i"><h3 id="volume_of">volume_of</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-shape.html#volume_of">volume_of</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Cubic metres.</p>
+</section>
+<section class="api-i"><h3 id="bounding_radius">bounding_radius</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-shape.html#bounding_radius">bounding_radius</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The radius of the smallest sphere centred on the shape's centre that contains it — <code>radius</code> for a sphere, the half-diagonal for a box.</p>
+<p><strong>This is the one measurement of a shape that a rotation cannot change</strong>, which is what makes it the right thing to hand a broadphase. A body that is tumbling has a different AABB every frame and the same bounding radius forever.</p>
+</section>
+<section class="api-i"><h3 id="inertia_of">inertia_of</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_of(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <span class="api-k">float</span> mass)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The inertia tensor of this shape, at uniform density, about its centre, in body axes.</p>
+<p><strong>This is the dependency the file header promised: a shape knows what it weighs.</strong> It runs one way and must keep running one way — <code>inertia.hpp</code> was written in 8.3 knowing nothing about collision geometry and must go on knowing nothing about it, because half the bodies in a real scene get their tensor from an artist's number or from a compound assembly rather than from a collision primitive.</p>
+<p>What this function buys is that <a href="phys-rigid_body.html#make_box"><code>make_box</code></a>'s two arguments stop being two independent facts that a caller has to keep in agreement. Before it, a box body's tensor and a box shape's extents were set separately, and setting one without the other gave you a crate that collides like a crate and spins like something else — a bug with no symptom until something lands on a corner.</p>
+</section>
+<h2 id="part-2">Placement: a shape, somewhere, facing some way</h2>
+
+<section class="api-i"><h3 id="obb">obb</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-shape.html#obb">obb</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>An <strong>oriented</strong> bounding box: a centre, three unit axes, three half extents.</p>
+<p>THE AXES ARE STORED AS A <a href="math-mat3.html#mat3"><code>mat3</code></a> AND NOT AS A <a href="math-quat.html#quat"><code>quat</code></a>, and the reason is a measurement rather than a preference. Every line of the SAT is a dot product between one box's axis and the other's; a quaternion cannot supply those without building the matrix first, and <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §12 found the engine building the same <a href="math-quat.html#mat3_from_quat"><code>mat3_from_quat</code></a> twice in one step because two reasonable functions each needed it. An <a href="phys-shape.html#obb"><code>obb</code></a> is a box that has already paid that cost, once, at the point where it was placed into the world — which is exactly where a broadphase wants it paid, since a box is placed once per frame and tested against every candidate neighbour.</p>
+<p>The columns are the axes, matching <a href="math-mat3.html#mat3"><code>mat3</code></a>'s storage and Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s reading of a matrix as "where the basis vectors land": column <code>i</code> is the world direction of the box's own <code>i</code>-th axis. <code>axis(i)</code> says so out loud.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span></code></pre><div class="api-doc"><p>World space, metres.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-axes"><a href="math-mat3.html#mat3">mat3</a> axes = mat3::identity()</span></code></pre><div class="api-doc"><p>Columns are the unit body axes in world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-half_extents"><a href="math-vec3.html#vec3">vec3</a> half_extents{0.5f, 0.5f, 0.5f}</span></code></pre><div class="api-doc"><p>Metres, along the corresponding axis.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-axis"><a href="math-vec3.html#vec3">vec3</a> axis(<span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The world-space direction of body axis <code>i</code>, for <code>i</code> in 0..2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-half"><span class="api-k">float</span> half(<span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Half extent along body axis <code>i</code>, for <code>i</code> in 0..2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="obb-corners"><span class="api-k">void</span> corners(<a href="math-vec3.html#vec3">vec3</a> out[8]) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The eight corners, written into <code>out</code>.</p>
+<p>**Same index order as <a href="math-bounds.html#aabb"><code>aabb::corners</code></a>** — x varies fastest, then y, then z, with bit <code>i</code> set meaning the <code>+</code> side — so a test can name a corner by index and mean the same one whichever box type it is holding. That agreement is worth more than it looks: 8.7's manifolds identify contact features by index, and two conventions for "corner 3" would be a bug that only appears when a box changes type.</p></div></div>
+</section>
+<section class="api-i"><h3 id="world_obb">world_obb</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#obb">obb</a> <a href="phys-shape.html#world_obb">world_obb</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-quat.html#quat">quat</a> orientation)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Place a box shape in the world. Asserts in debug that <code>s</code> is a box.</p>
+</section>
+<section class="api-i"><h3 id="world_sphere">world_sphere</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#sphere">engine::sphere</a> <a href="phys-shape.html#world_sphere">world_sphere</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> centre)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Place a sphere shape in the world. Asserts in debug that <code>s</code> is a sphere.</p>
+</section>
+<section class="api-i"><h3 id="bounds_of">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The axis-aligned box that contains this oriented one.</p>
+<p>**This is the projection formula from <code>collide.hpp</code> §6, run three times**, and seeing that is worth more than the function is. The half extent of the enclosing AABB along world axis <code>i</code> is the OBB's projected radius onto that axis, which is <code>Σⱼ hⱼ |dot(uⱼ, eᵢ)|</code> — and <a href="math-vec2.html#dot"><code>dot(uⱼ, eᵢ)</code></a> is just the <code>i</code>-th component of the <code>j</code>-th column, so the whole thing is the element-wise absolute value of the axis matrix applied to the half extents. Three lines, no corners enumerated, no branches.</p>
+<p>It is loose, necessarily: a box rotated 45° about one axis has an enclosing AABB up to √2 wider, and up to √3 under a general rotation. That looseness is the price of axis alignment and is why 8.8's broadphase uses this for candidate pairs and then asks <a href="phys-collide.html#collide"><code>collide</code></a> for the real answer.</p>
+</section>
+<section class="api-i"><h3 id="bounds_of-2">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-quat.html#quat">quat</a> orientation)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The axis-aligned box that contains this shape, placed here, facing this way.</p>
+<p>The sphere case ignores the orientation, exactly, and that is the whole argument for spheres in one line of code.</p>
+</section>
+<section class="api-i"><h3 id="as_obb">as_obb</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#obb">obb</a> <a href="phys-shape.html#as_obb">as_obb</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The AABB read as an OBB with identity axes.</p>
+<p>A conversion rather than a separate code path, and it is how §5's claim that "an AABB test is the SAT with three axes" is checked rather than asserted: the harness runs the specialised <a href="phys-collide.html#collide"><code>collide(aabb, aabb)</code></a> and the general <a href="phys-collide.html#collide"><code>collide(obb, obb)</code></a> on the same pairs and requires them to agree.</p>
+</section>
+<section class="api-i"><h3 id="support">support</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-shape.html#support">support</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the box in direction <code>d</code>. <code>d</code> need not be unit length.</p>
+<p><strong>The support function</strong> — the one interface every convex shape in this engine will eventually be asked for, because Lesson <a href="../lessons/08-05-gjk.html">8.5</a>'s GJK is written entirely in terms of it and needs nothing else. For a box it is three sign tests: go to the <code>+</code> end of each axis when the direction leans that way and the <code>−</code> end when it leans the other, which is the same "choose <code>sᵢ</code> to maximise" argument that produces the projected-radius formula.</p>
+<p>A degenerate <code>d</code> of exactly zero returns the <code>+++</code> corner rather than asserting. There is no meaningful "farthest point in no direction", and every caller that could produce a zero direction is already guarding it for its own reasons; returning a real corner keeps the function total.</p>
+</section>
+<section class="api-i"><h3 id="support-2">support</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-shape.html#support">support</a>(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the sphere in direction <code>d</code>. Zero <code>d</code> returns the centre.</p>
+</section>
+<h2 id="part-3">Lesson 8.5: two more convex shapes, and support taken RELATIVE to a centre</h2>
+
+<section class="api-i"><h3 id="capsule">capsule</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-shape.html#capsule">capsule</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A capsule placed in the world: a segment, inflated by a radius.</p>
+<p><strong>A capsule is a Minkowski sum, and its support function says so out loud.</strong> The set is <code>segment ⊕ ball</code>, and the support function of a Minkowski sum is the <em>sum of the support functions</em> — <code>support_{X⊕Y}(d) = support_X(d) + support_Y(d)</code> — because maximising <a href="math-vec2.html#dot"><code>dot(x + y, d)</code></a> over independent <code>x</code> and <code>y</code> maximises each term separately. So:</p>
+<pre class="api-as-is"><code>support(capsule, d) = ±half_height·axis   +   radius·normalise(d)
+                      \_____ segment ____/     \______ ball ______/</code></pre>
+<p>Two terms, one per operand, and neither of them knows the other exists. That identity is the reason 8.5 can hand GJK a capsule without GJK learning what a capsule is, and it is the same identity that makes the Minkowski <em>difference</em> in <code>gjk.hpp</code> computable at all.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="capsule-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span></code></pre><div class="api-doc"><p>World space, the midpoint of the segment.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="capsule-axis"><a href="math-vec3.html#vec3">vec3</a> axis{0.0f, 1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>Unit, world space. Body <code>+y</code>, rotated.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="capsule-half_height"><span class="api-k">float</span> half_height = 0.5f</span></code></pre><div class="api-doc"><p>Half the SEGMENT, not half the capsule.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="capsule-radius"><span class="api-k">float</span> radius = 0.5f</span></code></pre><div class="api-doc"><p>Metres.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="capsule-end"><a href="math-vec3.html#vec3">vec3</a> end(<span class="api-k">int</span> sign) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The two segment endpoints — the capsule's "spine".</p></div></div>
+</section>
+<section class="api-i"><h3 id="hull">hull</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-shape.html#hull">hull</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A convex point set placed in the world — <strong>the shape that has no formula</strong>.</p>
+<p>The other primitives in this file are described by numbers: a radius, three half extents. This one is described by its vertices, which is what an artist's convex collider actually is, and it is the reason GJK exists. There is no SAT axis list for an arbitrary hull — 8.4's fifteen candidates came from <em>knowing</em> the shape was a box — and there is no closed form for the distance between two of them. There is only a support function, and that turns out to be enough.</p>
+<p>**<code>points</code> is a non-owning span, and the vertices are in BODY axes relative to <code>centre</code>.** A hull's geometry is an asset: it is loaded once, shared by every instance, and outlives any particular placement, exactly like a mesh. That is also why a hull is not a <a href="phys-shape.html#shape_kind"><code>shape_kind</code></a> — a <a href="phys-shape.html#shape"><code>shape</code></a> is a 24-byte value that Module 9 will write to a save file, and a pointer is not a value.</p>
+<p><strong>It need not actually be a hull.</strong> <a href="phys-shape.html#support"><code>support</code></a> takes the maximum over the points, so passing a point cloud gives you the support function of its convex hull for free, and passing interior points costs time and changes nothing. The engine does not compute hulls — <a href="../lessons/08-05-gjk.html">8.5</a> §13 says plainly that a hull builder is out of scope and names the algorithm.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="hull-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span></code></pre><div class="api-doc"><p>World space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="hull-axes"><a href="math-mat3.html#mat3">mat3</a> axes = mat3::identity()</span></code></pre><div class="api-doc"><p>Columns are the unit body axes in world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="hull-points">std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; points{}</span></code></pre><div class="api-doc"><p>Body axes, relative to <code>centre</code>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="world_capsule">world_capsule</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#capsule">capsule</a> <a href="phys-shape.html#world_capsule">world_capsule</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-quat.html#quat">quat</a> orientation)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Place a capsule shape in the world. Asserts in debug that <code>s</code> is a capsule.</p>
+</section>
+<section class="api-i"><h3 id="world_hull">world_hull</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#hull">hull</a> <a href="phys-shape.html#world_hull">world_hull</a>(std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; points, <a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-quat.html#quat">quat</a> orientation)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Place a point set in the world. <code>points</code> must outlive the returned <a href="phys-shape.html#hull"><code>hull</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="support-3">support</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-shape.html#support">support</a>(<span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the capsule in direction <code>d</code>.</p>
+</section>
+<section class="api-i"><h3 id="support-4">support</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-shape.html#support">support</a>(<span class="api-k">const</span> <a href="phys-shape.html#hull">hull</a>&amp; h, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the hull in direction <code>d</code>. Linear in the vertex count.</p>
+<p><strong>Brute force, and that is a decision rather than a placeholder.</strong> The alternative is hill climbing over an adjacency list, which turns O(n) into roughly O(√n) and needs a data structure this engine does not have. <a href="../lessons/08-05-gjk.html">8.5</a> §12 measures the crossover: at the vertex counts a hand-authored collider actually has, the linear scan wins, because it is a contiguous sweep with no pointer chasing and the branch predictor sees one loop.</p>
+</section>
+<h2 id="part-4">support, relative to the shape&#x27;s own centre</h2>
+<p>THE SAME FUNCTIONS, MINUS THE CENTRE, AND THE DIFFERENCE IS NUMERICAL RATHER THAN STYLISTIC. <a href="../lessons/08-04-collision-primitives.html">8.4</a> §11 measured a 1 mm gap between two boxes decaying to EXACTLY ZERO at 100 km from the origin, and found the cause upstream of the algorithm: <code>b.centre - a.centre</code> subtracts two world-sized floats to produce a crate-sized one, and the information is gone before the test begins.</p>
+<p>GJK would inherit that intact, and worse: it forms <code>support_A(d) - support_B(-d)</code> on EVERY iteration, so the cancellation is not paid once but once per step. These overloads are the fix. Each returns the support point as an OFFSET FROM ITS OWN CENTRE — for a box that is <code>axes * s</code> with the centre never entering the arithmetic at all — and <code>gjk.hpp</code> forms the one large subtraction <code>b_origin - a_origin</code> exactly once, outside the loop.</p>
+<p><a href="../lessons/08-05-gjk.html">8.5</a> §11 measures what that buys, and the honest answer has two halves: the algorithm stops adding error of its own, and the error already present in the input positions stays. A relative formulation cannot recover information that <code>float</code> positions never held.</p>
+<section class="api-i"><h3 id="support_local">support_local</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> support_local(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the box in direction <code>d</code>, **relative to <code>box.centre</code>**.</p>
+</section>
+<section class="api-i"><h3 id="support_local-2">support_local</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> support_local(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the sphere in direction <code>d</code>, relative to its centre.</p>
+</section>
+<section class="api-i"><h3 id="support_local-3">support_local</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> support_local(<span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the capsule in direction <code>d</code>, relative to its centre.</p>
+</section>
+<section class="api-i"><h3 id="support_local-4">support_local</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> support_local(<span class="api-k">const</span> <a href="phys-shape.html#hull">hull</a>&amp; h, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The farthest point of the hull in direction <code>d</code>, relative to its centre.</p>
+</section>
+<section class="api-i"><h3 id="bounds_of-3">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The axis-aligned box that contains this capsule.</p>
+<p>A capsule is a Minkowski sum, so its bounds are one too: the AABB of the segment, grown by <code>radius</code> on every side. No case analysis, no corners.</p>
+</section>
+<section class="api-i"><h3 id="bounds_of-4">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-shape.html#hull">hull</a>&amp; h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The axis-aligned box that contains this hull. Linear in the vertex count.</p>
+</section>
+<h2 id="part-5">Lesson 8.7: the support FACE</h2>
+<p><strong>* A SUPPORT FUNCTION DETERMINES A SHAPE AND DOES NOT HAND YOU A FEATURE. </strong>*</p>
+<p>8.5's header made a strong claim and it is true: a convex set is completely determined by its support function, because the set is the intersection of all the half-spaces containing it and <a href="phys-shape.html#support"><code>support</code></a> names the boundary of every one. Two shapes with the same support function are the same shape.</p>
+<p>But <a href="phys-shape.html#support"><code>support(d)</code></a> returns <strong>one point</strong>, and when <code>d</code> is a face normal the argmax is the whole face. Which of the face's four corners comes back is decided by the tie-break — <code>support_local(obb)</code> uses <code>&gt;= 0</code> on each of three dot products, so it is deterministic, and it is also arbitrary: rotate the box by a millionth of a degree and a different corner wins. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §4 measures that directly, and it is the reason a resting box cannot be held up by the witness points GJK and EPA return. A box on a floor needs four contact points; a support call can only ever produce one.</p>
+<p>So the interface widens by exactly one query. <code>support_face(shape, d)</code> returns the whole feature the shape presents in direction <code>d</code>:</p>
+<pre class="api-as-is"><code>a sphere                    -&gt;  1 point   (a ball has no flat feature)
+a capsule, end on           -&gt;  1 point   (the pole of a cap)
+a capsule, side on          -&gt;  2 points  (the segment along its spine)
+a box                       -&gt;  4 points  (the dominant face)
+a hull                      -&gt;  n points  (the vertices on the supporting plane)</code></pre>
+<p>and 8.7 clips one against the other to produce a manifold. The counts are not a limitation of the implementation: they are the actual dimensions of the contact features these shapes have, which is why a sphere resting on a plane really does get one contact point and really does not need more.</p>
+<p class="api-sub">WHAT MAKES THIS ONE HARDER THAN <code>support_local</code></p>
+<p><a href="phys-shape.html#support"><code>support</code></a> has no tolerance in it. <code>support_face</code> has one, unavoidably, and it is the same shape of problem <a href="../lessons/08-06-epa.html">8.6</a> §7 hit at the horizon: deciding whether a vertex is ON the supporting plane is a comparison whose two sides are equal in exact arithmetic. The box and the capsule dodge it with closed forms — a box's dominant axis is an argmax over three numbers, and a capsule is a segment plus a ball — but a <a href="phys-shape.html#hull"><code>hull</code></a> is a point cloud with no face list, so its face has to be GATHERED from the plane, and <a href="phys-shape.html#k_face_gather_sin"><code>k_face_gather_sin</code></a> below is the width of that gather. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §5 measures what it costs to get it wrong in both directions.</p>
+<p class="api-sub">The polygon is wound, and the winding is load-bearing</p>
+<p>Every polygon returned here is wound <strong>counter-clockwise about its own outward normal</strong> — conventions.html §7, the same winding the rasteriser has used since 3.5 and the GPU since 4.4. It is not decoration. 8.7's clipper builds each side plane as <a href="math-vec3.html#cross"><code>cross(edge, normal)</code></a>, which points OUT of the polygon only if the winding is CCW; reverse it and every side plane faces inward, every incident point is classified outside, and the manifold comes back empty on exactly the contacts that matter most.</p>
+<section class="api-i"><h3 id="k_max_face_vertices">k_max_face_vertices</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-shape.html#k_max_face_vertices">k_max_face_vertices</a> = 8</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The most vertices <code>support_face</code> will return.</p>
+<p>Four covers every box, two covers a capsule, one covers a sphere; the number exists for <a href="phys-shape.html#hull"><code>hull</code></a>, where a face can have as many vertices as the artist drew. Eight is not a limit on what you may model — it is the resolution at which this engine represents a contact face, and <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §5 measures the error on a 24-sided prism, where the inscribed octagon's contact points sit up to <code>r(1 - cos(pi/8))</code> inside the true rim — predicted 0.03806 m at a radius of 0.5, and measured at 0.03806.</p>
+</section>
+<section class="api-i"><h3 id="k_max_gathered_vertices">k_max_gathered_vertices</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-shape.html#k_max_gathered_vertices">k_max_gathered_vertices</a> = 32</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The most vertices <code>support_face(hull)</code> will gather before it gives up and decimates. Larger than <a href="phys-shape.html#k_max_face_vertices"><code>k_max_face_vertices</code></a> on purpose: the decimation must happen AFTER the angular sort, or the polygon it keeps is not a polygon.</p>
+</section>
+<section class="api-i"><h3 id="k_face_gather_sin">k_face_gather_sin</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="phys-shape.html#k_face_gather_sin">k_face_gather_sin</a> = 0.05f</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How far off a face normal a query direction may be and still be answered with that face, as a <strong>sine</strong> — so <code>0.05</code> is about 2.87 degrees.</p>
+<p>This is one number wearing two hats, and they are the same hat. For a capsule it decides when a direction is perpendicular enough to the spine to be answered with the side segment rather than a single point on the cap. For a hull it becomes the width of the plane gather: a vertex <code>w</code> metres across a face is <code>w * sin(theta)</code> below the supporting plane when the query direction is <code>theta</code> off the face normal, so the gather tolerance that admits a whole face is exactly this constant times the shape's own extent.</p>
+<p><strong>It is a sine and not a distance</strong>, for <a href="../lessons/08-05-gjk.html">8.5</a> §11's reason repeated: a tolerance in metres is a tolerance that is too tight on a car and too loose on a doorknob.</p>
+</section>
+<section class="api-i"><h3 id="contact_face">contact_face</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-shape.html#contact_face">contact_face</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The feature a convex shape presents in a direction: a point, a segment, or a polygon.</p>
+<p><strong>RELATIVE TO THE SHAPE'S OWN CENTRE</strong>, exactly like <code>support_local</code>, and for the same reason — <a href="../lessons/08-04-collision-primitives.html">8.4</a> §11's precision wall. The one world-sized subtraction is formed once, by the caller, outside every loop.</p>
+<p><a href="../lessons/08-06-epa.html">8.6</a> §12 DELETED FOUR DEFAULT MEMBER INITIALISERS AND BOUGHT 20.5%, AND THE SAME QUESTION HAS A DIFFERENT ANSWER HERE. What made it pay there was not the struct but the ARRAY: <code>polytope</code> held 128 faces, so one initialiser on one member made <code>polytope p;</code> write four kilobytes that the next line overwrote, and <a href="gfx-gpu_mesh.html#expand"><code>expand</code></a> rebuilt a three-kilobyte horizon array once per pass. This type is 124 bytes, a manifold query builds exactly two of them once, and there is no array of them anywhere. <a href="math-vec3.html#vec3"><code>vec3</code></a>'s own initialisers are therefore left alone and <code>v</code> is simply documented as written-before-read. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §11 measures the whole face query at 5.2 ns.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-v"><a href="math-vec3.html#vec3">vec3</a> v[<a href="phys-shape.html#k_max_face_vertices">k_max_face_vertices</a>]</span></code></pre><div class="api-doc"><p>The feature's vertices, **counter-clockwise about <code>normal</code>**, relative to the shape's centre. Only the first <code>count</code> are meaningful.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-id">std::uint8_t id[<a href="phys-shape.html#k_max_face_vertices">k_max_face_vertices</a>]</span></code></pre><div class="api-doc"><p>Each vertex's own identity <strong>on its shape</strong>, independent of which face it was reached through: a box corner index 0-7 in <a href="phys-shape.html#obb"><code>obb::corners</code></a>' order, a capsule end 0 or 1, a hull point index modulo 256, and 0 for a sphere.</p>
+<p>8.4's <a href="phys-shape.html#obb"><code>obb::corners</code></a> doc comment promised this field by name a lesson before it existed — "8.7's manifolds identify contact features by index, and two conventions for corner 3 would be a bug that only appears when a box changes type". It is honoured here literally: corner 3 of a box's face is corner 3 of the box.</p>
+<p><strong>A hull with more than 256 vertices aliases</strong>, and the consequence is bounded: two contacts that should be distinct share an id, so one frame's warm-start impulse lands on the wrong point of the same face, and the solver corrects it on the next one. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §9 measures a settled contact matching 100% of its points over 1,999 consecutive frames.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>Unit, outward. For a polygon this is the face's own plane normal, which is generally NOT the query direction — that difference is the whole reason 8.7 chooses a reference face instead of trusting EPA's normal.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-count"><span class="api-k">int</span> count = 0</span></code></pre><div class="api-doc"><p>1 (a vertex), 2 (an edge), or 3 and up (a face). Zero only for an empty hull.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-feature">std::uint16_t feature = 0</span></code></pre><div class="api-doc"><p><strong>Which feature this is, stably across frames.</strong> A box face is <code>2*axis + (negative ? 1 : 0)</code>, so 0-5; a capsule is 0 and 1 for its caps and 2 for its side; a sphere is always 0; a hull face is a 16-bit hash of the sorted indices of the vertices on its supporting plane.</p>
+<p>THIS IS THE FIELD PERSISTENCE IS BUILT ON. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §9 makes the argument in full: a contact cannot be matched to last frame's contact by POSITION, because both shapes moved and the position is a float computed two different ways. It can be matched by identity, and this is the identity.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_face-truncated"><span class="api-k">bool</span> truncated = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>A hull face had more vertices than would fit and was decimated. Never set for a box, a sphere or a capsule.</p></div></div>
+</section>
+<section class="api-i"><h3 id="support_face">support_face</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#contact_face">contact_face</a> support_face(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The whole face of the box in direction <code>d</code>. Always four vertices.</p>
+<p>An argmax over three numbers, with no tolerance anywhere: the face is the one whose axis <code>d</code> leans into hardest, which is a strictly better-behaved question than "is this vertex on the plane". A direction exactly between two faces picks the lower axis index, deterministically — the tie is a tie in the value, so either answer is right and only reproducibility is at stake, which is <code>support_local</code>'s <code>&gt;= 0</code> argument one dimension up.</p>
+</section>
+<section class="api-i"><h3 id="support_face-2">support_face</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#contact_face">contact_face</a> support_face(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The single point of the sphere in direction <code>d</code>. Always one vertex.</p>
+<p><strong>A ball has no flat feature and this function does not pretend otherwise.</strong> Returning a fabricated polygon here — a disc of some radius around the support point — is a tempting way to make a sphere stack, and it is a lie that shows up as a ball refusing to roll. One point is the truth.</p>
+</section>
+<section class="api-i"><h3 id="support_face-3">support_face</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#contact_face">contact_face</a> support_face(<span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The feature of the capsule in direction <code>d</code>: the side segment when <code>d</code> is within <a href="phys-shape.html#k_face_gather_sin"><code>k_face_gather_sin</code></a> of perpendicular to the spine, one point otherwise.</p>
+</section>
+<section class="api-i"><h3 id="support_face-4">support_face</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#contact_face">contact_face</a> support_face(<span class="api-k">const</span> <a href="phys-shape.html#hull">hull</a>&amp; h, <a href="math-vec3.html#vec3">vec3</a> d, <span class="api-k">float</span> gather_sin = <a href="phys-shape.html#k_face_gather_sin">k_face_gather_sin</a>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The vertices of the hull on its supporting plane in direction <code>d</code>, wound CCW.</p>
+<p>Linear in the vertex count for the gather, then an insertion sort over what was gathered — which is the face, so typically three to six. <code>truncated</code> is set if the face had more vertices than <a href="phys-shape.html#k_max_face_vertices"><code>k_max_face_vertices</code></a> and had to be decimated, or more than <a href="phys-shape.html#k_max_gathered_vertices"><code>k_max_gathered_vertices</code></a> and had to be cut short.</p>
+<p>**<code>gather_sin</code> IS EXPOSED BECAUSE THERE IS NO VALUE THAT IS RIGHT**, and that is a fact about <a href="phys-shape.html#hull"><code>hull</code></a> rather than about this function. A box, a sphere and a capsule answer with closed forms because they KNOW their own faces; a hull is a point cloud with no face list, so its face has to be recovered from the supporting plane, and how wide to make that plane is a guess about the geometry. On a hand-authored collider — genuinely flat faces, normals well apart — any value in a wide range gives the same answer. On a tessellated cylinder, where consecutive face normals are degrees apart, the default merges three flat faces into one slightly bulged polygon, and tightening it until that stops drops the side contact to a bare edge — 8 vertices and 33.8 mm of bulge at the default, 4 vertices and none at 0.01. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §5 measures both ends, and names the only real fix: give <a href="phys-shape.html#hull"><code>hull</code></a> its faces.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

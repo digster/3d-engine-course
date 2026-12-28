@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/triangle.hpp · Engine API</title>
+<meta name="description" content="the one shape a level is made of.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-solver.html"><span class="dir">← Previous</span><span class="ttl">phys/solver.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="platform-app.html"><span class="dir">Next →</span><span class="ttl">platform/app.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>triangle.hpp</h1>
+  </div>
+<p class="deck">the one shape a level is made of.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/triangle.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#triangle"><code>triangle</code></a> Three points in world space, <strong>counter-clockwise seen from the front</strong> — the winding the rasterizer has used since 3.4 and glTF requires.</li><li><a href="#bounds_of"><code>bounds_of</code></a> The box around it.</li><li><a href="#support_local"><code>support_local</code></a> The vertex farthest in direction <code>d</code>, relative to the triangle's centre.</li><li><a href="#support_face"><code>support_face</code></a> The side of the triangle facing <code>d</code>: all three vertices, wound about whichever of its two normals is on that side.</li><li><a href="#as_convex"><code>as_convex</code></a> View a triangle as a convex shape.</li><li><a href="#bounds_of-2"><code>bounds_of</code></a> The box around ANY convex shape: its support function, asked six times.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-14-scene-queries.html">8.14</a>. Four primitives (<a href="../lessons/08-04-collision-primitives.html">8.4</a>, 8.5) describe the things a game MOVES. They do not describe the place it moves in, because a place is whatever an artist built, and what an artist's tool exports is triangles.</p>
+<p>A triangle is convex. That is the whole reason this lesson is one lesson and not five: everything Module 8 has written since 8.5 — GJK, EPA, the manifold, the cast — asks a shape for its SUPPORT POINT and nothing else, and a triangle's support point is the best of three vertices. Six lines below, and every algorithm in the module works on levels.</p>
+<p>It is also FLAT, which no shape before it was, and that is where the lesson's trouble comes from. A flat shape has two sides and no inside. "How deep is this crate in the floor" has an answer for a box floor and, for a triangle, has two — out the top or out the bottom, whichever is nearer — and only one of them is what the level's author meant. <code>mesh_collider.hpp</code> decides between them.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="triangle">triangle</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-triangle.html#triangle">triangle</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Three points in world space, <strong>counter-clockwise seen from the front</strong> — the winding the rasterizer has used since 3.4 and glTF requires.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle-a"><a href="math-vec3.html#vec3">vec3</a> a{}</span>
+<span id="triangle-b"><a href="math-vec3.html#vec3">vec3</a> b{}</span>
+<span id="triangle-c"><a href="math-vec3.html#vec3">vec3</a> c{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle-vertex"><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-raster.html#vertex">vertex</a>(<span class="api-k">int</span> i) <span class="api-k">const</span></span>
+<span id="triangle-centre"><a href="math-vec3.html#vec3">vec3</a> centre() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle-cross_product"><a href="math-vec3.html#vec3">vec3</a> cross_product() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Twice the area, along the front normal. Not unit: the length is the area.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle-normal"><a href="math-vec3.html#vec3">vec3</a> normal() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The unit front normal, or zero for a triangle with no area.</p></div></div>
+</section>
+<section class="api-i"><h3 id="bounds_of">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; t)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The box around it.</p>
+</section>
+<section class="api-i"><h3 id="support_local">support_local</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> support_local(<span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; t, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The vertex farthest in direction <code>d</code>, relative to the triangle's centre.</p>
+</section>
+<section class="api-i"><h3 id="support_face">support_face</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#contact_face">contact_face</a> support_face(<span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; t, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The side of the triangle facing <code>d</code>: all three vertices, wound about whichever of its two normals is on that side. The feature id says which side.</p>
+</section>
+<section class="api-i"><h3 id="as_convex">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; t)
+<span id="as_convex-2-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-triangle.html#triangle">triangle</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>View a triangle as a convex shape. The triangle must outlive the view, and the deleted overload makes the version that would not a compile error, as for every other adapter in <code>convex.hpp</code>.</p>
+</section>
+<section class="api-i"><h3 id="bounds_of-2">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; c)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The box around ANY convex shape: its support function, asked six times.</p>
+<p>The bounds functions in <code>shape.hpp</code> are closed forms and cheaper; this one is for code that was handed a <a href="phys-convex.html#convex"><code>convex</code></a> and does not know what is behind it.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

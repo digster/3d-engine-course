@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/convex.hpp · Engine API</title>
+<meta name="description" content="a convex shape, reduced to one question.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-constraint.html"><span class="dir">← Previous</span><span class="ttl">phys/constraint.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-epa.html"><span class="dir">Next →</span><span class="ttl">phys/epa.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>convex.hpp</h1>
+  </div>
+<p class="deck">a convex shape, reduced to one question.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/convex.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#convex"><code>convex</code></a> A convex shape, as the only thing an algorithm needs to know about it.</li><li><a href="#as_convex"><code>as_convex</code></a> View a placed box as a convex shape.</li><li><a href="#as_convex-2"><code>as_convex</code></a> View a placed sphere as a convex shape.</li><li><a href="#as_convex-3"><code>as_convex</code></a> View a placed capsule as a convex shape.</li><li><a href="#as_convex-4"><code>as_convex</code></a> View a placed convex point set as a convex shape.</li><li><a href="#as_convex-5"><code>as_convex</code></a> A <a href="phys-convex.html#convex"><code>convex</code></a> built from a temporary would hold a pointer into a dead stack frame, and the symptom would be a distance that is usually right — because the memory is usually still intact — and occasionally absurd.</li><li><a href="#placed_shape"><code>placed_shape</code></a> A primitive placed in the world and held <strong>by value</strong>, so that <a href="ecs-view.html#view"><code>view()</code></a> has something to point at.</li><li><a href="#place"><code>place</code></a> Place a body-space <a href="phys-shape.html#shape"><code>shape</code></a> at a pose.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-05-gjk.html">8.5</a>. 8.4's Separating Axis Theorem needed to KNOW its shapes. The fifteen candidate axes were three face normals from each box and nine cross products of their edges, and every one of those fifteen is a fact about boxes: a box has three distinct face normals, a box has three distinct edge directions. Hand that algorithm a cylinder and there is no list to write down, because a cylinder has infinitely many face normals around its rim. Hand it an artist's twenty-vertex convex collider and the list is 20 + 20 face normals and several hundred edge pairs, which is no longer a test but a survey.</p>
+<p>So the SAT stops at boxes. This file is the interface that does not.</p>
+<p class="api-sub">The one question</p>
+<p>A convex set is completely determined by its SUPPORT FUNCTION:</p>
+<pre class="api-as-is"><code>support_X(d) = the point of X that is farthest in direction d</code></pre>
+<p>Not "described by", not "approximated by" — DETERMINED. A convex set is the intersection of all the half-spaces that contain it, <a href="phys-shape.html#support"><code>support</code></a> names the boundary of each one, and knowing every half-space is knowing the set. Two convex shapes with the same support function are the same shape.</p>
+<p>That is a remarkably small interface for something that strong. It is one function, it returns one point, and every shape in <code>shape.hpp</code> implements it in four lines or fewer. <a href="../lessons/08-05-gjk.html">8.5</a> §4 works through why a single point is enough.</p>
+<p class="api-sub">How the dispatch is done, and why not a virtual</p>
+<p><a href="phys-convex.html#convex"><code>convex</code></a> is a FUNCTION POINTER PLUS A CONTEXT POINTER. Not a base class with a virtual <a href="phys-shape.html#support"><code>support</code></a>, because 5.2 forbids RTTI and virtuals in the engine core; not a template, because GJK would then have to live in a header and be instantiated once per pair of shape types, which is ten instantiations for four shapes and grows as the square.</p>
+<p>6.17's frame graph made the same choice and made it with a number, and <a href="../lessons/08-05-gjk.html">8.5</a> §12 takes the measurement again for this call site, where it is hotter: an indirect call per support query, two support queries per GJK iteration, and several iterations per pair. The number is in the lesson; the short version is that the branch predictor sees the same target on every call within a query and the indirection costs less than the <code>switch</code> it replaces.</p>
+<p class="api-sub">It is a view, and views dangle</p>
+<p><a href="phys-convex.html#convex"><code>convex</code></a> stores a <code>const void*</code> to a shape it does not own. That is the same contract <code>std::span</code> has and the same one 5.1 fixed for the whole engine: non-owning access is a view, and a view must not outlive what it views. The failure mode is a temporary —</p>
+<pre class="api-as-is"><code>const convex c = as_convex(world_obb(s, p, q));   // does not compile</code></pre>
+<p>— and the rvalue overloads below are deleted so that it does not compile rather than reading freed stack on the next line. <a href="../lessons/08-05-gjk.html">8.5</a> §13 lists the four mistakes this file turns into compile errors.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="convex">convex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-convex.html#convex">convex</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A convex shape, as the only thing an algorithm needs to know about it.</p>
+<p>**<a href="phys-shape.html#support"><code>support</code></a> returns a point RELATIVE TO <code>origin</code>, not a world point**, and that split is numerical rather than cosmetic. <a href="../lessons/08-04-collision-primitives.html">8.4</a> §11 measured a 1 mm gap between two boxes decaying to exactly zero at 100 km from the world origin, because <code>b.centre − a.centre</code> subtracts two world-sized floats. GJK forms that same difference on every iteration, so it would pay the cancellation once per step rather than once per query. Splitting the shape into "where it is" and "how far its surface reaches from there" lets <code>gjk.hpp</code> do the large subtraction exactly once, outside the loop, on crate-sized numbers thereafter.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-support_fn"><span class="api-k">using</span> support_fn = <a href="math-vec3.html#vec3">vec3</a>(*)(<span class="api-k">const</span> <span class="api-k">void</span>* data, <a href="math-vec3.html#vec3">vec3</a> d)</span></code></pre><div class="api-doc"><p>The farthest point of the shape in direction <code>d</code>, relative to <code>origin</code>. <code>d</code> need not be unit length. A zero <code>d</code> must return a real point.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-face_fn"><span class="api-k">using</span> face_fn = <a href="phys-shape.html#contact_face">contact_face</a>(*)(<span class="api-k">const</span> <span class="api-k">void</span>* data, <a href="math-vec3.html#vec3">vec3</a> d)</span></code></pre><div class="api-doc"><p>**The whole feature the shape presents in direction <code>d</code>**, relative to <code>origin</code> — Lesson <a href="../lessons/08-07-contact-manifolds.html">8.7</a>'s <code>support_face</code>.</p>
+<p>A SECOND FUNCTION POINTER AND NOT A VIRTUAL, for 5.2's reason and for one more that is specific to a pair of them: a <a href="phys-convex.html#convex"><code>convex</code></a> is passed BY VALUE, so at a call site that built it from a concrete shape the compiler can see both targets and devirtualise them. A base class with two virtuals would be one pointer to a table the optimiser has to chase.</p>
+<p>It may be null, and a null is not a failure — it is a shape that has no face query, for which <code>face_of</code> below falls back to a single support point. That fallback is CORRECT and not a stub: a one-point manifold is exactly right for a ball, and it is what a caller gets for any shape whose adapter has not been taught faces yet.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-support">support_fn <a href="phys-shape.html#support">support</a> = <span class="api-k">nullptr</span></span>
+<span id="convex-face">face_fn face = <span class="api-k">nullptr</span></span>
+<span id="convex-data"><span class="api-k">const</span> <span class="api-k">void</span>* data = <span class="api-k">nullptr</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span></code></pre><div class="api-doc"><p>Where the shape's local frame sits in the world. Any point inside the shape will do; every adapter below uses the geometric centre, because a centre keeps <a href="phys-shape.html#support"><code>support</code></a>'s output as small as the shape.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-world_support"><a href="math-vec3.html#vec3">vec3</a> world_support(<a href="math-vec3.html#vec3">vec3</a> d) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The farthest point of the shape in direction <code>d</code>, <strong>in world space</strong>.</p>
+<p>Provided for callers outside GJK — a debug draw, a ray cast. GJK itself never calls this, on purpose: adding <code>origin</code> back is exactly the cancellation the split exists to avoid.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="convex-face_of"><a href="phys-shape.html#contact_face">contact_face</a> face_of(<a href="math-vec3.html#vec3">vec3</a> d) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The feature in direction <code>d</code>, relative to <code>origin</code>, or a single support point when this shape has no <code>face</code> query.</p>
+<p><strong>The fallback fabricates nothing.</strong> It returns the one point <a href="phys-shape.html#support"><code>support</code></a> gives, with that point's own direction as the normal and an id of zero — which is the truth about a shape whose features are unknown, and produces a one-point manifold rather than a wrong four-point one.</p></div></div>
+</section>
+<h2 id="part-1">Adapters</h2>
+<p>Each is a captureless lambda converted to a plain function pointer by the leading <code>+</code>. A lambda with no captures has no state, so the language lets it decay to <a href="math-vec3.html#vec3"><code>vec3(*)(const void*, vec3)</code></a> — which is how a modern C++ codebase writes a C-style thunk without writing a C-style thunk. There is no allocation, no <code>std::function</code>, and nothing to indirect through but the call itself.</p>
+<p>Lesson <a href="../lessons/08-07-contact-manifolds.html">8.7</a> gives each adapter a SECOND thunk, for <code>support_face</code>. Note that the two are independent: a shape may have a support function and no face query, and <code>face_of</code> then answers with the support point. That is not a degraded mode — it is the honest answer for a ball, which has no flat feature to return, and it is what makes the face query addable one shape at a time.</p>
+<p>The <code>= delete</code> rvalue overloads are the whole safety story. They cost nothing at runtime and they turn the one mistake this interface invites into a compiler diagnostic that names the line.</p>
+<section class="api-i"><h3 id="as_convex">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>View a placed box as a convex shape.</p>
+</section>
+<section class="api-i"><h3 id="as_convex-2">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>View a placed sphere as a convex shape.</p>
+</section>
+<section class="api-i"><h3 id="as_convex-3">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>View a placed capsule as a convex shape.</p>
+</section>
+<section class="api-i"><h3 id="as_convex-4">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<span class="api-k">const</span> <a href="phys-shape.html#hull">hull</a>&amp; h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>View a placed convex point set as a convex shape.</p>
+</section>
+<section class="api-i"><h3 id="as_convex-5">as_convex</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#obb">obb</a>&amp;&amp;)= <span class="api-k">delete</span>
+<span id="as_convex-6-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="math-bounds.html#sphere">engine::sphere</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="as_convex-7-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#capsule">capsule</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="as_convex-8-is"><a href="phys-convex.html#convex">convex</a> as_convex(<a href="phys-shape.html#hull">hull</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A <a href="phys-convex.html#convex"><code>convex</code></a> built from a temporary would hold a pointer into a dead stack frame, and the symptom would be a distance that is usually right — because the memory is usually still intact — and occasionally absurd. Deleted, so the mistake is a compile error at the call site instead.</p>
+</section>
+<h2 id="part-2">Lesson 8.13: a `shape` placed in the world, by value</h2>
+<p>A DEBT PAID. Every scene since 8.10 has needed to turn "this body's <a href="phys-shape.html#shape"><code>shape</code></a> at this body's pose" into a <a href="phys-convex.html#convex"><code>convex</code></a>, and <code>as_convex</code> needs an LVALUE of the placed primitive to point at — so each of them wrote the same small struct holding a sphere, a box and a capsule by value, plus a <code>switch</code> to fill the right one. 8.10's <code>stack</code> demo, 8.11's <code>joints</code>, 8.12's <a href="phys-ragdoll.html#ragdoll"><code>ragdoll</code></a>, and 8.11's and 8.12's harnesses: five copies, each one named as a debt by the lesson that wrote it.</p>
+<p>8.13's character controller is the first code INSIDE the engine that needs it, and a sixth copy in <code>character.cpp</code> would have been the first one a student could not see was a copy. So it lives here now. The five that shipped are left as they shipped — their pages print them — and new code uses this.</p>
+<section class="api-i"><h3 id="placed_shape">placed_shape</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-convex.html#placed_shape">placed_shape</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A primitive placed in the world and held <strong>by value</strong>, so that <a href="ecs-view.html#view"><code>view()</code></a> has something to point at.</p>
+<p>Three members rather than a <code>union</code> for <a href="phys-shape.html#shape"><code>shape</code></a>'s reason: a union would save sixty bytes and cost every reader a moment of doubt about which member is live. <code>kind</code> says which one is.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="placed_shape-kind"><a href="phys-shape.html#shape_kind">shape_kind</a> kind = <a href="math-bounds.html#sphere">shape_kind::sphere</a></span>
+<span id="placed_shape-s"><a href="math-bounds.html#sphere">engine::sphere</a> s{}</span>
+<span id="placed_shape-b"><a href="phys-shape.html#obb">obb</a> b{}</span>
+<span id="placed_shape-c"><a href="phys-shape.html#capsule">capsule</a> c{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="placed_shape-view"><a href="phys-convex.html#convex">convex</a> <a href="ecs-view.html#view">view</a>() <span class="api-k">const</span>&amp;</span></code></pre><div class="api-doc"><p>A <a href="phys-convex.html#convex"><code>convex</code></a> view of the live member. <strong>It points INTO this object</strong>, so the <a href="phys-convex.html#placed_shape"><code>placed_shape</code></a> must outlive it — and the deleted rvalue overload below turns the one-liner that would not, <a href="phys-convex.html#place"><code>place(...).view()</code></a>, into a compile error, for the same reason the <code>as_convex</code> overloads above are deleted.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="placed_shape-view-2"><a href="phys-convex.html#convex">convex</a> <a href="ecs-view.html#view">view</a>() <span class="api-k">const</span>&amp;&amp; = <span class="api-k">delete</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="place">place</h3>
+<pre class="api-sig"><code><a href="phys-convex.html#placed_shape">placed_shape</a> <a href="phys-convex.html#place">place</a>(<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-quat.html#quat">quat</a> orientation)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Place a body-space <a href="phys-shape.html#shape"><code>shape</code></a> at a pose. <code>centre</code> is the body's centre of mass, which <a href="phys-shape.html#shape"><code>shape</code></a> is centred on by definition (see <a href="phys-shape.html#shape"><code>shape</code></a>).</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

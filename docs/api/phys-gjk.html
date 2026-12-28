@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/gjk.hpp · Engine API</title>
+<meta name="description" content="how far apart are these two things?">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-epa.html"><span class="dir">← Previous</span><span class="ttl">phys/epa.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-inertia.html"><span class="dir">Next →</span><span class="ttl">phys/inertia.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>gjk.hpp</h1>
+  </div>
+<p class="deck">how far apart are these two things?</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/gjk.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gjk_vertex"><code>gjk_vertex</code></a> One vertex of the Minkowski difference, and the two points that made it.</li><li><a href="#simplex"><code>simplex</code></a> Up to four points of <code>A ⊖ B</code>.</li><li><a href="#gjk_status"><code>gjk_status</code></a> How GJK finished.</li><li><a href="#name_of"><code>name_of</code></a> <code>&quot;separated&quot;</code>, <code>&quot;intersecting&quot;</code>, <code>&quot;iteration limit&quot;</code>.</li><li><a href="#gjk_result"><code>gjk_result</code></a> What GJK found.</li><li><a href="#gjk_config"><code>gjk_config</code></a> Knobs.</li><li><a href="#gjk_distance"><code>gjk_distance</code></a> <strong>The distance between two convex shapes, and the two points that realise it.</strong></li><li><a href="#gjk_intersects"><code>gjk_intersects</code></a> The same question, boolean only, and cheaper for it.</li><li><a href="#gjk_bounds"><code>gjk_bounds</code></a> Both sides of the sandwich, recomputed from a result and the shapes alone.</li><li><a href="#certify"><code>certify</code></a> Re-derive the bounds implied by <code>r</code>, using only <code>a</code>, <code>b</code> and <code>r.direction</code>.</li><li><a href="#cso_support"><code>cso_support</code></a> The support point of <code>A ⊖ B</code> in direction <code>d</code>, with its two witnesses.</li><li><a href="#reduce_simplex"><code>reduce_simplex</code></a> The point of the simplex closest to the origin, with <code>s</code> reduced in place to the smallest face that still contains it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-05-gjk.html">8.5</a>. 8.4 answered "are they touching?" and was honest, in <a href="phys-collide.html#separation"><code>separation::depth</code></a>'s own doc comment, about what it could not answer:</p>
+<pre class="api-as-is"><code>When the objects are apart, this is the gap on ONE axis and therefore a
+*lower bound* on the true distance between them, not the distance.</code></pre>
+<p>Two unit cubes whose centres are (2, 2, 2) apart are √3 ≈ 1.732 m apart, measured corner to corner. Every one of the SAT's fifteen candidate axes reports exactly 1.0, because every one of them is a coordinate axis and the gap along a coordinate axis is the offset's COMPONENT rather than its length. The SAT is not wrong — 1.0 really is a gap, and its existence really does prove the cubes are apart — it is just not the distance, and it is low by 42.3%. <a href="../lessons/08-05-gjk.html">8.5</a> §2 works that example through by hand.</p>
+<p>A lower bound is enough to answer a yes/no question and not enough for anything else. A character controller wants to know how far it can step before it hits; a continuous-collision test wants the distance so it can bound the time of impact; 8.8's broadphase wants a margin. All three need the number.</p>
+<p class="api-sub">The idea, in one move</p>
+<p><a href="../lessons/08-04-collision-primitives.html">8.4</a> §3.2 introduced the MINKOWSKI DIFFERENCE and then walked away from it:</p>
+<pre class="api-as-is"><code>A ⊖ B = { a − b : a ∈ A, b ∈ B }</code></pre>
+<p>Every point of it is a vector from somewhere in B to somewhere in A. So the vector from B to A is zero for some pair of points exactly when the two sets share a point — which is to say:</p>
+<pre class="api-as-is"><code>A and B overlap   ⟺   A ⊖ B contains the ORIGIN
+distance(A, B)     =   distance(ORIGIN, A ⊖ B)</code></pre>
+<p>Two sets have become one set, and a question about a pair has become a question about a point. The SAT enumerated the FACES of A ⊖ B, which is why its candidate list is a fact about boxes. GJK SEARCHES it, which is why its candidate list is nothing at all.</p>
+<p>And the search is possible because of the identity in <code>convex.hpp</code>. You cannot build A ⊖ B — for two twenty-vertex hulls it has up to four hundred vertices — but you never need to, because its support function is two calls:</p>
+<pre class="api-as-is"><code>support_{A⊖B}(d) = support_A(d) − support_B(−d)</code></pre>
+<p>The farthest point of the difference in direction <code>d</code> is the farthest point of A that way minus the farthest point of B the OTHER way, because maximising <a href="math-vec2.html#dot"><code>dot(a − b, d)</code></a> over independent <code>a</code> and <code>b</code> maximises <a href="math-vec2.html#dot"><code>dot(a, d)</code></a> and <a href="math-vec2.html#dot"><code>dot(−b, d)</code></a> separately. <a href="../lessons/08-05-gjk.html">8.5</a> §5 derives it and §5.3 checks it against a brute-force difference of two point sets.</p>
+<p class="api-sub">The algorithm, in four lines</p>
+<p>Keep a SIMPLEX — one to four points of A ⊖ B, so a point, a segment, a triangle or a tetrahedron. Its closest point to the origin, <code>v</code>, is an UPPER bound on the distance, because it is an actual point of an actual subset. The support point in direction <code>−v</code> gives a supporting plane, and its distance from the origin is a LOWER bound. Then:</p>
+<pre class="api-as-is"><code>1. w = support_{A⊖B}(−v)          the farthest point toward the origin
+2. if the two bounds have met, stop — the distance is proven
+3. add w to the simplex, and reduce the simplex to the smallest face
+   that still contains its closest point
+4. v = that closest point, and repeat</code></pre>
+<p><strong>The two bounds are the whole design.</strong> They are computable from the output alone, they squeeze the answer from both sides, and when they meet the answer is not merely believed but PROVEN — which is why §10's harness can verify GJK without a second implementation of GJK, exactly as 8.4 verified the SAT by re-checking its certificate rather than by trusting a reference.</p>
+<p class="api-sub">What it does not do</p>
+<p>When the shapes OVERLAP, the origin is inside A ⊖ B, the distance is zero and GJK stops with a tetrahedron around the origin and nothing else to say. It cannot report a penetration depth, because depth is a distance to the BOUNDARY of A ⊖ B and GJK only ever looks inward. That is Lesson <a href="../lessons/08-06-epa.html">8.6</a>'s Expanding Polytope Algorithm, which starts from exactly the tetrahedron this file leaves behind — which is why <a href="phys-gjk.html#gjk_result"><code>gjk_result</code></a> carries the terminal simplex rather than throwing it away.</p></div>
+<h2 id="part-1">The simplex</h2>
+
+<section class="api-i"><h3 id="gjk_vertex">gjk_vertex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-gjk.html#gjk_vertex">gjk_vertex</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>One vertex of the Minkowski difference, and the two points that made it.</p>
+<p>**<code>w</code> is the only thing the algorithm uses; <code>pa</code> and <code>pb</code> are what makes the answer useful.** The closest point of the simplex to the origin is a convex combination of its vertices — barycentric coordinates, 2.3, back for a third time — and applying the same weights to the <code>pa</code>s and the <code>pb</code>s gives the closest point on each ORIGINAL shape. Two real points on two real surfaces, for the cost of carrying six extra floats per vertex through a loop that runs half a dozen times.</p>
+<p>Both are stored relative to their own shape's <a href="phys-convex.html#convex"><code>convex::origin</code></a>, for <code>convex.hpp</code>'s reason: adding the world position back is the cancellation the whole arrangement exists to avoid, so it happens once, at the end.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_vertex-w"><a href="math-vec3.html#vec3">vec3</a> w{}</span></code></pre><div class="api-doc"><p><code>pa − pb − (b.origin − a.origin)</code>. A point of <code>A ⊖ B</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_vertex-pa"><a href="math-vec3.html#vec3">vec3</a> pa{}</span></code></pre><div class="api-doc"><p>The supporting point on A, relative to <code>a.origin</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_vertex-pb"><a href="math-vec3.html#vec3">vec3</a> pb{}</span></code></pre><div class="api-doc"><p>The supporting point on B, relative to <code>b.origin</code>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="simplex">simplex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-gjk.html#simplex">simplex</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Up to four points of <code>A ⊖ B</code>. A point, a segment, a triangle, a tetrahedron.</p>
+<p>Four, because that is the largest simplex in three dimensions, and a tetrahedron is the smallest thing that can enclose the origin. Carathéodory's theorem is the formal reason the number is <code>d + 1</code> and never more: any point in the convex hull of a set in <code>d</code> dimensions is already in the hull of at most <code>d + 1</code> of its points. <a href="../lessons/08-05-gjk.html">8.5</a> §6 makes that concrete rather than citing it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="simplex-v"><a href="phys-gjk.html#gjk_vertex">gjk_vertex</a> v[4]{}</span>
+<span id="simplex-count"><span class="api-k">int</span> count = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="simplex-clear"><span class="api-k">void</span> clear()</span>
+<span id="simplex-push"><span class="api-k">void</span> push(<span class="api-k">const</span> <a href="phys-gjk.html#gjk_vertex">gjk_vertex</a>&amp; x)</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gjk_status">gjk_status</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-gjk.html#gjk_status">gjk_status</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How GJK finished.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_status-separated">separated</span></code></pre><div class="api-doc"><p>Apart. <a href="math-vec2.html#distance"><code>distance</code></a>, <code>point_a</code> and <code>point_b</code> are meaningful.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_status-intersecting">intersecting</span></code></pre><div class="api-doc"><p>The origin is inside <code>A ⊖ B</code>. Depth is 8.6's question.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_status-iteration_limit">iteration_limit</span></code></pre><div class="api-doc"><p>Gave up. Treated as <code>intersecting</code> by callers, and counted.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-gjk.html#gjk_status">gjk_status</a> status)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><code>&quot;separated&quot;</code>, <code>&quot;intersecting&quot;</code>, <code>&quot;iteration limit&quot;</code>.</p>
+</section>
+<section class="api-i"><h3 id="gjk_result">gjk_result</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-gjk.html#gjk_result">gjk_result</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What GJK found.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-status"><a href="phys-gjk.html#gjk_status">gjk_status</a> status = gjk_status::separated</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-distance"><span class="api-k">float</span> distance = 0.0f</span></code></pre><div class="api-doc"><p>Metres, never negative. Zero when <code>intersecting</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-direction"><a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>{}</span></code></pre><div class="api-doc"><p>Unit, **pointing from <code>a</code> toward <code>b</code>** — <code>collide.hpp</code>'s convention, §9e of conventions.html, unchanged since 8.4. Zero only when the inputs were degenerate.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-point_a"><a href="math-vec3.html#vec3">vec3</a> point_a{}</span></code></pre><div class="api-doc"><p>The closest point on <code>a</code>, in world space. Meaningful when <code>separated</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-point_b"><a href="math-vec3.html#vec3">vec3</a> point_b{}</span></code></pre><div class="api-doc"><p>The closest point on <code>b</code>, in world space. Meaningful when <code>separated</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-terminal"><a href="phys-gjk.html#simplex">simplex</a> terminal{}</span></code></pre><div class="api-doc"><p>The simplex the search stopped on — <strong>8.6's input</strong>, and the reason this struct is 180 bytes rather than 32. When <code>intersecting</code> it is a tetrahedron enclosing the origin, which is exactly what EPA expands.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-iterations"><span class="api-k">int</span> iterations = 0</span></code></pre><div class="api-doc"><p>Loop passes. Instrumentation, and §9 turns it into a histogram.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-support_calls"><span class="api-k">int</span> support_calls = 0</span></code></pre><div class="api-doc"><p>Calls into <a href="phys-convex.html#convex"><code>convex::support</code></a>, which is <code>2 * iterations + 2</code>. Reported separately because it is the cost that scales with the SHAPE — a hull's support is linear in its vertex count and a box's is three sign tests.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_result-stalled"><span class="api-k">bool</span> stalled = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p><strong>The search stopped improving before it reached the tolerance.</strong></p>
+<p><a href="math-vec2.html#distance"><code>distance</code></a> is still the best answer available and is usually correct to several digits — it is the upper bound, and the upper bound is a real measurement between two real points. What is missing is the PROOF: the lower bound never came up to meet it, so this result is believed rather than certified.</p>
+<p>It happens when the gap is very small compared with the shapes, and <a href="../lessons/08-05-gjk.html">8.5</a> §F.5 measures where: the termination test compares <code>|v|² − dot(v, w)</code>, whose rounding error scales with <code>|v|·|w|</code> — the gap times the SHAPE — while the threshold scales with <code>|v|²</code> — the gap squared. Shrink the gap and the threshold falls twice as fast as the noise. This is <a href="../lessons/08-04-collision-primitives.html">8.4</a> §11's finding in a second disguise: there the scale that ruined the answer was the distance to the world origin, here it is the size of the objects, and both times the cure is to notice rather than to tune.</p></div></div>
+</section>
+<section class="api-i"><h3 id="gjk_config">gjk_config</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-gjk.html#gjk_config">gjk_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Knobs. The defaults are what §9 and §11 measured, not what looked round.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_config-tolerance"><span class="api-k">float</span> tolerance = 1e-4f</span></code></pre><div class="api-doc"><p>The termination threshold, <strong>relative</strong>.</p>
+<p>The upper and lower bounds on the distance differ by <code>(|v|² − dot(v, w)) / |v|</code>; stop when that is below <code>tolerance * |v|</code>. Dividing by <code>|v|</code> a second time is what makes the test scale-free, and <a href="../lessons/08-05-gjk.html">8.5</a> §11 is the measurement that says an ABSOLUTE tolerance here is the same bug <a href="../lessons/08-04-collision-primitives.html">8.4</a> §11 found in a different disguise: it quits early on a kilometre-wide scene and spins to the iteration cap on a millimetre-wide one, with no version of the constant that is right for both.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_config-max_iterations"><span class="api-k">int</span> max_iterations = 64</span></code></pre><div class="api-doc"><p>Give up after this many passes and report <code>iteration_limit</code>.</p>
+<p><strong>A cap is not defensive programming here; it is load-bearing.</strong> GJK terminates exactly on polytopes and only CONVERGES on curved shapes (§9), so a capsule against a sphere has no last iteration — it has an error that halves. The cap is what turns "converges" into "returns". Measured at 64: box-box never exceeded 9, sphere-sphere never exceeded 24 at the default tolerance.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_config-initial_direction"><a href="math-vec3.html#vec3">vec3</a> initial_direction{}</span></code></pre><div class="api-doc"><p>Where to start searching. Zero means "centre to centre", pointing from <code>a</code> toward <code>b</code> — free, and right often enough to matter.</p>
+<p>**Pass last frame's <a href="math-vec4.html#direction"><code>direction</code></a> here**, which is the same sense, and §G measures what it buys for a pair that has barely moved. That is the warm start 8.7's persistent manifold exists to make possible, arriving one lesson early because the measurement belongs with the algorithm.</p></div></div>
+</section>
+<h2 id="part-2">The queries</h2>
+
+<section class="api-i"><h3 id="gjk_distance">gjk_distance</h3>
+<pre class="api-sig"><code><a href="phys-gjk.html#gjk_result">gjk_result</a> <a href="phys-gjk.html#gjk_distance">gjk_distance</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <span class="api-k">const</span> <a href="phys-gjk.html#gjk_config">gjk_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>The distance between two convex shapes, and the two points that realise it.</strong></p>
+<p>Works on any pair of shapes with a support function — box, sphere, capsule, arbitrary point set, and any mixture. It does not know which is which and it has no candidate axis list, which is the entire difference between it and 8.4's SAT.</p>
+<p>Returns <code>separated</code> with a proven distance, or <code>intersecting</code> with the terminal simplex for 8.6, or <code>iteration_limit</code> if it ran out — which the caller should treat as <code>intersecting</code>, since running out means the bounds never separated and the shapes are at worst a tolerance apart.</p>
+</section>
+<section class="api-i"><h3 id="gjk_intersects">gjk_intersects</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-gjk.html#gjk_intersects">gjk_intersects</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <span class="api-k">const</span> <a href="phys-gjk.html#gjk_config">gjk_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The same question, boolean only, and cheaper for it.</p>
+<p>Stops the moment the origin is enclosed rather than refining a distance, so it does no square roots and typically runs fewer iterations. The analogue of 8.4's <a href="phys-collide.html#overlaps"><code>overlaps</code></a> next to its <a href="phys-collide.html#collide"><code>collide</code></a>, and for the same reason: a broadphase confirmation pass wants a <code>bool</code> and paying for a normal it will not read is the commonest wasted work in a physics step.</p>
+</section>
+<h2 id="part-3">The certificate</h2>
+
+<section class="api-i"><h3 id="gjk_bounds">gjk_bounds</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-gjk.html#gjk_bounds">gjk_bounds</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Both sides of the sandwich, recomputed from a result and the shapes alone.</p>
+<p>The verification instrument, and it is stronger than 8.4's. A separating axis proves "apart" and nothing more; this proves a NUMBER, from two directions at once:</p>
+<ul><li><code>upper</code> is <code>|point_a − point_b|</code>, and <code>point_a</code> and <code>point_b</code> are actual points of actual shapes, so the true distance cannot exceed it.</li><li><code>lower</code> is the width of the slab between the two supporting planes with normal <a href="math-vec4.html#direction"><code>direction</code></a>, so the true distance cannot fall below it.</li></ul>
+<p>Two support calls and four dot products, and <code>lower ≤ truth ≤ upper</code> holds whatever produced the result — a correct GJK, a broken GJK, or a guess. <a href="../lessons/08-05-gjk.html">8.5</a> §10 runs it over every separated pair it generates and reports the worst <code>upper − lower</code> rather than comparing against a reference implementation.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_bounds-lower"><span class="api-k">float</span> lower = 0.0f</span></code></pre><div class="api-doc"><p>From the supporting planes. May be negative.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_bounds-upper"><span class="api-k">float</span> upper = 0.0f</span></code></pre><div class="api-doc"><p>From the witness points.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gjk_bounds-slack"><span class="api-k">float</span> slack() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>upper − lower</code>. The width of what is still unproven, in metres.</p></div></div>
+</section>
+<section class="api-i"><h3 id="certify">certify</h3>
+<pre class="api-sig"><code><a href="phys-gjk.html#gjk_bounds">gjk_bounds</a> <a href="phys-gjk.html#certify">certify</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <span class="api-k">const</span> <a href="phys-gjk.html#gjk_result">gjk_result</a>&amp; r)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Re-derive the bounds implied by <code>r</code>, using only <code>a</code>, <code>b</code> and <code>r.direction</code>.</p>
+</section>
+<h2 id="part-4">The pieces, exposed because the lesson measures them</h2>
+
+<section class="api-i"><h3 id="cso_support">cso_support</h3>
+<pre class="api-sig"><code><a href="phys-gjk.html#gjk_vertex">gjk_vertex</a> <a href="phys-gjk.html#cso_support">cso_support</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> delta, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The support point of <code>A ⊖ B</code> in direction <code>d</code>, with its two witnesses.</p>
+<p><code>delta</code> is <code>b.origin − a.origin</code>, computed once by the caller. The whole numerical argument of <code>convex.hpp</code> is that this parameter exists.</p>
+</section>
+<section class="api-i"><h3 id="reduce_simplex">reduce_simplex</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-gjk.html#reduce_simplex">reduce_simplex</a>(<a href="phys-gjk.html#simplex">simplex</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a>&amp; closest, <span class="api-k">float</span> weights[4])</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The point of the simplex closest to the origin, with <code>s</code> reduced in place to the smallest face that still contains it.</p>
+<p>Returns <code>true</code> when the origin is inside the simplex, in which case the closest point is the origin and <code>s</code> is left as the enclosing tetrahedron.</p>
+<p>**The barycentric weights are written into <code>weights</code>**, in the order the REDUCED simplex ends up in, so a caller can apply them to <code>pa</code> and <code>pb</code>. That is how the witness points come out, and it is the only reason this function is in the header: §10 checks the weights sum to one and are non-negative, which is what "inside the face" means and what a buggy simplex solver breaks first.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

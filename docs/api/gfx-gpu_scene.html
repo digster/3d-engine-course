@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_scene.hpp · Engine API</title>
+<meta name="description" content="drawing a SCENE, rather than a thing.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_present.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_present.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_shader.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_shader.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>scene.hpp</h1>
+  </div>
+<p class="deck">drawing a SCENE, rather than a thing.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_scene.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#surface_style"><code>surface_style</code></a> Which pipeline an object needs — the part of a material that <strong>cannot be a number in a buffer</strong>.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#blend_style"><code>blend_style</code></a> The <strong>second</strong> state axis, and the first one this course has had to add — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</li><li><a href="#name_of-2"><code>name_of</code></a> </li><li><a href="#gpu_surface_maps"><code>gpu_surface_maps</code></a> The three maps Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a> added to a material, uploaded.</li><li><a href="#gpu_draw_item"><code>gpu_draw_item</code></a> One object, ready to draw.</li><li><a href="#draw_stats"><code>draw_stats</code></a> What one <code>render()</code> call actually did.</li><li><a href="#gpu_scene_renderer"><code>gpu_scene_renderer</code></a> Owns the pipelines, the depth target and the fallback texture that turn a list of <a href="gfx-gpu_scene.html#gpu_draw_item"><code>gpu_draw_item</code></a> into a picture.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>. Everything Module 4 has built so far draws one piece of geometry: a triangle (<a href="../lessons/04-04-first-triangle.html">4.4</a>), a torus (<a href="../lessons/04-05-vertex-buffers.html">4.5</a>), the same torus seven times (<a href="../lessons/04-05-vertex-buffers.html">4.5</a>'s instancing), the same torus again with a camera (<a href="../lessons/04-06-uniforms.html">4.6</a>) and a texture (<a href="../lessons/04-07-textures-and-depth.html">4.7</a>). Module 3's scene is not that. It is up to four objects with DIFFERENT MESHES, DIFFERENT TRANSFORMS and DIFFERENT MATERIALS, and one of them is a ground plane that must not be back-face culled while the others must be.</p>
+<p>THE THING THE SOFTWARE RASTERIZER LET US GET AWAY WITH ---------------------------------------------------------------------------</p>
+<p><a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a> walks every object, transforms every vertex, and appends the results to ONE array. <a href="gfx-soft_renderer.html#draw_triangles"><code>draw_triangles</code></a> then fills that array in a single loop, re-binding the material per triangle from <a href="gfx-soft_renderer.html#raster_triangle"><code>raster_triangle::surface</code></a> — and Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> flagged that field, in writing, as a cheat a GPU cannot make:</p>
+<pre class="api-as-is"><code>&quot;material parameters are pipeline state, so a real renderer BATCHES BY
+ MATERIAL and a scene with three materials is three draws.&quot;</code></pre>
+<p>This file is where that bill arrives. There is no way to change a uniform in the middle of a draw call, and no way at all to change the cull mode or the fill mode — those are baked into a pipeline object, which was Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a>'s entire argument for pipelines existing. So the scene becomes:</p>
+<pre class="api-as-is"><code>for each object:  push its matrices, push its material, bind its texture,
+                  bind the pipeline its SURFACE STYLE needs, draw.</code></pre>
+<p>Four objects is four draws. That is not a regression and it is not overhead to be optimised away later — it is the shape a GPU renderer has, and the reason every engine you will read has a "sort the draw list" step. <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats</code></a> counts what the sort saves, in this scene, on this frame.</p>
+<p>WHAT THIS FILE IS NOT ---------------------------------------------------------------------------</p>
+<p>It is not a render graph, a material system, or a scene graph. It owns three pipelines, a depth target and a 1x1 white texture, and it turns an array of <a href="gfx-gpu_scene.html#gpu_draw_item"><code>gpu_draw_item</code></a> into command-buffer calls. Every larger idea it gestures at — materials that own their pipeline state (Module 6), a sorted and bucketed draw list, a frame graph — is named where the pressure for it shows up and built where the course reaches it. The point of writing the small version first is that the big one then arrives as an answer rather than as a framework.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="surface_style">surface_style</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_scene.html#surface_style">surface_style</a></code></pre>
+<p>Which pipeline an object needs — the part of a material that <strong>cannot be a number in a buffer</strong>.</p>
+<p>Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> discovered that back-face culling is only valid on a closed surface, put a <code>closed</code> flag on the demo's object struct, and noted that in a real engine the flag belongs on the material because cull mode is pipeline state. That sentence is now enforced by the hardware: these three values are three separate <code>SDL_GPUGraphicsPipeline</code> objects, created at startup, and switching between them mid-frame costs a bind.</p>
+<p>Three, and not more, on purpose. Every additional axis of pipeline state multiplies the number of objects to create — two cull modes times two fill modes times two depth settings is eight — which is why real engines either enumerate a small fixed set like this one or build them lazily and cache. The combinatorial growth is the honest reason "just make it a parameter" is not available.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="surface_style-solid">solid</span></code></pre><div class="api-doc"><p>A closed solid: cull back faces. Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s optimisation, now free.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="surface_style-two_sided">two_sided</span></code></pre><div class="api-doc"><p>A sheet with two visible sides — the ground plane, a quad, a plank. Cull nothing, because "the back" of a sheet is a face somebody can see.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="surface_style-wireframe">wireframe</span></code></pre><div class="api-doc"><p><code>SDL_GPU_FILLMODE_LINE</code>, cull nothing. Module 2's wireframe milestone, which cost Lessons <a href="../lessons/02-01-lines.html">2.1</a> and 2.12 to build, as one enum value. Kept because it is still the fastest way to see geometry that is drawing wrongly, and because the contrast is worth feeling.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-gpu_scene.html#surface_style">surface_style</a> s)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="blend_style">blend_style</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_scene.html#blend_style">blend_style</a></code></pre>
+<p>The <strong>second</strong> state axis, and the first one this course has had to add — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</p>
+<p><a href="gfx-gpu_scene.html#surface_style"><code>surface_style</code></a> is one axis with three values, so the renderer has held three pipelines since Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>. Transparency is not a fourth value of that axis: a blended surface is still solid, two-sided or wireframe, and every combination is legitimate. So it is a second axis, and the pipeline count becomes a <strong>product</strong> rather than a sum — 3 x 3 = 9.</p>
+<p><strong>That multiplication is the real cost of transparency at the API level</strong>, and it is worth feeling now, at nine, because it is how every real engine ends up with a pipeline cache keyed on a hash of the whole state. Add MSAA (<a href="../lessons/06-14-antialiasing.html">6.14</a>) and it is 18. Add a depth-only variant and 27. Nobody enumerates that; they build the state, hash it, and create on miss. We enumerate, because nine is countable and because <code>create_ms()</code> then measures what the ninth costs.</p>
+<p>**Note what is NOT on this axis: <a href="gfx-blend.html#alpha_mode"><code>alpha_mode::mask</code></a>.** Masking is a uniform (<a href="gfx-gpu_uniform.html#material_uniforms"><code>material_uniforms::alpha_cutoff</code></a>) and a <a href="anim-clip.html#clip"><code>clip</code></a> in the shader, so a masked draw uses the <code>opaque</code> blend style and adds no pipeline at all. <code>blend.hpp</code> argues the general case; this enum is where the argument becomes a number.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="blend_style-opaque">opaque</span></code></pre><div class="api-doc"><p>No blending, depth written. Every draw before this lesson.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="blend_style-alpha">alpha</span></code></pre><div class="api-doc"><p><code>src*a + dst*(1-a)</code>, depth tested and NOT written.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="blend_style-premultiplied">premultiplied</span></code></pre><div class="api-doc"><p><code>src + dst*(1-a)</code>, depth tested and NOT written. For sources whose colour is already scaled by their coverage — see <a href="gfx-blend.html#alpha_storage"><code>alpha_storage</code></a>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of-2">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-gpu_scene.html#blend_style">blend_style</a> b)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="gpu_surface_maps">gpu_surface_maps</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_scene.html#gpu_surface_maps">gpu_surface_maps</a></code></pre>
+<p>The three maps Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a> added to a material, uploaded. Null means white, which multiplies by one. <code>emissive</code> wants an <code>_SRGB</code> format and the other two do not.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_surface_maps-metallic_roughness">SDL_GPUTexture* metallic_roughness = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>slot 8: G roughness, B metallic</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_surface_maps-occlusion">SDL_GPUTexture* occlusion = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>slot 9: R</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_surface_maps-emissive">SDL_GPUTexture* emissive = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>slot 10</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_surface_maps-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_surface_maps">gpu_surface_maps</a>&amp;, <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_surface_maps">gpu_surface_maps</a>&amp;)= <span class="api-k">default</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gpu_draw_item">gpu_draw_item</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a></code></pre>
+<p>One object, ready to draw.</p>
+<p><strong>Note what is a pointer and what is a value.</strong> The mesh is borrowed — it lives on the device and is owned by whoever uploaded it — while the matrices and the material are copied, because they are small and they change every frame. That split is the seed of Module 5's handle system: the day this struct holds a <a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a> instead of a <code>const gpu_mesh*</code> is the day the renderer stops being able to be handed a dangling pointer.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-mesh"><span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>* <a href="gfx-mesh.html#mesh">mesh</a> = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>borrowed; must outlive the draw</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-world_from_model"><a href="math-mat4.html#mat4">mat4</a> world_from_model = mat4::identity()</span></code></pre><div class="api-doc"><p>T*R*S, from <a href="math-transform.html#parent_from_local"><code>engine::parent_from_local</code></a> — Lesson <a href="../lessons/02-08-space-chain.html">2.8</a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-normal_from_model"><a href="math-mat3.html#mat3">mat3</a> normal_from_model = mat3::identity()</span></code></pre><div class="api-doc"><p>The INVERSE TRANSPOSE of the above, from <a href="math-mat4.html#normal_matrix"><code>engine::normal_matrix</code></a> — Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>. Stored as a <a href="math-mat3.html#mat3"><code>mat3</code></a> here and unpacked into three padded <a href="math-vec4.html#vec4"><code>vec4</code></a> at push time, for the reason <a href="gfx-gpu_uniform.html#object_uniforms"><code>object_uniforms</code></a> documents.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-material"><a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a> <a href="gfx-material.html#material">material</a>{}</span></code></pre><div class="api-doc"><p>The albedo, the highlight and the exponent. <a href="gfx-gpu_uniform.html#material_uniforms"><code>material_uniforms::albedo</code></a> is LINEAR — decode the demo's <code>Uint32</code> tint before it gets here.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-texture">SDL_GPUTexture* <a href="gfx-texture.html#texture">texture</a> = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>The albedo image, or <code>nullptr</code> for "this surface has no texture", in which case the renderer binds its own 1x1 white texture and the material's <code>textured</code> flag decides what the shader does with it.</p>
+<p>Bound even when unused, because a draw with nothing at a sampler slot the shader declares draws NOTHING — silently. That failure has now cost this project two debugging sessions (Lessons <a href="../lessons/04-06-uniforms.html">4.6</a> and 4.7 each hit it once), and the fix both times was the same: hand the shader the identity element of the feature it is missing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-normal_map">SDL_GPUTexture* normal_map = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>The normal map, or <code>nullptr</code> for "this surface is as flat as its triangles" — Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>, and the renderer then binds its own 1x1 FLAT NORMAL for the same reason it binds a white texel for the albedo: a declared sampler slot with nothing bound draws nothing at all.</p>
+<p>Note that the two fallbacks are different constants and both are the identity element of their own operation. White is the identity for a multiply; (128, 128, 255) — the lavender — is the identity for a basis change, because it decodes to (0, 0, 1) and <code>T*0 + B*0 + N*1</code> is <code>N</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-style"><a href="gfx-gpu_scene.html#surface_style">surface_style</a> style = surface_style::solid</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-blend"><a href="gfx-gpu_scene.html#blend_style">blend_style</a> blend = blend_style::opaque</span></code></pre><div class="api-doc"><p>Which blend state this draw needs — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</p>
+<p>A <strong>second</strong> enum beside <code>style</code> rather than more values of it, because they are independent: see <a href="gfx-gpu_scene.html#blend_style"><code>blend_style</code></a>. Defaults to <code>opaque</code>, so every draw item built before this lesson selects pipeline <code>[style][0]</code>, which is the same pipeline object it selected before.</p>
+<p><strong>The renderer does not derive this from the material</strong>, and that is deliberate. It could — <a href="gfx-material.html#material"><code>material::needs_sorting()</code></a> is right there — but the caller is the one who knows whether this draw is in the sorted pass, and a renderer that silently switched a draw to a depth-write-disabled pipeline because of a uniform would be making an ordering decision on the caller's behalf without being able to do the sort that has to go with it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_draw_item-maps"><a href="gfx-gpu_scene.html#gpu_surface_maps">gpu_surface_maps</a> maps{}</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a></p></div></div>
+</section>
+<section class="api-i"><h3 id="draw_stats">draw_stats</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_scene.html#draw_stats">draw_stats</a></code></pre>
+<p>What one <code>render()</code> call actually did. The HUD's numbers, and §4's evidence.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-items"><span class="api-k">int</span> items = 0</span></code></pre><div class="api-doc"><p>how many were submitted</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-draws"><span class="api-k">int</span> draws = 0</span></code></pre><div class="api-doc"><p>how many <code>SDL_DrawGPUIndexedPrimitives</code> were issued</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-pipeline_binds"><span class="api-k">int</span> pipeline_binds = 0</span></code></pre><div class="api-doc"><p>how many of those needed a different pipeline</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-texture_binds"><span class="api-k">int</span> texture_binds = 0</span></code></pre><div class="api-doc"><p>…and a different texture</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-triangles">Uint32 triangles = 0</span></code></pre><div class="api-doc"><p>the total, before any culling the GPU does</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-uniform_bytes">Uint32 uniform_bytes = 0</span></code></pre><div class="api-doc"><p>pushed per frame: the per-draw blocks add up</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_stats-ideal_pipeline_binds"><span class="api-k">int</span> ideal_pipeline_binds = 0</span></code></pre><div class="api-doc"><p>Pipeline binds that a perfectly sorted list would have needed: one per distinct style present. The gap between this and <code>pipeline_binds</code> is what sorting the draw list is worth, in this frame, measured rather than asserted.</p></div></div>
+</section>
+<section class="api-i"><h3 id="gpu_scene_renderer">gpu_scene_renderer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a></code></pre>
+<p>Owns the pipelines, the depth target and the fallback texture that turn a list of <a href="gfx-gpu_scene.html#gpu_draw_item"><code>gpu_draw_item</code></a> into a picture.</p>
+<p><strong>Movable, not copyable</strong>, like every resource type in this engine.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-gpu_scene_renderer"><a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>()= <span class="api-k">default</span></span>
+<span id="gpu_scene_renderer-not-gpu_scene_renderer">~<a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-gpu_scene_renderer-2"><a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>(<span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_scene_renderer-op-eq"><a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_scene_renderer">gpu_scene_renderer</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat <a href="gfx-depth_buffer.html#depth_format">depth_format</a>,
+    SDL_GPUTextureFormat colour_format = SDL_GPU_TEXTUREFORMAT_INVALID,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1,
+    SDL_GPUShader* instanced_vertex = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Build the <strong>nine</strong> pipelines (Lesson <a href="../lessons/06-11-transparency.html">6.11</a>; three until 6.10) and the 1x1 white texture.</p>
+<dl class="api-params"><dt><code>depth_format</code></dt><dd>what <a href="gfx-gpu_texture.html#supported_depth_format"><code>supported_depth_format</code></a> returned, or <code>SDL_GPU_TEXTUREFORMAT_INVALID</code> for a device with no usable depth format — in which case the pipelines are built without a depth attachment and the scene draws with Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>'s problem back.</dd><dt><code>colour_format</code></dt><dd><code>SDL_GPU_TEXTUREFORMAT_INVALID</code> means "the device's swapchain format", which is right for anything drawing into the window. <code>verify_48</code> renders offscreen and passes its own.</dd></dl>
+<p>The upload command buffer is acquired and submitted internally, because the only thing to upload is four bytes and making a caller thread a command buffer through for that would be ceremony.</p>
+<dl class="api-params"><dt><code>instanced_vertex</code></dt><dd><strong>Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>.</strong> <code>scene_instanced.vert</code>, or <code>nullptr</code> for "this renderer does no instanced draws". When given, ONE more pipeline is created — solid, opaque — bringing the count to ten.</dd></dl>
+<pre class="api-as-is"><code>   **One and not nine**, and the asymmetry is the honest part. The
+   nine exist because `surface_style` and `blend_style` are
+   independent axes that every draw must choose from; instancing is
+   neither, it is a THIRD axis, and crossing it in would make
+   eighteen. We build the one combination that is worth instancing —
+   many copies of a closed opaque mesh, which is what foliage, crates
+   and crowds are — and say plainly that a wireframe instanced draw
+   or a blended instanced draw is unavailable. `batch_instances`
+   refuses to batch blended geometry anyway, for ordering reasons
+   that are correctness rather than convenience, so that half of the
+   gap is a rule and not a shortcut.
+
+   The general answer — build the state, hash it, create on miss — is
+   named in `blend_style`&#x27;s comment and is Module 9&#x27;s pipeline cache.</code></pre></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-ensure_depth"><span class="api-k">bool</span> ensure_depth(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    Uint32 w,
+    Uint32 h,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1)</span></code></pre><div class="api-doc"><p>Create or re-create the depth attachment at <code>w</code> x <code>h</code>.</p>
+<p>A depth target must match its colour target's dimensions exactly, and the window is resizable, so this is called every frame with the swapchain's size and does nothing on the frames where the size has not changed. Forgetting it is a crash on the first resize, not a wrong picture.</p>
+<dl class="api-params"><dt>returns</dt><dd>false when there is no usable depth format, which is not an error — the caller then begins its pass without a depth attachment.</dd><dt><code>samples</code></dt><dd><strong>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>.</strong> Must match the colour target's count — every attachment in a pass shares its sample positions, so a 4x colour target beside a 1x depth target is a pass that cannot begin.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-depth_target_info">SDL_GPUDepthStencilTargetInfo depth_target_info() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Fill in the depth attachment description for a pass. Only valid after a successful <code>ensure_depth</code>.</p>
+<p><strong>Cleared to 1, the far plane</strong>, because SDL_GPU's NDC runs 0 at near to 1 at far (conventions §4) and the comparison is LESS. Clear it to 0 and every fragment in the scene fails its test.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-has_depth"><span class="api-k">bool</span> has_depth() <span class="api-k">const</span></span>
+<span id="gpu_scene_renderer-depth_format">SDL_GPUTextureFormat <a href="gfx-depth_buffer.html#depth_format">depth_format</a>() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-scene_environment"><span class="api-k">struct</span> scene_environment</span></code></pre><div class="api-doc"><p>Record the whole scene into <code>pass</code>.</p>
+<p>The per-frame blocks are pushed onto <code>cb</code> first and then never again; the per-draw blocks are pushed between draws. Both go on the COMMAND BUFFER rather than the pass, which is why <code>cb</code> is a separate parameter and not something the pass could hand us.</p>
+<p>Items are drawn <strong>in the order given</strong>. This function does not sort them, and the reason is that sorting is a policy decision with more than one right answer (by pipeline? by material? front-to-back for early-z? by distance for transparency?) and it belongs to the caller who knows what the frame is for. What this function does is COUNT what the caller's order cost, so the policy can be evaluated rather than argued about.</p>
+<p>A null or invalid mesh is skipped rather than being an error: a scene whose model failed to load should draw the rest of itself.</p>
+<dl class="api-params"><dt><code>log</code></dt><dd>Lesson <a href="../lessons/04-09-renderdoc.html">4.9</a>'s frame log, or <code>nullptr</code>. When present, every bind, push and draw below is recorded as it is issued — from the SAME statement that issues it, never from a parallel description of what the function is believed to do. Instrumentation that can drift from the code it describes is worse than none, because it is believed. <code>verify_49</code> §D checks the log against <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats</code></a>, which is a second reading of the same events. The environment's three resources, <strong>gathered into a struct because the alternative had stopped being readable</strong>. Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>.</dd></dl>
+<p><code>render</code> already takes nine parameters, four of them optional pointers, and <code>hdr.hpp</code>'s <a href="gfx-hdr.html#resolve"><code>resolve</code></a> said the same thing one lesson earlier: "two inputs is the point at which this signature stops scaling... a third would need a struct". Three more would have made twelve. They also genuinely belong together — an irradiance map baked from one sky and a prefiltered chain baked from another produce a diffuse and a specular term that disagree about where the sun is, which is a failure the type system can help with by making them arrive as one thing.</p>
+<p><strong>All three are required together.</strong> A null <code>scene_environment</code> (or a null pointer to one) binds the renderer's own identity fallbacks — a 1x1 BLACK cube and a 1x1 black table — which is the fourth instance of this class's stated pattern: hand the shader the identity element of the feature it is missing. Black is the identity for the ADDITION the ambient term performs, where white was the identity for the albedo's multiply and lavender for a basis change. Note that the fallback is bound whether or not <code>ibl_intensity</code> is zero: HLSL does not elide a resource because a branch did not reach it, and an unbound sampler slot is undefined rather than empty.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-scene_local_lights"><span class="api-k">struct</span> scene_local_lights</span></code></pre><div class="api-doc"><p><strong>The local lights, Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a></strong> — a storage buffer of <a href="gfx-gpu_uniform.html#gpu_local_light"><code>gpu_local_light</code></a> and the two shadow textures its records index into.</p>
+<p>Gathered into a struct for 6.15's reason (the parameter list had stopped scaling) and for a sharper one: the buffer, the count and the textures are four statements of ONE fact — which lamps this frame has and where their shadows are — and the renderer is the only place that can make them agree. In particular <strong>the count pushed to the shader comes from here</strong>, not from <a href="gfx-gpu_uniform.html#scene_light_uniforms"><code>scene_light_uniforms::local_light_count</code></a>, so a count can never describe a buffer it was not sent with.</p>
+<p><a href="gfx-gpu_shadow.html#gpu_local_shadows"><code>gpu_local_shadows::prepare</code></a> fills the records and <code>spot_texture()</code>, <code>point_texture()</code> and <a href="gfx-texture.html#sampler"><code>sampler()</code></a> supply the rest; a caller with lights and no shadows packs with <a href="gfx-gpu_shadow.html#pack_local_light"><code>pack_local_light</code></a> and leaves the textures null, and the renderer binds its own far-plane fallbacks.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-render"><a href="gfx-gpu_scene.html#draw_stats">draw_stats</a> render(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>* items,
+    <span class="api-k">int</span> count,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#camera_uniforms">camera_uniforms</a>&amp; <a href="ecs-camera.html#camera">camera</a>,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#scene_light_uniforms">scene_light_uniforms</a>&amp; light,
+    SDL_GPUSampler* <a href="gfx-texture.html#sampler">sampler</a>,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>,
+    SDL_GPUTexture* shadow = <span class="api-k">nullptr</span>,
+    SDL_GPUSampler* shadow_sampler = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#cascade_uniforms">cascade_uniforms</a>* cascades = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> scene_environment* <a href="gfx-cubemap.html#environment">environment</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> scene_local_lights* local_lights = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>shadow</code></dt><dd>the shadow map to bind at fragment slot 2, or <code>nullptr</code> for "this scene has none" — in which case the renderer binds its own <strong>1x1 depth texture cleared to the far plane</strong>, Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>.</dd></dl>
+<pre class="api-as-is"><code>   That fallback is the third of its kind in this class and the
+   pattern is now explicit: hand the shader the IDENTITY ELEMENT of
+   the feature it is missing. White is the identity for a multiply,
+   lavender for a basis change (6.7), and **`1.0` is the identity for
+   a depth comparison** — a map that says the nearest surface along
+   every ray is the far plane says nothing occludes anything. A
+   declared sampler slot with nothing bound draws nothing at all, and
+   silently, which has now cost this project three debugging sessions.</code></pre>
+<dl class="api-params"><dt><code>shadow_sampler</code></dt><dd>the COMPARISON sampler that goes with it, or <code>nullptr</code> to use the renderer's own. It is a separate parameter from <a href="gfx-texture.html#sampler"><code>sampler</code></a> because it is a different kind of object — <code>enable_compare</code> is on — and binding an ordinary sampler here is a validation error rather than a wrong picture.</dd><dt><code>local_lights</code></dt><dd><strong>Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</strong> The point and spot lights, or <code>nullptr</code> for none — in which case the renderer binds its own fallbacks (a one-record zero buffer and far-plane shadow textures) and pushes a count of zero, so the shader's loop runs no times and every picture made before this lesson is unchanged.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-render_batched"><a href="gfx-gpu_scene.html#draw_stats">draw_stats</a> render_batched(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="gfx-instancing.html#instance_batch">instance_batch</a>* batches,
+    <span class="api-k">int</span> count,
+    SDL_GPUBuffer* instances,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#camera_uniforms">camera_uniforms</a>&amp; <a href="ecs-camera.html#camera">camera</a>,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#scene_light_uniforms">scene_light_uniforms</a>&amp; light,
+    SDL_GPUSampler* <a href="gfx-texture.html#sampler">sampler</a>,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>,
+    SDL_GPUTexture* shadow = <span class="api-k">nullptr</span>,
+    SDL_GPUSampler* shadow_sampler = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> <a href="gfx-gpu_uniform.html#cascade_uniforms">cascade_uniforms</a>* cascades = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> scene_environment* <a href="gfx-cubemap.html#environment">environment</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> scene_local_lights* local_lights = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Draw a frame that has already been culled and batched — Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>.</p>
+<p>Records the same per-frame state <code>render</code> does (camera, light, cascades, shadow map, environment — one shared helper, so the two cannot drift) and then issues <strong>one draw per batch</strong> instead of one per object.</p>
+<p><code>instances</code> is a vertex buffer holding <code>batches</code>' instance data end to end, in the order <a href="gfx-instancing.html#batch_instances"><code>batch_instances</code></a> produced — typically a <a href="gfx-gpu_buffer.html#gpu_stream_buffer"><code>gpu_stream_buffer</code></a> written earlier in the same command buffer. It is bound at <strong>slot 1</strong>, with a per-batch OFFSET, which is the mechanism that lets one buffer serve every batch: <code>SDL_BindGPUVertexBuffers</code> takes an offset in bytes, so batch <code>k</code> binds at <code>first * sizeof(gpu_instance)</code> and the hardware's instance index then counts from zero within it.</p>
+<dl class="api-params"><dt>returns</dt><dd>the same <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats</code></a> shape as <code>render</code>, so the two are directly comparable — which is the entire point of §10's measurement. Note that <code>items</code> counts INSTANCES and <code>draws</code> counts BATCHES, so the ratio between them is what instancing bought.</dd></dl>
+<p>A batch whose mesh is null or whose style is not solid+opaque is SKIPPED and counted in <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats::items</code></a> but not <code>draws</code> — the renderer has one instanced pipeline (see <code>create</code>), and silently drawing such a batch with the wrong state would be worse than not drawing it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-has_instanced"><span class="api-k">bool</span> has_instanced() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Was an instanced pipeline created? False when <code>create</code> was given no <code>instanced_vertex</code>, in which case <code>render_batched</code> draws nothing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-white">SDL_GPUTexture* white() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The white 1x1 texture, for callers that want to bind it themselves.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-flat_normal">SDL_GPUTexture* flat_normal() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The flat 1x1 normal map, for callers that want to bind it themselves.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_scene_renderer-create_ms"><span class="api-k">double</span> create_ms() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How long <code>create</code> spent inside <code>SDL_CreateGPUGraphicsPipeline</code>, summed over the three. Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> measured that this number is dominated by the driver's on-disk pipeline cache and varies by two orders of magnitude between a cold and a warm run; it is reported for that reason, not as a benchmark.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecs/view.hpp · Engine API</title>
+<meta name="description" content="the query: every entity that has all of these.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ecs-registry.html"><span class="dir">← Previous</span><span class="ttl">ecs/registry.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="engine.html"><span class="dir">Next →</span><span class="ttl">engine.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ecs</div>
+    <h1>ecs/<wbr>view.hpp</h1>
+  </div>
+<p class="deck">the query: every entity that has all of these.</p>
+<pre class="api-sig"><code>#include &lt;engine/ecs/view.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#view"><code>view</code></a> Every entity that has all of <code>Ts</code>, and its components.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>. A view is the ECS's answer to a <code>for</code> loop over a scene graph, and it is where Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a>'s RULE 3 lives:</p>
+<pre class="api-as-is"><code>A VIEW LEADS WITH THE SMALLEST POOL.</code></pre>
+<p>That is one comparison, made once, in the constructor — and it is the single cheapest correctness-of-design decision in this module. Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> measured it at one-in-four selectivity and 100,000 entities: leading with the big pool cost 1.73× a real archetype, leading with the small one cost 1.46×, and the code is identical apart from which array the outer loop walks. The rarer the component, the larger the gap, because the work you skip is proportional to the candidates you never look at.</p>
+<p>THE SHAPE OF THE LOOP, and why it is the shape it is:</p>
+<pre class="api-as-is"><code>for each entity e in THE SMALLEST POOL&#x27;s dense entity list      &lt;- rule 3
+    for each other pool, ask &quot;do you have e?&quot;                   &lt;- O(1) each
+    if all of them said yes, call f(e, components...)</code></pre>
+<p>Every part of that is a consequence of what a sparse set is. The outer walk is dense and sequential, because that is what a pool's <code>dense_</code> array is. The inner tests are O(1) array reads, because that is what a sparse array is. And the choice of which pool leads is free, because — the small thing that makes it possible — every pool can hand back a <code>std::span&lt;const entity&gt;</code> regardless of what it stores, so the constructor compares four spans' lengths without ever caring what is in them.</p>
+<p>WHAT IS NOT HERE: GROUPS. Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> measured a group — two pools sorted to agree on dense order, so the query reads no sparse entry at all — at 0.99× a real archetype on the archetype's own best case, and that measurement is the reason this course chose the sparse set at all: it means the migration only ever runs one way. Building one NOW would be optimising before there is a profile. The hole is named rather than hidden: see §9 of the lesson and §5.5 of Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> for exactly what would go here and what it would cost.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="view">view</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span>... Ts&gt; <span class="api-k">class</span> <a href="ecs-view.html#view">view</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>Every entity that has all of <code>Ts</code>, and its components.</p>
+<p>Constructed by <a href="ecs-registry.html#registry"><code>registry::view&lt;Ts...&gt;()</code></a>; there is rarely a reason to build one by hand. A view is a <em>cursor</em>, not a container — it holds pointers to pools and computes the answer as it walks, so it is cheap to create, cheap to discard, and must not outlive the registry it came from.</p>
+<p><strong>The iteration rule, and it is the one hazard in this file.</strong> Do not add or erase components of any type this view names while iterating it. The outer walk is over the lead pool's dense array by position, and both <code>insert</code> and <code>erase</code> move elements of that array — so a callback that erases the entity it was just handed will skip whichever entity got swapped into its place, and one that inserts may invalidate the array outright. In a debug build the check below catches the first case immediately; in release it is silent, exactly as mutating a <code>std::vector</code> while ranging over it is silent. The safe patterns are the same as for a vector: collect the entities you want to change into a small buffer and act after the loop, or make the change through a deferred command list (Module 9 builds one for the job system).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="view-view"><span class="api-k">explicit</span> <a href="ecs-view.html#view">view</a>(pool&lt;Ts&gt;*... pools)</span></code></pre><div class="api-doc"><p>Build a view over these pools. A null pool means the component type has never been used in this world, so nothing can have it, and the view is empty — which is the right answer rather than a special case.</p></div></div>
+<h4>Asking</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="view-lead">std::size_t lead() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which of <code>Ts...</code>, by position, this view will walk. Zero-based.</p>
+<p>Exposed for tests and for the debug UI, not because a caller should care. It is here because "the smallest pool leads" is a claim about behaviour, and a claim about behaviour that nothing can observe is a claim nothing can check — <code>verify_58</code> §D reads this and would fail the day the constructor stopped choosing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="view-size_hint">std::size_t size_hint() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many entities the walk will CONSIDER — the size of the lead pool.</p>
+<p>An upper bound on how many it will yield, never the answer itself, because only the intersection is the answer and computing it means doing the walk. This number is precisely what rule 3 minimises.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="view-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<h4>Walking</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="view-each"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> F&gt; <span class="api-k">void</span> each(F&amp;&amp; f) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Call <code>f</code> for every entity that has all of <code>Ts</code>.</p>
+<p><code>f</code> may take either shape, and which one you get is decided at compile time by <code>std::is_invocable_v</code>:</p>
+<pre class="api-as-is"><code>v.each([](engine::ecs::entity e, transform&amp; t, velocity&amp; vel) { ... });
+v.each([](transform&amp; t, velocity&amp; vel) { ... });</code></pre>
+<p>The second exists because most systems never use the id, and a parameter that is always <code>(void)</code>-cast is a parameter that should not have been there. Both compile to the same loop.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

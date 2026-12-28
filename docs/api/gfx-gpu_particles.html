@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_particles.hpp · Engine API</title>
+<meta name="description" content="a particle system that lives on the GPU.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_overlay.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_overlay.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_pipeline.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_pipeline.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>particles.hpp</h1>
+  </div>
+<p class="deck">a particle system that lives on the GPU.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_particles.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#particle_draw_uniforms"><code>particle_draw_uniforms</code></a> The vertex stage's uniform block.</li><li><a href="#particle_compact_uniforms"><code>particle_compact_uniforms</code></a> The compaction kernel's uniform block.</li><li><a href="#camera_right"><code>camera_right, camera_up</code></a> The camera's right and up, in world space, for a billboard: the first two ROWS of the view matrix's rotation, because a rigid view matrix's rotation is orthonormal and its inverse is its transpose (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>).</li><li><a href="#gpu_particles"><code>gpu_particles</code></a> A particle pool on the device, the kernels that run it and the pipeline that draws it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-18b-compute-particles.html">6.18b</a>. <code>particles.hpp</code> specifies a particle system and runs it on the CPU; this runs the same specification on the GPU, where the state is CREATED, STEPPED, COUNTED and DRAWN without a byte of it ever crossing back to the CPU. The CPU's whole contribution per frame is a uniform block per fixed step — 144 bytes — and a draw call whose instance count it does not know.</p>
+<p>FOUR PASSES, AND WHY THERE ARE FOUR ---------------------------------------------------------------------------</p>
+<pre class="api-as-is"><code>step     (compute, once per FIXED STEP)   state  : read-modify-write
+clear    (compute, once per frame)        args   : overwritten whole
+compact  (compute, once per frame)        state  : read
+                                          args   : read-modify-write (atomic)
+                                          alive  : overwritten
+draw     (render,  once per frame)        state, alive : read (vertex stage)
+                                          args   : read (as the INDIRECT arguments)</code></pre>
+<p>Every boundary between them is a place where one pass's writes must be finished before the next pass reads, and SDL_GPU's only instrument for that is the end of a pass. SDL_gpu.h's note on SDL_BeginGPUComputePass says it in capitals: work that reads a previous dispatch's output "MUST end the current compute pass and begin a new one". So <code>clear</code> and <code>compact</code> cannot share a pass, however small <code>clear</code> is — and on this course's Metal machine putting them in one pass WORKS (verify_618b §H: 20 exact counts in 20 trials; SDL's Metal encoder orders the dispatches), which is the most dangerous kind of working there is. §10 of the lesson reads the Vulkan and D3D12 backends and finds no barrier between dispatches in either.</p>
+<p>WHO BEGINS THE PASSES ---------------------------------------------------------------------------</p>
+<p>Not this class. Each <code>record_*</code> function binds, pushes and dispatches (or draws) inside a pass somebody else began — the frame graph (§11), or <a href="phys-ragdoll.html#simulate"><code>simulate</code></a> below for a program that has none. That is the shape 6.18's overlay settled on and for the same reason, with one addition that makes it non-negotiable here: the read-write buffers of a compute pass are named when the pass BEGINS (<code>SDL_BeginGPUComputePass</code> takes them as an array), so whoever begins the pass must know which buffers each kernel writes, in which slot order. The comment on each <code>record_*</code> says exactly that.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="particle_draw_uniforms">particle_draw_uniforms</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_particles.html#particle_draw_uniforms">particle_draw_uniforms</a></code></pre>
+<p>The vertex stage's uniform block. **Must match <code>cbuffer Draw</code> in <code>particle.vert.hlsl</code>**; five rows.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-clip_from_world"><a href="math-mat4.html#mat4">mat4</a> clip_from_world = mat4::identity()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-right"><a href="math-vec3.html#vec3">vec3</a> right{1.0f, 0.0f, 0.0f}</span></code></pre><div class="api-doc"><p>the camera's right, world space, unit</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-size"><span class="api-k">float</span> size = 0.03f</span></code></pre><div class="api-doc"><p>a newborn spark's radius, metres</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-up"><a href="math-vec3.html#vec3">vec3</a> up{0.0f, 1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>the camera's up, world space, unit</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-alpha"><span class="api-k">float</span> alpha = 1.0f</span></code></pre><div class="api-doc"><p>interpolation between the last two steps</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-intensity"><span class="api-k">float</span> intensity = 6.0f</span></code></pre><div class="api-doc"><p>HDR radiance of a newborn spark</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_draw_uniforms-seed">Uint32 seed = 0</span>
+<span id="particle_draw_uniforms-pad0"><span class="api-k">float</span> pad0 = 0.0f</span>
+<span id="particle_draw_uniforms-pad1"><span class="api-k">float</span> pad1 = 0.0f</span></code></pre><div class="api-doc"><p>varies size and brightness per particle</p></div></div>
+</section>
+<section class="api-i"><h3 id="particle_compact_uniforms">particle_compact_uniforms</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_particles.html#particle_compact_uniforms">particle_compact_uniforms</a></code></pre>
+<p>The compaction kernel's uniform block. Matches <code>cbuffer Compact</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_compact_uniforms-capacity">Uint32 capacity = 0</span>
+<span id="particle_compact_uniforms-pad0">Uint32 pad0 = 0</span>
+<span id="particle_compact_uniforms-pad1">Uint32 pad1 = 0</span>
+<span id="particle_compact_uniforms-pad2">Uint32 pad2 = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="camera_right">camera_right, camera_up</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-gpu_particles.html#camera_right">camera_right</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; view_from_world)
+<span id="camera_up-is"><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-gpu_particles.html#camera_up">camera_up</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; view_from_world)</span></code></pre>
+<p>The camera's right and up, in world space, for a billboard: the first two ROWS of the view matrix's rotation, because a rigid view matrix's rotation is orthonormal and its inverse is its transpose (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>).</p>
+</section>
+<section class="api-i"><h3 id="gpu_particles">gpu_particles</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a></code></pre>
+<p>A particle pool on the device, the kernels that run it and the pipeline that draws it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-gpu_particles"><a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>()= <span class="api-k">default</span></span>
+<span id="gpu_particles-not-gpu_particles">~<a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-gpu_particles-2"><a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>(<span class="api-k">const</span> <a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_particles-op-eq"><a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_particles.html#gpu_particles">gpu_particles</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    Uint32 capacity,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat colour_format,
+    SDL_GPUTextureFormat <a href="gfx-depth_buffer.html#depth_format">depth_format</a>,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1)</span></code></pre><div class="api-doc"><p>Create the three buffers, load the three compute pipelines, and build the draw pipeline.</p>
+<dl class="api-params"><dt><code>capacity</code></dt><dd>rounded up to a power of two of at least 64 (<a href="gfx-particles.html#particle_capacity_for"><code>particle_capacity_for</code></a>), for <a href="gfx-particles.html#slot_of"><code>slot_of</code></a>'s reason.</dd><dt><code>vertex,</code></dt><dd>fragment <code>particle.vert</code> and <code>particle.frag</code>. The compute pipelines are loaded here by name, because a compute pipeline IS its shader — there is no separate object to hand in (gpu_compute.hpp).</dd><dt><code>colour_format</code></dt><dd>the HDR target's format: the blend adds LIGHT, so it belongs before the tonemap (<a href="../lessons/06-12-hdr-tonemapping.html">6.12</a>), not after it.</dd><dt><code>depth_format</code></dt><dd>the scene's depth format; the particles are TESTED against it and never write it.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_particles-capacity">Uint32 capacity() <span class="api-k">const</span></span></code></pre></div>
+<h4>The resources, for whoever begins the passes</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-state">SDL_GPUBuffer* state() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The pool: <code>capacity</code> particles, 48 bytes each. Zeroed at creation, which is a pool of dead particles.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-alive">SDL_GPUBuffer* alive() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The list of living slots, written by <code>compact</code>, read by <code>draw</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-args">SDL_GPUBuffer* args() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>An <code>SDL_GPUIndirectDrawCommand</code>: 16 bytes the CPU writes once and never reads, and whose second word is the number of living particles.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-state_bytes">Uint32 state_bytes() <span class="api-k">const</span></span></code></pre></div>
+<h4>Recording, one function per pass</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-record_step"><span class="api-k">void</span> record_step(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPUComputePass* pass,
+    <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>One fixed step. The pass must have been begun with <code>state</code> as read-write storage buffer SLOT 0, and — this is the line that matters — with <code>cycle = false</code>: the kernel reads what the previous step wrote, and a cycled buffer's contents are undefined (§10).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-record_clear"><span class="api-k">void</span> record_clear(SDL_GPUComputePass* pass) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Reset the draw arguments. The pass: <code>args</code> as read-write slot 0, and cycling is allowed, because every byte is overwritten.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-record_compact"><span class="api-k">void</span> record_compact(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPUComputePass* pass,
+    SDL_GPUBuffer* state) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>List and count the living. The pass: <code>args</code> as read-write slot 0 (NOT cycled: the count accumulates into what <code>clear</code> wrote) and <code>alive</code> as slot 1 (cycling allowed). <code>state</code> is bound here, READ-ONLY.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-record_draw"><span class="api-k">void</span> record_draw(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="gfx-gpu_particles.html#particle_draw_uniforms">particle_draw_uniforms</a>&amp; u,
+    SDL_GPUBuffer* state) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Draw the living, into a render pass with the HDR target as colour attachment 0 and the scene's depth attached. Issues ONE indirect draw.</p></div></div>
+<h4>Without a frame graph</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-simulate"><span class="api-k">void</span> <a href="phys-ragdoll.html#simulate">simulate</a>(SDL_GPUCommandBuffer* cb, std::span&lt;<span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&gt; steps) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Every compute pass of a frame, begun and ended here: one per step, then clear, then compact. For a program that has no frame graph, and for the harness's hand-recorded control.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-count_living"><span class="api-k">void</span> count_living(SDL_GPUCommandBuffer* cb, SDL_GPUBuffer* state) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Clear and compact only — for a pool whose state was produced elsewhere (uploaded by the CPU, the lesson's "before").</p></div></div>
+<h4>The CPU path: the &quot;before&quot;</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-upload_cpu_state">SDL_GPUBuffer* upload_cpu_state(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUCommandBuffer* cb,
+    std::span&lt;<span class="api-k">const</span> <a href="gfx-particles.html#particle">particle</a>&gt; ps)</span></code></pre><div class="api-doc"><p>Copy a CPU pool's particles into a device buffer of their own, through a staging buffer that is kept and cycled (<a href="../lessons/04-05-vertex-buffers.html">4.5</a>'s stream buffer). Returns the buffer to hand to <code>count_living</code> and <code>record_draw</code>, or null.</p>
+<p>This is what every frame of a CPU particle system costs the bus: <code>capacity * 48</code> bytes, whether or not a single particle moved.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-set_state"><span class="api-k">bool</span> set_state(SDL_GPUCommandBuffer* cb, std::span&lt;<span class="api-k">const</span> <a href="gfx-particles.html#particle">particle</a>&gt; ps)</span></code></pre><div class="api-doc"><p>Overwrite the device pool itself with <code>ps</code> — how a harness starts the GPU from a known state. Records a one-shot upload into <code>cb</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_particles-step_pipeline"><span class="api-k">const</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; step_pipeline() <span class="api-k">const</span></span>
+<span id="gpu_particles-compact_pipeline"><span class="api-k">const</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; compact_pipeline() <span class="api-k">const</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

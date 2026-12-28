@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/mipmap.hpp · Engine API</title>
+<meta name="description" content="the texture, at every size at once.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-microfacet.html"><span class="dir">← Previous</span><span class="ttl">gfx/microfacet.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-obj.html"><span class="dir">Next →</span><span class="ttl">gfx/obj.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>mipmap.hpp</h1>
+  </div>
+<p class="deck">the texture, at every size at once.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/mipmap.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_max_mip_levels"><code>k_max_mip_levels</code></a> The most levels a chain will ever hold: 2^16 is 65536, wider than any texture this engine loads, and the array is small enough to make a cap cheaper than a growth policy.</li><li><a href="#uv_footprint"><code>uv_footprint</code></a> How fast uv moves per screen pixel, at one fragment.</li><li><a href="#uv_gradients"><code>uv_gradients</code></a> The analytic screen-space uv gradients of a perspective-correct triangle.</li><li><a href="#mip_chain"><code>mip_chain</code></a> A texture and every halving of it, down to 1x1.</li><li><a href="#build_mips"><code>build_mips</code></a> Build the chain by repeated 2x2 averaging.</li><li><a href="#mip_options"><code>mip_options</code></a> The two things that go wrong when the image being downsampled is a <strong>cutout</strong>, and the switches that fix them.</li><li><a href="#build_mips-2"><code>build_mips</code></a> Build a chain with the alpha rules above applied.</li><li><a href="#coverage_of"><code>coverage_of</code></a> What fraction of an image's texels would pass an alpha test at <code>cutoff</code>?</li><li><a href="#rescale_alpha_to_coverage"><code>rescale_alpha_to_coverage</code></a> Scale an image's alpha channel so that <a href="gfx-mipmap.html#coverage_of"><code>coverage_of(image, cutoff)</code></a> lands as close to <code>target</code> as a bisection on the scale factor can bring it.</li><li><a href="#mip_level_for"><code>mip_level_for</code></a> Which level has texels about the size of this footprint, as a CONTINUOUS value — 2.4 means "level 2, four tenths of the way to level 3".</li><li><a href="#sample_mipped"><code>sample_mipped</code></a> Sample a chain, choosing and blending levels per <code>samp</code>.</li><li><a href="#sample_mipped_rgba"><code>sample_mipped_rgba</code></a> The same sample, <strong>carrying the coverage out with the colour</strong> — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>, and this file is a debt being paid. Lesson <a href="../lessons/03-09-textures.html">3.9</a> measured the problem precisely and then deferred it, in as many words: one screen pixel covers <strong>0.60 texels</strong> at the bottom of the frame and <strong>62.46</strong> two rows below the horizon, the sampler reads four texels whatever the pixel covers, and past the crossover it is looking at a shrinking fraction of the truth — about 6.4% of it at the horizon. That gap is the sparkle on the floor, and 3.9 named the fix and moved on. So did 4.7, which created every texture with <code>num_levels = 1</code> and a comment saying Module 6 would change it. So did <code>texture.hpp</code>'s own sampler struct, whose doc comment still reads "Module 6's mipmaps are what fills the gap".</p>
+<p>THE IDEA IS ONE SENTENCE. If a pixel covers sixty texels, do not read four of them and hope — read from a copy of the image in which those sixty have ALREADY been averaged. Precompute the image at half size, quarter size, and so on down to one texel, and choose the level whose texels are about the size of the pixel's footprint.</p>
+<p>WHAT MAKES IT A LESSON IS THE THREE QUESTIONS THAT SENTENCE HIDES:</p>
+<p>1 WHICH LEVEL? The footprint is a derivative — how fast uv changes per screen pixel — and on the GPU <code>ddx</code>/<code>ddy</code> hand it to you because fragments are shaded in 2x2 quads. THE CPU HAS NO NEIGHBOURING FRAGMENT. It has to compute the derivative analytically from the triangle's own gradients, which is <a href="gfx-mipmap.html#uv_gradients"><code>uv_gradients</code></a> below and is genuinely the most interesting arithmetic in the file. Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s Exercise 8.4 asked for exactly this and said it was "Module 6's job properly".</p>
+<p>2 WHAT ABOUT BETWEEN LEVELS? Level 3 and level 4 differ by a factor of two, so switching between them abruptly draws a visible line across the floor where the level changes — the same shape of artefact Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a> met as the cascade seam, and cured the same way: blend across the boundary. <a href="gfx-texture.html#filter"><code>filter::linear</code></a> on <code>mip_filter</code> is trilinear.</p>
+<p>3 WHAT IF THE FOOTPRINT IS NOT SQUARE? A floor at a grazing angle has a footprint that is long in one direction and short in the other. One square average cannot represent that, so choosing a level by the LONG axis over-blurs and by the SHORT axis still aliases. That is anisotropy, and <code>max_anisotropy</code> takes several samples along the long axis instead.</p>
+<p>THE TRAP, AND IT IS FAMOUS: A CHAIN BUILT BY AVERAGING sRGB BYTES GETS DARKER AT EVERY LEVEL. Averaging is a linear operation and sRGB is not a linear encoding, so the mean of two codes is not the code of the mean light. <a href="gfx-mipmap.html#build_mips"><code>build_mips</code></a> decodes, averages in linear light, and re-encodes — which is what Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> built the whole vocabulary for, and 3.9's Exercise 8.5 hint already warned about. §3.4 of the lesson measures the error: 21.7% too dark at level 1 on a black-and-white checker, compounding down the chain.</p>
+<p>WHAT THIS FILE DOES NOT DO:</p>
+<ul><li><strong>No non-power-of-two smarts.</strong> Odd sizes round down, which loses a row. Real engines box-filter with weights; the difference is invisible and the code is twice as long.</li><li><strong>No mip generation on the GPU.</strong> SDL does that (<code>SDL_GenerateMipmapsForGPUTexture</code>), and §5 says what it costs and what it demands of the texture's usage flags.</li><li><strong>The chain is OPT-IN.</strong> <a href="gfx-texture.html#texture"><code>texture</code></a> is untouched and a texture without a chain samples exactly as it did in 3.9. That is deliberate: a chain costs 33% more memory, a 1x1 fallback has nothing to average, and — the honest reason — building one for every texture would move the reference render, which has been byte-identical for eighteen lessons.</li></ul></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_max_mip_levels">k_max_mip_levels</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-mipmap.html#k_max_mip_levels">k_max_mip_levels</a> = 17</code></pre>
+<p>The most levels a chain will ever hold: 2^16 is 65536, wider than any texture this engine loads, and the array is small enough to make a cap cheaper than a growth policy.</p>
+</section>
+<section class="api-i"><h3 id="uv_footprint">uv_footprint</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a></code></pre>
+<p>How fast uv moves per screen pixel, at one fragment.</p>
+<p><strong>This is the whole input to level selection</strong>, and its two vectors are not interchangeable: <code>du_dx</code> is how far the sample point travels across the texture when the pixel moves one step in screen <em>x</em>, and <code>du_dy</code> the same for screen <em>y</em>. A footprint that is long in one and short in the other is exactly the anisotropic case.</p>
+<p>Both are in TEXTURE units (0..1), not texels — multiplying by the level-0 size happens in <a href="gfx-mipmap.html#mip_level_for"><code>mip_level_for</code></a>, once, where the size is known.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="uv_footprint-d_dx"><a href="math-vec2.html#vec2">vec2</a> d_dx{0.0f, 0.0f}</span>
+<span id="uv_footprint-d_dy"><a href="math-vec2.html#vec2">vec2</a> d_dy{0.0f, 0.0f}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="uv_gradients">uv_gradients</h3>
+<pre class="api-sig"><code><a href="gfx-mipmap.html#uv_footprint">uv_footprint</a> <a href="gfx-mipmap.html#uv_gradients">uv_gradients</a>(
+    <a href="math-vec2.html#vec2">vec2</a> du_dx_num,
+    <a href="math-vec2.html#vec2">vec2</a> du_dy_num,
+    <span class="api-k">float</span> dw_dx,
+    <span class="api-k">float</span> dw_dy,
+    <a href="math-vec2.html#vec2">vec2</a> uv,
+    <span class="api-k">float</span> w_recip)</code></pre>
+<p>The analytic screen-space uv gradients of a perspective-correct triangle.</p>
+<p>**The CPU's replacement for <code>ddx</code>/<code>ddy</code>, and it is exact rather than a finite difference.** A GPU shades fragments in 2x2 quads specifically so that a neighbour is always available to subtract; a scanline rasterizer has no such neighbour, so the derivative has to come from the triangle itself.</p>
+<p>The derivation, which the lesson does properly in §3.2. Perspective-correct interpolation computes</p>
+<pre class="api-as-is"><code>u(x, y) = U(x, y) / W(x, y)</code></pre>
+<p>where <code>U = sum(f_i * u_i/w_i)</code> and <code>W = sum(f_i / w_i)</code> are both <strong>affine</strong> in screen space, because the normalised barycentrics <code>f_i</code> are. So the quotient rule applies and gives, per axis,</p>
+<pre class="api-as-is"><code>du/dx = (dU/dx - u * dW/dx) / W</code></pre>
+<p>with <code>dU/dx = sum(df_i/dx * u_i/w_i)</code> and <code>df_i/dx = step_x_i / area</code>, both of which the rasterizer already computes for its edge functions. Nothing new is evaluated per pixel except two multiplies and a subtract.</p>
+<dl class="api-params"><dt><code>du_dx_num</code></dt><dd><code>dU/dx</code>, <code>dV/dx</code> — the numerator's screen-x gradient.</dd><dt><code>du_dy_num</code></dt><dd>the same for screen y.</dd><dt><code>dw_dx</code></dt><dd><code>dW/dx</code>, the interpolated 1/w's screen-x gradient.</dd><dt><code>dw_dy</code></dt><dd>the same for screen y.</dd><dt><code>uv</code></dt><dd>the uv at this fragment, already divided.</dd><dt><code>w_recip</code></dt><dd><code>1/W</code> at this fragment — the reciprocal the fill loop already computed, reused rather than recomputed.</dd></dl>
+</section>
+<section class="api-i"><h3 id="mip_chain">mip_chain</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a></code></pre>
+<p>A texture and every halving of it, down to 1x1.</p>
+<p>Level 0 is a full copy of the source rather than a reference, so a chain owns its pixels and cannot dangle. That costs one image; the chain costs 1/3 of one more (1/4 + 1/16 + 1/64 + ... = 1/3), which is the famous <strong>33%</strong>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-mip_chain"><a href="gfx-mipmap.html#mip_chain">mip_chain</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-levels"><span class="api-k">int</span> levels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many levels. <code>1 + floor(log2(max(w, h)))</code> for a built chain.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-level"><span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; level(<span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Level <code>i</code>, clamped into range. Level 0 is the original size.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-width"><span class="api-k">int</span> width() <span class="api-k">const</span></span>
+<span id="mip_chain-height"><span class="api-k">int</span> height() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-texels">std::size_t texels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Total texels across every level, for the memory claim in §5.</p></div></div>
+</section>
+<section class="api-i"><h3 id="build_mips">build_mips</h3>
+<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> <a href="gfx-mipmap.html#build_mips">build_mips</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base)</code></pre>
+<p>Build the chain by repeated 2x2 averaging.</p>
+<p><strong>Averaged in LINEAR LIGHT when the source is sRGB-encoded</strong>, which is the whole correctness story of this function. <a href="gfx-texture.html#texel_space"><code>texel_space</code></a> already records which a texture is (Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> gave it that field so a normal map would stop being decoded as colour), so the decision is read from the data rather than passed in — a caller who has to remember is a caller who will forget on the third texture.</p>
+<p>The failure mode if you skip it is not subtle once you know to look: every level is darker than the one above, so a surface <em>gets darker as it recedes</em>, and the usual diagnosis is "the lighting falls off too fast".</p>
+</section>
+<h2 id="part-1">Lesson 6.11: what a chain does to an alpha channel</h2>
+
+<section class="api-i"><h3 id="mip_options">mip_options</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mipmap.html#mip_options">mip_options</a></code></pre>
+<p>The two things that go wrong when the image being downsampled is a <strong>cutout</strong>, and the switches that fix them.</p>
+<p>Both defaults reproduce Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a> <strong>exactly</strong>, which is deliberate and is the third time this course has made the same call (<a href="../lessons/06-07-normal-mapping.html">6.7</a>'s <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>, 6.10's opt-in chain, this): a new capability is a new path, so nineteen lessons of measurements and a byte-identical reference render survive it. Neither switch does anything at all to a fully opaque image — but they are still off by default, because "does nothing in effect" and "does nothing to the last bit of every float" are different claims and only the second one keeps a golden.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_options-alpha_weighted"><span class="api-k">bool</span> alpha_weighted = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p><strong>Weight the colour average by each texel's alpha</strong> — the cure for the dark halo around every cutout edge.</p>
+<p>A straight-alpha PNG stores <em>something</em> in the colour channels of its fully transparent texels, and that something is almost always black, because that is what an image editor leaves behind. Average the four colours independently and the black is dragged into the visible edge with full weight; a leaf gets a dark outline that thickens at every level.</p>
+<p>Weighting by alpha is the same arithmetic as premultiplying, averaging, and dividing back out — so a texture whose <code>storage()</code> is already <code>premultiplied</code> gets this behaviour <strong>for free and unconditionally</strong>, and this flag is what a straight-alpha image needs in order to catch up. That is the argument for premultiplied storage in one sentence: it is the representation in which averaging is already correct.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_options-coverage_cutoff"><span class="api-k">float</span> coverage_cutoff = 0.0f</span></code></pre><div class="api-doc"><p><strong>Preserve the fraction of texels that pass an alpha test</strong> — the cure for foliage that dissolves with distance.</p>
+<p>Zero means "do not", and is the default. A positive value is the cutoff the renderer will later test against, and it must be <em>the same number</em> or the exercise is pointless: this is a rescale computed so that <a href="gfx-mipmap.html#coverage_of"><code>coverage_of(level, cutoff)</code></a> matches <a href="gfx-mipmap.html#coverage_of"><code>coverage_of(level 0, cutoff)</code></a>.</p>
+<p>The bug it fixes is one of the most familiar sights in games. A leaf texture that covers half its area at level 0 has, after a few downsamples, an alpha channel that has been averaged toward its mean everywhere — so at a cutoff of 0.5 a steadily larger fraction of it fails the test, and the tree <em>thins out as it recedes</em> until the branches are bare. It is not a mip bug and not a test bug: averaging and thresholding do not commute, and nothing about either operation on its own is wrong.</p>
+<p>(Ignacio Castaño's 2010 note "Computing Alpha Mipmaps" is the standard reference and the source of the bisection used here. The other production answer is alpha-to-coverage, which is an MSAA feature and therefore Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>'s to introduce.)</p></div></div>
+</section>
+<section class="api-i"><h3 id="build_mips-2">build_mips</h3>
+<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> <a href="gfx-mipmap.html#build_mips">build_mips</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base, <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_options">mip_options</a>&amp; opts)</code></pre>
+<p>Build a chain with the alpha rules above applied.</p>
+<p>The one-argument <a href="gfx-mipmap.html#build_mips"><code>build_mips</code></a> is <a href="gfx-mipmap.html#build_mips"><code>build_mips(base, {})</code></a>, and stays as the spelling for the ninety percent of textures that have no meaningful alpha.</p>
+</section>
+<section class="api-i"><h3 id="coverage_of">coverage_of</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-mipmap.html#coverage_of">coverage_of</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> cutoff)</code></pre>
+<p>What fraction of an image's texels would pass an alpha test at <code>cutoff</code>?</p>
+<p>The number the whole coverage argument is about, and it is worth being able to print: a leaf texture at 0.5 might be 0.48 at level 0 and 0.31 by level 4, and <em>that</em> is the tree thinning out, stated as a number before it is stated as a picture.</p>
+<p>Counts texels, not area — which are the same thing for a single level, since every texel in a level covers the same area.</p>
+</section>
+<section class="api-i"><h3 id="rescale_alpha_to_coverage">rescale_alpha_to_coverage</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-mipmap.html#rescale_alpha_to_coverage">rescale_alpha_to_coverage</a>(<a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> target, <span class="api-k">float</span> cutoff)</code></pre>
+<p>Scale an image's alpha channel so that <a href="gfx-mipmap.html#coverage_of"><code>coverage_of(image, cutoff)</code></a> lands as close to <code>target</code> as a bisection on the scale factor can bring it.</p>
+<p><strong>Modifies the alpha only.</strong> The colour channels are untouched — which is correct for straight storage and, for premultiplied storage, is a small inconsistency named rather than hidden: rescaling coverage without rescaling the premultiplied colour makes the two disagree by the scale factor. In practice a coverage rescale is for alpha <em>testing</em>, where the colour is consumed at full strength and the alpha only ever meets a comparison, so the disagreement never reaches a blend. <code>verify_611</code> §E asserts the coverage and the lesson's §5 says exactly this.</p>
+</section>
+<section class="api-i"><h3 id="mip_level_for">mip_level_for</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-mipmap.html#mip_level_for">mip_level_for</a>(<span class="api-k">const</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a>&amp; fp, <span class="api-k">int</span> width, <span class="api-k">int</span> height)</code></pre>
+<p>Which level has texels about the size of this footprint, as a CONTINUOUS value — 2.4 means "level 2, four tenths of the way to level 3".</p>
+<p>The derivation, in one line: a level halves the texture's size, so level <code>L</code> has texels <code>2^L</code> times as wide. We want the level whose texel matches the footprint, so</p>
+<pre class="api-as-is"><code>2^L = footprint_in_texels   =&gt;   L = log2(footprint_in_texels)</code></pre>
+<p><strong>The footprint is the LONGER of the two axes</strong>, and that choice is the whole of why isotropic mipmapping over-blurs: taking the longer axis guarantees no aliasing along either, at the cost of blurring the short one. Taking the shorter would keep the detail and alias. Anisotropic filtering is what refuses the choice.</p>
+</section>
+<section class="api-i"><h3 id="sample_mipped">sample_mipped</h3>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-mipmap.html#sample_mipped">sample_mipped</a>(
+    <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a>&amp; chain,
+    <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
+    <a href="math-vec2.html#vec2">vec2</a> uv,
+    <span class="api-k">const</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a>&amp; fp)</code></pre>
+<p>Sample a chain, choosing and blending levels per <code>samp</code>.</p>
+<ul><li><code>mip_filter == nearest</code> picks the rounded level: cheap, and it draws a visible line on the floor where the level changes.</li><li><code>mip_filter == linear</code> blends the two straddling levels — trilinear — for the cost of a second bilinear fetch.</li><li><code>max_anisotropy &gt; 1</code> takes up to that many samples along the footprint's long axis, at the level chosen by the SHORT axis.</li></ul>
+<p>With an empty chain this returns black rather than guessing; callers hold a chain only when they built one.</p>
+</section>
+<section class="api-i"><h3 id="sample_mipped_rgba">sample_mipped_rgba</h3>
+<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-mipmap.html#sample_mipped_rgba">sample_mipped_rgba</a>(
+    <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a>&amp; chain,
+    <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
+    <a href="math-vec2.html#vec2">vec2</a> uv,
+    <span class="api-k">const</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a>&amp; fp)</code></pre>
+<p>The same sample, <strong>carrying the coverage out with the colour</strong> — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</p>
+<p><a href="gfx-mipmap.html#sample_mipped"><code>sample_mipped</code></a> is now this with the fourth number dropped, exactly as <a href="gfx-texture.html#sample"><code>sample</code></a> became a wrapper over <a href="gfx-texture.html#sample_rgba"><code>sample_rgba</code></a> in the same lesson and for the same reason: a mipped cutout needs its alpha from the level it actually read, and a second implementation of level selection would be a second place for the level to be chosen differently.</p>
+<p><strong>The alpha is trilinearly filtered and anisotropically averaged like any other channel</strong>, which is the thing that makes <a href="gfx-mipmap.html#mip_options"><code>mip_options::coverage_cutoff</code></a> necessary rather than optional: every one of those averages moves the alpha toward its local mean, and a threshold applied afterwards does not care that the mean was preserved — only that the fraction above the line was not.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

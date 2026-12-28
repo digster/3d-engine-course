@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/vec4.hpp · Engine API</title>
+<meta name="description" content="four components, and an honest admission about the fourth.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-vec3.html"><span class="dir">← Previous</span><span class="ttl">math/vec3.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-broadphase.html"><span class="dir">Next →</span><span class="ttl">phys/broadphase.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>vec4.hpp</h1>
+  </div>
+<p class="deck">four components, and an honest admission about the fourth.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/vec4.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#vec4"><code>vec4</code></a> A 4-component vector.</li><li><a href="#point"><code>point</code></a> A <strong>position</strong>: somewhere in space.</li><li><a href="#direction"><code>direction</code></a> A <strong>direction</strong>: which way and how far, but not where.</li><li><a href="#to_vec4"><code>to_vec4</code></a> A vec3 with an arbitrary fourth component.</li><li><a href="#xyz"><code>xyz</code></a> The first three components, with the fourth simply dropped.</li><li><a href="#perspective_divide"><code>perspective_divide</code></a> The first three components, each <strong>divided by</strong> the fourth — the perspective divide, the single most important operation in the projection pipeline.</li><li><a href="#op-add"><code>operator+, operator-</code></a> </li><li><a href="#op-mul"><code>operator*, operator/</code></a> </li><li><a href="#op-add-eq"><code>operator+=, operator-=, operator*=</code></a> </li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li><li><a href="#dot"><code>dot</code></a> The four-component dot product.</li></ul></details>
+<div class="api-about"><p>This type exists for one reason today: a 4x4 matrix's columns have to be something, and that something has four components. Everything below is the obvious extension of vec3.</p>
+<p>The fourth component is called <code>w</code>, and as of Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> it has a job. It says WHAT KIND OF THING this is:</p>
+<pre class="api-as-is"><code>w = 1   a POSITION.  Somewhere in space. Translation moves it.
+w = 0   a DIRECTION. Which way, how far — but not &quot;where&quot;.
+                     Translation must NOT move it.</code></pre>
+<p>That is one number carrying a distinction the type system would otherwise need two types for, and it is not a trick: it falls out of asking what translation should do to each. Moving the world two metres east moves every position two metres east. It leaves every direction exactly as it was — "north" is still north. Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.2.</p>
+<p>A third case exists — w being neither 0 nor 1 — and it is what perspective projection produces. Lesson <a href="../lessons/02-10-perspective.html">2.10</a>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="vec4">vec4</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-vec4.html#vec4">vec4</a></code></pre>
+<p>A 4-component vector.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="vec4-x"><span class="api-k">float</span> x = 0.0f</span>
+<span id="vec4-y"><span class="api-k">float</span> y = 0.0f</span>
+<span id="vec4-z"><span class="api-k">float</span> z = 0.0f</span>
+<span id="vec4-w"><span class="api-k">float</span> w = 0.0f</span></code></pre></div>
+</section>
+<h2 id="part-1">Building and unpacking</h2>
+
+<section class="api-i"><h3 id="point">point</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#point">point</a>(<a href="math-vec3.html#vec3">vec3</a> p)</code></pre>
+<p>A <strong>position</strong>: somewhere in space. Carries <code>w = 1</code>, so translation moves it.</p>
+<p>Prefer this and <a href="math-vec4.html#direction"><code>direction()</code></a> over <a href="math-vec4.html#to_vec4"><code>to_vec4</code></a> at every call site. The whole point of Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> is that <code>w</code> is not a padding byte — it is the difference between "the lamp is at (3,0,4)" and "the light points that way" — and a call that says <a href="math-vec4.html#point"><code>point(p)</code></a> cannot be misread, where one that says <a href="math-vec4.html#to_vec4"><code>to_vec4(p, 1.0f)</code></a> invites somebody to change the 1 to a 0 to make a compile error go away.</p>
+</section>
+<section class="api-i"><h3 id="direction">direction</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#direction">direction</a>(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<p>A <strong>direction</strong>: which way and how far, but not where. Carries <code>w = 0</code>, so translation leaves it alone — which is correct rather than a limitation.</p>
+<p>Surface normals, velocities, "the direction to the light", the axis a door swings about. Move the whole world two metres east and none of them change. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>'s lighting depends on this being right; a normal that has been translated is no longer a normal, and the resulting shading is wrong in a way that gets worse the further the object is from the origin.</p>
+</section>
+<section class="api-i"><h3 id="to_vec4">to_vec4</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#to_vec4">to_vec4</a>(<a href="math-vec3.html#vec3">vec3</a> v, <span class="api-k">float</span> w)</code></pre>
+<p>A vec3 with an arbitrary fourth component.</p>
+<p>Spelled out as a named function rather than an implicit conversion, because an implicit one would let a 3-D vector silently acquire a <code>w</code> nobody chose. Reach for <a href="math-vec4.html#point"><code>point()</code></a> or <a href="math-vec4.html#direction"><code>direction()</code></a> unless you genuinely mean some other value — which, before Lesson <a href="../lessons/02-10-perspective.html">2.10</a>'s projection, you almost certainly do not.</p>
+</section>
+<section class="api-i"><h3 id="xyz">xyz</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#xyz">xyz</a>(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
+<p>The first three components, with the fourth simply dropped.</p>
+<p><strong>Dropped, not divided by.</strong> Correct while <code>w</code> is 1: an affine transformation leaves <code>w</code> exactly as it found it (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.3), so a position comes back with <code>w = 1</code> and dividing by it would be a no-op.</p>
+<p>It stops being correct the moment a projection matrix is in the chain, because those deliberately produce a <code>w</code> that is neither 0 nor 1 (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>). There, you want <a href="math-vec4.html#perspective_divide"><code>perspective_divide</code></a> below, not this — and the two are kept as separate named functions on purpose, so "drop <code>w</code>" and "divide by <code>w</code>" can never be confused for one another at a call site.</p>
+</section>
+<section class="api-i"><h3 id="perspective_divide">perspective_divide</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#perspective_divide">perspective_divide</a>(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
+<p>The first three components, each <strong>divided by</strong> the fourth — the perspective divide, the single most important operation in the projection pipeline.</p>
+<p>A projection matrix (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>) deliberately writes <code>-z</code> — the distance in front of the camera — into <code>w</code>. Dividing <code>x</code> and <code>y</code> by it is exactly the similar-triangles shrink that makes distant things smaller: at twice the depth, half the size. Dividing <code>z</code> by it lands depth in the <code>[0, 1]</code> range the GPU wants. Before this point in the course <code>w</code> was always 1 and this was a no-op; from here on it is where perspective actually happens.</p>
+<p>**No guard on <code>w</code>.** A <code>w</code> of zero means a point exactly on the plane through the eye (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a>'s "point at infinity"), and a negative <code>w</code> means a point <em>behind</em> the camera — both are handled by clipping the geometry away <em>before</em> it reaches here, which is Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a>. Until then the demo keeps its vertices in front of the camera so <code>w</code> stays safely positive; dividing here is unconditional because the real fix is upstream, not a branch in an accessor.</p>
+</section>
+<h2 id="part-2">Arithmetic</h2>
+
+<section class="api-i"><h3 id="op-add">operator+, operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>+(<a href="math-vec4.html#vec4">vec4</a> a, <a href="math-vec4.html#vec4">vec4</a> b)
+<span id="op-sub-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>-(<a href="math-vec4.html#vec4">vec4</a> a, <a href="math-vec4.html#vec4">vec4</a> b)</span>
+<span id="op-sub-2-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>-(<a href="math-vec4.html#vec4">vec4</a> v)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul">operator*, operator/</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>*(<a href="math-vec4.html#vec4">vec4</a> v, <span class="api-k">float</span> s)
+<span id="op-mul-2-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-vec4.html#vec4">vec4</a> v)</span>
+<span id="op-div-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <span class="api-k">operator</span>/(<a href="math-vec4.html#vec4">vec4</a> v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-add-eq">operator+=, operator-=, operator*=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a>&amp; <span class="api-k">operator</span>+=(<a href="math-vec4.html#vec4">vec4</a>&amp; a, <a href="math-vec4.html#vec4">vec4</a> b)
+<span id="op-sub-eq-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a>&amp; <span class="api-k">operator</span>-=(<a href="math-vec4.html#vec4">vec4</a>&amp; a, <a href="math-vec4.html#vec4">vec4</a> b)</span>
+<span id="op-mul-eq-is"><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a>&amp; <span class="api-k">operator</span>*=(<a href="math-vec4.html#vec4">vec4</a>&amp; v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-vec4.html#vec4">vec4</a> a, <a href="math-vec4.html#vec4">vec4</a> b)
+<span id="op-not-eq-is"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-vec4.html#vec4">vec4</a> a, <a href="math-vec4.html#vec4">vec4</a> b)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="dot">dot</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> dot(<a href="math-vec4.html#vec4">vec4</a> a, <a href="math-vec4.html#vec4">vec4</a> b)</code></pre>
+<p>The four-component dot product.</p>
+<p>Provided because matrix arithmetic wants it, and flagged because its <em>geometric</em> reading is not the one you have from Lessons <a href="../lessons/01-07-vectors-2d.html">1.7</a> and 2.6. Once <code>w</code> means something (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a>), summing all four products stops being "how much of a points along b" and becomes something you have to think about. Use <a href="math-vec2.html#dot"><code>dot(xyz(a), xyz(b))</code></a> when you mean the geometric one.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

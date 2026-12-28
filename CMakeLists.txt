@@ -8,7 +8,7 @@
 #
 #     engine/   the library. Public headers under engine/include/engine/.
 #     demos/    executables that link it and may include only those headers.
-#     tools/    (Module 9) the editor and the asset pipeline.
+#     tools/    what works on this project and is not a part of it: the API pages (Lesson 9.13).
 #
 # Read this file, then engine/CMakeLists.txt, then demos/CMakeLists.txt. Together
 # they are about a hundred lines of actual instruction, and the boundary the whole

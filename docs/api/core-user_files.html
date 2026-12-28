@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/user_files.hpp · Engine API</title>
+<meta name="description" content="where a program may write.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-timeline.html"><span class="dir">← Previous</span><span class="ttl">core/timeline.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ecs-camera.html"><span class="dir">Next →</span><span class="ttl">ecs/camera.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>user_<wbr>files.hpp</h1>
+  </div>
+<p class="deck">where a program may write.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/user_files.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#user_directory"><code>user_directory</code></a> With a separator at the end, and there when this returns.</li><li><a href="#user_file"><code>user_file</code></a> A file in it, or empty.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-12-packaging.html">9.12</a>. What lies beside a program belongs to whoever installed it, and often nobody else may change it. What a program writes goes to a place of its own that every system has for that:</p>
+<pre class="api-as-is"><code>Linux      ~/.local/share/World/
+Windows    C:\Users\somebody\AppData\Roaming\World\      (UTF-8 here; SDL translates)
+macOS      ~/Library/Application Support/World/</code></pre>
+<p>The directory has the name that <a href="platform-platform.html#app_config"><code>app_config::name</code></a> gives, so call these after <a href="platform-platform.html#platform"><code>platform::start</code></a>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="user_directory">user_directory</h3>
+<pre class="api-sig"><code>std::string <a href="core-user_files.html#user_directory">user_directory</a>()</code></pre>
+<p>With a separator at the end, and there when this returns. Empty if there is none: a program may run for somebody who has no home.</p>
+</section>
+<section class="api-i"><h3 id="user_file">user_file</h3>
+<pre class="api-sig"><code>std::string <a href="core-user_files.html#user_file">user_file</a>(std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
+<p>A file in it, or empty.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

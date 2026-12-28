@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/instancing.hpp · Engine API</title>
+<meta name="description" content="many copies, one draw call.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-image.html"><span class="dir">← Previous</span><span class="ttl">gfx/image.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-lens.html"><span class="dir">Next →</span><span class="ttl">gfx/lens.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>instancing.hpp</h1>
+  </div>
+<p class="deck">many copies, one draw call.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/instancing.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_instance"><code>gpu_instance</code></a> One instance's per-object data, as VERTEX ATTRIBUTES rather than uniforms.</li><li><a href="#instance_of"><code>instance_of</code></a> Fill a <a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> from a draw item's two matrices.</li><li><a href="#describe_instances"><code>describe_instances</code></a> Describe <a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> to a pipeline: one INSTANCE-RATE buffer at <code>slot</code>, seven <code>float4</code> attributes at locations 4 through 10.</li><li><a href="#batch_key"><code>batch_key</code></a> What every instance in one draw must agree about.</li><li><a href="#instance_batch"><code>instance_batch</code></a> A run of instances that share a <a href="gfx-instancing.html#batch_key"><code>batch_key</code></a>.</li><li><a href="#batch_report"><code>batch_report</code></a> What batching a frame's draw list achieved, and where it failed to.</li><li><a href="#batch_instances"><code>batch_instances</code></a> Group the <a href="phys-query.html#visible"><code>visible</code></a> ones of <code>items</code> into instanced batches.</li><li><a href="#batch_instances-2"><code>batch_instances</code></a> Group all of <code>items</code>, for a caller that does not cull.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>, second half. Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> built the mechanism — an instance-rate vertex buffer, a pipeline that declares one, and <a href="gfx-gpu_mesh.html#gpu_mesh"><code>gpu_mesh::draw(pass, n)</code></a> — and then, for eleven lessons, nothing fed it. <code>demos/sandbox</code> still draws seven tori from a hand-rolled 28-byte struct that exists only to demonstrate that the API works. <strong>This file is the engine learning to produce instances rather than to display them.</strong></p>
+<p>WHY IT BELONGS IN THE SAME LESSON AS CULLING ---------------------------------------------------------------------------</p>
+<p>Culling turns a draw list into a SET — the survivors. An instanced draw wants exactly that: a set of things which differ only in where they are. So the two compose directly, and the composition is the lesson's spine:</p>
+<pre class="api-as-is"><code>draw list  --cull--&gt;  visible indices  --batch--&gt;  runs  --&gt; one draw each</code></pre>
+<p>The middle arrow is <a href="gfx-instancing.html#batch_instances"><code>batch_instances</code></a> below, and it is where the honest constraint lives.</p>
+<p>THE CONSTRAINT, WHICH IS STRICTER THAN "SAME MESH" ---------------------------------------------------------------------------</p>
+<p>A single instanced draw issues ONE <code>SDL_DrawGPUIndexedPrimitives</code> with one pipeline, one set of bound textures, and one set of pushed uniforms. Everything that is not per-instance vertex data is therefore shared by every instance in the batch. That means a batch key is not "the mesh" — it is</p>
+<pre class="api-as-is"><code>(mesh, albedo texture, normal map, surface style, blend style, material)</code></pre>
+<p>and the material is 32 bytes of floats that two objects rarely match on by accident. <a href="gfx-instancing.html#batch_key"><code>batch_key</code></a> below spells the whole tuple out rather than hashing it, because a key you cannot read is a key you cannot debug, and because §9 measures how much each component of it costs in lost batching.</p>
+<p><strong>This is why instancing is a content decision before it is a renderer one.</strong> A forest instances beautifully because somebody authored one tree and placed it four hundred times. A hand-built scene of four distinct props instances not at all, and §9 measures exactly that on this engine's own demo scene: <strong>12 draws collapse to 12 batches</strong>, a saving of zero, which is the correct answer and the reason the measurement is in the lesson rather than a claim that it helps.</p>
+<p>THE BYTES DO NOT MOVE. THE CALLS DO. ---------------------------------------------------------------------------</p>
+<p><a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> below is **112 bytes, exactly <code>sizeof(object_uniforms)</code>**, and that is not a coincidence — it carries the same matrix and the same three normal columns, because the vertex shader needs the same things whichever road they arrive by. So instancing a hundred objects does not reduce the per-object bytes crossing the bus by one byte. What it removes is a hundred <code>SDL_PushGPUVertexUniformData</code> calls, a hundred <code>SDL_BindGPUVertexBuffers</code> calls and ninety-nine draw calls.</p>
+<p>That distinction is worth holding onto, because "instancing saves bandwidth" is a very common and very wrong summary. Instancing saves <strong>submission</strong>, and submission is a CPU cost. §10 measures both sides.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_instance">gpu_instance</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-instancing.html#gpu_instance">gpu_instance</a></code></pre>
+<p>One instance's per-object data, as VERTEX ATTRIBUTES rather than uniforms.</p>
+<p>**Field-for-field identical to <a href="gfx-gpu_uniform.html#object_uniforms"><code>object_uniforms</code></a>** (gpu_uniform.hpp), and the <code>static_assert</code> below is what keeps it that way: the same matrix, the same three normal columns, the same 112 bytes. The only thing that changed is the road the data takes to the shader — a per-draw push becomes a per-instance fetch — and the shader reads the same values out the other end.</p>
+<p>**Seven <code>float4</code> attributes.** A <code>float4x4</code> cannot be a single vertex attribute in any of SDL_GPU's backends: a vertex attribute is at most four components, so a matrix is four consecutive attributes that the shader reassembles. That is why <code>scene_instanced.vert.hlsl</code> declares <code>world_0</code> … <code>world_3</code> and builds the matrix from them, and it is the first thing that surprises people porting a uniform-based renderer.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_instance-world_from_model"><a href="math-mat4.html#mat4">mat4</a> world_from_model</span></code></pre><div class="api-doc"><p>locations 4, 5, 6, 7 — T*R*S (Lesson <a href="../lessons/02-08-space-chain.html">2.8</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_instance-normal_from_model"><a href="math-vec4.html#vec4">vec4</a> normal_from_model[3]</span></code></pre><div class="api-doc"><p>locations 8, 9, 10 — the inverse transpose's columns</p></div></div>
+</section>
+<section class="api-i"><h3 id="instance_of">instance_of</h3>
+<pre class="api-sig"><code><a href="gfx-instancing.html#gpu_instance">gpu_instance</a> <a href="gfx-instancing.html#instance_of">instance_of</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_model, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; normal_from_model)</code></pre>
+<p>Fill a <a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> from a draw item's two matrices.</p>
+<p>The unpack of the <a href="math-mat3.html#mat3"><code>mat3</code></a> into three padded <a href="math-vec4.html#vec4"><code>vec4</code></a> is the same one <a href="gfx-gpu_scene.html#gpu_scene_renderer"><code>gpu_scene_renderer::render</code></a> does before pushing <a href="gfx-gpu_uniform.html#object_uniforms"><code>object_uniforms</code></a>, written once here so the two roads cannot disagree about column order — which would light instanced objects differently from non-instanced ones and look like a shader bug.</p>
+</section>
+<section class="api-i"><h3 id="describe_instances">describe_instances</h3>
+<pre class="api-sig"><code><a href="gfx-gpu_pipeline.html#pipeline_desc">pipeline_desc</a>&amp; <a href="gfx-instancing.html#describe_instances">describe_instances</a>(<a href="gfx-gpu_pipeline.html#pipeline_desc">pipeline_desc</a>&amp; desc, Uint32 slot = 1)</code></pre>
+<p>Describe <a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> to a pipeline: one INSTANCE-RATE buffer at <code>slot</code>, seven <code>float4</code> attributes at locations 4 through 10.</p>
+<p>**<code>input_rate = _INSTANCE</code> is the entire difference from <a href="gfx-gpu_mesh.html#gpu_mesh"><code>gpu_mesh::describe</code></a>** — Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> spent a section on it and the state block still says "ONE ENUM VALUE". Same buffer type, same attribute machinery, same fetch formula; the only change is what the hardware multiplies the stride by.</p>
+<p><strong>Locations start at 4, not 0</strong>, and the reason is the collision Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> hit: attribute locations are numbered across the whole PIPELINE, not per buffer, and <a href="gfx-gpu_mesh.html#gpu_mesh"><code>gpu_mesh::describe</code></a> with tangents occupies 0 through 3. The sandbox's older instancing pipeline passes <code>with_tangent = false</code> and takes location 3 for itself; this one does not, because the instanced scene pipeline shares <code>scene.frag.hlsl</code> and that shader's inputs include a tangent.</p>
+</section>
+<section class="api-i"><h3 id="batch_key">batch_key</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-instancing.html#batch_key">batch_key</a></code></pre>
+<p>What every instance in one draw must agree about.</p>
+<p>Not a hash. The fields are spelled out because a batch that did not form is a question — "which of these six did they differ on?" — and a 64-bit hash cannot answer it. <a href="gfx-instancing.html#batch_report"><code>batch_report</code></a> below counts exactly that, per field (<code>split_by_mesh</code> and so on).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_key-mesh"><span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>* <a href="gfx-mesh.html#mesh">mesh</a> = <span class="api-k">nullptr</span></span>
+<span id="batch_key-texture">SDL_GPUTexture* <a href="gfx-texture.html#texture">texture</a> = <span class="api-k">nullptr</span></span>
+<span id="batch_key-normal_map">SDL_GPUTexture* normal_map = <span class="api-k">nullptr</span></span>
+<span id="batch_key-style"><a href="gfx-gpu_scene.html#surface_style">surface_style</a> style = surface_style::solid</span>
+<span id="batch_key-blend"><a href="gfx-gpu_scene.html#blend_style">blend_style</a> blend = blend_style::opaque</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_key-material"><a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a> <a href="gfx-material.html#material">material</a>{}</span></code></pre><div class="api-doc"><p>The material block, compared BY VALUE (32 bytes when this was written, 80 now).</p>
+<p>Two objects that were authored with the same material but reached here as separate copies still batch, because the comparison is on the bytes and not on an identity. That is the right call for a value type — and it is also why a future material HANDLE (Module 9's asset work) would make this comparison one pointer instead of eight floats.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_key-maps"><a href="gfx-gpu_scene.html#gpu_surface_maps">gpu_surface_maps</a> maps{}</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>: three more textures that must agree</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_key-matches"><span class="api-k">bool</span> matches(<span class="api-k">const</span> <a href="gfx-instancing.html#batch_key">batch_key</a>&amp; other) <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="instance_batch">instance_batch</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-instancing.html#instance_batch">instance_batch</a></code></pre>
+<p>A run of instances that share a <a href="gfx-instancing.html#batch_key"><code>batch_key</code></a>.</p>
+<p><code>first</code> indexes the instance array <a href="gfx-instancing.html#batch_instances"><code>batch_instances</code></a> filled in, not the caller's draw list — the caller's order is not preserved within a batch and must not be relied on. For OPAQUE geometry that is free (the z-buffer sorts; Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>), and for BLENDED geometry it is exactly wrong, which is why <a href="gfx-instancing.html#batch_instances"><code>batch_instances</code></a> refuses to batch anything whose blend style is not opaque. See its own comment: that refusal is a correctness rule, not a simplification.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="instance_batch-key"><a href="gfx-instancing.html#batch_key">batch_key</a> key{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="instance_batch-first"><span class="api-k">int</span> first = 0</span></code></pre><div class="api-doc"><p>index into the instance array</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="instance_batch-count"><span class="api-k">int</span> count = 0</span></code></pre><div class="api-doc"><p>how many consecutive instances belong to this batch</p></div></div>
+</section>
+<section class="api-i"><h3 id="batch_report">batch_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-instancing.html#batch_report">batch_report</a></code></pre>
+<p>What batching a frame's draw list achieved, and where it failed to.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-items"><span class="api-k">int</span> items = 0</span></code></pre><div class="api-doc"><p>draws offered</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-batches"><span class="api-k">int</span> batches = 0</span></code></pre><div class="api-doc"><p>draw calls that will actually be issued</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-instanced"><span class="api-k">int</span> instanced = 0</span></code></pre><div class="api-doc"><p>…of which carry more than one instance</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-largest"><span class="api-k">int</span> largest = 0</span></code></pre><div class="api-doc"><p>the biggest batch's instance count</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-blended"><span class="api-k">int</span> blended = 0</span></code></pre><div class="api-doc"><p>Draws that could not batch because they are blended. Counted rather than hidden: a scene that is mostly glass gets no benefit here and should be told so.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-split_by_mesh"><span class="api-k">int</span> split_by_mesh = 0</span>
+<span id="batch_report-split_by_texture"><span class="api-k">int</span> split_by_texture = 0</span>
+<span id="batch_report-split_by_style"><span class="api-k">int</span> split_by_style = 0</span>
+<span id="batch_report-split_by_material"><span class="api-k">int</span> split_by_material = 0</span></code></pre><div class="api-doc"><p>Why a batch ended, per key field. Sums to <code>batches - 1</code> at most (the first batch is not caused by a difference). <strong>This is the number that tells an artist what to change</strong>: <code>split_by_material</code> dominating means the scene has one mesh painted many ways, which is a texture-atlas problem, while <code>split_by_mesh</code> dominating means it has many distinct models, which is not a renderer problem at all.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="batch_report-instances_per_draw"><span class="api-k">float</span> instances_per_draw() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>items / batches</code>, or 0 when there are none. The single number worth putting on a HUD, and the one worth distrusting: 1.0 means batching did nothing at all, and on a hand-built scene 1.0 is the correct answer.</p></div></div>
+</section>
+<section class="api-i"><h3 id="batch_instances">batch_instances</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-instancing.html#batch_instances">batch_instances</a>(
+    std::span&lt;<span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>&gt; items,
+    std::span&lt;<span class="api-k">const</span> <span class="api-k">int</span>&gt; <a href="phys-query.html#visible">visible</a>,
+    std::vector&lt;<a href="gfx-instancing.html#gpu_instance">gpu_instance</a>&gt;&amp; out_instances,
+    std::vector&lt;<a href="gfx-instancing.html#instance_batch">instance_batch</a>&gt;&amp; out_batches,
+    <a href="gfx-instancing.html#batch_report">batch_report</a>* report = <span class="api-k">nullptr</span>,
+    <a href="core-arena.html#arena">arena</a>* scratch = <span class="api-k">nullptr</span>)</code></pre>
+<p>Group the <a href="phys-query.html#visible"><code>visible</code></a> ones of <code>items</code> into instanced batches.</p>
+<p><strong>Sorts by key first, because batching a run requires the run to exist.</strong> An unsorted list of A B A B A B batches into six; sorted, it batches into two. That sort is the cost of instancing on the CPU and §10 measures it against the draw calls it removes — which is the crossover this lesson is really about.</p>
+<dl class="api-params"><dt><code>items</code></dt><dd>the frame's draw list, exactly as <a href="gfx-gpu_scene.html#gpu_scene_renderer"><code>gpu_scene_renderer::render</code></a> would take it</dd><dt><code>visible</code></dt><dd>indices into <code>items</code> to consider, from <a href="gfx-frustum.html#cull_visible"><code>cull_visible</code></a>. <strong>Empty means none.</strong> Until Lesson <a href="../lessons/09-02-testing-strategy.html">9.2</a> it meant "all of them", so a camera turned to the sky, with everything culled, drew the whole world; the overload below is how to ask for everything.</dd><dt><code>out_instances</code></dt><dd>filled with one <a href="gfx-instancing.html#gpu_instance"><code>gpu_instance</code></a> per batched item, in batch order. Cleared first; reused across frames by the caller so a steady-state frame allocates nothing (<a href="../lessons/03-10-profiling-capstone.html">3.10</a>'s bargain).</dd><dt><code>out_batches</code></dt><dd>filled with the runs. Cleared first.</dd><dt><code>report</code></dt><dd>optional counters</dd><dt><code>scratch</code></dt><dd>where its own lists live while it runs (<a href="../lessons/09-07-allocators.html">9.7</a>). Without one it asks for memory and gives it back, every time.</dd></dl>
+<p><strong>A null mesh is skipped; an INVALID one is not checked.</strong> This function touches no device state — it compares pointers, enums and material bytes — so it runs headless and is deterministic. Whether a mesh's buffers actually uploaded is <code>render_batched</code>'s question, and it asks it.</p>
+<p><strong>Blended draws are never batched</strong>, and are returned as single-instance batches in the caller's original relative order. Lesson <a href="../lessons/06-11-transparency.html">6.11</a> established that <a href="gfx-blend.html#over"><code>over</code></a> is not commutative, so the back-to-front order <a href="gfx-draw_order.html#order_draws"><code>order_draws</code></a> produced is load-bearing; a sort by mesh would destroy it, and an instanced draw has no way to express "these hundred copies, in this order, interleaved with those". Order-independent transparency is the technique that lifts this, it is named in <code>blend.hpp</code>, and it is not built.</p>
+</section>
+<section class="api-i"><h3 id="batch_instances-2">batch_instances</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-instancing.html#batch_instances">batch_instances</a>(
+    std::span&lt;<span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>&gt; items,
+    std::vector&lt;<a href="gfx-instancing.html#gpu_instance">gpu_instance</a>&gt;&amp; out_instances,
+    std::vector&lt;<a href="gfx-instancing.html#instance_batch">instance_batch</a>&gt;&amp; out_batches,
+    <a href="gfx-instancing.html#batch_report">batch_report</a>* report = <span class="api-k">nullptr</span>,
+    <a href="core-arena.html#arena">arena</a>* scratch = <span class="api-k">nullptr</span>)</code></pre>
+<p>Group all of <code>items</code>, for a caller that does not cull. Lesson <a href="../lessons/09-02-testing-strategy.html">9.2</a>.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

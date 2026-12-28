@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/mat2.hpp · Engine API</title>
+<meta name="description" content="a linear transformation of the plane.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-euler.html"><span class="dir">← Previous</span><span class="ttl">math/euler.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-mat3.html"><span class="dir">Next →</span><span class="ttl">math/mat3.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>mat2.hpp</h1>
+  </div>
+<p class="deck">a linear transformation of the plane.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/mat2.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#mat2"><code>mat2</code></a> A 2x2 matrix: a linear transformation of the plane, stored as its two columns.</li><li><a href="#op-mul"><code>operator*</code></a> Transform a vector</li><li><a href="#op-mul-2"><code>operator*</code></a> Compose two transformations</li><li><a href="#rotation"><code>rotation</code></a> Rotation by <code>radians</code>.</li><li><a href="#scale"><code>scale</code></a> Scale by <code>sx</code> along x and <code>sy</code> along y.</li><li><a href="#shear"><code>shear</code></a> Shear: slide x by <code>kx</code> per unit of y, and y by <code>ky</code> per unit of x.</li><li><a href="#determinant"><code>determinant</code></a> The determinant</li><li><a href="#transpose"><code>transpose</code></a> The transpose: rows become columns.</li><li><a href="#inverse"><code>inverse</code></a> The transformation that undoes <code>m</code>, or the zero matrix if there is none.</li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li></ul></details>
+<div class="api-about"><p>A matrix is not a grid of numbers that happens to have a multiplication rule. It is the answer to one question:</p>
+<pre class="api-as-is"><code>WHERE DO THE BASIS VECTORS LAND?</code></pre>
+<p>That is the whole of Lesson <a href="../lessons/02-05-matrices.html">2.5</a>, and this file is written so the code says it too. The type below stores two columns, and each column <em>is</em> the image of one basis vector — c0 is where (1,0) goes, c1 is where (0,1) goes. Nothing here needs to be remembered separately from that sentence; every function is it, worked out.</p>
+<p>Header-only for the same reason vec2 is: small, hot, stable code that every caller wants inlined.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="mat2">mat2</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-mat2.html#mat2">mat2</a></code></pre>
+<p>A 2x2 matrix: a linear transformation of the plane, stored as its two columns.</p>
+<p><strong>The columns are where the basis vectors land.</strong> <code>c0</code> is the image of <code>(1,0)</code>, <code>c1</code> is the image of <code>(0,1)</code>. Storing it this way is not an implementation detail chosen for speed — it is the definition, made structural, so that reading a <a href="math-mat2.html#mat2"><code>mat2</code></a> in a debugger tells you what it does.</p>
+<p>Written on paper, this matrix is</p>
+<pre class="api-as-is"><code>| c0.x  c1.x |        | m00  m01 |
+| c0.y  c1.y |   i.e. | m10  m11 |</code></pre>
+<p>which is the trap worth naming immediately: <strong>we write matrices in rows and store them in columns.</strong> The first two floats in memory are <code>c0.x, c0.y</code> — the <em>left column</em>, reading downwards — not the top row. That is the column-major convention, it is what SDL_GPU and every graphics API in this course expect, and it is the single most common source of transposed-matrix bugs. Use <code>at(row, col)</code> when you want to index the way you would write it.</p>
+<p>Defaults to the identity, because a default-constructed transformation that silently collapsed the plane to a point would be a poor kind of surprise.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mat2-c0"><a href="math-vec2.html#vec2">vec2</a> c0{1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>where (1,0) lands — the left column</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat2-c1"><a href="math-vec2.html#vec2">vec2</a> c1{0.0f, 1.0f}</span></code></pre><div class="api-doc"><p>where (0,1) lands — the right column</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat2-identity"><span class="api-k">static</span> <span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> identity()</span></code></pre><div class="api-doc"><p>The transformation that does nothing.</p>
+<p>A <strong>static member</strong> rather than a free function, and Lesson <a href="../lessons/02-06-mat4.html">2.6</a> is why: once <a href="math-mat3.html#mat3"><code>mat3</code></a> existed, a free <code>identity()</code> taking no arguments could only be distinguished by return type, which C++ cannot overload on. Naming the type at the call site — <a href="math-mat2.html#mat2"><code>mat2::identity()</code></a> — turned out to read better than the free function ever did.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat2-at"><span class="api-k">constexpr</span> <span class="api-k">float</span> at(<span class="api-k">int</span> row, <span class="api-k">int</span> col) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Element in written notation: <code>at(row, col)</code>, both 0-based.</p>
+<p>The bridge between the two views. <code>at(0,1)</code> is the top-right element as you would write it, which lives in <code>c1.x</code> — the <em>second</em> column's first component. Bounds are not checked: this is a 2x2, the indices are literals at every real call site, and a branch here would be paid in inner loops for a mistake the compiler will not let you make twice.</p></div></div>
+</section>
+<h2 id="part-1">Applying a transformation</h2>
+
+<section class="api-i"><h3 id="op-mul">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m, <a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>Transform a vector: <code>M * v</code>.</p>
+<p>This one line is the entire content of the lesson, so it is worth reading slowly. Any vector is a recipe in terms of the basis:</p>
+<pre class="api-as-is"><code>v = v.x * (1,0) + v.y * (0,1)</code></pre>
+<p>A <em>linear</em> transformation is one that survives that decomposition — it distributes over addition and commutes with scaling — so the image of <code>v</code> is the same recipe applied to the images of the basis vectors:</p>
+<pre class="api-as-is"><code>M*v = v.x * (where (1,0) went) + v.y * (where (0,1) went)
+    = v.x * c0 + v.y * c1</code></pre>
+<p>The familiar row-times-column arithmetic is what you get by writing that out component by component. It is a consequence, not a definition, and deriving it this way is why you never again have to remember which index goes where.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-2">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; a, <span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; b)</code></pre>
+<p>Compose two transformations: <code>A * B</code> means <strong>apply B first, then A</strong>.</p>
+<p>Right-to-left, and that follows from the notation rather than being a separate rule to memorise: <code>(A*B)*v</code> has to mean the same thing as <code>A*(B*v)</code>, and in <code>A*(B*v)</code> it is plainly B that touches <code>v</code> first. Column vectors and <code>v&#x27; = M*v</code> force this; a codebase using row vectors and <code>v&#x27; = v*M</code> reads left-to-right instead, which is why mixing the two conventions produces code that is transposed <em>and</em> backwards.</p>
+<p>The implementation is the definition again. Column j of the result must be where the composed transformation sends basis vector j — so send that basis vector through B (which is just B's column j) and then through A.</p>
+<p><strong>Order matters.</strong> <code>rotate * scale</code> is not <code>scale * rotate</code> unless the scale happens to be uniform; Lesson <a href="../lessons/02-05-matrices.html">2.5</a> §3.6 works an example where the two differ visibly, and the demo draws both at once.</p>
+</section>
+<h2 id="part-2">The three primitives</h2>
+<p>Each one is built by answering the same question and reading off the answer. No trigonometric identities are needed anywhere below.</p>
+<section class="api-i"><h3 id="rotation">rotation</h3>
+<pre class="api-sig"><code><a href="math-mat2.html#mat2">mat2</a> <a href="math-mat2.html#rotation">rotation</a>(<span class="api-k">float</span> radians)</code></pre>
+<p>Rotation by <code>radians</code>.</p>
+<p>Derived, not looked up. Put <code>(1,0)</code> on the unit circle and turn it by theta: it lands at <code>(cos, sin)</code> — that is what sine and cosine <em>mean</em>. Now turn <code>(0,1)</code>, which is a quarter turn ahead, so it lands a quarter turn ahead of the first: at <code>(-sin, cos)</code>. Those two answers are the two columns, and the rotation matrix is finished.</p>
+<p><strong>Which way it turns depends on which way y points.</strong> These numbers describe a counter-clockwise turn in a y-up space, which is the mathematical convention and the one this file uses. In <strong>framebuffer coordinates, where +y points down</strong>, the identical numbers appear to turn <em>clockwise</em> on screen — not because the matrix changed, but because the picture is flipped. Same situation as <a href="gfx-raster.html#edge_function"><code>edge_function</code></a>'s sign (raster.hpp), and the same advice: pin the space down before arguing about the direction.</p>
+</section>
+<section class="api-i"><h3 id="scale">scale</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> scale(<span class="api-k">float</span> sx, <span class="api-k">float</span> sy)</code></pre>
+<p>Scale by <code>sx</code> along x and <code>sy</code> along y.</p>
+<p><code>(1,0)</code> stretches to <code>(sx, 0)</code>; <code>(0,1)</code> stretches to <code>(0, sy)</code>. A negative factor is a reflection, and it is worth noticing that the machinery does not treat it as a special case — it simply sends a basis vector backwards.</p>
+</section>
+<section class="api-i"><h3 id="shear">shear</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> <a href="math-mat2.html#shear">shear</a>(<span class="api-k">float</span> kx, <span class="api-k">float</span> ky)</code></pre>
+<p>Shear: slide x by <code>kx</code> per unit of y, and y by <code>ky</code> per unit of x.</p>
+<p><code>(1,0)</code> tilts to <code>(1, ky)</code> and <code>(0,1)</code> tilts to <code>(kx, 1)</code>. The picture is a deck of cards pushed sideways: horizontal lines stay horizontal and keep their spacing, but slide. Shear is the transformation that makes "parallel lines stay parallel, evenly spaced" feel like a real constraint rather than an obvious one, because the shape changes completely while it holds.</p>
+</section>
+<h2 id="part-3">Measuring a transformation</h2>
+
+<section class="api-i"><h3 id="determinant">determinant</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> determinant(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
+<p>The determinant: <strong>the factor by which areas change</strong>, with a sign.</p>
+<p>Take the unit square. Its corners are the basis vectors, so after the transformation it is the parallelogram spanned by <code>c0</code> and <code>c1</code> — and this is that parallelogram's signed area. Everything else in the plane scales by the same factor, because every region can be approximated by small squares.</p>
+<p><strong>You have written this expression before.</strong> It is <a href="gfx-raster.html#edge_function"><code>edge_function</code></a> from Lesson <a href="../lessons/02-02-triangle-edge-functions.html">2.2</a> with its first point at the origin, which is the 2-D cross product, which is twice the area of a triangle. The determinant, the cross product and the edge function are three names for one quantity, and the engine has been computing it every frame since Lesson <a href="../lessons/02-02-triangle-edge-functions.html">2.2</a> without calling it a determinant.</p>
+<p>&gt; 0  areas scale by this much, orientation preserved = 0  the plane is squashed onto a line (or a point) — information is lost, and there is no inverse &lt; 0  areas scale by |det| and the plane is flipped over</p>
+</section>
+<section class="api-i"><h3 id="transpose">transpose</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> transpose(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
+<p>The transpose: rows become columns.</p>
+<p>Included because it is two lines and because it is the operation people reach for when a transformation comes out backwards. Reach carefully: transposing is only the same as inverting for a <em>rotation</em> (more generally, for any orthonormal matrix), and using it as a cheap inverse on a matrix that also scales is a bug that looks almost right. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> meets this properly, when normals need a transform that is not the one used for positions.</p>
+</section>
+<section class="api-i"><h3 id="inverse">inverse</h3>
+<pre class="api-sig"><code><a href="math-mat2.html#mat2">mat2</a> inverse(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
+<p>The transformation that undoes <code>m</code>, or the zero matrix if there is none.</p>
+<p>For a 2x2 the formula is short enough to be worth knowing: swap the two diagonal elements, negate the other two, divide by the determinant.</p>
+<p><strong>A zero determinant means no inverse exists</strong>, and that is a statement about information rather than about arithmetic. A transformation with zero determinant has flattened the plane onto a line: many different inputs now share one output, so nothing could possibly recover which one you started with. Returning zeros rather than dividing by zero keeps that from becoming a silent NaN — check <a href="math-mat2.html#determinant"><code>determinant(m) != 0</code></a> yourself when your matrices can degenerate. (The exactly-zero test is deliberate here; a near-zero determinant is an ill-conditioned inverse rather than a missing one, and pretending otherwise would hide the distinction.)</p>
+</section>
+<h2 id="part-4">Comparison</h2>
+
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; a, <span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; b)
+<span id="op-not-eq-is"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; a, <span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; b)</span></code></pre>
+
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/file_watcher.hpp · Engine API</title>
+<meta name="description" content="which of these files has changed?">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-denormals.html"><span class="dir">← Previous</span><span class="ttl">core/denormals.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-fixed_step.html"><span class="dir">Next →</span><span class="ttl">core/fixed_step.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>file_<wbr>watcher.hpp</h1>
+  </div>
+<p class="deck">which of these files has changed?</p>
+<pre class="api-sig"><code>#include &lt;engine/core/file_watcher.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#file_watcher"><code>file_watcher</code></a> Which of these files have changed?</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>. It asks for the time and the size of each file, a few at a time, and that is all. Every system also has a way to be TOLD (inotify, ReadDirectoryChangesW, FSEvents), three different ones with their own surprises; for the hundred files of a program under development asking costs less than a thousandth of a frame (the lesson measures it), and works the same everywhere.</p>
+<p>A file is reported when it has changed AND has then been left alone for a moment. A program that saves does it in steps, and whoever reads at the first sign of life reads half a file.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="file_watcher">file_watcher</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-file_watcher.html#file_watcher">file_watcher</a></code></pre>
+<p>Which of these files have changed? It asks the system about a few of them in each frame. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-file_watcher"><span class="api-k">explicit</span> <a href="core-file_watcher.html#file_watcher">file_watcher</a>(Uint64 every = 250&#x27;000&#x27;000, Uint64 still = 100&#x27;000&#x27;000)</span></code></pre><div class="api-doc"><p>Look at each file once in <code>every</code> nanoseconds, and report a change when nothing has happened for <code>still</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-watch"><span class="api-k">void</span> watch(std::string_view path)</span></code></pre><div class="api-doc"><p>From now on, this file too. As it is now is not a change. It need not exist yet.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-forget_all"><span class="api-k">void</span> forget_all()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-update">std::span&lt;<span class="api-k">const</span> std::string&gt; update(Uint64 now)</span></code></pre><div class="api-doc"><p>Once a frame, with a clock that does not run backwards. The files that have changed and come to rest since the last call; good until the next.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-size">std::size_t size() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-questions">Uint64 questions() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How often it has asked the system about a file. For the curious, and for tests.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

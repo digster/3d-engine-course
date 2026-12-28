@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/axis_angle.hpp · Engine API</title>
+<meta name="description" content="one turn, about one line.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-world_renderer.html"><span class="dir">← Previous</span><span class="ttl">gfx/world_renderer.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-bounds.html"><span class="dir">Next →</span><span class="ttl">math/bounds.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>axis_<wbr>angle.hpp</h1>
+  </div>
+<p class="deck">one turn, about one line.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/axis_angle.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#axis_angle"><code>axis_angle</code></a> A rotation, written as the single turn Euler's theorem promises exists.</li><li><a href="#rotate_about_axis"><code>rotate_about_axis</code></a> Rotate <code>v</code> about <code>unit_axis</code> by <code>angle</code> radians.</li><li><a href="#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a> The matrix of that turn.</li><li><a href="#k_axis_angle_reversal_angle"><code>k_axis_angle_reversal_angle</code></a> Above this angle, <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> stops reading the axis off the antisymmetric part and reads it off the symmetric part instead.</li><li><a href="#k_axis_angle_identity_angle"><code>k_axis_angle_identity_angle</code></a> Below this angle, the recovered axis is reported as a placeholder.</li><li><a href="#axis_route"><code>axis_route</code></a> Which of the two routes produced the axis — and therefore how to read it.</li><li><a href="#axis_angle_extraction"><code>axis_angle_extraction</code></a> The single turn recovered from a rotation, <strong>with the number needed to judge it</strong>.</li><li><a href="#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> Recover the single turn that <code>m</code> performs.</li><li><a href="#rotation_from_rotation_vector"><code>rotation_from_rotation_vector</code></a> The rotation that turns by <code>|r|</code> radians about <code>r</code>.</li><li><a href="#rotation_vector_from_rotation"><code>rotation_vector_from_rotation</code></a> The rotation vector of <code>m</code>.</li><li><a href="#rotation_slerp"><code>rotation_slerp</code></a> Interpolate from rotation <code>a</code> to rotation <code>b</code>, along the shortest path, at constant angular speed.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> asked "which three turns compose to this orientation?" and got twenty-four answers, a singularity, and an interpolation that takes 14% more turning than it needs on a generic pair and 209% near lock. This file asks a different question:</p>
+<pre class="api-as-is"><code>What SINGLE turn is this?</code></pre>
+<p>Euler's rotation theorem (Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §4) says the question always has an answer: every rotation of 3-space about a fixed origin is a turn of some angle about some axis. Not "can be decomposed into" — IS. The proof is three lines of determinant algebra and it hinges on 3 being odd, which is why this is a fact about our world and not about rotation in general.</p>
+<p>WHAT AXIS-ANGLE IS GOOD AT, and it is worth being precise, because this file is not the end of the arc:</p>
+<ul><li>It has no arbitrary convention. There are twenty-four Euler orders and exactly one axis-angle. A file, a tool and an engine that disagree about the order of three angles agree about (axis, angle) immediately.</li><li><strong>It interpolates exactly.</strong> Scaling the angle of the single turn that separates two orientations traces the geodesic between them — the shortest path, at constant speed. That is <a href="math-axis_angle.html#rotation_slerp"><code>rotation_slerp</code></a> below, and §9 measures it against 7.1's Euler lerp on the same pairs: 0.00% excess against +14% and +209%. This is the lesson that redeems 7.1's worst finding.</li><li>Its angle IS the natural distance between orientations, so "how far is this pose from that one" stops needing a separate instrument.</li></ul>
+<p>AND WHAT IT IS BAD AT, which is the whole reason Lessons <a href="../lessons/07-03-complex-numbers.html">7.3</a> and 7.4 exist:</p>
+<ul><li><strong>It does not compose.</strong> Given (n₁,θ₁) and (n₂,θ₂) there is no pleasant formula for the axis and angle of doing one and then the other. You convert to matrices, multiply, and extract — trig out, trig back in, every time. A quaternion composes with sixteen multiplies and no trig at all.</li><li><strong>The extraction has a hard end.</strong> At θ = π the matrix is symmetric, the route that finds the axis everywhere else finds nothing, and the axis's SIGN is genuinely undetermined — (n, π) and (−n, π) are the same rotation. §8 does this properly rather than clamping and hoping.</li><li>Four numbers for three degrees of freedom, with a constraint (|n| = 1) that nothing enforces. The rotation vector below fixes the count; nothing here fixes the composition.</li></ul>
+<p>CANONICAL FORM, used everywhere in this file: **<code>axis</code> is unit, <code>angle</code> is in [0, π]**. Every rotation has exactly one such spelling except the turn by π, which has two (n and −n), and the identity, which has infinitely many because its axis is undetermined. Both exceptions are real, both are handled, and neither is swept under a clamp.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="axis_angle">axis_angle</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-axis_angle.html#axis_angle">axis_angle</a></code></pre>
+<p>A rotation, written as the single turn Euler's theorem promises exists.</p>
+<p><strong>The axis is expected to be unit and the angle is in radians.</strong> Nothing here normalises for you, and that is a deliberate choice rather than an oversight: a non-unit axis does not produce a slightly-wrong rotation, it produces a matrix that is not a rotation at all — Rodrigues' formula scales the out-of-plane component by |n|² and the in-plane one by |n|, so the result shears. If you are holding a direction that is not unit (the output of <a href="math-vec3.html#cross"><code>cross</code></a>, say), you have two honest options and a hidden <a href="gfx-frustum.html#normalised"><code>normalised()</code></a> inside this struct is neither of them:</p>
+<ol><li>Normalise it yourself, at the call site, where the reader can see it.</li><li>Notice that what you actually have is a <strong>rotation vector</strong> — an axis whose LENGTH is the angle — and call <a href="math-axis_angle.html#rotation_from_rotation_vector"><code>rotation_from_rotation_vector</code></a>, which takes exactly that and has no unit requirement to violate.</li></ol>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_angle-axis"><a href="math-vec3.html#vec3">vec3</a> axis{1.0f, 0.0f, 0.0f}</span></code></pre><div class="api-doc"><p>The line that does not move. Unit length; see above.</p>
+<p>The default is +X rather than zero, so that a default-constructed <a href="math-axis_angle.html#axis_angle"><code>axis_angle</code></a> is the identity rotation rather than a degenerate matrix. Which unit axis it is does not matter at angle 0 — that is the point of <a href="math-axis_angle.html#axis_route"><code>axis_route::no_axis</code></a> below — but it does matter that it is <em>a</em> unit axis.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_angle-angle"><span class="api-k">float</span> angle = 0.0f</span></code></pre><div class="api-doc"><p>How far to turn about it, in radians, right-hand rule (Conventions §2).</p>
+<p>Canonically in [0, π]. <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> always returns that range; <a href="math-axis_angle.html#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a> accepts any angle, because a caller integrating a spin over time has every right to hold 7.4 radians.</p></div></div>
+</section>
+<h2 id="part-1">Rodrigues&#x27; formula: the turn, applied</h2>
+
+<section class="api-i"><h3 id="rotate_about_axis">rotate_about_axis</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="math-axis_angle.html#rotate_about_axis">rotate_about_axis</a>(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> unit_axis, <span class="api-k">float</span> angle)</code></pre>
+<p>Rotate <code>v</code> about <code>unit_axis</code> by <code>angle</code> radians. <strong>Rodrigues' rotation formula</strong>, written the way Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §5 derives it from the picture.</p>
+<p>The derivation in one paragraph, because the code is unreadable without it. Split <code>v</code> into the part along the axis and the part across it: <code>v = v∥ + v⊥</code>, with <code>v∥ = (n·v)n</code>. The parallel part does not move — it is on the axis. The perpendicular part turns within the plane perpendicular to the axis, and in that plane <code>v⊥</code> and <code>n × v</code> are two perpendicular vectors of the SAME length, which is to say a pair of axes for it. So the turn is the plain 2-D rotation the course built in Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>:</p>
+<pre class="api-as-is"><code>v⊥&#x27; = v⊥·cos θ + (n × v)·sin θ</code></pre>
+<p>Add the fixed part back and substitute <code>v⊥ = v − (n·v)n</code>:</p>
+<pre class="api-as-is"><code>v&#x27; = v·cos θ + (n × v)·sin θ + n·(n·v)·(1 − cos θ)</code></pre>
+<p><strong>Read the three terms and the formula stops needing to be memorised.</strong> The first is "most of the vector just leans over". The second is "and it swings sideways, along the one direction perpendicular to both". The third is the correction that puts back the part of the along-axis component the cosine took away — which is why it carries <code>1 − cos θ</code> and vanishes at θ = 0.</p>
+<p>Costs one dot, one cross, two trig calls. If you are rotating many vectors by the same turn, build the matrix once with <a href="math-axis_angle.html#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a> instead: it amortises the trig across every vector, which is the entire reason a renderer stores matrices.</p>
+</section>
+<section class="api-i"><h3 id="rotation_from_axis_angle">rotation_from_axis_angle</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-axis_angle.html#rotation_from_axis_angle">rotation_from_axis_angle</a>(<a href="math-axis_angle.html#axis_angle">axis_angle</a> r)</code></pre>
+<p>The matrix of that turn.</p>
+<p><strong>Built by asking where the three basis vectors land</strong>, which is not a clever shortcut — it is the definition of a matrix this course has used since Lesson <a href="../lessons/02-05-matrices.html">2.5</a> (<em>"a matrix is where the basis vectors go"</em>). Column 0 is what happens to x̂, column 1 to ŷ, column 2 to ẑ, and <a href="math-mat3.html#mat3"><code>mat3</code></a> stores columns, so the three results are the matrix with no rearrangement at all.</p>
+<p>The alternative spelling, which every reference gives, is the closed form</p>
+<pre class="api-as-is"><code>R = I·cos θ + sin θ·[n]ₓ + (1 − cos θ)·n nᵀ</code></pre>
+<p>and it is the same nine numbers. We do not write it that way for two reasons. The small one is that <a href="math-mat3.html#mat3"><code>mat3</code></a> has no <a href="math-complex.html#op-add"><code>operator+</code></a>, no scalar multiply and no outer product — it has never needed them, and Module 8's inertia tensor is the thing that will finally justify adding them, at the point of need rather than in advance. The large one is that the basis-vector form is <strong>checkable by a reader who has the derivation above in their head</strong>, and nine transcribed products of sines are not. §7.4 measures this version against a hand-expanded closed form across a sweep: they agree to 1.8e-7, and the closed form is <strong>1.3x to 1.6x faster depending on the run — never the 3x its multiply count predicts</strong>. Around half to two thirds of the closed form's time is one <code>sin</code> and one <code>cos</code>, which both spellings pay for exactly once, so the arithmetic they differ in is a minority share of a cost they share. Readability is close to free here, and it is worth knowing WHY it is free rather than just that it is: when a routine's cost is dominated by a transcendental, counting its multiplies predicts nothing.</p>
+<p>**It calls <a href="math-axis_angle.html#rotate_about_axis"><code>rotate_about_axis</code></a> three times, and therefore asks for the sine and cosine three times, and that is deliberate.** Hoisting them into a local and sharing them across the three columns is the obvious optimisation. It was written, measured, and reverted — not because it lost, but because it could not be shown to win: across two harnesses it came out 11% faster and 3% slower than this, which is to say identical. <code>sin</code> and <code>cos</code> are pure, so common-subexpression elimination hoists them whether or not you ask, and what is left is a difference in how a lambda folds against literal basis vectors that does not survive a change of surrounding code. §7.4 prints all four spellings. <strong>An optimisation whose sign flips between measurements is not an optimisation, and paying for it in readability is a straight loss.</strong></p>
+<p>**Requires <code>r.axis</code> to be unit.** See <a href="math-axis_angle.html#axis_angle"><code>axis_angle</code></a> above for why that is not enforced here.</p>
+</section>
+<h2 id="part-2">Going back: a matrix to its single turn</h2>
+
+<section class="api-i"><h3 id="k_axis_angle_reversal_angle">k_axis_angle_reversal_angle</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="math-axis_angle.html#k_axis_angle_reversal_angle">k_axis_angle_reversal_angle</a> = 2.0f * std::numbers::pi_v&lt;<span class="api-k">float</span>&gt; / 3.0f</code></pre>
+<p>Above this angle, <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> stops reading the axis off the antisymmetric part and reads it off the symmetric part instead.</p>
+<p><strong>The crossover is derived and then measured, and the two agree.</strong> The usual route takes the axis from <code>R − Rᵀ = 2·sin θ·[n]ₓ</code>, a vector of length <code>2 sin θ</code>; a <code>float</code>'s absolute error ε in the matrix entries therefore arrives in the axis DIRECTION as roughly <code>ε / (2 sin θ)</code>, which grows without bound as θ approaches π. The other route takes <code>n_i²</code> from the diagonal of the symmetric part, dividing by <code>1 − cos θ</code> instead, with the pivot component at least <code>1/√3</code> — so its error is about <code>√3·ε / (2(1 − cos θ))</code>. Setting the two equal gives <code>√3 sin θ = 1 − cos θ</code>, i.e. <code>tan(θ/2) = √3</code>, i.e.</p>
+<pre class="api-as-is"><code>θ = 2π/3 = 120°</code></pre>
+<p><strong>and the measurement says something slightly better than "the derivation was right".</strong> §8.4 sweeps both routes on matrices carrying 1e-7 of absolute error and finds that from about 90° to 140° the two are within 25% of each other and the winner flips from probe to probe — which is what a crossover looks like when you sample it finely enough. Outside that band it is decisive: at 30° the skew route is 7x better, and at 179.9° the symmetric route is 570x better. 120° sits in the middle of the band where the choice does not matter, which is the best possible place for a threshold to be. It is not a compromise between two bad options; it is a point at which both are good.</p>
+</section>
+<section class="api-i"><h3 id="k_axis_angle_identity_angle">k_axis_angle_identity_angle</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="math-axis_angle.html#k_axis_angle_identity_angle">k_axis_angle_identity_angle</a> = 1e-5f</code></pre>
+<p>Below this angle, the recovered axis is reported as a placeholder.</p>
+<p><strong>A rotation of nothing has no axis</strong>, and it is not a numerical problem that we cannot find one — there is nothing to find. Every axis is a correct answer for θ = 0, which is exactly the same statement as "no axis is".</p>
+<p>The threshold is set where the axis stops being a usable DIRECTION rather than where it stops being computable, because those are very different angles. With 1e-7 of absolute error in the matrix entries, the axis direction is off by about <code>ε/(2 sin θ)</code>. <strong>Measured</strong>, that is 0.0515° at θ = 1e-4 and 0.515° at θ = 1e-5, scaling as 1/θ exactly as predicted, so one degree arrives at θ ≈ 5.2e-6. The value below is 1e-5, which raises the flag while the axis is still half a degree good — slightly early rather than slightly late. §8.5 prints the whole column.</p>
+<p><strong>And it matters far less than it looks like it should</strong>, which is the most useful single fact in this file. An error of φ in the axis produces an error of <code>2·sin(θ/2)·φ</code> in the resulting ORIENTATION (§8.3), and that factor goes to zero exactly where the axis goes bad. At θ = 1e-6 an axis 90° wrong still misplaces the object by 1e-6 rad. The hole at θ = 0 is a hole in the REPRESENTATION and not in anything a renderer will ever see; the hole at θ = π, where the same factor is at its maximum of 2, is the one to respect.</p>
+</section>
+<section class="api-i"><h3 id="axis_route">axis_route</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="math-axis_angle.html#axis_route">axis_route</a> : std::uint8_t</code></pre>
+<p>Which of the two routes produced the axis — and therefore how to read it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_route-general">general</span></code></pre><div class="api-doc"><p>The antisymmetric part gave the axis outright, sign included. The normal case, covering every rotation between 1e-5 rad and 120°.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_route-no_axis">no_axis</span></code></pre><div class="api-doc"><p>The turn is too small to have a direction. <code>axis</code> is the placeholder <a href="math-axis_angle.html#axis_angle"><code>axis_angle</code></a> was default-constructed with, <code>angle</code> is right, and the product of the two — the rotation vector — is right to float precision.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_route-reversal">reversal</span></code></pre><div class="api-doc"><p>Near a half-turn. The axis came off the symmetric part, and its sign was recovered separately from whatever is left of the antisymmetric part. At exactly θ = π there is nothing left and <strong>the sign is arbitrary</strong>: (n, π) and (−n, π) are the same rotation, so both answers are correct and no implementation can prefer one. Code that compares two axes for equality has to know this; code that rebuilds a matrix from them does not.</p></div></div>
+</section>
+<section class="api-i"><h3 id="axis_angle_extraction">axis_angle_extraction</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-axis_angle.html#axis_angle_extraction">axis_angle_extraction</a></code></pre>
+<p>The single turn recovered from a rotation, <strong>with the number needed to judge it</strong>.</p>
+<p>Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>'s <a href="math-euler.html#euler_extraction"><code>euler_extraction</code></a> established the rule and this follows it: if a routine computes a quantity a caller would need in order to judge its own output, it returns that quantity rather than discarding it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_angle_extraction-value"><a href="math-axis_angle.html#axis_angle">axis_angle</a> value{}</span></code></pre><div class="api-doc"><p>Canonical: <code>axis</code> unit, <code>angle</code> in [0, π]. Feeding this straight back to <a href="math-axis_angle.html#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a> reproduces the input matrix to float precision **on every route, including <code>no_axis</code>** — §8.2 measures the round trip.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_angle_extraction-sin_angle"><span class="api-k">float</span> sin_angle = 0.0f</span></code></pre><div class="api-doc"><p>sin(angle) — the half-length of the antisymmetric part, <code>|R − Rᵀ|/2</code>.</p>
+<p>This is the quantity the <code>general</code> route divides by, so it is that route's conditioning directly: the axis it returns is uncertain by about <code>ε / (2·sin_angle)</code>. It is small at BOTH ends of the range and means something different at each, which is what <code>route</code> is for — near zero it says "there is barely a turn here"; near π it says "there is a large turn here and the easy route cannot see its axis".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_angle_extraction-route"><a href="math-axis_angle.html#axis_route">axis_route</a> route = axis_route::no_axis</span></code></pre><div class="api-doc"><p>How the axis was obtained. See <a href="math-axis_angle.html#axis_route"><code>axis_route</code></a>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="axis_angle_from_rotation">axis_angle_from_rotation</h3>
+<pre class="api-sig"><code><a href="math-axis_angle.html#axis_angle_extraction">axis_angle_extraction</a> <a href="math-axis_angle.html#axis_angle_from_rotation">axis_angle_from_rotation</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>Recover the single turn that <code>m</code> performs. **The inverse of <a href="math-axis_angle.html#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a>**, up to the two genuine ambiguities named above.</p>
+<p><strong>Requires a rotation.</strong> Hand it a matrix with scale or shear in it and the answer is meaningless, quietly — the trace and the antisymmetric part are defined for any matrix and this routine will happily report a turn. The engine still has no <code>is_rotation</code> predicate to assert on; it is Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>'s Exercise 5 and deliberately left there.</p>
+<p>The angle comes from <code>atan2</code> of the two halves of the matrix, for the reason <a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> gives at length in <code>math/rotation.hpp</code>: the trace alone cannot measure a small turn, and <code>acos</code> amplifies what little survives.</p>
+</section>
+<h2 id="part-3">The rotation vector: three numbers, no constraint</h2>
+
+<section class="api-i"><h3 id="rotation_from_rotation_vector">rotation_from_rotation_vector</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-axis_angle.html#rotation_from_rotation_vector">rotation_from_rotation_vector</a>(<a href="math-vec3.html#vec3">vec3</a> r)</code></pre>
+<p>The rotation that turns by <code>|r|</code> radians about <code>r</code>. <strong>The exponential map.</strong></p>
+<p>A rotation vector packs the axis and the angle into one vector by making the LENGTH the angle. Three numbers for three degrees of freedom, with no normalisation constraint to maintain and — unlike Euler angles — no singularity anywhere near the identity. This is the form angular velocity naturally lives in: ω is a rotation vector per second, so <code>ω·dt</code> is the rotation vector of one step, and Module 8 integrates rigid bodies by feeding exactly that to this function.</p>
+<p><strong>Written so that r = 0 needs no branch of its own.</strong> Substituting <code>n = r/θ</code> into Rodrigues and grouping gives</p>
+<pre class="api-as-is"><code>v&#x27; = v + (sin θ / θ)·(r × v) + ((1 − cos θ)/θ²)·(r × (r × v))</code></pre>
+<p>in which θ appears only inside two coefficients that are perfectly finite at zero: <code>sin θ/θ → 1</code> and <code>(1 − cos θ)/θ² → 1/2</code>. The second is computed as <code>½·(sin(θ/2)/(θ/2))²</code> rather than literally, because <code>1 − cos θ</code> is the subtraction of two nearly-equal numbers near 1 — the exact cancellation that cost Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> three separate bugs. The half-angle spelling never subtracts anything.</p>
+<p>The guard below is therefore not a special case for correctness; it only avoids 0/0 at the single point where θ is exactly zero.</p>
+</section>
+<section class="api-i"><h3 id="rotation_vector_from_rotation">rotation_vector_from_rotation</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="math-axis_angle.html#rotation_vector_from_rotation">rotation_vector_from_rotation</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>The rotation vector of <code>m</code>. <strong>The logarithm map</strong>, and the inverse of the function above on the ball <code>|r| ≤ π</code>.</p>
+<p>Only an inverse on that ball, and the reason is not numerical: turning by θ + 2π is turning by θ, so the map from rotation vectors to rotations is infinitely many-to-one and its inverse has to choose. It chooses the shortest, which is what <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a>'s [0, π] range already means.</p>
+<p><strong>Well defined at the identity, where axis-angle is not.</strong> The axis is undetermined there, but it is multiplied by an angle of essentially zero, so the product — this function's answer — is the well-behaved one. That is the concrete payoff of the rotation vector over the (axis, angle) pair, and it is why an integrator stores this and not that.</p>
+</section>
+<h2 id="part-4">The geodesic, which is the point of the whole lesson</h2>
+
+<section class="api-i"><h3 id="rotation_slerp">rotation_slerp</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-axis_angle.html#rotation_slerp">rotation_slerp</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b, <span class="api-k">float</span> t)</code></pre>
+<p>Interpolate from rotation <code>a</code> to rotation <code>b</code>, along the shortest path, at constant angular speed.</p>
+<p><strong>This is spherical linear interpolation</strong>, and it is three lines because axis-angle makes it three lines. Undo <code>a</code> to get the single turn that separates the two poses, perform <code>t</code> of that turn, and apply it after <code>a</code>:</p>
+<pre class="api-as-is"><code>slerp(A, B, t) = A · R(n, t·θ)      where (n, θ) = axis-angle of Aᵀ·B</code></pre>
+<p>It is exactly right at both ends — <code>t = 0</code> gives A·I and <code>t = 1</code> gives A·Aᵀ·B = B — and in between it is the geodesic of the rotation group, because turning steadily about one fixed axis is what "straight line" means here. Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> measured an Euler lerp taking 14% more turning than it needed on a generic pair, and 209% near gimbal lock, with the speed varying by 1.56× along the way. §9 runs this on the same pairs and measures <strong>0.00% excess</strong> with a speed ratio of 1.000.</p>
+<p>It always goes the short way round, for free: <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> returns an angle in [0, π], so there is no long-way-round branch to forget. Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> needed <a href="math-euler.html#shortest_angle_delta"><code>shortest_angle_delta</code></a> for precisely that, per angle, three times.</p>
+<p><strong>The catch, which is Lesson <a href="../lessons/07-04-quaternions.html">7.4</a>'s reason to exist.</strong> Every call does a matrix product, an <code>atan2</code>, a <code>sqrt</code>, and then two more trig calls to rebuild — for ONE bone at ONE blend weight. A quaternion slerp is a dot product, two trig calls, and a four-component lerp, with no matrix anywhere. Skeletal animation blends hundreds of these per frame, which is why no shipping engine stores rotations the way this function needs them stored. §10 prices it.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

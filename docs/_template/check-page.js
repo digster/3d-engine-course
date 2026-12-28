@@ -405,7 +405,9 @@
   out.eqBlocks = document.querySelectorAll('.eq').length;
   out.katexRendered = document.querySelectorAll('.katex').length;
   out.katexScriptTags = document.querySelectorAll('script[src*="katex"]').length;
-  out.katexOk = out.katexRendered === out.eqBlocks && out.katexScriptTags === 2;
+  // The pages of docs/api/ (Lesson 9.13) have no equations and do not load it. That is right as long as there are none.
+  const mathless = out.eqBlocks === 0 && document.querySelector('.katex-src') === null;
+  out.katexOk = out.katexRendered === out.eqBlocks && (out.katexScriptTags === 2 || (mathless && out.katexScriptTags === 0));
 
   // ---- 5. BADGE VOCABULARY ------------------------------------------------
   // The sheet carries two parallel badge systems and they are easy to cross:

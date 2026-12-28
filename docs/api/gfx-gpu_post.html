@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_post.hpp · Engine API</title>
+<meta name="description" content="the first pass that draws no geometry.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_pipeline.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_pipeline.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_present.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_present.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>post.hpp</h1>
+  </div>
+<p class="deck">the first pass that draws no geometry.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_post.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_hdr_format"><code>k_hdr_format</code></a> The colour format this course renders HDR into, and why it is this one.</li><li><a href="#gpu_tonemap_pass"><code>gpu_tonemap_pass</code></a> Owns the pipeline, sampler and uniform packing for one full-screen resolve.</li><li><a href="#bloom_stage"><code>bloom_stage</code></a> Which of the chain's three filters a stage runs — Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</li><li><a href="#gpu_bloom"><code>gpu_bloom</code></a> The pyramid, its three pipelines, and the eleven render passes that fill it.</li><li><a href="#gpu_post_stack"><code>gpu_post_stack</code></a> The HDR target, the bloom and the resolve, owned together and run in order.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a>. Everything this engine has rendered so far has been a pass over a SCENE: bind a mesh, push its matrices, draw its triangles. This is the other kind, and the difference is worth naming before the code:</p>
+<p>A SCENE PASS asks "what is in front of the camera?" and its cost scales with the geometry. A POST PASS asks "what should this finished image look like?" and its cost scales with the number of PIXELS — one fragment each, every frame, whatever the scene contains.</p>
+<p>A tonemap is the smallest possible example and therefore the right one to build first: one texture in, one texture out, five uniforms, no depth, no blending, no vertex buffer. Lesson <a href="../lessons/06-13-bloom-post-stack.html">6.13</a> turns it into a stack with a bloom in it; the architecture question is that lesson's, and this file deliberately does not pre-empt it — see the note on <a href="gfx-gpu_post.html#gpu_tonemap_pass"><code>gpu_tonemap_pass</code></a>.</p>
+<p>WHY THIS IS A SECOND PASS AND NOT MORE FRAGMENT SHADER ---------------------------------------------------------------------------</p>
+<p>The tempting shortcut is to tonemap at the end of <code>scene.frag.hlsl</code>, where the colour already is. It costs nothing extra and it is wrong for three reasons, each of which becomes a real limitation within two lessons:</p>
+<ul><li>AN EXPOSURE DERIVED FROM THE FRAME cannot be known while the frame is being drawn. Auto-exposure reads the finished image's log-average luminance, which does not exist until the last triangle has landed.</li><li>BLOOM COMES BEFORE THE CURVE (<a href="../lessons/06-13-bloom-post-stack.html">6.13</a>) and operates on the whole image. A per-fragment tonemap has already compressed the values bloom needs.</li><li>BLENDING WOULD COMPOSITE TONEMAPPED VALUES. <a href="gfx-blend.html#over"><code>over</code></a> is linear in light, and a curve is not linear, so <code>f(a) over f(b)</code> is not <code>f(a over b)</code>. Lesson <a href="../lessons/06-11-transparency.html">6.11</a>'s operator would quietly stop meaning what it means.</li></ul>
+<p>So the scene renders into a float target, and this maps that target down.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_hdr_format">k_hdr_format</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> SDL_GPUTextureFormat <a href="gfx-gpu_post.html#k_hdr_format">k_hdr_format</a> = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT</code></pre>
+<p>The colour format this course renders HDR into, and why it is this one.</p>
+<p><strong>16-bit float per channel</strong>, which is the format essentially every engine uses for an HDR scene buffer, for a reason that is worth checking rather than inheriting:</p>
+<ul><li>It holds the range. A half float reaches 65,504, and the measured peak of a polished metal at the mirror angle in this engine's own test scene is 59,003 — which is inside it, but only just, and that is a useful thing to know about your own content rather than a comfort.</li><li>It holds the PRECISION where it matters. A half has 10 mantissa bits, so about 3 decimal digits, and because it is floating point that precision is RELATIVE — the dark end, where the eye is most sensitive and where an 8-bit sRGB encode spends most of its codes, gets the same relative accuracy as the bright end. This is the answer to "why not 16-bit fixed point": a fixed-point format would spread its steps evenly over a range that is not perceived evenly.</li><li>It costs 2x, not 3x. Eight bytes a pixel against four — where the CPU's <a href="gfx-hdr.html#hdr_buffer"><code>hdr_buffer</code></a> pays three floats, twelve bytes, 3x. The GPU's cheaper multiplier is entirely the half float.</li></ul>
+<p><code>R11G11B10_FLOAT</code> is the other common choice — 4 bytes, same as LDR, no alpha and no sign bit. It is a real option and this course does not take it, because its 5-bit blue mantissa is visible as banding in smooth gradients and diagnosing that costs more than the bandwidth saves at this scale.</p>
+</section>
+<section class="api-i"><h3 id="gpu_tonemap_pass">gpu_tonemap_pass</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a></code></pre>
+<p>Owns the pipeline, sampler and uniform packing for one full-screen resolve.</p>
+<p><strong>Deliberately not a "post-processing stack".</strong> It is one pass with one input, and Lesson <a href="../lessons/06-13-bloom-post-stack.html">6.13</a> is where the question "how do several of these compose, and who owns the intermediate targets?" gets asked properly. Building the general machinery now, with exactly one user, would be inventing an architecture to fit a single case — which is the mistake Lesson <a href="../lessons/06-05-material-system.html">6.5</a> spent a whole section arguing against when it declined to give <a href="gfx-material.html#material"><code>material</code></a> fields that nothing read.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>()= <span class="api-k">default</span></span>
+<span id="gpu_tonemap_pass-not-gpu_tonemap_pass">~<a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass-2"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_tonemap_pass-op-eq"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat target_format)</span></code></pre><div class="api-doc"><p>Build the pipeline and the sampler.</p>
+<dl class="api-params"><dt><code>target_format</code></dt><dd>the format this pass WRITES — normally the device's swapchain format. Baked into the pipeline at creation (Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>), which is why it is a parameter and not a per-frame argument.</dd></dl>
+<p><strong>No depth state, no blending, no vertex input.</strong> All three absences are deliberate and each one is a sentence: a full-screen triangle has nothing to be occluded by, nothing to composite with, and no vertices to fetch.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-render"><span class="api-k">void</span> render(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    SDL_GPUTexture* hdr,
+    <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; settings,
+    <span class="api-k">bool</span> shader_encodes,
+    SDL_GPUTexture* bloom = <span class="api-k">nullptr</span>,
+    <span class="api-k">float</span> bloom_intensity = 0.0f) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record the resolve into <code>pass</code>.</p>
+<dl class="api-params"><dt><code>hdr</code></dt><dd>the float colour target the scene was rendered into. It must have been created with <code>SAMPLER</code> usage as well as <code>COLOR_TARGET</code>, or this reads a texture the driver never made sampleable — see <a href="gfx-gpu_texture.html#gpu_texture"><code>gpu_texture::create_colour_target</code></a>.</dd><dt><code>settings</code></dt><dd>exposure, curve and white point; packed by <a href="gfx-gpu_uniform.html#uniforms_of"><code>uniforms_of</code></a>.</dd><dt><code>shader_encodes</code></dt><dd>true when the pass's target is a plain UNORM format and the transfer function is therefore this shader's job.</dd><dt><code>bloom</code></dt><dd>half-resolution bloom to composite BEFORE the curve — Lesson <a href="../lessons/06-13-bloom-post-stack.html">6.13</a>. <strong>Must not be null</strong>, even with <code>bloom_intensity</code> at zero: SDL_GPU has no way to unbind a sampler, and a pipeline whose shader declares <code>t1</code> must have something bound there. <a href="gfx-gpu_post.html#gpu_post_stack"><code>gpu_post_stack</code></a> keeps a 1x1 black texture for exactly this, and the reason it is a texture rather than a branch is that a branch would cost a divergent fetch on every fragment to save a multiply on some.</dd><dt><code>bloom_intensity</code></dt><dd>see <a href="gfx-bloom.html#bloom_settings"><code>bloom_settings::intensity</code></a>.</dd></dl>
+<p><strong>Three vertices, one instance, no buffers bound.</strong> That call — <code>SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0)</code> — is the whole draw, and the triangle's corners are computed from <code>SV_VertexID</code> inside the vertex shader. See <code>fullscreen.vert.hlsl</code> for the derivation, including why it is one triangle rather than two.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-create_ms"><span class="api-k">double</span> create_ms() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<h2 id="part-1">Lesson 6.13 — the bloom</h2>
+
+<section class="api-i"><h3 id="bloom_stage">bloom_stage</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_post.html#bloom_stage">bloom_stage</a></code></pre>
+<p>Which of the chain's three filters a stage runs — Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
+<p>The chain is <code>2n - 1</code> passes and only THREE of them are different: one bright pass, <code>n - 1</code> downsamples, <code>n - 1</code> additive upsamples. Naming that was what made the chain declarable: a frame graph needs one pass object per stage, and a stage is (this filter, that source, that destination).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-bright">bright</span></code></pre><div class="api-doc"><p>threshold + knee, scene -&gt; level 0 at half resolution</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-down">down</span>
+<span id="bloom_stage-up">up</span></code></pre><div class="api-doc"><p>one bilinear tap per output texel, level i-1 -&gt; level i the 1-2-1 tent, ADDITIVELY blended into level i-1</p></div></div>
+</section>
+<section class="api-i"><h3 id="gpu_bloom">gpu_bloom</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a></code></pre>
+<p>The pyramid, its three pipelines, and the eleven render passes that fill it.</p>
+<p><strong>This is the type that owns the bloom's intermediate targets</strong>, and the narrowness of that ownership is the design, not a limitation. Nothing outside this class needs level 3; nothing outside it knows how many levels there are; every intermediate's lifetime begins and ends inside one <code>render</code> call. A pass that knows its own intermediates should own them, and a general resource pool would be solving a problem this pass does not have. The general version — for intermediates whose lifetimes CROSS passes — is Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>'s frame graph.</p>
+<p>ELEVEN RENDER PASSES, AND WHY IT CANNOT BE FEWER ---------------------------------------------------------------------------</p>
+<p>A render pass writes ONE set of colour targets. The pyramid has six levels written at six different sizes, so: one bright pass, five downsamples, five upsamples — <code>2n - 1</code> passes for <code>n</code> levels. There is no way to write two differently-sized targets from one pass, and there is no way to read a texture in the same pass that writes it.</p>
+<p>That second constraint is the more interesting one, because it is what forces the ping-pong structure every post-processing chain has. A fragment shader sampling a texel OTHER than its own has no defined ordering against the writes happening around it — it is a read-after-write hazard with no synchronisation available inside a pass — so SDL_GPU (like every API under it) forbids binding a texture as both input and output. The bloom escapes needing a ping-pong pair only because every stage reads one level and writes a DIFFERENT one.</p>
+<p>The cost is real and worth carrying forward: at eleven passes the bloom issues more render passes than the entire rest of this engine's frame. Each one is a begin/end pair, a pipeline bind, a sampler bind and a uniform push, for a draw of three vertices. <code>verify_613</code> §F counts them.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>()= <span class="api-k">default</span></span>
+<span id="gpu_bloom-not-gpu_bloom">~<a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom-2"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_bloom-op-eq"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* fullscreen_vertex,
+    SDL_GPUShader* bright_fragment,
+    SDL_GPUShader* down_fragment,
+    SDL_GPUShader* up_fragment)</span></code></pre><div class="api-doc"><p>Build the three pipelines and the sampler.</p>
+<p>**All three pipelines share <code>fullscreen.vert</code>**, which is the clearest evidence that 6.12 drew that abstraction in the right place: every post pass wants the same three corners, and only the question asked of each pixel differs. It is also why this class takes four shaders and not six.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-resize"><span class="api-k">bool</span> resize(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, Uint32 full_width, Uint32 full_height, <span class="api-k">int</span> levels)</span></code></pre><div class="api-doc"><p>Allocate the pyramid for a <code>full_width x full_height</code> scene target.</p>
+<p>Idempotent: a call with the size and level count it already has does nothing, so a caller may invoke it every frame and pay only on a resize. That matters more on the GPU than on the CPU — a texture allocation is a driver call and a possible stall, not a <code>malloc</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-render"><span class="api-k">void</span> render(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPUTexture* scene,
+    <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s,
+    <span class="api-k">float</span> exposure) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record the whole chain. <strong>Begins and ends its own render passes</strong>, so it must be called between command-buffer acquisition and the scene's pass, never inside one.</p>
+<dl class="api-params"><dt><code>scene</code></dt><dd>the float colour target the scene was rendered into, with both <code>COLOR_TARGET</code> and <code>SAMPLER</code> usage.</dd><dt><code>exposure</code></dt><dd>the SAME number the resolve will apply to the scene. If the two disagree, the glow and the image it sits on were photographed at different shutter speeds.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-record_stage"><span class="api-k">void</span> record_stage(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <a href="gfx-gpu_post.html#bloom_stage">bloom_stage</a> kind,
+    SDL_GPUTexture* source,
+    Uint32 source_w,
+    Uint32 source_h,
+    <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s,
+    <span class="api-k">float</span> exposure) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record ONE stage into a pass <strong>somebody else</strong> began — Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
+<p><code>render</code> above is now eleven calls to this function with a begin and an end around each, so the hand-written chain and the frame-graph one issue byte-identical draws. That is not tidiness: §9 compares the two chains' output bit for bit, and a comparison between two copies of the same code would pass while proving nothing.</p>
+<p><strong>It does not know its destination.</strong> The target is the pass's attachment, so this function never sees a load op and therefore cannot get one wrong.</p>
+<dl class="api-params"><dt><code>source</code></dt><dd>the texture to sample: the scene for <code>bright</code>, level <code>i-1</code> for <code>down</code>, level <code>i</code> for <code>up</code>.</dd><dt><code>source_w,source_h</code></dt><dd>the SOURCE's dimensions, because <code>texel_size</code> means one texel of the thing being READ. The bright pass's source is the full-resolution scene while its target is half that, and confusing the two produces a glow of the wrong radius and no error.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-result">SDL_GPUTexture* result() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The finished bloom — pyramid level 0, half the scene's dimensions.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-levels"><span class="api-k">int</span> levels() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-texels">std::size_t texels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Total texels across every level, for the memory claim in §5.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-pass_count"><span class="api-k">int</span> pass_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many render passes <code>render</code> will record: <code>2n - 1</code>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="gpu_post_stack">gpu_post_stack</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a></code></pre>
+<p>The HDR target, the bloom and the resolve, owned together and run in order.</p>
+<p>**This is the answer to the second question <code>gpu_post.hpp</code> deferred** — who owns what, and who knows the order — and it is deliberately the SMALL answer.</p>
+<p>What it owns is exactly what crosses BETWEEN stages: the float scene target that the scene pass writes and both later stages read, and the 1x1 black texture that stands in for a bloom when there is none. What it does not own is anything internal to a stage — the pyramid belongs to <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom</code></a>, because <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom</code></a> is the only thing that can know its lifetimes.</p>
+<p><strong>And the ordering is not a policy, it is physics.</strong> The bloom runs before the resolve because it operates on the PRE-curve image: it is looking for exactly the values above 1 that Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a> finally lets the engine keep, and after the curve those values are all in the same place. Run a bloom on tonemapped pixels and the bright pass has nothing left to select — a value of 6.38 and a value of 55,917 have both become 1.0, so the threshold either takes everything bright or nothing at all.</p>
+<p>WHAT THIS TYPE CANNOT DO, STATED PLAINLY ---------------------------------------------------------------------------</p>
+<p>You cannot insert a stage without editing it. There is no list, no registry, no <code>add_stage</code>, and no way for a stage to declare what it reads and writes so that something else can work out the lifetimes. With two stages that is the right shape — a registry with two entries is an architecture pretending to be a feature, which is the mistake Lesson <a href="../lessons/06-05-material-system.html">6.5</a> spent a section arguing against and 6.12 declined to make with one stage.</p>
+<p>It stops being the right shape somewhere around four or five stages, when the intermediates start outliving the stage that produced them and two stages want targets of the same size at different times. That is the frame graph, and it is Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>()= <span class="api-k">default</span></span>
+<span id="gpu_post_stack-not-gpu_post_stack">~<a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack-2"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_post_stack-op-eq"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* fullscreen_vertex,
+    SDL_GPUShader* tonemap_fragment,
+    SDL_GPUShader* bright_fragment,
+    SDL_GPUShader* down_fragment,
+    SDL_GPUShader* up_fragment,
+    SDL_GPUTextureFormat target_format)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>target_format</code></dt><dd>what the resolve WRITES — normally the swapchain's.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-resize"><span class="api-k">bool</span> resize(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    Uint32 width,
+    Uint32 height,
+    <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1)</span></code></pre><div class="api-doc"><p>Size the scene target and the pyramid. Idempotent; call it every frame.</p>
+<dl class="api-params"><dt><code>samples</code></dt><dd><strong>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>.</strong> Above 1 allocates a MULTISAMPLE scene target alongside the single-sample one, and the scene pass then writes the first and resolves into the second. The stack owns both, which is 6.13's ownership rule doing exactly what it was written to do: the resolved target is what crosses between stages, so the stack owns it, and the multisample target is an intermediate of the scene pass that nothing downstream ever sees.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-scene_target">SDL_GPUTexture* scene_target() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The target the SCENE PASS should render into — multisample when MSAA is on.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-resolved_target">SDL_GPUTexture* resolved_target() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The single-sample target everything downstream reads. With MSAA off this is the same texture <code>scene_target()</code> returns; with it on, it is the resolve destination and <code>scene_target()</code> is a texture nothing may sample.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-scene_target_info">SDL_GPUColorTargetInfo scene_target_info(SDL_FColor clear) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Fill in the colour-target info for the scene pass, including the resolve.</p>
+<p><strong>This exists so the caller cannot forget the resolve.</strong> With MSAA on, the store op must be <code>SDL_GPU_STOREOP_RESOLVE</code> and <code>resolve_texture</code> must point at the single-sample target; get either wrong and the frame renders perfectly into a texture nobody reads, which looks like the scene pass failing rather than the resolve missing.</p>
+<p>RESOLVE rather than RESOLVE_AND_STORE, deliberately: the SDL3 header says the first lets the driver <strong>discard</strong> the multisample memory afterwards and is "the most performant method", while the second additionally writes the multisample contents out and is "not recommended". Nothing here reads the per-sample data, so keeping it would be paying bandwidth for nothing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-samples">SDL_GPUSampleCount samples() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-render_bloom"><span class="api-k">void</span> render_bloom(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s, <span class="api-k">float</span> exposure) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record bloom + resolve. <code>pass</code> must already be begun against the display.</p>
+<p>The split is deliberate: the bloom records its own render passes and the resolve records a draw into somebody else's, because the resolve's target is the swapchain and the swapchain's pass belongs to the frame, not to this type. So <code>render_bloom</code> is called BEFORE the display pass is begun and <code>resolve_into</code> inside it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-resolve_into"><span class="api-k">void</span> resolve_into(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; tone,
+    <span class="api-k">bool</span> shader_encodes,
+    <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-bloom"><span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp; bloom() <span class="api-k">const</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

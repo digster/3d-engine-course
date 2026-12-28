@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui/world_editor.hpp · Engine API</title>
+<meta name="description" content="the panels: what is there, and what it consists of.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ui-pick.html"><span class="dir">← Previous</span><span class="ttl">ui/pick.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ui-world_hands.html"><span class="dir">Next →</span><span class="ttl">ui/world_hands.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ui</div>
+    <h1>ui/<wbr>world_<wbr>editor.hpp</h1>
+  </div>
+<p class="deck">the panels: what is there, and what it consists of.</p>
+<pre class="api-sig"><code>#include &lt;engine/ui/world_editor.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#world_editor"><code>world_editor</code></a> The panels of the editor: the tree on the left, the fields on the right.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-10-editor.html">9.10</a>. Two windows over a running program. On the left everything in the world, as a tree. On the right the selected thing, with a widget for each field of each component. There is no code in here for <a href="math-transform.html#transform"><code>transform</code></a>, or for a lamp: it walks the descriptions of 9.8, and so it can also edit components that a game has described and this engine has never seen.</p>
+<p>Tooling only, like everything in ui/ (<a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>). What the buttons do is in <a href="ui-edit_session.html#edit_session"><code>edit_session</code></a>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="world_editor">world_editor</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="ui-world_editor.html#world_editor">world_editor</a></code></pre>
+<p>The panels of the editor: the tree on the left, the fields on the right. What they do is in <a href="ui-edit_session.html#edit_session"><code>edit_session</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="world_editor-world_editor"><a href="ui-world_editor.html#world_editor">world_editor</a>(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types,
+    <a href="ui-edit_session.html#edit_session">edit_session</a>&amp; session)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_editor-draw"><span class="api-k">void</span> draw(<span class="api-k">const</span> std::string&amp; file)</span></code></pre><div class="api-doc"><p>Build the panels. Between <a href="ui-debug_ui.html#debug_ui"><code>debug_ui::begin_frame</code></a> and <code>send</code> or <code>render</code>. The world may be another one afterwards. <code>file</code> is where "Save" writes to.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_editor-handles"><a href="ui-gizmo.html#gizmo">gizmo</a>* handles = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>If there are handles in the picture (Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>), the buttons to choose them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_editor-message">std::string message</span></code></pre><div class="api-doc"><p>Shown at the bottom of the left window until the next: what was saved, what went wrong.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1782,7 +1782,8 @@ chore. What follows is on disk.
 │                           #   for the ECS: 24 entities are invisible because
 │                           #   they LACK a geometry component, and [F] drifts
 │                           #   the sun so everything follows it
-└── tools/                  # editor, asset cooker (Module 9). Not yet.
+└── tools/                  # apidoc.py + cpp_reader.py: docs/api/ and docs/guide.html, from the headers (9.13).
+                            #   The editor lives in the engine (`ui/`), because every program can be one
 ```
 
 **The boundary is the include path, not the style guide.** One property does it:
@@ -1942,7 +1943,7 @@ Strictly one-way. Arrows point at what a layer is allowed to know about:
 
 ```
 demos/ ──► engine public API ──► engine private impl ──► platform (SDL3) ──► OS
-tools/ ──►
+tools/ ┄┄► engine public API                                  (they read it as text, and link nothing)
 
 within the public API, since 5.2:
    demos ──► engine::app ──► engine::platform ──► SDL3

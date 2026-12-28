@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_device.hpp · Engine API</title>
+<meta name="description" content="the GPU device, and the window it draws into.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_debug.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_debug.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_lines.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_lines.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>device.hpp</h1>
+  </div>
+<p class="deck">the GPU device, and the window it draws into.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_device.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_status"><code>gpu_status</code></a> Why device creation failed, or that it did not.</li><li><a href="#name_of"><code>name_of</code></a> A human-readable name for a status, for logs and for the HUD.</li><li><a href="#gpu_report"><code>gpu_report</code></a> What the device turned out to be — every field <em>asked for</em>, never assumed.</li><li><a href="#gpu_device"><code>gpu_device</code></a> Owns an <code>SDL_GPUDevice</code>, and the claim on one window.</li><li><a href="#name_of-2"><code>name_of</code></a> The name SDL uses for a texture format, for logs.</li><li><a href="#name_of-3"><code>name_of</code></a> The name of a swapchain composition, for logs.</li><li><a href="#is_srgb_format"><code>is_srgb_format</code></a> Does this format apply the sRGB transfer function on read and on write?</li><li><a href="#format_shader_formats"><code>format_shader_formats</code></a> The names of the bits set in a shader-format mask, e.g. "MSL | METALLIB".</li><li><a href="#shader_formats_in"><code>shader_formats_in</code></a> The shader formats actually present in <code>directory</code>, by file extension</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>. This is the first file in the engine that talks to hardware we do not control. Everything in <code>gfx/</code> before it — the framebuffer, the rasterizer, the depth buffer, the sampler — runs on the same processor as the code that calls it, so a call and its effect are the same event. From here they are not, and that single change is what this file exists to make manageable.</p>
+<p>Two objects, and their lifetimes are the whole design:</p>
+<p>THE DEVICE is the connection to the hardware. Creating it picks a backend (Metal, Vulkan, D3D12), loads a driver, and allocates memory we can never see directly. It is expensive, it is created once, and every GPU object in the engine is created <em>from</em> it and must be released <em>before</em> it.</p>
+<p>THE CLAIM is the arrangement between the device and a window. A claimed window gains a SWAPCHAIN — the images the display actually scans out — and the device gains the right to hand us one per frame. Claiming is not creating: the window existed before, and it survives the release.</p>
+<p>Both are owned by one object here, because their orders are opposite (claim after create, release before destroy) and an owner whose destructor knows the order is strictly better than a comment asking you to remember it.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_status">gpu_status</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_device.html#gpu_status">gpu_status</a></code></pre>
+<p>Why device creation failed, or that it did not.</p>
+<p>A small enum rather than a bool, because the three failures want three different messages to the user: "your drivers are too old" is a different conversation from "this window is already spoken for".</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_status-ok">ok</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_status-no_device">no_device</span></code></pre><div class="api-doc"><p><code>SDL_CreateGPUDevice</code> returned null. No backend on this machine could satisfy the request — most often a Vulkan installation too old for SDL_GPU's feature floor, or a headless session with no GPU at all.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_status-window_not_claimed">window_not_claimed</span></code></pre><div class="api-doc"><p>The device exists, but <code>SDL_ClaimWindowForGPUDevice</code> refused. The usual cause is a window that already belongs to something else — an <code>SDL_Renderer</code> created on it earlier, for instance, which is exactly why this engine's GPU path takes the window <em>before</em> any renderer is made.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-gpu_device.html#gpu_status">gpu_status</a> s)</code></pre>
+<p>A human-readable name for a status, for logs and for the HUD.</p>
+</section>
+<section class="api-i"><h3 id="gpu_report">gpu_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_device.html#gpu_report">gpu_report</a></code></pre>
+<p>What the device turned out to be — every field <em>asked for</em>, never assumed.</p>
+<p>The habit this struct enforces is the point of it. A GPU program that assumes its swapchain format, or assumes a present mode is available, works perfectly on the machine it was written on and fails somewhere else, silently, months later. Every field below has a query behind it, and Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> §2 prints the lot at startup so a bug report can begin with facts.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-status"><a href="gfx-gpu_device.html#gpu_status">gpu_status</a> status = gpu_status::no_device</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-driver"><span class="api-k">const</span> <span class="api-k">char</span>* driver = &quot;none&quot;</span></code></pre><div class="api-doc"><p>The backend SDL chose: "metal", "vulkan", "direct3d12". Owned by SDL — a string literal inside the library, valid for the device's lifetime.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-asked">SDL_GPUShaderFormat asked = SDL_GPU_SHADERFORMAT_INVALID</span>
+<span id="gpu_report-granted">SDL_GPUShaderFormat granted = SDL_GPU_SHADERFORMAT_INVALID</span></code></pre><div class="api-doc"><p>The shader formats we <em>asked</em> for, and the ones the device <em>has</em>.</p>
+<p>These differ more often than not, and the difference is not a failure. The mask we pass to <code>SDL_CreateGPUDevice</code> says "here is what I can supply"; <code>SDL_GetGPUShaderFormats</code> answers "here is what I accept". Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> asked for SPIRV|DXIL|MSL and was granted MSL|METALLIB — one format we named, one we did not. Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a> needs the <em>granted</em> set to decide which file to load, and narrows the <em>asked</em> set to the files the build wrote (<a href="gfx-gpu_device.html#shader_formats_in"><code>shader_formats_in</code></a>): SDL chooses a backend from this mask, so offering a format we did not compile can win us a device that none of our shaders run on.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-swapchain_format">SDL_GPUTextureFormat swapchain_format = SDL_GPU_TEXTUREFORMAT_INVALID</span></code></pre><div class="api-doc"><p>The pixel format of the swapchain textures this window will hand us.</p>
+<p>Not a constant, and not ours to pick: it is negotiated between the display, the compositor and the driver. A pipeline whose colour target format does not match this exactly will fail to create in Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>, so this value is load-bearing rather than informational.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-composition">SDL_GPUSwapchainComposition composition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR</span></code></pre><div class="api-doc"><p>Which colour space the swapchain is in — <strong>Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a></strong>, and the single most consequential field in this struct for whether the picture is right.</p>
+<p>SDL claims a window with <code>SDR</code>, whose header definition is "pixel values are in sRGB <strong>encoding</strong>": a shader writing there is writing codes. Our fragment shader writes <em>light</em>. <a href="gfx-gpu_device.html#gpu_device"><code>gpu_device::create</code></a> therefore asks for <code>SDR_LINEAR</code>, which gives an <code>_SRGB</code> swapchain format and moves the encode into the hardware's write stage where it is free and exact.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-output_encodes_in_hardware"><span class="api-k">bool</span> output_encodes_in_hardware = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>True when the swapchain format encodes on write, so a shader may return linear light directly. <strong>False means the shader must encode</strong>, and it is false whenever the <code>SDR_LINEAR</code> request above was refused.</p>
+<p>A renderer must read this rather than assume either answer: assuming true gives the too-dark picture Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> opens with, and assuming false double-encodes and gives a washed-out, milky one.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-supports_immediate"><span class="api-k">bool</span> supports_immediate = <span class="api-k">false</span></span>
+<span id="gpu_report-supports_mailbox"><span class="api-k">bool</span> supports_mailbox = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Which present modes this window supports. VSYNC is guaranteed everywhere; the other two are not, which is why they are asked about rather than used.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-frames_in_flight">Uint32 frames_in_flight = 2</span></code></pre><div class="api-doc"><p>How many frames may be pending on the GPU at once. SDL's default is 2, and this field records what we actually set, because it is the single knob that trades latency against throughput (§6).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gpu_device">gpu_device</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a></code></pre>
+<p>Owns an <code>SDL_GPUDevice</code>, and the claim on one window.</p>
+<p><strong>Movable, not copyable</strong> — the house pattern for a resource type (C++ Style §4). Two objects owning one device would release it twice, and there is no meaningful way to copy a connection to hardware.</p>
+<p>Construction is two-phase: the default constructor cannot fail, and <code>create</code> reports what happened. That is forced by the engine core having no exceptions (C++ Style §5) — a constructor has no way to say "no". The cost is that <code>valid()</code> exists at all; the benefit is that every failure path is visible in a signature.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-gpu_device"><a href="gfx-gpu_device.html#gpu_device">gpu_device</a>()= <span class="api-k">default</span></span>
+<span id="gpu_device-not-gpu_device">~<a href="gfx-gpu_device.html#gpu_device">gpu_device</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-gpu_device-2"><a href="gfx-gpu_device.html#gpu_device">gpu_device</a>(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_device-op-eq"><a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-gpu_device-3"><a href="gfx-gpu_device.html#gpu_device">gpu_device</a>(<a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_device-op-eq-2"><a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-create"><a href="gfx-gpu_device.html#gpu_report">gpu_report</a> create(SDL_Window* window, <span class="api-k">bool</span> debug)</span></code></pre><div class="api-doc"><p>Create the device and, if given a window, claim it.</p>
+<p>Both halves, deliberately, because a half-built device is a state nobody wants to handle: if the claim fails the device is destroyed before this returns, and the object is left exactly as invalid as it started.</p>
+<dl class="api-params"><dt><code>window</code></dt><dd>The window to draw into, or **<code>nullptr</code> for a device with no window at all**. That is not a degenerate case: SDL_gpu.h says outright that you "can render offscreen entirely, perhaps for image processing, and not use a window at all", and Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a>'s harness uses exactly that to load shaders with nothing on screen. A windowless device has no swapchain, so <code>swapchain_format</code> and the present-mode fields of the report stay at their defaults. Must not already belong to an <code>SDL_Renderer</code> — SDL will refuse the claim if it does.</dd><dt><code>debug</code></dt><dd>Turn on the backend's validation layer. It catches API misuse that would otherwise be a black screen, and it costs real time, so it is a parameter rather than a constant.</dd><dt>returns</dt><dd>The report; check <code>ok()</code> before using anything else.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-destroy"><span class="api-k">void</span> destroy()</span></code></pre><div class="api-doc"><p>Release the claim and destroy the device. Safe to call twice; called by the destructor. <strong>Every GPU object created from this device must already be released</strong> — SDL owns the diagnostic when they are not, and it is not a gentle one.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-handle">SDL_GPUDevice* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The raw handle, for the SDL calls this class does not wrap.</p>
+<p>Deliberately exposed rather than hidden behind a hundred forwarding methods. This is a teaching codebase and SDL_GPU is the subject; wrapping its whole surface would hide exactly what the student came to learn. The wrapper exists for <em>lifetime</em>, not for concealment.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-window">SDL_Window* window() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The window whose swapchain we present to, or <code>nullptr</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-report"><span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_report">gpu_report</a>&amp; report() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-set_present_mode"><span class="api-k">bool</span> set_present_mode(SDL_GPUPresentMode mode)</span></code></pre><div class="api-doc"><p>Ask for a different present mode. Returns false and changes nothing if the window does not support it — which is why <a href="gfx-gpu_device.html#gpu_report"><code>gpu_report</code></a> records support separately from choice.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-set_frames_in_flight"><span class="api-k">bool</span> set_frames_in_flight(Uint32 frames)</span></code></pre><div class="api-doc"><p>Set how many frames may be pending at once, 1 to 3.</p>
+<p>Note SDL's own warning, quoted because it is the sort of thing that turns a benchmark into fiction: this call "will stall and flush the command queue". Never per frame; once, at a settings change.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_device-log_report"><span class="api-k">void</span> log_report() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Write the whole report to the log, one line per fact.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of-2">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(SDL_GPUTextureFormat f)</code></pre>
+<p>The name SDL uses for a texture format, for logs. Covers the formats this engine can meet as a swapchain; anything else reports its numeric value.</p>
+</section>
+<section class="api-i"><h3 id="name_of-3">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(SDL_GPUSwapchainComposition c)</code></pre>
+<p>The name of a swapchain composition, for logs. <strong>Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a>.</strong></p>
+</section>
+<section class="api-i"><h3 id="is_srgb_format">is_srgb_format</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-gpu_device.html#is_srgb_format">is_srgb_format</a>(SDL_GPUTextureFormat f)</code></pre>
+<p>Does this format apply the sRGB transfer function on read and on write?</p>
+<p><strong>Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> promoted this out of a file-local helper</strong>, and the reason is worth a line: it was private to <code>gpu_present.cpp</code> while exactly one file asked the question. Two files ask it now — the present target, to decide whether its mirror texture must cancel the swapchain's decode, and the device, to answer <code>output_encodes_in_hardware</code>. A predicate two callers need is not a detail of either of them.</p>
+<p>The list is short and honest: these are the 8-bit sRGB formats a swapchain can arrive as. It is deliberately <strong>not</strong> "does the name contain SRGB" — there is no such query in SDL, and inventing one over a string would be a guess dressed as a check.</p>
+</section>
+<section class="api-i"><h3 id="format_shader_formats">format_shader_formats</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-gpu_device.html#format_shader_formats">format_shader_formats</a>(SDL_GPUShaderFormat mask, <span class="api-k">char</span>* out, std::size_t cap)</code></pre>
+<p>The names of the bits set in a shader-format mask, e.g. "MSL | METALLIB".</p>
+<dl class="api-params"><dt><code>out</code></dt><dd>Buffer to write into; always null-terminated.</dd><dt><code>cap</code></dt><dd>Its capacity in bytes.</dd></dl>
+</section>
+<section class="api-i"><h3 id="shader_formats_in">shader_formats_in</h3>
+<pre class="api-sig"><code>SDL_GPUShaderFormat <a href="gfx-gpu_device.html#shader_formats_in">shader_formats_in</a>(<span class="api-k">const</span> <span class="api-k">char</span>* directory)</code></pre>
+<p>The shader formats actually present in <code>directory</code>, by file extension: SPIR-V (<code>.spv</code>), DXIL (<code>.dxil</code>), MSL (<code>.msl</code>). <code>SDL_GPU_SHADERFORMAT_INVALID</code> when it holds none, or does not exist.</p>
+<p>Reads the disk rather than trusting a build flag, because the question is what <em>this copy of the program</em> can supply, and a program travels with its files.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

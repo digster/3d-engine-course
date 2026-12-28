@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>audio/sound.hpp · Engine API</title>
+<meta name="description" content="decoded audio, and what it weighs.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="audio-mixer.html"><span class="dir">← Previous</span><span class="ttl">audio/mixer.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="audio-spatial.html"><span class="dir">Next →</span><span class="ttl">audio/spatial.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · audio</div>
+    <h1>audio/<wbr>sound.hpp</h1>
+  </div>
+<p class="deck">decoded audio, and what it weighs.</p>
+<pre class="api-sig"><code>#include &lt;engine/audio/sound.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_default_freq"><code>k_default_freq</code></a> The rate everything in this engine runs at unless a device says otherwise.</li><li><a href="#sound"><code>sound</code></a> Decoded PCM, interleaved, 32-bit float, and nothing else.</li><li><a href="#wav_report"><code>wav_report</code></a> What <a href="audio-sound.html#load_wav"><code>load_wav</code></a> found.</li><li><a href="#load_wav"><code>load_wav</code></a> Load a RIFF/WAVE file, convert it to float, and resample it to <code>target_freq</code>.</li><li><a href="#make_tone"><code>make_tone</code></a> Fill <code>out</code> with a sine wave: the test signal for everything in §3 onward, and the only thing the demo makes a noise with, so that this repository carries no binary audio asset.</li><li><a href="#make_noise"><code>make_noise</code></a> Deterministic white noise in [-amplitude, amplitude], from a named seed.</li><li><a href="#apply_fade"><code>apply_fade</code></a> Ramp the first <code>fade_in</code> and last <code>fade_out</code> seconds linearly to and from silence, in place.</li><li><a href="#measure"><code>measure</code></a> Peak magnitude and RMS, recomputed.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/07-08-audio.html">7.8</a>. The first file in the engine that is not about pictures, and the first whose output nobody can look at. That second fact is worth taking seriously rather than treating as a joke: every bug in Modules 2 through 7 was visible, and a graphics bug that is visible has already told you half of what you need. An audio bug announces itself as "it sounds a bit wrong", from a thread you cannot breakpoint without changing the result, and the ONLY way back to solid ground is to measure the samples. Every claim in this file is checked in <code>scratch/verify_78.cpp</code>, and the ones that surprised us are noted where they live.</p>
+<p class="api-sub">The asset / playhead split, for the third time</p>
+<p>Lesson <a href="../lessons/07-06-skeletal-animation.html">7.6</a>: a skeleton is shared, a pose is not. Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a>: a clip is shared, its cursor is not. Here: <strong>a sound is shared, its playback position is not</strong> — and the third instance is the one that makes the rule feel inevitable rather than clever. One footstep sample is four hundred kilobytes and eight feet may be walking on it; a <a href="audio-sound.html#sound"><code>sound</code></a> is therefore immutable, has no idea it is playing, and does not know how many voices are reading it. Everything mutable lives in <a href="audio-mixer.html#mixer"><code>mixer</code></a>'s voice (audio/mixer.hpp), which is twelve bytes of cursor and some gains, exactly as <a href="anim-clip.html#track_cursor"><code>track_cursor</code></a> is twelve bytes beside a megabyte of clip.</p>
+<p>The split buys something here it did not buy in either of the other two: the voice's cursor is written by the AUDIO THREAD and the sound is not written at all, so the only shared mutable state in the whole subsystem is the voice table. A design where sounds carried their own playhead would have every asset in the game mutable from a real-time thread.</p>
+<p class="api-sub">Why float, and why one format</p>
+<p>Files arrive as 8-, 16- and 32-bit integers, signed and unsigned, at half a dozen sample rates. The mixer sees exactly one of those: interleaved 32-bit float at the device's rate. The conversion happens once, at load, and the reasons are the same three that made <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> one pixel format:</p>
+<ol><li><strong>Headroom.</strong> Mixing is addition (§2 of the lesson) and a sum of things that each fit in [-1, 1] does not. In float the sum is simply a number bigger than one, which the output stage can scale back down; in 16-bit integers it has already wrapped and the wrap is the loudest sound your game can make.</li><li><strong>One code path.</strong> A mixer that handles five formats has five inner loops, and four of them are tested by nobody.</li><li><strong>It is what the hardware wants.</strong> Every audio backend SDL3 targets takes float; the integer formats are converted on the way out anyway.</li></ol>
+<p>The cost is honest and it is memory: a 16-bit mono WAV doubles when we load it, and §2.4 of the lesson measures exactly that on a real file. Engines that care keep long music tracks compressed and decode them a buffer at a time, which is streaming, which is a Module 9 problem and is named as one.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_default_freq">k_default_freq</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="audio-sound.html#k_default_freq">k_default_freq</a> = 48000</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>The rate everything in this engine runs at unless a device says otherwise.</p>
+<p>48 kHz rather than 44.1: it is what every modern device actually runs at (44.1 is a CD-era number that survives in files, not in hardware), so picking it means the common case resamples nothing. <a href="audio-mixer.html#mixer"><code>mixer::open</code></a> asks the device and uses its answer; this is the fallback and the number <a href="audio-sound.html#load_wav"><code>load_wav</code></a> is usually handed.</p>
+</section>
+<section class="api-i"><h3 id="sound">sound</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="audio-sound.html#sound">sound</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Decoded PCM, interleaved, 32-bit float, and nothing else.</p>
+<p><strong>Interleaved</strong> — L R L R for stereo — because that is what the device takes and what SDL hands back, so a planar layout would mean a shuffle on every buffer for the benefit of code that does not exist. (The renderer made the opposite call in 7.7, where per-channel storage was the whole point. The difference is that a clip's channels are read independently and a sound's never are.)</p>
+<p>Amplitudes are nominally in [-1, 1]. Nothing enforces it and files do exceed it — <a href="audio-sound.html#load_wav"><code>load_wav</code></a> counts how far.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-samples">std::vector&lt;<span class="api-k">float</span>&gt; samples</span></code></pre><div class="api-doc"><p><code>frames * channels</code> samples, interleaved.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-channels"><span class="api-k">int</span> channels = 0</span></code></pre><div class="api-doc"><p>1 for mono, 2 for stereo. <strong>Spatialised sounds must be mono</strong> (see audio/spatial.hpp) and the mixer counts violations rather than guessing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-freq"><span class="api-k">int</span> freq = 0</span></code></pre><div class="api-doc"><p>Sample frames per second. After <a href="audio-sound.html#load_wav"><code>load_wav</code></a> this is the rate you asked for.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>Where it came from, for logs and debug UI. "clip 7" is not a bug report.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-frames">std::size_t frames() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Sample FRAMES — one frame is one sample per channel, so this is what "how long" is counted in. Confusing frames with samples is the single most common off-by-two in audio code, and it is silent in mono.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-duration"><span class="api-k">float</span> duration() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span>
+<span id="sound-mono"><span class="api-k">bool</span> mono() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sound-bytes">std::size_t bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>What this costs in memory, which is the number nobody looks up until the build is over budget.</p></div></div>
+</section>
+<section class="api-i"><h3 id="wav_report">wav_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="audio-sound.html#wav_report">wav_report</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>What <a href="audio-sound.html#load_wav"><code>load_wav</code></a> found. Counts rather than a bool, like every other report in this engine (Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>), because "how" is the question you ask next.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-source_format"><span class="api-k">const</span> <span class="api-k">char</span>* source_format = &quot;?&quot;</span></code></pre><div class="api-doc"><p>The file's own format, as SDL named it: "S16LE", "F32LE", "U8"... A <code>const char*</code> from SDL's own table, so it outlives the call.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-source_channels"><span class="api-k">int</span> source_channels = 0</span></code></pre><div class="api-doc"><p>before any conversion</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-source_freq"><span class="api-k">int</span> source_freq = 0</span></code></pre><div class="api-doc"><p>before any resample</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-source_frames">std::size_t source_frames = 0</span></code></pre><div class="api-doc"><p>as stored in the file</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-source_bytes">std::size_t source_bytes = 0</span></code></pre><div class="api-doc"><p>what SDL_LoadWAV allocated</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-out_channels"><span class="api-k">int</span> out_channels = 0</span>
+<span id="wav_report-out_freq"><span class="api-k">int</span> out_freq = 0</span>
+<span id="wav_report-out_frames">std::size_t out_frames = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-out_bytes">std::size_t out_bytes = 0</span></code></pre><div class="api-doc"><p>what we kept: always 4 bytes a sample</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-resampled"><span class="api-k">bool</span> resampled = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>True when the file's rate differed from the one asked for, so the linear resampler in <code>sound.cpp</code> ran. §7 of the lesson measures what that costs in signal-to-noise, and it is not free.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-over_unity">std::size_t over_unity = 0</span></code></pre><div class="api-doc"><p>Samples whose magnitude exceeded 1.0 in the source. Not an error — float files legitimately carry them and the mixer has headroom — but a stereo music track with forty thousand of them is mastered hot, and that is something you want to know before you add nine other voices to it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-peak"><span class="api-k">float</span> peak = 0.0f</span></code></pre><div class="api-doc"><p>The largest magnitude anywhere in the decoded sound. The one number that tells you whether a "quiet" sound effect is quiet or merely sounds quiet.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="wav_report-rms"><span class="api-k">float</span> rms = 0.0f</span></code></pre><div class="api-doc"><p>Root-mean-square over the whole sound: the amplitude a constant tone would need to carry the same ENERGY. Peak says whether it will clip; RMS says whether it will be heard. §3 of the lesson is about why those diverge.</p></div></div>
+</section>
+<section class="api-i"><h3 id="load_wav">load_wav</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="audio-sound.html#load_wav">load_wav</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path, <span class="api-k">int</span> target_freq, <a href="audio-sound.html#sound">sound</a>&amp; out, <a href="audio-sound.html#wav_report">wav_report</a>* report = <span class="api-k">nullptr</span>)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Load a RIFF/WAVE file, convert it to float, and resample it to <code>target_freq</code>.</p>
+<p>Returns false and logs on a missing or malformed file; <code>out</code> is left empty. <code>report</code> may be null.</p>
+<p><strong>WHY WE DO NOT HAND-ROLL THE CONTAINER.</strong> The same rule stb_image earned in 4.7, applied to a format that looks much easier than it is. A minimal WAV reader is forty lines — a RIFF header, a <code>fmt </code> chunk, a <code>data</code> chunk — and the lesson's harness writes one to prove it. What it will not read is a file with a <code>LIST</code> chunk before the data (every file Audacity exports), a <code>fact</code> chunk, <code>WAVE_FORMAT_EXTENSIBLE</code> (every file with more than two channels), IEEE float, A-law, or ADPCM. <code>SDL_LoadWAV</code> reads all of those, is already linked, and there is nothing about an ENGINE to be learned from the fifth chunk type.</p>
+<p><strong>THE CONVERSION IS OURS, AND THAT IS ON PURPOSE.</strong> SDL will convert format and rate for you (<code>SDL_ConvertAudioSamples</code>) and we call it in exactly one place — the harness, to measure ours against it. The resampler here is the same fractional-step linear interpolation the mixer uses to play a sound at a pitch, written once and used twice, and §7 measures its error honestly: <strong>-39.7 dB against SDL's -86.3 dB</strong> on a 1 kHz tone at 44.1 -&gt; 48 kHz. That gap is real and it is why a shipping engine resamples offline.</p>
+</section>
+<section class="api-i"><h3 id="make_tone">make_tone</h3>
+<pre class="api-sig"><code><a href="audio-sound.html#sound">sound</a> <a href="audio-sound.html#make_tone">make_tone</a>(
+    <span class="api-k">float</span> hz,
+    <span class="api-k">float</span> seconds,
+    <span class="api-k">int</span> freq = <a href="audio-sound.html#k_default_freq">k_default_freq</a>,
+    <span class="api-k">float</span> amplitude = 0.25f,
+    <span class="api-k">int</span> channels = 1)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Fill <code>out</code> with a sine wave: the test signal for everything in §3 onward, and the only thing the demo makes a noise with, so that this repository carries no binary audio asset.</p>
+<p><strong>It starts and ends at a zero crossing only if you are lucky</strong>, and an abrupt start is a click — which is §6's whole subject arriving early. Follow it with <a href="audio-sound.html#apply_fade"><code>apply_fade</code></a> unless you want to hear the discontinuity, and listen to it once without, because that click is the sound of every bug in this lesson.</p>
+</section>
+<section class="api-i"><h3 id="make_noise">make_noise</h3>
+<pre class="api-sig"><code><a href="audio-sound.html#sound">sound</a> <a href="audio-sound.html#make_noise">make_noise</a>(
+    <span class="api-k">float</span> seconds,
+    std::uint32_t seed,
+    <span class="api-k">int</span> freq = <a href="audio-sound.html#k_default_freq">k_default_freq</a>,
+    <span class="api-k">float</span> amplitude = 0.25f,
+    <span class="api-k">int</span> channels = 1)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Deterministic white noise in [-amplitude, amplitude], from a named seed.</p>
+<p>The fixture for §3's headroom measurement, and it must be UNCORRELATED across voices or the measurement is of something else — so the seed is a parameter and the generator is a plain 32-bit xorshift rather than <code>std::rand</code>, whose sequence is not specified and is therefore not reproducible across libraries.</p>
+</section>
+<section class="api-i"><h3 id="apply_fade">apply_fade</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="audio-sound.html#apply_fade">apply_fade</a>(<a href="audio-sound.html#sound">sound</a>&amp; s, <span class="api-k">float</span> fade_in, <span class="api-k">float</span> fade_out)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Ramp the first <code>fade_in</code> and last <code>fade_out</code> seconds linearly to and from silence, in place.</p>
+<p>Three lines of code and the difference between "a tone" and "a click, a tone, and another click". A jump from 0 to 0.25 in one sample is a step, a step contains every frequency, and every frequency is what a click IS — §6 measures it at <strong>0.2500 of full scale in one sample, against 0.0000052 with a 5 ms fade</strong>, which is a factor of 48,000 and is exactly the fade length in samples.</p>
+</section>
+<section class="api-i"><h3 id="measure">measure</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> measure(<span class="api-k">const</span> <a href="audio-sound.html#sound">sound</a>&amp; s, <span class="api-k">float</span>&amp; peak, <span class="api-k">float</span>&amp; rms)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Peak magnitude and RMS, recomputed. <a href="audio-sound.html#load_wav"><code>load_wav</code></a> fills these into its report; this is for sounds you built yourself.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

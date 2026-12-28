@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_lines.hpp · Engine API</title>
+<meta name="description" content="debug_lines (5.11), drawn by the graphics card.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_device.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_device.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_mesh.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_mesh.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>lines.hpp</h1>
+  </div>
+<p class="deck"><a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> (<a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>), drawn by the graphics card.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_lines.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_line"><code>gpu_line</code></a> One line, as the card gets it.</li><li><a href="#line_uniforms"><code>line_uniforms</code></a> b0 of <code>lines.vert.hlsl</code>.</li><li><a href="#gpu_lines"><code>gpu_lines</code></a> Draws a <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> with the card, each line as wide as it wants to be.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>. Over the finished picture and not hidden by anything in it: for what one wants to see in any case, the handles of an editor and the box round what is selected.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_line">gpu_line</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_lines.html#gpu_line">gpu_line</a></code></pre>
+<p>One line, as the card gets it. <code>lines.vert.hlsl</code> reads it once for six corners.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_line-a"><a href="math-vec3.html#vec3">vec3</a> a</span>
+<span id="gpu_line-pixels"><span class="api-k">float</span> pixels = 1.5f</span>
+<span id="gpu_line-b"><a href="math-vec3.html#vec3">vec3</a> b</span>
+<span id="gpu_line-rgba">std::uint8_t rgba[4]{}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="line_uniforms">line_uniforms</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_lines.html#line_uniforms">line_uniforms</a></code></pre>
+<p>b0 of <code>lines.vert.hlsl</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="line_uniforms-clip_from_world"><a href="math-mat4.html#mat4">mat4</a> clip_from_world</span>
+<span id="line_uniforms-half_viewport"><span class="api-k">float</span> half_viewport[2]{}</span>
+<span id="line_uniforms-pad0"><span class="api-k">float</span> pad0[2]{}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gpu_lines">gpu_lines</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_lines.html#gpu_lines">gpu_lines</a></code></pre>
+<p>Draws a <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> with the card, each line as wide as it wants to be. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_lines-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat target,
+    <span class="api-k">int</span> capacity = 8192)</span>
+<span id="gpu_lines-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_lines-upload"><span class="api-k">void</span> upload(SDL_GPUCommandBuffer* cb, std::span&lt;<span class="api-k">const</span> <a href="gfx-debug_lines.html#debug_line">debug_line</a>&gt; lines)</span></code></pre><div class="api-doc"><p>Before the pass. Lines beyond the capacity are left out, and it says so.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_lines-record"><span class="api-k">void</span> record(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; clip_from_world,
+    <span class="api-k">float</span> width,
+    <span class="api-k">float</span> height,
+    <span class="api-k">bool</span> encode) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>In a pass without a depth buffer. <code>encode</code>: the target is plain UNORM (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>).</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

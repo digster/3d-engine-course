@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/assert.hpp · Engine API</title>
+<meta name="description" content="statements about what must be true.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-arena.html"><span class="dir">← Previous</span><span class="ttl">core/arena.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-bench.html"><span class="dir">Next →</span><span class="ttl">core/bench.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>assert.hpp</h1>
+  </div>
+<p class="deck">statements about what must be true.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/assert.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#ENGINE_ASSERT"><code>ENGINE_ASSERT</code></a> A claim that must hold, checked only in a debug build.</li><li><a href="#ENGINE_CHECK"><code>ENGINE_CHECK</code></a> A claim that must hold, checked in <strong>every</strong> build, release included.</li><li><a href="#ENGINE_VERIFY"><code>ENGINE_VERIFY</code></a> Evaluate <code>expression</code> in every build, and assert that it was true in debug.</li><li><a href="#ENGINE_ASSERT_MSG"><code>ENGINE_ASSERT_MSG</code></a> An assertion that says something before it fires.</li><li><a href="#debug_assertions_enabled"><code>debug_assertions_enabled</code></a> True when <a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT</code></a> is compiled in — i.e.</li><li><a href="#release_assertions_enabled"><code>release_assertions_enabled</code></a> True when <a href="core-assert.html#ENGINE_CHECK"><code>ENGINE_CHECK</code></a> is compiled in — <code>SDL_ASSERT_LEVEL &gt;= 1</code>, which is every build except one that explicitly asked for level 0.</li><li><a href="#assert_level"><code>assert_level</code></a> The level SDL settled on for this translation unit.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>. An assertion is not error handling and the two are constantly confused, so the distinction goes first, before any macro:</p>
+<p>AN ERROR is a thing the world does to you. A file is missing; a GPU refuses a format; a user typed nonsense. Errors are EXPECTED — not welcome, but anticipated — and the correct response is to return a failure the caller can act on. Errors survive into release builds because the world does not stop being hostile when you ship.</p>
+<p>AN ASSERTION is a claim about YOUR OWN code. This index is in range; this pointer is not null; this function was called after start(). If one is false, the program is not in a state its author anticipated — nothing sensible can be done, because the code that would do it was written by the same person who was already wrong.</p>
+<p>The test, and it settles almost every case: <strong>could a correct program, running on a working machine, encounter this?</strong> Yes → error. No → assertion.</p>
+<p><a href="gfx-image.html#load_image"><code>load_image(&quot;missing.png&quot;)</code></a> is an error; the file might not be there. <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer::row(-1)</code></a> is an assertion; no correct caller does that.</p>
+<p>SDL'S ASSERTIONS ARE UNUSUAL, AND USEFULLY SO ---------------------------------------------------------------------------</p>
+<p>C's <code>assert()</code> prints and calls <code>abort()</code>. SDL's asks a handler what to do and offers five answers (SDL3/SDL_assert.h, <code>SDL_AssertState</code>):</p>
+<pre class="api-as-is"><code>SDL_ASSERTION_RETRY          re-evaluate the condition, right now
+SDL_ASSERTION_BREAK          trip the debugger&#x27;s breakpoint
+SDL_ASSERTION_ABORT          terminate
+SDL_ASSERTION_IGNORE         carry on this once
+SDL_ASSERTION_ALWAYS_IGNORE  carry on, and never ask about this one again</code></pre>
+<p>RETRY is the surprising one, and it is real: the macro's expansion is a <code>while (!(condition))</code> loop, so returning RETRY genuinely re-tests. Fix the state in your debugger, continue, and the program proceeds as though the bug had not happened. That is worth a great deal on an assertion that fires on frame 40,000 of a session you cannot easily reproduce.</p>
+<p>ALWAYS_IGNORE is the one to be careful with. It is per-assertion, stored in a static inside the macro's own expansion, and it is why an SDL assertion can fire once and then go quiet for the rest of the run.</p>
+<p>WHICH SURVIVE A RELEASE BUILD ---------------------------------------------------------------------------</p>
+<p>SDL picks a level unless you set one (SDL3/SDL_assert.h):</p>
+<pre class="api-as-is"><code>SDL_ASSERT_LEVEL 2  when _DEBUG or DEBUG is defined, or under GCC/Clang
+                    without __OPTIMIZE__            → assert + assert_release
+SDL_ASSERT_LEVEL 1  otherwise (i.e. an optimised build) → assert_release only</code></pre>
+<p>So <code>-O2</code> alone demotes you to level 1, which is exactly the behaviour you want and exactly the behaviour that surprises people the first time an assertion they were relying on stops firing.</p></div>
+<h2 id="part-1">The three macros, and the rule for choosing between them</h2>
+
+<section class="api-i"><h3 id="ENGINE_ASSERT">ENGINE_ASSERT</h3>
+<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_ASSERT">ENGINE_ASSERT</a>(condition)</code></pre>
+<p>A claim that must hold, checked only in a debug build.</p>
+<p>The default. Use it for anything on a path that runs often enough for the check to cost something: bounds, invariants, "this was initialised".</p>
+<pre class="api-as-is"><code>ENGINE_ASSERT(x &gt;= 0 &amp;&amp; x &lt; width_);</code></pre>
+<p><strong>The condition must have no side effects.</strong> In a release build it is not evaluated — but it IS still compiled, because SDL's disabled form wraps it in <code>sizeof</code>. That is a genuinely nice property: the condition cannot rot, and <a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT(file = fopen(path, &quot;r&quot;))</code></a> — the classic mistake, an <code>=</code> where <code>==</code> was meant — still compiles in release and still does not open the file. Use ENGINE_VERIFY when you need the expression to run.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_CHECK">ENGINE_CHECK</h3>
+<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_CHECK">ENGINE_CHECK</a>(condition)</code></pre>
+<p>A claim that must hold, checked in <strong>every</strong> build, release included.</p>
+<p>Reserve it for the small set of conditions where continuing would be worse than stopping: a null device about to be dereferenced by the driver, an index about to address memory that is not ours, a state machine in a state that has no transitions out. The cost is a branch that ships; the benefit is a diagnosable stop instead of an undiagnosable corruption.</p>
+<p>If you find yourself reaching for this on a hot path, the honest answer is usually that the condition is not an assertion at all — it is an error, and the function should return one.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_VERIFY">ENGINE_VERIFY</h3>
+<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_VERIFY">ENGINE_VERIFY</a>(expression)</code></pre>
+<p>Evaluate <code>expression</code> in every build, and assert that it was true in debug.</p>
+<p>For the case the other two cannot express: an operation whose <em>result</em> is an invariant but whose <em>execution</em> is required.</p>
+<pre class="api-as-is"><code>ENGINE_VERIFY(pool.release(handle));   // must run; must succeed</code></pre>
+<p>Without this you get the bug every codebase has had at least once — an <code>assert(do_the_thing())</code> that stops doing the thing the moment somebody builds with optimisation, producing a release-only failure in code that "obviously" works. <strong>This macro must not delegate to SDL_assert, and the first version did.</strong></p>
+<p>SDL decides its assertion level from <code>__OPTIMIZE__</code>, not from <code>NDEBUG</code> (SDL3/SDL_assert.h). So a build with <code>-O2</code> and no <code>-DNDEBUG</code> — which is what <code>RelWithDebInfo</code> is, and what a lot of people's "just make it fast" build is — takes SDL to level 1, where <code>SDL_assert</code> expands to <code>(void)sizeof(condition)</code> and <strong>does not evaluate it</strong>. An <a href="core-assert.html#ENGINE_VERIFY"><code>ENGINE_VERIFY</code></a> guarded on <code>NDEBUG</code> therefore stops doing the thing in exactly the configuration nobody tests, which is the bug this macro exists to prevent, reintroduced by the fix for it.</p>
+<p>Measured: the first version compiled to 4 bytes at <code>-O2</code> — a bare <code>ret</code> — with the assignment gone. The version below is 12 bytes there, and the assignment happens.</p>
+<p>So: evaluate ALWAYS, into a named value, and assert on the value only where debug assertions are live. Gate on <code>SDL_ASSERT_LEVEL</code>, because that is the thing that actually decides.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_ASSERT_MSG">ENGINE_ASSERT_MSG</h3>
+<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_ASSERT_MSG">ENGINE_ASSERT_MSG</a>(condition, category, ...)</code></pre>
+<p>An assertion that says something before it fires.</p>
+<p><a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT(i &lt; count_)</code></a> tells you the condition. This tells you the numbers, which is usually the question you were about to ask anyway:</p>
+<pre class="api-as-is"><code>ENGINE_ASSERT_MSG(i &lt; count_, engine::log_core,
+                  &quot;index %d is past the end (%d items)&quot;, i, count_);</code></pre>
+<p>The log line goes out at CRITICAL and is emitted BEFORE the assertion, so it reaches a log file even if the handler chooses to abort. In a release build the whole thing vanishes, message included.</p>
+</section>
+<section class="api-i"><h3 id="debug_assertions_enabled">debug_assertions_enabled</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="core-assert.html#debug_assertions_enabled">debug_assertions_enabled</a>()</code></pre>
+<p>True when <a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT</code></a> is compiled in — i.e. <code>SDL_ASSERT_LEVEL &gt;= 2</code>. Exposed so a harness can say which build it is testing rather than guess.</p>
+</section>
+<section class="api-i"><h3 id="release_assertions_enabled">release_assertions_enabled</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="core-assert.html#release_assertions_enabled">release_assertions_enabled</a>()</code></pre>
+<p>True when <a href="core-assert.html#ENGINE_CHECK"><code>ENGINE_CHECK</code></a> is compiled in — <code>SDL_ASSERT_LEVEL &gt;= 1</code>, which is every build except one that explicitly asked for level 0.</p>
+</section>
+<section class="api-i"><h3 id="assert_level">assert_level</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="core-assert.html#assert_level">assert_level</a>()</code></pre>
+<p>The level SDL settled on for this translation unit. For logging at start-up, so a bug report says which assertions were live.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

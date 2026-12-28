@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/integrate.hpp · Engine API</title>
+<meta name="description" content="how a velocity becomes a position.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-inertia.html"><span class="dir">← Previous</span><span class="ttl">phys/inertia.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-manifold.html"><span class="dir">Next →</span><span class="ttl">phys/manifold.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>integrate.hpp</h1>
+  </div>
+<p class="deck">how a velocity becomes a position.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/integrate.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#motion"><code>motion</code></a> The kinematic state of one point: where it is, and how fast it is going.</li><li><a href="#integrator"><code>integrator</code></a> Which rule to advance the state with.</li><li><a href="#name_of"><code>name_of</code></a> Human-readable name, for logs and debug UI.</li><li><a href="#integrate"><code>integrate</code></a> Advance <code>m</code> by <code>h</code> seconds under a <strong>constant</strong> acceleration.</li><li><a href="#integrate-2"><code>integrate</code></a> Advance <code>m</code> by <code>h</code> seconds under an acceleration that depends on <strong>position</strong>.</li><li><a href="#apply_drag"><code>apply_drag</code></a> Apply linear drag <code>a = -k*v</code> for <code>h</code> seconds, exactly.</li><li><a href="#damping_factor"><code>damping_factor</code></a> The per-step multiplier for "retain <code>retained_per_second</code> of the velocity every second", at a step of <code>h</code>.</li><li><a href="#natural_frequency"><code>natural_frequency</code></a> Angular frequency of a mass <code>mass</code> on a spring of stiffness <code>stiffness</code>, in radians per second</li><li><a href="#max_stable_step"><code>max_stable_step</code></a> The largest <code>h</code> at which <code>rule</code> stays bounded on a spring of angular frequency <code>omega</code>.</li><li><a href="#spring_energy"><code>spring_energy</code></a> Mechanical energy per unit mass of a point on a spring <code>a = -omega^2 * x</code></li><li><a href="#shadow_energy"><code>shadow_energy</code></a> The quantity <code>semi_implicit_euler</code> conserves <strong>exactly</strong> on that spring — <code>(|v|^2 + omega^2*|x|^2 - h*omega^2*(x . v)) / 2</code> — for the given <code>h</code>.</li><li><a href="#area_factor"><code>area_factor</code></a> The factor by which one step of <code>rule</code> scales area in phase space, for a spring of angular frequency <code>omega</code>.</li><li><a href="#spin_rule"><code>spin_rule</code></a> How an orientation is advanced through one step.</li><li><a href="#name_of-2"><code>name_of</code></a> </li><li><a href="#k_spin_epsilon"><code>k_spin_epsilon</code></a> Below this angular speed the exponential map falls back to the linearised form, because <code>omega/|omega|</code> is a divide by something on its way to zero.</li><li><a href="#advance_orientation"><code>advance_orientation</code></a> Advance <code>q</code> by an angular velocity <code>omega</code> (radians per second, in the same space <code>q</code> maps <em>out of</em>) for <code>h</code> seconds.</li><li><a href="#spin_inflation"><code>spin_inflation</code></a> The factor by which one linearised step multiplies a unit quaternion's length <strong>before</strong> renormalisation</li><li><a href="#spin_angle_error"><code>spin_angle_error</code></a> The relative angle error of one linearised step: the rotation it actually performs, divided by the one it was asked for, minus one.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-01-integrators.html">8.1</a>, and the first file in <code>engine::phys</code>. It is small on purpose: everything in this header is the answer to one question, and the question is the oldest one in simulation. You know where a body is and how fast it is going; a force tells you how fast that speed is changing. Advance all of it by <code>h</code> seconds. Go.</p>
+<p class="api-sub">What this file is not</p>
+<p>It is not the loop. <a href="core-fixed_step.html#fixed_step"><code>engine::fixed_step</code></a> has handed out a constant <code>h</code> since Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a> and needed no changes to do it — 1.4 established WHY the frame rate must not decide how far the simulation advances, and this file is what runs inside the step it hands you. Nothing here knows what a frame is.</p>
+<p>It is not a rigid body either. There is no mass, no orientation, no inertia tensor and no collision: <a href="phys-integrate.html#motion"><code>motion</code></a> is a point with a position and a velocity, which is the smallest thing that can be integrated at all. Mass arrives in 8.2 with <code>F = ma</code>, orientation in 8.3.</p>
+<p class="api-sub">The entire lesson, in one paragraph</p>
+<p>Write the two update lines in the order that first occurs to you —</p>
+<pre class="api-as-is"><code>position += velocity * h;      // using the velocity you HAD
+velocity += acceleration * h;</code></pre>
+<p>— and you have explicit (forward) Euler, which is <strong>unconditionally unstable</strong>. Not "inaccurate", not "needs a small step": on a spring it adds energy on every single step, for every step size, forever. Swap the two lines so the position uses the velocity it has just been given, and you have semi-implicit (symplectic) Euler, which preserves phase-space area <strong>exactly</strong> and keeps a spring on a bounded orbit for as long as you care to run it.</p>
+<p>Same number of multiplies. Same number of loads. Same cache behaviour. One of them is wrong at every step size and the other is right up to <code>h = 2/w</code>, and the difference between them is which of two lines you type first. That is the rarest thing in engineering — a free lunch — and §4 of the lesson proves it with a determinant rather than asking you to believe it.</p>
+<p class="api-sub">Why a spring is the test case and not a cherry-picked one</p>
+<p>Under constant acceleration — gravity, and nothing else — all three rules below behave: their position error grows LINEARLY in time and is about <code>0.5*a*h*t</code>, which at 60 Hz is eight centimetres after a second of falling. You will not see this bug in your first demo.</p>
+<p>You will see it the moment a force depends on POSITION, and in a physics engine essentially every force does. A contact that pushes a box out of the floor is a stiff spring. A joint that holds a ragdoll's elbow together is a stiff spring. A soft-body edge, a suspension arm, a spring-damper camera: all springs. <code>a = -w^2 x</code> is not a toy chosen because it is easy; it is the linearisation of every restoring force in the module, and if an integrator cannot survive it, nothing built on top of it can.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="motion">motion</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-integrate.html#motion">motion</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The kinematic state of one point: where it is, and how fast it is going.</p>
+<p>Deliberately NOT a rigid body. No mass (<a href="../lessons/08-02-forces-and-bodies.html">8.2</a>), no orientation (<a href="../lessons/08-03-angular-dynamics.html">8.3</a>), no handle (<a href="../lessons/08-02-forces-and-bodies.html">8.2</a> puts these in a table). A struct of two vectors is what an integrator actually operates on, and keeping it that small is what lets the whole of §4's analysis be about six floats rather than about an engine.</p>
+<p>The units are this course's, fixed on conventions.html §3: metres and seconds, so <code>velocity</code> is m/s and the acceleration you pass in is m/s².</p>
+<div class="api-m"><pre class="api-sig"><code><span id="motion-position"><a href="math-vec3.html#vec3">vec3</a> position{}</span>
+<span id="motion-velocity"><a href="math-vec3.html#vec3">vec3</a> velocity{}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="integrator">integrator</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-integrate.html#integrator">integrator</a> : <span class="api-k">int</span></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Which rule to advance the state with.</p>
+<p>Named for what they are in the literature, because you will meet them again in papers: "symplectic Euler", "semi-implicit Euler" and "Euler-Cromer" are three names for <code>semi_implicit_euler</code>, and velocity Verlet is what molecular dynamics has used since 1967 and what most game engines quietly use for projectiles.</p>
+<p>There is no <code>implicit_euler</code>. Backward Euler is unconditionally <em>stable</em> and it is the obvious next thing to reach for — but it computes the new state from forces evaluated AT the new state, which is an implicit equation and therefore a root find inside every step. For the linear spring the solve is closed form and the lesson does it by hand in §4.3, where it turns out to have the opposite disease: it removes energy on every step, so a pendulum grinds to a halt and a stack of boxes sinks. Costly AND lossy is why no game engine ships it for general dynamics. Where it does appear — cloth, hair — it is because that damping is wanted.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="integrator-explicit_euler">explicit_euler</span></code></pre><div class="api-doc"><p>position from the OLD velocity. Unconditionally unstable on a spring; here to be measured, not to be used.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="integrator-semi_implicit_euler">semi_implicit_euler</span></code></pre><div class="api-doc"><p>position from the NEW velocity. Area-preserving, stable for <code>h*w &lt; 2</code>, and the default for everything in this module.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="integrator-velocity_verlet">velocity_verlet</span></code></pre><div class="api-doc"><p>Second-order and still area-preserving, at the price of a second force evaluation per step. Exact for constant acceleration.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-integrate.html#integrator">integrator</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Human-readable name, for logs and debug UI. Never null.</p>
+</section>
+<h2 id="part-1">Stepping</h2>
+
+<section class="api-i"><h3 id="integrate">integrate</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-integrate.html#integrate">integrate</a>(<a href="phys-integrate.html#motion">motion</a>&amp; m, <a href="math-vec3.html#vec3">vec3</a> acceleration, <span class="api-k">float</span> h, <a href="phys-integrate.html#integrator">integrator</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Advance <code>m</code> by <code>h</code> seconds under a <strong>constant</strong> acceleration.</p>
+<p>This is the gravity case, and it is separated from the general one because it is the case where the choice of rule very nearly does not matter — see §5. All three agree on the velocity to the last bit; they disagree about position by exactly <code>0.5*a*h*t</code> after <code>t</code> seconds, with <code>explicit_euler</code> falling short and <code>semi_implicit_euler</code> overshooting by the same amount, and <code>velocity_verlet</code> landing on the closed-form answer exactly.</p>
+</section>
+<section class="api-i"><h3 id="integrate-2">integrate</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Accel&gt; <span class="api-k">void</span> <a href="phys-integrate.html#integrate">integrate</a>(<a href="phys-integrate.html#motion">motion</a>&amp; m, Accel&amp;&amp; accel, <span class="api-k">float</span> h, <a href="phys-integrate.html#integrator">integrator</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Advance <code>m</code> by <code>h</code> seconds under an acceleration that depends on <strong>position</strong>.</p>
+<dl class="api-params"><dt><code>accel</code></dt><dd>Anything callable as <code>vec3 accel(vec3 position)</code>. A template rather than a <code>std::function</code> so that a one-line spring inlines into the step and costs nothing — §10 measures the difference, and it is the whole cost of the call.</dd></dl>
+<p><strong>POSITION ONLY, and that restriction is load-bearing.</strong> The area-preserving property that makes <code>semi_implicit_euler</code> worth having is a statement about forces derived from a potential, which means forces that depend on where you are and not on how fast you are going. A drag force <code>a = -k*v</code> is not one, and feeding it through here gets you plain explicit Euler on the velocity with plain explicit Euler's stability limit — which is <code>h &lt; 2/k</code>, and which your simulation will find for you the first time somebody raises the drag coefficient. Use <a href="phys-integrate.html#apply_drag"><code>apply_drag</code></a> for that, which solves it exactly instead.</p>
+</section>
+<h2 id="part-2">Drag, which is a different problem</h2>
+
+<section class="api-i"><h3 id="apply_drag">apply_drag</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-integrate.html#apply_drag">apply_drag</a>(<a href="phys-integrate.html#motion">motion</a>&amp; m, <span class="api-k">float</span> k, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Apply linear drag <code>a = -k*v</code> for <code>h</code> seconds, exactly.</p>
+<dl class="api-params"><dt><code>k</code></dt><dd>Drag coefficient per second. <code>v</code> decays to <code>1/e</code> of itself in <code>1/k</code> seconds.</dd></dl>
+<p>THE EXACT SOLUTION, not a step of anything. <code>dv/dt = -k*v</code> has the closed form <code>v(t) = v0 * exp(-k*t)</code>, so there is no reason to approximate it and two reasons not to: an explicit step is <code>v *= (1 - h*k)</code>, which REVERSES the velocity once <code>h*k &gt; 1</code> and diverges once <code>h*k &gt; 2</code> — a drag force that accelerates things — and it is frame-rate dependent in a way that survives every code review because it looks like nothing.</p>
+<p>Position is left alone. Drag changes where a body ends up, of course, but it does so through the velocity, and folding the exact position integral in here would quietly make this function a stepper. Call it beside <a href="phys-integrate.html#integrate"><code>integrate</code></a>, in whichever order your fixed step defines; at 60 Hz the difference between the two orders is below a millimetre per second of simulated drag, and §7 gives the number.</p>
+</section>
+<section class="api-i"><h3 id="damping_factor">damping_factor</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#damping_factor">damping_factor</a>(<span class="api-k">float</span> retained_per_second, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The per-step multiplier for "retain <code>retained_per_second</code> of the velocity every second", at a step of <code>h</code>.</p>
+<p>This is <code>pow(retained_per_second, h)</code>, and it exists because the two-character version of it — <code>v *= 0.99f;</code> once per step — is the single most common frame-rate dependency in gameplay code. At 30 Hz that line keeps 74% of the velocity per second; at 60 Hz, 55%; at 120 Hz, 30%. Same constant, same code, three different games. §7 measures all three.</p>
+</section>
+<h2 id="part-3">Choosing `h`, and knowing when you cannot</h2>
+
+<section class="api-i"><h3 id="natural_frequency">natural_frequency</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#natural_frequency">natural_frequency</a>(<span class="api-k">float</span> stiffness, <span class="api-k">float</span> mass)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Angular frequency of a mass <code>mass</code> on a spring of stiffness <code>stiffness</code>, in radians per second: <code>sqrt(k/m)</code>.</p>
+<p>The number every other function in this section wants. Divide by 2*pi for the oscillation rate in Hz, which is the number to compare against your step rate.</p>
+</section>
+<section class="api-i"><h3 id="max_stable_step">max_stable_step</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#max_stable_step">max_stable_step</a>(<a href="phys-integrate.html#integrator">integrator</a> rule, <span class="api-k">float</span> omega)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The largest <code>h</code> at which <code>rule</code> stays bounded on a spring of angular frequency <code>omega</code>.</p>
+<p>**Returns 0 for <code>explicit_euler</code>, and that zero is the whole lesson.** There is no step size at which explicit Euler is stable on an oscillator; the answer is not "small", it is "none". The other two return <code>2/omega</code>, which is a hard ceiling and not a target: at <code>h*omega = 2</code> the orbit is a bounded but wildly distorted thing, and §6 shows what the last 10% before the limit looks like. Budget a factor of five or so.</p>
+<p>Reading it the other way round is how it is actually used: a 60 Hz step and a safety factor of 5 admits <code>omega &lt;= 2*60/5 = 24 rad/s</code>, which is a spring of about 3.8 Hz. Anything stiffer needs sub-stepping — or, in Module 8's real answer, needs to stop being a spring and become a constraint (<a href="../lessons/08-10-sequential-impulses.html">8.10</a>).</p>
+</section>
+<h2 id="part-4">Diagnostics: what is actually conserved</h2>
+
+<section class="api-i"><h3 id="spring_energy">spring_energy</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#spring_energy">spring_energy</a>(<span class="api-k">const</span> <a href="phys-integrate.html#motion">motion</a>&amp; m, <span class="api-k">float</span> omega)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Mechanical energy per unit mass of a point on a spring <code>a = -omega^2 * x</code>: <code>(|v|^2 + omega^2 * |x|^2) / 2</code>.</p>
+<p>The number to watch in a debug overlay while you are choosing a step size. It should be flat. If it climbs, something in your loop is explicit Euler.</p>
+</section>
+<section class="api-i"><h3 id="shadow_energy">shadow_energy</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#shadow_energy">shadow_energy</a>(<span class="api-k">const</span> <a href="phys-integrate.html#motion">motion</a>&amp; m, <span class="api-k">float</span> omega, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The quantity <code>semi_implicit_euler</code> conserves <strong>exactly</strong> on that spring — <code>(|v|^2 + omega^2*|x|^2 - h*omega^2*(x . v)) / 2</code> — for the given <code>h</code>.</p>
+<p>This is the deep fact of §4.4 and it is worth stating plainly, because it is what makes the difference between "does not blow up" and "is correct enough to ship". Semi-implicit Euler does NOT conserve <a href="phys-integrate.html#spring_energy"><code>spring_energy</code></a>: the true energy wobbles up and down, by <code>h*omega</code> peak-to-peak in relative terms — 10.5% at 60 Hz on a 1 Hz spring. What it conserves is this slightly sheared cousin, and it conserves it to the last bit, forever. The orbit is a level set of THIS, which is a closed ellipse, which is why the wobble never accumulates into a trend.</p>
+<p>The shear term is also where the stability limit comes from: the quadratic form above is positive-definite — an ellipse rather than a hyperbola — precisely when <code>h*omega &lt; 2</code>. Beyond it there is no bounded level set to sit on, and the trajectory runs off along a hyperbola. Stability and the existence of this conserved quantity are the same statement.</p>
+</section>
+<section class="api-i"><h3 id="area_factor">area_factor</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#area_factor">area_factor</a>(<a href="phys-integrate.html#integrator">integrator</a> rule, <span class="api-k">float</span> omega, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The factor by which one step of <code>rule</code> scales area in phase space, for a spring of angular frequency <code>omega</code>.</p>
+<p>The determinant of the 2x2 update matrix, and the single number this lesson is built around:</p>
+<ul><li><code>explicit_euler</code>       <code>1 + h^2*omega^2</code>   — always &gt; 1. Grows.</li><li><code>semi_implicit_euler</code>  <code>1</code>                 — exactly. Preserves.</li><li><code>velocity_verlet</code>      <code>1</code>                 — exactly. Preserves.</li></ul>
+<p>(Backward Euler, which this header does not implement, is <code>1/(1 + h^2*omega^2)</code> — always &lt; 1, always shrinking, the exact reciprocal of the explicit one.)</p>
+<p>Available as a function rather than only as prose because §4.2 MEASURES it: the harness steps a small parallelogram of states through each rule and compares the area it comes out with against this prediction. A claim about a determinant that is never evaluated is a claim you are asking to be believed.</p>
+</section>
+<h2 id="part-5">Advancing an ORIENTATION</h2>
+<p>Lesson <a href="../lessons/08-03-angular-dynamics.html">8.3</a>. Everything above this line integrates a vector: a position moves by <code>v*h</code> because positions live in a vector space and adding a displacement to one is the definition of moving it. An orientation does not live in a vector space, and that single sentence is the whole reason this section exists rather than a fourth line in <a href="phys-integrate.html#integrate"><code>integrate</code></a>.</p>
+<p>Angular velocity <code>omega</code> is a vector — a direction (the axis) and a magnitude (radians per second) — so it <em>looks</em> as though a rotation ought to advance by <code>omega*h</code> the way a position advances by <code>v*h</code>. It does not, and the failure is not an approximation that gets better with smaller <code>h</code>. Rotations do not commute, so "the total rotation" is not the sum of the small ones; there is no vector whose derivative is the angular velocity, and <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §7 measures the discrepancy rather than asserting it.</p>
+<p>What IS true is that <code>q</code> itself has a derivative, and it is a product:</p>
+<pre class="api-as-is"><code>q&#x27;(t) = (1/2) * omega_pure * q(t)          omega_pure = quat{0, omega}</code></pre>
+<p>Derived in <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §7 from nothing more than Lesson <a href="../lessons/07-04-quaternions.html">7.4</a>'s <code>q = (cos(theta/2), sin(theta/2)*n)</code> and a first-order expansion of a small rotation. The <code>1/2</code> is the same half-angle that has been in every quaternion since 7.3, arriving here as a factor in a derivative.</p>
+<p>Two ways to use that, and they are genuinely different animals.</p>
+<section class="api-i"><h3 id="spin_rule">spin_rule</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-integrate.html#spin_rule">spin_rule</a> : <span class="api-k">int</span></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How an orientation is advanced through one step.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="spin_rule-linearised">linearised</span></code></pre><div class="api-doc"><p><code>q + (h/2)*omega_pure*q</code>, renormalised. One quaternion product, one add and one normalise — no trigonometry at all.</p>
+<p>It is the derivative above, taken literally, and it is what most engines ship. It is <strong>first order in the angle</strong>: after renormalising, the rotation it actually performs is <code>2*atan(|omega|*h/2)</code> rather than <code>|omega|*h</code>, which is short by a relative <code>(|omega|*h)^2/12</code>. At 60 Hz and 10 rad/s that is 0.23% per step, and it is a LAG rather than a drift — <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §7 predicts the number before measuring it.</p>
+<p>The renormalisation is not optional. Before it, the length of the result is <code>sqrt(1 + (|omega|*h/2)^2)</code>, which is greater than one for every nonzero spin — the quaternion inflates by <code>(|omega|*h)^2/8</code> EVERY STEP, 0.35% at the same numbers, compounding to 23% in one second.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spin_rule-exponential">exponential</span></code></pre><div class="api-doc"><p><a href="math-quat.html#quat_from_axis_angle"><code>quat_from_axis_angle(omega/|omega|, |omega|*h) * q</code></a>.</p>
+<p>The <strong>exponential map</strong>: build the exact delta rotation and compose it. For a constant <code>omega</code> this is not an approximation at all — it is the closed-form answer, to the last bit the floats can hold — and it needs no renormalisation, because a unit quaternion times a unit quaternion is a unit quaternion (to rounding).</p>
+<p>It costs a <code>sqrt</code> and a <code>sin</code>/<code>cos</code> pair per body per step. Whether that is worth paying is a measurement, not an opinion, and <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §12 takes it.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of-2">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="k_spin_epsilon">k_spin_epsilon</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="phys-integrate.html#k_spin_epsilon">k_spin_epsilon</a> = 1e-6f</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Below this angular speed the exponential map falls back to the linearised form, because <code>omega/|omega|</code> is a divide by something on its way to zero.</p>
+<p>The fallback is exact enough that the seam is invisible: at <code>|omega| = 1e-6</code> rad/s a step of 1/60 s turns the body by 1.7e-8 radians, where the two rules differ in the eleventh significant figure — far below a float's eighth.</p>
+</section>
+<section class="api-i"><h3 id="advance_orientation">advance_orientation</h3>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="phys-integrate.html#advance_orientation">advance_orientation</a>(<a href="math-quat.html#quat">quat</a> q, <a href="math-vec3.html#vec3">vec3</a> omega, <span class="api-k">float</span> h, <a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Advance <code>q</code> by an angular velocity <code>omega</code> (radians per second, in the same space <code>q</code> maps <em>out of</em>) for <code>h</code> seconds.</p>
+<p>**<code>omega</code> is a WORLD-space vector here**, which is why it multiplies <code>q</code> from the LEFT. Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> fixed the convention that <code>a*b</code> applies <code>b</code> first, so a delta rotation expressed in world axes is the outer one. A body-space angular velocity would multiply from the right instead — the same arithmetic, the other side, and the silent-wrong-answer that follows from mixing them up is <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §7's second pitfall.</p>
+</section>
+<section class="api-i"><h3 id="spin_inflation">spin_inflation</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#spin_inflation">spin_inflation</a>(<span class="api-k">float</span> omega_magnitude, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The factor by which one linearised step multiplies a unit quaternion's length <strong>before</strong> renormalisation: <code>sqrt(1 + (|omega|*h/2)^2)</code>.</p>
+<p>Available as a function for the same reason <a href="phys-integrate.html#area_factor"><code>area_factor</code></a> is: <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §7 measures the inflation and compares it against this, and a prediction that is never evaluated is a claim you are asking somebody to take on trust.</p>
+</section>
+<section class="api-i"><h3 id="spin_angle_error">spin_angle_error</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-integrate.html#spin_angle_error">spin_angle_error</a>(<span class="api-k">float</span> omega_magnitude, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The relative angle error of one linearised step: the rotation it actually performs, divided by the one it was asked for, minus one.</p>
+<p>Negative — the linearised rule always turns slightly LESS far than asked, because <code>2*atan(x) &lt; 2*x</code>. Approximately <code>-(|omega|*h)^2/12</code>.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

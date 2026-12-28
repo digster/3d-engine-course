@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/world_renderer.hpp · Engine API</title>
+<meta name="description" content="give it a world, and it draws it.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-viewport.html"><span class="dir">← Previous</span><span class="ttl">gfx/viewport.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-axis_angle.html"><span class="dir">Next →</span><span class="ttl">math/axis_angle.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>world_<wbr>renderer.hpp</h1>
+  </div>
+<p class="deck">give it a world, and it draws it.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/world_renderer.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#world_renderer_config"><code>world_renderer_config</code></a> What is decided once, because pipelines and targets are made for it.</li><li><a href="#frame_settings"><code>frame_settings</code></a> What may change from one frame to the next.</li><li><a href="#frame_report"><code>frame_report</code></a> What the last <code>draw</code> did.</li><li><a href="#world_renderer"><code>world_renderer</code></a> Draws an ECS world with everything from Module 6 in it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>. Lesson <a href="../lessons/05-12-checkpoint-game.html">5.12</a> wrote the first game against the public API and found that there was no way from an entity to the graphics card. This is it:</p>
+<pre class="api-as-is"><code>engine::world_renderer view;
+if (!view.create(window())) { return false; }
+view.set_sky({});
+...
+view.draw(world, assets, settings);        // once a frame</code></pre>
+<p>WHAT IT LOOKS FOR in the registry, all of it on entities with a <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a> (<a href="../lessons/05-09-transform-hierarchy.html">5.9</a>):</p>
+<pre class="api-as-is"><code>renderable     a mesh and a material                          (5.12, 6.5, 6.19)
+local_light    a lamp, placed and turned with its entity      (6.17b)
+camera         and `active_camera` on one of them             (5.10)</code></pre>
+<p>WHAT IT OWNS is everything else: the device, every shader and pipeline, what has been uploaded, the shadow maps, the frame graph. One object, so that there is one answer to "in which order do these die?" (<a href="../lessons/06-18b-compute-particles.html">6.18b</a> found out what happens otherwise).</p>
+<p>WHAT IT DOES NOT DO: decide anything about the world. It reads components and writes none.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="world_renderer_config">world_renderer_config</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-world_renderer.html#world_renderer_config">world_renderer_config</a></code></pre>
+<p>What is decided once, because pipelines and targets are made for it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-samples"><span class="api-k">int</span> samples = 4</span></code></pre><div class="api-doc"><p>for each pixel (<a href="../lessons/06-14-antialiasing.html">6.14</a>): 1, 2, 4 or 8, or what the card can do</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-shadow_resolution"><span class="api-k">int</span> shadow_resolution = 2048</span></code></pre><div class="api-doc"><p>of each cascade (<a href="../lessons/06-09-cascaded-shadows.html">6.9</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-spot_shadows"><span class="api-k">int</span> spot_shadows = 4</span></code></pre><div class="api-doc"><p>how many spots, and how many points, may cast one (<a href="../lessons/06-17b-local-lights.html">6.17b</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-point_shadows"><span class="api-k">int</span> point_shadows = 2</span></code></pre><div class="api-doc"><p>A point costs six passes; <code>create</code> refuses more than fit.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-sparks">Uint32 sparks = 0</span></code></pre><div class="api-doc"><p>room for this many particles (<a href="../lessons/06-18b-compute-particles.html">6.18b</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-width"><span class="api-k">int</span> width = 1280</span>
+<span id="world_renderer_config-height"><span class="api-k">int</span> height = 720</span></code></pre><div class="api-doc"><p>of the picture, when there is no window</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-debug"><span class="api-k">bool</span> debug = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>the graphics driver's own checks (<a href="../lessons/04-09-renderdoc.html">4.9</a>)</p></div></div>
+</section>
+<section class="api-i"><h3 id="frame_settings">frame_settings</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-world_renderer.html#frame_settings">frame_settings</a></code></pre>
+<p>What may change from one frame to the next.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-sun"><a href="gfx-light.html#lighting">lighting</a> sun</span>
+<span id="frame_settings-sky_intensity"><span class="api-k">float</span> sky_intensity = 1.0f</span>
+<span id="frame_settings-cascades"><a href="gfx-cascade.html#cascade_settings">cascade_settings</a> cascades{.count = 3, .lambda = 0.6f, .blend_fraction = 0.1f, .near_d = 0.1f, .far_d = 40.0f}</span>
+<span id="frame_settings-shadows"><a href="gfx-shadow.html#shadow_settings">shadow_settings</a> shadows</span>
+<span id="frame_settings-tone"><a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a> tone{.op = tonemap::aces}</span>
+<span id="frame_settings-bloom"><a href="gfx-bloom.html#bloom_settings">bloom_settings</a> bloom{.enabled = <span class="api-k">true</span>}</span></code></pre><div class="api-doc"><p><code>sun.ambient</code> counts only while there is no sky</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-specular_aa"><span class="api-k">bool</span> specular_aa = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>6.14's roughness filter</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-culling"><span class="api-k">bool</span> culling = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>off, to see what it saves</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-instancing"><span class="api-k">bool</span> instancing = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>the same</p></div></div>
+</section>
+<section class="api-i"><h3 id="frame_report">frame_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> frame_report</code></pre>
+<p>What the last <code>draw</code> did. For a corner of the screen, and for tests.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-renderables"><span class="api-k">int</span> renderables = 0</span></code></pre><div class="api-doc"><p>entities with a mesh and a place</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-missing"><span class="api-k">int</span> missing = 0</span></code></pre><div class="api-doc"><p>of which the mesh is gone</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-visible"><span class="api-k">int</span> <a href="phys-query.html#visible">visible</a> = 0</span></code></pre><div class="api-doc"><p>in front of the camera</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-draw_calls"><span class="api-k">int</span> draw_calls = 0</span></code></pre><div class="api-doc"><p>for the picture itself</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-shadow_calls"><span class="api-k">int</span> shadow_calls = 0</span>
+<span id="frame_report-lamps"><span class="api-k">int</span> lamps = 0</span></code></pre><div class="api-doc"><p>and for all the shadow maps together</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-passes"><span class="api-k">int</span> passes = 0</span></code></pre><div class="api-doc"><p>that the frame graph kept</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-uploads"><span class="api-k">int</span> uploads = 0</span></code></pre><div class="api-doc"><p>meshes and textures sent to the card this frame</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-triangles">Uint32 triangles = 0</span></code></pre><div class="api-doc"><p>in the picture</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-drawn"><span class="api-k">bool</span> drawn = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>false when there was nothing to draw to: a minimised window</p></div></div>
+</section>
+<section class="api-i"><h3 id="world_renderer">world_renderer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a></code></pre>
+<p>Draws an ECS world with everything from Module 6 in it. See the top of this file for how little it wants.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-world_renderer"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>()</span>
+<span id="world_renderer-not-world_renderer">~<a href="gfx-world_renderer.html#world_renderer">world_renderer</a>()</span>
+<span id="world_renderer-world_renderer-2"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>(<span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="world_renderer-op-eq"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-create"><span class="api-k">bool</span> create(SDL_Window* window, <span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer_config">world_renderer_config</a>&amp; config = {})</span></code></pre><div class="api-doc"><p>Open the graphics card and make everything. <code>window</code> may be null: then it draws to a picture of <code>config.width</code> by <code>config.height</code>, for <code>read_back</code>.</p>
+<p>False if there is no card that will do, or the shaders were not found next to the program; the log says which. Nothing is left half made.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-destroy"><span class="api-k">void</span> destroy()</span>
+<span id="world_renderer-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Wait for the card to finish, and release everything. The destructor does the same.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-set_sky"><span class="api-k">bool</span> set_sky(<span class="api-k">const</span> <a href="gfx-cubemap.html#sky_settings">sky_settings</a>&amp; sky, <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Show this sky, and light the world with it. Bakes 6.15's three maps on the CPU, which takes a good part of a second on one thread, so pass a job system if you have one (<a href="../lessons/09-04-job-system.html">9.4</a>).</p>
+<p>The sun is drawn and lights nothing. It is a light already, <a href="gfx-world_renderer.html#frame_settings"><code>frame_settings::sun</code></a>, and a sun that is also in the baked maps shines on everything twice, the second time in blotches.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-set_sky-2"><span class="api-k">bool</span> set_sky(<span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; shown, <span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; light, <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>The same from any two pictures: the one to look at, and the one to be lit by.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-set_font"><span class="api-k">bool</span> set_font(<span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas)</span></code></pre><div class="api-doc"><p>The font for <code>hud</code>. Without one, <code>hud</code> draws nothing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-draw_on_top"><span class="api-k">using</span> draw_on_top = std::function&lt;<span class="api-k">void</span>(SDL_GPUCommandBuffer*, SDL_GPURenderPass*)&gt;</span>
+<span id="world_renderer-draw">frame_report draw(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="gfx-world_renderer.html#frame_settings">frame_settings</a>&amp; settings,
+    <span class="api-k">const</span> <a href="gfx-overlay.html#overlay_batch">overlay_batch</a>* hud = <span class="api-k">nullptr</span>,
+    <span class="api-k">const</span> draw_on_top&amp; on_top = {},
+    <span class="api-k">const</span> <a href="gfx-debug_lines.html#debug_lines">debug_lines</a>* lines = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Draw the world through its active camera, and present it. <code>on_top</code> is called at the end of the last pass, over the finished picture, for whatever else wants to draw there: a debug interface, say. It must not begin a pass of its own. <code>lines</code> are drawn over the picture and under <code>hud</code>, and nothing hides them (Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-reload_shaders"><span class="api-k">bool</span> reload_shaders()</span></code></pre><div class="api-doc"><p>Read the compiled shaders again and draw with those from now on. If one of them cannot be used everything stays as it was, and the log says why. The sparks begin anew. Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-step_sparks"><span class="api-k">void</span> step_sparks(<span class="api-k">const</span> <a href="gfx-particles.html#emitter_settings">emitter_settings</a>&amp; <a href="audio-spatial.html#emitter">emitter</a>, <span class="api-k">float</span> h)</span></code></pre><div class="api-doc"><p>Let the sparks burn on for one step of the simulation, at the next <code>draw</code>. Call it from <code>on_fixed_step</code>. Needs <code>config.sparks</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-changed"><span class="api-k">void</span> changed(<a href="gfx-mesh.html#mesh_handle">mesh_handle</a> h)</span>
+<span id="world_renderer-changed-2"><span class="api-k">void</span> changed(<a href="gfx-texture.html#texture_handle">texture_handle</a> h)</span></code></pre><div class="api-doc"><p>The mesh or texture behind this handle has been written to. The next <code>draw</code> sends it again.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-forget_unloaded"><span class="api-k">void</span> forget_unloaded(<span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets)</span></code></pre><div class="api-doc"><p>Something has been unloaded: give back what the card has of it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-read_back"><span class="api-k">bool</span> read_back(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; out)</span></code></pre><div class="api-doc"><p>Copy the last picture drawn without a window. Waits for the card.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-device"><span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; device() <span class="api-k">const</span></span>
+<span id="world_renderer-display_format">SDL_GPUTextureFormat display_format() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>For those who need more than this: the editor's interface, a pass of your own.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-log_next_frame"><span class="api-k">void</span> log_next_frame()</span></code></pre><div class="api-doc"><p>Write the next frame's passes to the log, with what each loads and stores (<a href="../lessons/06-17-frame-graph.html">6.17</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-time_next_frame"><span class="api-k">void</span> time_next_frame()</span></code></pre><div class="api-doc"><p>Draw the next frame one pass at a time, waiting for the card after each, and see <code>pass_costs</code> for how long each took. Slow, and only without a window. Lesson <a href="../lessons/09-06-profiling.html">9.6</a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-pass_cost"><span class="api-k">struct</span> pass_cost</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-pass_costs">std::span&lt;<span class="api-k">const</span> pass_cost&gt; pass_costs() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>In the order they ran. The first is everything before the passes, and the second is an empty command buffer: smaller differences than that mean nothing.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

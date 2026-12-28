@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/blend.hpp · Engine API</title>
+<meta name="description" content="what to do when a surface does not stop the light.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-antialias.html"><span class="dir">← Previous</span><span class="ttl">gfx/antialias.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-bloom.html"><span class="dir">Next →</span><span class="ttl">gfx/bloom.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>blend.hpp</h1>
+  </div>
+<p class="deck">what to do when a surface does not stop the light.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/blend.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#alpha_mode"><code>alpha_mode</code></a> glTF 2.0's three alpha modes, which are also everybody else's three.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#k_default_alpha_cutoff"><code>k_default_alpha_cutoff</code></a> The cutoff glTF specifies when a material says <code>MASK</code> and nothing else.</li><li><a href="#alpha_storage"><code>alpha_storage</code></a> Does a texel's RGB already have its own alpha multiplied into it?</li><li><a href="#name_of-2"><code>name_of</code></a> </li><li><a href="#texel_sample"><code>texel_sample</code></a> What <a href="gfx-texture.html#sample_rgba"><code>sample_rgba</code></a> returns: three quantities of light, and one fraction.</li><li><a href="#over"><code>over</code></a> The <strong>over</strong> operator, in linear light, straight alpha.</li><li><a href="#over_premultiplied"><code>over_premultiplied</code></a> The same operator when the source is <strong>premultiplied</strong></li><li><a href="#blend_over"><code>blend_over</code></a> Composite one stored pixel over another, <strong>correctly</strong>: decode both, blend in linear light, re-encode.</li><li><a href="#blend_over_encoded"><code>blend_over_encoded</code></a> The same composite performed on the <strong>stored bytes</strong>, without decoding.</li><li><a href="#premultiply"><code>premultiply</code></a> Multiply a stored pixel's colour channels by its own alpha.</li><li><a href="#unpremultiply"><code>unpremultiply</code></a> The inverse, for the rare caller that must recover an artist's colour.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-11-transparency.html">6.11</a>, and it is worth being precise about what kind of lesson this is, because it is not "here is a new feature". Three facts were all already true before a line of this file existed:</p>
+<ol><li><code>gpu_pipeline.hpp</code> has said <strong>"no blending"</strong> since Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>. There was no blend state anywhere in this engine, on either renderer.</li><li>Lesson <a href="../lessons/06-06-gltf.html">6.6</a>'s glTF importer reads <code>baseColorFactor[3]</code> into <a href="gfx-gltf.html#gltf_material_desc"><code>gltf_material_desc::alpha</code></a> and **ignores <code>alphaMode</code> and <code>alphaCutoff</code> entirely**, so every material an artist marked <code>MASK</code> or <code>BLEND</code> imported as fully opaque.</li><li>That was the one gap in that importer which <strong>fired no status</strong>, and Lesson <a href="../lessons/06-06-gltf.html">6.6</a> §10 says so in as many words. The reason was structural rather than sloppy: a status code says <em>"this file wants something the engine cannot do"</em>, and you cannot report a conflict with a concept that does not exist. There was no blend state to conflict with.</li></ol>
+<p>So cutout foliage and window glass have been importing as opaque cardboard, silently, for five lessons. This file is what closes that loop — and closing it removes the gap rather than reporting it, which is the better of the two honest outcomes.</p>
+<p>THE ONE SENTENCE TO KEEP ---------------------------------------------------------------------------</p>
+<p><strong>Alpha is a coverage fraction, not a quantity of light.</strong></p>
+<p><code>colour.hpp</code> has said this since Lesson <a href="../lessons/01-06-colour.html">1.6</a> — "alpha is a coverage fraction rather than a quantity of light, so it does not belong in a type whose whole purpose is to be linear in light. Carry it separately if you need it." This file is what "carry it separately" turned out to mean, and every design decision below falls out of that sentence:</p>
+<ul><li><a href="gfx-blend.html#texel_sample"><code>texel_sample</code></a> is a <a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a> <strong>and</strong> a float, not a four-channel colour, because three of those numbers are light and the fourth is not.</li><li>a mip chain averages alpha <strong>without</strong> a transfer function, while it averages colour with one (<a href="../lessons/06-10-mipmaps.html">6.10</a> already got this right).</li><li>the <em>colours</em> being composited must be decoded first and the <em>weights</em> must not, which is the whole of <a href="gfx-blend.html#blend_over"><code>blend_over</code></a> below.</li></ul>
+<p>AND ONE THING THIS FILE IS NOT ---------------------------------------------------------------------------</p>
+<p>It is not order-independent transparency. Blending is not commutative — §6 of the lesson shows two intersecting quads for which no per-object order is correct — and the honest answer at this stage of the course is a per-frame back-to-front sort (<code>draw_order.hpp</code>) plus a named limitation. Weighted blended OIT, depth peeling and per-pixel linked lists all exist and none of them is a small addition; see the lesson's Further Reading.</p></div>
+<h2 id="part-1">What kind of transparency a surface has</h2>
+
+<section class="api-i"><h3 id="alpha_mode">alpha_mode</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-blend.html#alpha_mode">alpha_mode</a></code></pre>
+<p>glTF 2.0's three alpha modes, which are also everybody else's three.</p>
+<p><strong>These three values are not three settings of one dial.</strong> They land on opposite sides of the line Lesson <a href="../lessons/06-05-material-system.html">6.5</a> drew through <a href="gfx-material.html#material"><code>material</code></a> — <em>which half can be a number in a buffer?</em> — and that is the most useful thing on this page:</p>
+<p><code>opaque</code>  no state at all. The z-buffer is the sort (<a href="../lessons/03-01-z-buffer.html">3.1</a>) and always was. <code>mask</code>    <strong>a number in a buffer.</strong> The fragment compares its alpha against a cutoff and discards itself. Nothing about the pipeline changes; <code>alpha_cutoff</code> is a uniform, like <code>roughness</code>. <code>blend</code>   <strong>pipeline state.</strong> Blend factors, a blend op, and depth-write turned off. Two objects that differ here cannot be drawn back to back without a pipeline change between them, which is exactly Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>'s definition of the other side of that line.</p>
+<p>So one glTF enum splits across the hardware's own boundary, and the split is visible in the pipeline count: **<code>mask</code> adds zero pipelines and <code>blend</code> adds six** (three surface styles times two blend styles — see <code>gpu_scene.cpp</code>).</p>
+<p>(The ninety-percent picture. Real engines often <em>do</em> give masked geometry its own pipeline, because <code>discard</code> defeats early-Z on most hardware: the depth test can no longer run before the fragment when the fragment decides whether there is a fragment. Ours has no early-Z to lose — the software rasterizer pays the same reordering cost explicitly, and <code>raster.cpp</code> measures it — so the two-pipeline answer buys nothing here. It would in Module 9.)</p>
+<div class="api-m"><pre class="api-sig"><code><span id="alpha_mode-opaque">opaque</span></code></pre><div class="api-doc"><p>Alpha is ignored entirely. The default, and it must stay the default: every material written before this lesson means exactly what it meant.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="alpha_mode-mask">mask</span></code></pre><div class="api-doc"><p>Alpha is a <strong>binary</strong> test. Below the cutoff the fragment does not exist; at or above it, the fragment is fully opaque. Cutout foliage, chain-link fence, decals with hard edges.</p>
+<p><strong>The depth buffer stays honest</strong>, which is the property worth the whole mode: a discarded fragment writes no depth and no colour, so it occludes nothing, so draw order does not matter. Masked geometry can be drawn with the opaque geometry, in any order, and comes out right.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="alpha_mode-blend">blend</span></code></pre><div class="api-doc"><p>Alpha is a <strong>fraction</strong>, and the fragment is composited over what is already there.</p>
+<p>This is the expensive one, and the cost is not the arithmetic. It is that the operation is <strong>not commutative</strong>, so the draw order becomes part of the answer — and a per-frame sort is the first thing in this engine that has to happen <em>before</em> the frame can be drawn rather than during it.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-blend.html#alpha_mode">alpha_mode</a> m)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="k_default_alpha_cutoff">k_default_alpha_cutoff</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-blend.html#k_default_alpha_cutoff">k_default_alpha_cutoff</a> = 0.5f</code></pre>
+<p>The cutoff glTF specifies when a material says <code>MASK</code> and nothing else.</p>
+<p>glTF 2.0 §5.19.2: <code>alphaCutoff</code> defaults to 0.5 and is ignored unless <code>alphaMode</code> is <code>MASK</code>. Named rather than typed inline because it appears in three places — the importer's default, <a href="gfx-material.html#material"><code>material</code></a>'s default, and the coverage-preserving mip rescale, which has to test against the same number the renderer will later test against or the whole exercise is pointless.</p>
+</section>
+<h2 id="part-2">How an image stores its colour beside its alpha</h2>
+
+<section class="api-i"><h3 id="alpha_storage">alpha_storage</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-blend.html#alpha_storage">alpha_storage</a></code></pre>
+<p>Does a texel's RGB already have its own alpha multiplied into it?</p>
+<p><strong>This is a property of the DATA, not of how you read it</strong>, which is why it lives on <a href="gfx-texture.html#texture"><code>texture</code></a> beside <a href="gfx-texture.html#texel_space"><code>texel_space</code></a> rather than on <a href="gfx-texture.html#sampler"><code>sampler</code></a> beside the filters. Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> made exactly this call about colour space and <code>mipmap.cpp</code> states the rule it produced: <em>read the space from the data, not from a parameter — a caller who has to remember which of their textures is a normal map is a caller who will get the third one wrong.</em> A caller who has to remember which of their textures is premultiplied is the same caller.</p>
+<p>The difference only becomes visible when a texel is <strong>averaged with its neighbours</strong> — by a bilinear filter, or by a mip chain's downsample — and then it is glaring. See <a href="gfx-blend.html#over_premultiplied"><code>over_premultiplied</code></a> for the arithmetic and the lesson's §5 for the picture.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="alpha_storage-straight">straight</span></code></pre><div class="api-doc"><p><code>(r, g, b)</code> is the surface's colour and <code>a</code> is its coverage, independent. What a PNG holds, what an artist paints, and the default so that every image loaded before this lesson still means what it meant.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="alpha_storage-premultiplied">premultiplied</span></code></pre><div class="api-doc"><p><code>(r, g, b)</code> has already been multiplied by <code>a</code> — so a fully transparent texel is <code>(0, 0, 0, 0)</code> and carries no colour to bleed.</p>
+<p><strong>This is the form that survives filtering</strong>, and it is not a matter of taste: <a href="gfx-clip.html#lerp"><code>lerp</code></a> and <a href="gfx-blend.html#over"><code>over</code></a> compose associatively in this form and do not in the other. The classic symptom of getting it wrong is a dark halo around every cutout edge, because the fully-transparent texels in a PNG are usually black, and a straight-alpha bilinear filter averages that black into the visible edge with weight proportional to how transparent its neighbours are.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of-2">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-blend.html#alpha_storage">alpha_storage</a> s)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<h2 id="part-3">A sampled texel, colour and coverage kept apart</h2>
+
+<section class="api-i"><h3 id="texel_sample">texel_sample</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-blend.html#texel_sample">texel_sample</a></code></pre>
+<p>What <a href="gfx-texture.html#sample_rgba"><code>sample_rgba</code></a> returns: three quantities of light, and one fraction.</p>
+<p>**Deliberately not a <code>linear_rgba</code>**, and this is the type that makes the file's one sentence structural rather than a comment. A four-float colour type invites <code>a.r + b.r</code>, <code>a.a + b.a</code> and every other component-wise loop — and three of those four operations are arithmetic on light while the fourth is arithmetic on coverage. They are only accidentally the same instruction.</p>
+<p>Keeping them in separate members costs nothing at runtime (the struct is four floats either way) and makes the wrong operation something you have to <em>write out</em> rather than something you get for free from a loop bound.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="texel_sample-colour"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> colour{}</span></code></pre><div class="api-doc"><p>The colour, decoded to linear light exactly as <a href="gfx-texture.html#sample"><code>sample</code></a> returns it.</p>
+<p>**Whether this has been divided by <code>alpha</code> depends on the image's <a href="gfx-blend.html#alpha_storage"><code>alpha_storage</code></a>** — the sampler does not un-premultiply, because the division is lossy at low alpha (at <code>a = 1/255</code> it multiplies every rounding error by 255) and because the compositing arithmetic below wants the premultiplied form anyway. See <a href="gfx-blend.html#over_premultiplied"><code>over_premultiplied</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="texel_sample-alpha"><span class="api-k">float</span> alpha = 1.0f</span></code></pre><div class="api-doc"><p>Coverage, in [0, 1]. <strong>Not</strong> put through any transfer function on its way here, and 1 for every image that has no meaningful alpha channel.</p></div></div>
+</section>
+<h2 id="part-4">Compositing</h2>
+
+<section class="api-i"><h3 id="over">over</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-blend.html#over">over</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
+<p>The <strong>over</strong> operator, in linear light, straight alpha.</p>
+<pre class="api-as-is"><code>result = src * a + dst * (1 - a)</code></pre>
+<p>Porter and Duff (1984) named it, and the name is worth keeping in mind because it is a statement about <em>coverage</em>: <code>a</code> is the fraction of the pixel the source covers, <code>1 - a</code> is the fraction it leaves showing, and the result is the area-weighted average of what is in each. It is a lerp — and knowing that it is a lerp is what tells you it must happen in linear light, because Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> already established that lerping encoded values does not lerp the thing they encode.</p>
+<p><strong>A worked number, because this is the one to have at your fingertips.</strong> Half coverage of white over black is <code>1.0 * 0.5 + 0.0 * 0.5 = 0.5</code> of the light, which stores as <strong>code 188</strong> (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>'s second integer). Do the same lerp on the stored bytes and you get code 128, which emits 0.2159 — <strong>43% of the light the answer should have.</strong> That is <a href="gfx-blend.html#blend_over_encoded"><code>blend_over_encoded</code></a> below, and it is the single most common transparency bug there is.</p>
+</section>
+<section class="api-i"><h3 id="over_premultiplied">over_premultiplied</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-blend.html#over_premultiplied">over_premultiplied</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
+<p>The same operator when the source is <strong>premultiplied</strong>:</p>
+<pre class="api-as-is"><code>result = src + dst * (1 - a)</code></pre>
+<p>One multiply fewer, and that is not why anybody uses it. The reason is <strong>associativity</strong>: <a href="gfx-blend.html#over"><code>over</code></a> in this form composes — compositing A over B and then over C gives the same answer as compositing A over (B over C) — which is what makes it safe to <em>average premultiplied texels</em>. A bilinear filter, a mip downsample and an antialiasing resolve are all averages of already- composited fragments, and all three are correct on premultiplied data and wrong on straight data.</p>
+<p>The failure in the other direction is the halo: a straight-alpha PNG usually stores <code>(0, 0, 0, 0)</code> for "nothing here", and a bilinear filter that averages the colour channels independently drags that black into every edge texel. Premultiplied storage makes that same texel contribute <em>nothing</em> rather than contributing black, which is what "nothing here" was supposed to mean.</p>
+</section>
+<section class="api-i"><h3 id="blend_over">blend_over</h3>
+<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#blend_over">blend_over</a>(
+    Uint32 dst,
+    Uint32 src,
+    <span class="api-k">float</span> a,
+    <a href="gfx-colour.html#encode_mode">encode_mode</a> mode = encode_mode::exact,
+    <a href="gfx-blend.html#alpha_storage">alpha_storage</a> how = alpha_storage::straight)</code></pre>
+<p>Composite one stored pixel over another, <strong>correctly</strong>: decode both, blend in linear light, re-encode.</p>
+<p>This is the software rasterizer's fixed-function blender, and writing it out makes visible something the GPU hides: <strong>compositing is a read-modify-write, and on the CPU the round trip through the transfer function is most of its cost.</strong> A GPU with an <code>_SRGB</code> colour target does exactly this — decode, blend, encode — in the ROP hardware, for free, which is the real reason Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> preferred an <code>_SRGB</code> swapchain and said so at the time: <em>"hardware blending happens after the shader, and if we encode there, the blender adds codes."</em> This lesson is where that sentence gets its number (§7).</p>
+<dl class="api-params"><dt><code>dst</code></dt><dd>the pixel already in the framebuffer, sRGB-encoded</dd><dt><code>src</code></dt><dd>the fragment's colour, sRGB-encoded</dd><dt><code>a</code></dt><dd>the fragment's coverage, in [0, 1]</dd><dt><code>mode</code></dt><dd>which encode to use on the way back out (Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a>)</dd><dt><code>how</code></dt><dd>whether <code>src</code> is straight or premultiplied</dd></dl>
+<p>The destination's own alpha is preserved rather than blended, because the framebuffer is opaque: nothing in this engine reads a colour target's alpha, and writing a blended coverage there would produce a window that is gradually less opaque than the window it is drawn in.</p>
+</section>
+<section class="api-i"><h3 id="blend_over_encoded">blend_over_encoded</h3>
+<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#blend_over_encoded">blend_over_encoded</a>(Uint32 dst, Uint32 src, <span class="api-k">float</span> a)</code></pre>
+<p>The same composite performed on the <strong>stored bytes</strong>, without decoding.</p>
+<p><strong>Wrong</strong>, and kept for exactly the reason <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> (<a href="../lessons/01-04-fixed-timestep.html">1.4</a>), <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>), <a href="gfx-raster.html#interpolation"><code>interpolation::affine</code></a> (<a href="../lessons/03-02-perspective-correct.html">3.2</a>) and <a href="gfx-colour.html#mix_encoded"><code>mix_encoded</code></a> (<a href="../lessons/01-06-colour.html">1.6</a>) are kept: a failure you can summon with one keystroke teaches more than a paragraph describing it. This is <a href="gfx-colour.html#mix_encoded"><code>mix_encoded</code></a>'s error arriving for the fourth time in this course and the first time it is somebody's <em>whole feature</em> — half-transparent white over black comes out at 43% of the light it should have, so every piece of glass in the scene is too dark and every fade-to-black finishes early.</p>
+<p>It is also, for the record, what a great many shipped renderers do, because blending on a non-sRGB target with a shader that encodes its own output is precisely this operation performed by the hardware. See §7.</p>
+</section>
+<section class="api-i"><h3 id="premultiply">premultiply</h3>
+<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#premultiply">premultiply</a>(Uint32 encoded)</code></pre>
+<p>Multiply a stored pixel's colour channels by its own alpha.</p>
+<p><strong>In LINEAR light</strong>, which is the part that is easy to get wrong: alpha is a coverage fraction, so multiplying by it is a physical scaling of the light leaving that texel, and scaling an sRGB byte scales nothing meaningful. So the operation is decode, multiply, re-encode — and it is lossy at the dark end, which is why premultiplication is properly done once at load time on data with more than eight bits, or not at all.</p>
+</section>
+<section class="api-i"><h3 id="unpremultiply">unpremultiply</h3>
+<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#unpremultiply">unpremultiply</a>(Uint32 encoded)</code></pre>
+<p>The inverse, for the rare caller that must recover an artist's colour.</p>
+<p><strong>Lossy, and unavoidably so.</strong> At <code>a = 1/255</code> the division multiplies every rounding error by 255, so a nearly-transparent texel comes back as noise. Returns the texel unchanged when <code>a == 0</code>, because there is no colour in there to recover and inventing one would be worse than admitting it.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

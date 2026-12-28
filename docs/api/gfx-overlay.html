@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/overlay.hpp · Engine API</title>
+<meta name="description" content="2D, on top, in pixels.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-obj.html"><span class="dir">← Previous</span><span class="ttl">gfx/obj.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-particles.html"><span class="dir">Next →</span><span class="ttl">gfx/particles.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>overlay.hpp</h1>
+  </div>
+<p class="deck">2D, on top, in pixels.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/overlay.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#overlay_vertex"><code>overlay_vertex</code></a> One corner of one quad.</li><li><a href="#k_max_overlay_quads"><code>k_max_overlay_quads</code></a> The most quads one batch may hold.</li><li><a href="#overlay_batch"><code>overlay_batch</code></a> Accumulated 2D geometry for one frame, in pixel space.</li><li><a href="#overlay_blend"><code>overlay_blend</code></a> Which arithmetic <a href="gfx-overlay.html#composite_overlay"><code>composite_overlay</code></a> performs.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#composite_overlay"><code>composite_overlay</code></a> Composite a batch into a framebuffer, on the CPU.</li><li><a href="#apply_stem_darkening"><code>apply_stem_darkening</code></a> Adjust a coverage value to compensate for correct compositing making text thinner than its designer tuned it to look.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-18-text-overlay.html">6.18</a>. Module 1 owned the 2D case completely: <code>put_pixel</code>, <code>fill_rect</code>, a blit, and a framebuffer the student wrote every byte of. Then Module 4 moved the renderer to the GPU and the 2D path did not come along, because nothing needed it — every demo since has been a camera looking at a mesh. This file is 2D arriving on the other side of that boundary, and arriving in a form BOTH renderers can consume, which is the property that makes it testable.</p>
+<p>WHAT AN OVERLAY IS, PRECISELY ---------------------------------------------------------------------------</p>
+<p>A list of axis-aligned quads in PIXEL SPACE, each carrying a colour and a rectangle of the glyph atlas. That is the whole data model, and its smallness is the point: there is no scene, no camera, no depth, no sort key, no material. An overlay quad is decided by the code that asks for it and drawn in the order it was asked for, which is exactly the semantics a HUD wants and exactly the semantics a 3D renderer cannot give you.</p>
+<p>PIXEL SPACE, ORIGIN TOP-LEFT, +Y DOWN — <code>font.hpp</code> fixes this and says why the flip to clip space happens in exactly one place. Note what this buys: an overlay laid out at 1280x720 does not scale with the window, it RE-LAYS OUT, because text that scales is text that resamples and text that resamples is soft. That is a real design decision with a real cost (a resize re-bakes nothing but re-lays everything) and the alternative — a virtual canvas scaled to fit — is what makes so much game UI look slightly blurry.</p>
+<p>ONE PIPELINE, ONE TEXTURE, TWO KINDS OF QUAD ---------------------------------------------------------------------------</p>
+<p>A panel behind a readout is an untextured rectangle; the readout is textured by the glyph atlas. Those look like two different draws and they are not: a solid quad is a textured quad whose coverage happens to be 1 everywhere, and <a href="gfx-font.html#font_atlas"><code>font_atlas</code></a> bakes a 2x2 fully-covered block for precisely this. So the panel and the text are in ONE vertex buffer, in ONE draw call, with no state change between them — which is why <code>rect()</code> and <code>text()</code> below live on the same type and write into the same arrays.</p>
+<p>THE COLOUR SPACE, WHICH IS THE REAL SUBJECT ---------------------------------------------------------------------------</p>
+<p>Compositing a glyph is <a href="gfx-blend.html#over"><code>over</code></a>: <code>result = src * a + dst * (1 - a)</code>, with <code>a</code> the glyph's coverage. Lesson <a href="../lessons/06-11-transparency.html">6.11</a> established — with a number — that <a href="gfx-blend.html#over"><code>over</code></a> is a LERP and therefore must happen in linear light, and that doing it on stored sRGB codes gives 43% of the light it should at half coverage.</p>
+<p><strong>Text is where that error is most visible, and it has a name: stem weight.</strong> A 16 px glyph is mostly edge. Its stems are one to two pixels wide, so a large fraction of its pixels are partially covered, so a large fraction of its pixels are exactly the case where the two blend spaces disagree most. Get it wrong and light text on a dark ground looks THIN and spindly while dark text on a light ground looks FAT — the same error, in opposite directions, which is why it is so often mistaken for a font problem or a hinting problem.</p>
+<p><a href="gfx-overlay.html#composite_overlay"><code>composite_overlay</code></a> therefore takes the blend space as a parameter, with the wrong one available on purpose. It is the fifth member of a family this course keeps deliberately: <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> (<a href="../lessons/01-04-fixed-timestep.html">1.4</a>), <a href="gfx-colour.html#mix_encoded"><code>mix_encoded</code></a> (<a href="../lessons/01-06-colour.html">1.6</a>), <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>), <a href="gfx-raster.html#interpolation"><code>interpolation::affine</code></a> (<a href="../lessons/03-02-perspective-correct.html">3.2</a>). A failure you can summon with one keystroke teaches more than a paragraph describing it, and §7 of the lesson summons this one and measures it.</p>
+<p>AND THE HONEST PART, which most treatments of this skip. Linear compositing is physically correct and it is <em>not</em> what a font's outlines were tuned against. Type designers and hinting engines have spent thirty years compensating for sRGB-space blending, so switching to correct blending makes light-on-dark text measurably thinner than the designer intended. The answer is not to go back to the wrong arithmetic; it is <strong>stem darkening</strong> — a coverage adjustment applied before compositing, which every serious text renderer has and which §7.4 derives, measures, and then declines to enable by default.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="overlay_vertex">overlay_vertex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-overlay.html#overlay_vertex">overlay_vertex</a></code></pre>
+<p>One corner of one quad. <strong>20 bytes, and the layout is the interface</strong> — the GPU reads this memory through a vertex attribute description, so every field's offset is load-bearing.</p>
+<p>THE COLOUR IS FOUR BYTES AND NOT A <code>Uint32</code>, DELIBERATELY. Everywhere else in this engine a colour is a packed word in <strong>ARGB</strong> order (<code>colour.hpp</code>, since Lesson <a href="../lessons/01-06-colour.html">1.6</a>). A vertex attribute is not a word: <code>UBYTE4_NORM</code> hands the shader the four bytes <strong>in memory order</strong>, so a packed ARGB word arrives on a little-endian machine as (B, G, R, A) and the text comes out blue. That is not a hypothetical — Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a> shipped exactly this bug in a BRDF lookup table, where it survived review because green is bits 8-15 in both layouts and so half the data read correctly.</p>
+<p>Naming the four bytes makes the question disappear rather than making it catchable. <code>set_colour</code> is the one place the ARGB convention is unpacked.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_vertex-x"><span class="api-k">float</span> x = 0.0f, y = 0.0f</span></code></pre><div class="api-doc"><p>pixel space, origin top-left, +y down</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_vertex-u"><span class="api-k">float</span> u = 0.0f, v = 0.0f</span></code></pre><div class="api-doc"><p>normalized atlas coordinates</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_vertex-r">Uint8 r = 255, g = 255, b = 255, a = 255</span></code></pre><div class="api-doc"><p>sRGB-encoded, STRAIGHT alpha</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_vertex-set_colour"><span class="api-k">void</span> set_colour(Uint32 argb)</span></code></pre><div class="api-doc"><p>Unpack one of this engine's ARGB words into the four bytes above.</p></div></div>
+</section>
+<section class="api-i"><h3 id="k_max_overlay_quads">k_max_overlay_quads</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-overlay.html#k_max_overlay_quads">k_max_overlay_quads</a> = 16384</code></pre>
+<p>The most quads one batch may hold.</p>
+<p><strong>Set by the index type, not by taste.</strong> Indices are 16-bit, so vertex indices must stay below 65,536 and four vertices per quad puts the ceiling at 16,384. A 32-bit index buffer would lift it and double the index bandwidth for a case that does not exist: 16,384 quads is about 16,000 characters on screen at once, which is forty times what a debug overlay shows.</p>
+</section>
+<section class="api-i"><h3 id="overlay_batch">overlay_batch</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-overlay.html#overlay_batch">overlay_batch</a></code></pre>
+<p>Accumulated 2D geometry for one frame, in pixel space.</p>
+<p><strong>Cleared and refilled every frame, and it keeps its storage.</strong> <code>begin()</code> resizes the arrays to zero without freeing them, so after the first frame an overlay of a stable size performs no allocation at all — the same argument <a href="gfx-frame_graph.html#frame_graph"><code>frame_graph</code></a> (<a href="../lessons/06-17-frame-graph.html">6.17</a>) makes for its fixed-capacity arrays, applied to a container that can legitimately grow.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-begin"><span class="api-k">void</span> begin(<span class="api-k">int</span> viewport_width, <span class="api-k">int</span> viewport_height)</span></code></pre><div class="api-doc"><p>Start a frame. The viewport is remembered because the vertex positions are in pixels and something has to know what to divide by; <a href="gfx-gpu_overlay.html#gpu_overlay"><code>gpu_overlay</code></a> pushes it as a uniform and the software compositor ignores it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-rect"><span class="api-k">void</span> rect(<span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas, <span class="api-k">float</span> x0, <span class="api-k">float</span> y0, <span class="api-k">float</span> x1, <span class="api-k">float</span> y1, Uint32 argb)</span></code></pre><div class="api-doc"><p>An axis-aligned rectangle in the given colour. Half-open: <code>[x0, x1)</code>.</p>
+<dl class="api-params"><dt><code>atlas</code></dt><dd>needed only for <code>solid_u/solid_v</code> — the fully-covered texel that makes this a textured draw like every other one.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-text"><a href="gfx-font.html#text_metrics">text_metrics</a> text(
+    <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
+    std::string_view utf8,
+    <a href="math-vec2.html#vec2">vec2</a> pen,
+    Uint32 argb,
+    <span class="api-k">const</span> <a href="gfx-font.html#text_layout_options">text_layout_options</a>&amp; options = {})</span></code></pre><div class="api-doc"><p>A string, with its BASELINE ORIGIN at <code>pen</code>.</p>
+<p>Not the top-left corner: <code>pen.y</code> is the baseline, and the top of the line box is <code>pen.y - atlas.ascent</code>. <code>text_top_left</code> below exists so callers who think in boxes do not have to remember that.</p>
+<dl class="api-params"><dt>returns</dt><dd>what the string occupied, so the caller can size a panel or place the next run without measuring twice.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-text_top_left"><a href="gfx-font.html#text_metrics">text_metrics</a> text_top_left(
+    <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
+    std::string_view utf8,
+    <a href="math-vec2.html#vec2">vec2</a> top_left,
+    Uint32 argb,
+    <span class="api-k">const</span> <a href="gfx-font.html#text_layout_options">text_layout_options</a>&amp; options = {})</span></code></pre><div class="api-doc"><p>The same, positioned by the top-left of its line box.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-vertices">std::span&lt;<span class="api-k">const</span> <a href="gfx-overlay.html#overlay_vertex">overlay_vertex</a>&gt; vertices() <span class="api-k">const</span></span>
+<span id="overlay_batch-indices">std::span&lt;<span class="api-k">const</span> Uint16&gt; indices() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-quad_count"><span class="api-k">int</span> quad_count() <span class="api-k">const</span></span>
+<span id="overlay_batch-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-overflowed"><span class="api-k">int</span> overflowed() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Quads refused because the batch was full. <strong>Counted, not silently dropped</strong> — an overlay that stops drawing at 16,384 quads with no complaint is a bug that reads as "the log window stops updating".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-viewport_width"><span class="api-k">int</span> viewport_width() <span class="api-k">const</span></span>
+<span id="overlay_batch-viewport_height"><span class="api-k">int</span> viewport_height() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-vertex_bytes">Uint32 vertex_bytes() <span class="api-k">const</span></span>
+<span id="overlay_batch-index_bytes">Uint32 index_bytes() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<h2 id="part-1">The software path</h2>
+
+<section class="api-i"><h3 id="overlay_blend">overlay_blend</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-overlay.html#overlay_blend">overlay_blend</a></code></pre>
+<p>Which arithmetic <a href="gfx-overlay.html#composite_overlay"><code>composite_overlay</code></a> performs.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_blend-linear">linear</span></code></pre><div class="api-doc"><p>Decode both operands, lerp in linear light, re-encode. <strong>Correct</strong>, and what an <code>_SRGB</code> render target's blend hardware does for free.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="overlay_blend-encoded">encoded</span></code></pre><div class="api-doc"><p>Lerp the stored sRGB codes. <strong>Wrong</strong>, kept as an instrument: it is what a plain UNORM target with a shader that encodes its own output does in silicon, which is a configuration this engine can still be in (<a href="gfx-gpu_device.html#gpu_device"><code>gpu_device</code></a> falls back to it when SDR_LINEAR is unavailable) and which a great many shipped renderers are in permanently.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-overlay.html#overlay_blend">overlay_blend</a> b)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="composite_overlay">composite_overlay</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-overlay.html#composite_overlay">composite_overlay</a>(
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; target,
+    <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
+    <span class="api-k">const</span> <a href="gfx-overlay.html#overlay_batch">overlay_batch</a>&amp; batch,
+    <a href="gfx-overlay.html#overlay_blend">overlay_blend</a> blend = overlay_blend::linear,
+    <span class="api-k">float</span> stem_darken = 0.0f)</code></pre>
+<p>Composite a batch into a framebuffer, on the CPU.</p>
+<p><strong>This is the software rasterizer's overlay, and it exists for two reasons.</strong> The first is that it is useful: <code>hello_cube</code> has no GPU device and still wants to say what it is doing. The second is that it is the INSTRUMENT — the GPU path and this one consume the same <a href="gfx-overlay.html#overlay_batch"><code>overlay_batch</code></a> and the same <a href="gfx-font.html#font_atlas"><code>font_atlas</code></a>, so §9 renders one frame both ways and compares every channel. Two renderers that agree on a picture are two renderers that agree on the arithmetic, and that is a much stronger statement than either one looking right.</p>
+<p>Quads are assumed axis-aligned and are drawn in order. No clipping rectangle, no rotation, no scaling: an overlay quad that needed any of those would not be an overlay, it would be a sprite, and that is Module 9's editor.</p>
+<dl class="api-params"><dt><code>stem_darken</code></dt><dd>coverage adjustment applied before compositing, in the sense of <a href="gfx-overlay.html#apply_stem_darkening"><code>apply_stem_darkening</code></a> below. Zero disables it.</dd></dl>
+</section>
+<section class="api-i"><h3 id="apply_stem_darkening">apply_stem_darkening</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-overlay.html#apply_stem_darkening">apply_stem_darkening</a>(<span class="api-k">float</span> coverage, <span class="api-k">float</span> k)</code></pre>
+<p>Adjust a coverage value to compensate for correct compositing making text thinner than its designer tuned it to look.</p>
+<p><strong>The gamma-correct-text paradox, in one function.</strong> Blending in linear light is right, and it makes light-on-dark text visibly lighter-weight than the same font rendered by software that blends in sRGB space — because the outlines were hinted and the coverage tuned against that wrong arithmetic for thirty years. Every serious text stack has a knob for this: FreeType calls it stem darkening, Skia calls it gamma correction and contrast, and macOS's historical "font smoothing" was a version of it.</p>
+<p>Ours is the simplest form that is honest about what it is: a power curve on coverage, <code>a&#x27; = a^(1 - k)</code>, which pushes partially-covered pixels up and leaves 0 and 1 fixed. <code>k = 0</code> is off. §7.4 measures what <code>k = 0.2</code> does to mean stem weight and explains why it is <strong>not</strong> the default: the correction depends on which way round the contrast runs, and a single global constant makes dark-on-light text worse by exactly as much as it makes light-on-dark text better.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

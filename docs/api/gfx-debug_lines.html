@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/debug_lines.hpp · Engine API</title>
+<meta name="description" content="what to draw, said by anybody.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-debug_draw.html"><span class="dir">← Previous</span><span class="ttl">gfx/debug_draw.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-depth_buffer.html"><span class="dir">Next →</span><span class="ttl">gfx/depth_buffer.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>debug_<wbr>lines.hpp</h1>
+  </div>
+<p class="deck">what to draw, said by anybody.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/debug_lines.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_axis_x_colour"><code>k_axis_x_colour, k_axis_y_colour, k_axis_z_colour</code></a> Red, green and blue for x, y and z: everywhere in the engine, and in every diagram of the course.</li><li><a href="#k_debug_this_frame"><code>k_debug_this_frame</code></a> How long a queued line lives.</li><li><a href="#k_default_debug_line_capacity"><code>k_default_debug_line_capacity</code></a> The default cap on a queue, in lines.</li><li><a href="#debug_line"><code>debug_line</code></a> One queued line segment, in <strong>world space</strong>.</li><li><a href="#debug_lines"><code>debug_lines</code></a> A bounded queue of world-space debug lines with lifetimes.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>. This file is the queue half of the debug-draw rework, and the single most important thing about it is what it does NOT include.</p>
+<p>WHAT WAS WRONG WITH THE OLD ONE ---------------------------------------------------------------------------</p>
+<p>gfx/debug_draw.hpp has existed since Module 3 and it draws IMMEDIATELY:</p>
+<pre class="api-as-is"><code>line3(fb, a, b, colour, pr);</code></pre>
+<p>Every call needs a <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> and a <a href="gfx-projector.html#projector"><code>projector</code></a>, so the only code that can draw a debug line is code that already holds the renderer's own state — which in practice means the renderer, and nothing else. That is three separate problems wearing one coat:</p>
+<p>1 THE CALLER MUST BE THE RENDERER. A collision system that wants to draw a contact normal, an ECS pass that wants to draw the parent link, a loader that wants to mark a bad vertex — none of them has a framebuffer, and none of them should. Handing one down through five layers so the sixth can draw a line is how a debug feature becomes an architecture. 2 IT ONLY WORKS ON ONE SURFACE. <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> is the software renderer's target. On <a href="platform-platform.html#surface"><code>surface::gpu</code></a> there is no framebuffer at all, so every one of those calls is unavailable on the path Module 4 spent nine lessons building. 3 A LINE LIVES FOR EXACTLY ONE FRAME. A collision normal exists for one step — 16 ms at 60 Hz — and a human needs something on the order of 250 ms to see that anything happened. <strong>An event that lasts one frame is invisible to the person the debug drawing is for</strong>, which is the entire reason a debug-draw system has lifetimes and the reason it is worth a rework rather than a comment.</p>
+<p>One change fixes all three: separate SAYING what to draw from DOING it. This file is the saying.</p>
+<p>WHAT THIS FILE INCLUDES, AND WHY THE LIST IS THE POINT ---------------------------------------------------------------------------</p>
+<p>Math, a colour, and the standard library. No framebuffer, no projector, no depth buffer, no viewport, no GPU device — and no <a href="gfx-mesh.html#mesh"><code>mesh</code></a>, which is why wire_mesh() below takes two spans rather than the type that owns them.</p>
+<p>That list is a promise a physics system can rely on: queueing a debug line costs you nothing you did not already have. Put one renderer type in here and the promise is gone, because C++ include dependencies are transitive and a header is a contract about what you are forced to compile against.</p>
+<p>The DOING lives in gfx/debug_draw.hpp, which may include whatever it likes because it is the renderer's business. Two files, one direction, and the direction is the design.</p></div>
+<h2 id="part-1">The axis colours, in one place at last</h2>
+<p>x/y/z = red/green/blue is a course-wide convention (see the Conventions page) and until this lesson it was a convention held up by three literals inside draw_axes3() and a matching set in every diagram. Now there is one home, and draw_axes3() reads from it. The VALUES are unchanged, deliberately: this is a consolidation, not a re-colouring, and every existing picture must be provably identical afterwards.</p>
+<section class="api-i"><h3 id="k_axis_x_colour">k_axis_x_colour, k_axis_y_colour, k_axis_z_colour</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 <a href="gfx-debug_lines.html#k_axis_x_colour">k_axis_x_colour</a> = <a href="gfx-colour.html#pack_argb">pack_argb</a>(236, 92, 92)
+<span id="k_axis_y_colour-is"><span class="api-k">constexpr</span> Uint32 <a href="gfx-debug_lines.html#k_axis_y_colour">k_axis_y_colour</a> = <a href="gfx-colour.html#pack_argb">pack_argb</a>(122, 196, 152)</span>
+<span id="k_axis_z_colour-is"><span class="api-k">constexpr</span> Uint32 <a href="gfx-debug_lines.html#k_axis_z_colour">k_axis_z_colour</a> = <a href="gfx-colour.html#pack_argb">pack_argb</a>(126, 162, 236)</span></code></pre>
+<p>Red, green and blue for x, y and z: everywhere in the engine, and in every diagram of the course.</p>
+</section>
+<section class="api-i"><h3 id="k_debug_this_frame">k_debug_this_frame</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a> = 0.0f</code></pre>
+<p>How long a queued line lives. Zero means "this frame only", and it is the default everywhere because it is what a per-frame visualisation wants: the hierarchy is re-queued every frame from the data, so a stale copy would be worse than no copy.</p>
+</section>
+<section class="api-i"><h3 id="k_default_debug_line_capacity">k_default_debug_line_capacity</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-debug_lines.html#k_default_debug_line_capacity">k_default_debug_line_capacity</a> = 4096</code></pre>
+<p>The default cap on a queue, in lines. See <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> for why there is one.</p>
+</section>
+<section class="api-i"><h3 id="debug_line">debug_line</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-debug_lines.html#debug_line">debug_line</a></code></pre>
+<p>One queued line segment, in <strong>world space</strong>.</p>
+<p>World space and not view space, because the whole point is that the queuer does not know where the camera is — and often runs before the camera has been resolved for this frame. The view and projection are applied at the flush, by whoever is drawing, which is also the only code that knows which camera it is drawing for. A split-screen game flushes the same queue twice.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_line-a"><a href="math-vec3.html#vec3">vec3</a> a{}</span>
+<span id="debug_line-b"><a href="math-vec3.html#vec3">vec3</a> b{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_line-colour">Uint32 colour = 0xFFFFFFFFu</span></code></pre><div class="api-doc"><p>Packed ARGB, the same encoding as everything else that reaches a pixel (Lesson <a href="../lessons/01-06-colour.html">1.6</a>). Per-line rather than per-flush: a debug drawing's colours are its labels, and a system that draws three kinds of thing wants three colours without three queues.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_line-remaining"><span class="api-k">float</span> remaining = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a></span></code></pre><div class="api-doc"><p>Seconds of life left. <strong>Zero means this is the last frame it is drawn</strong>, which is what makes the default a single-frame line without any special case; see <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines::advance</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_line-pixels"><span class="api-k">float</span> pixels = 1.5f</span></code></pre><div class="api-doc"><p>How wide it is on the screen. The software renderer (<a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>) draws one pixel whatever this says; <a href="gfx-gpu_lines.html#gpu_lines"><code>gpu_lines</code></a> draws it (Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>).</p></div></div>
+</section>
+<section class="api-i"><h3 id="debug_lines">debug_lines</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-debug_lines.html#debug_lines">debug_lines</a></code></pre>
+<p>A bounded queue of world-space debug lines with lifetimes.</p>
+<p><strong>It is a value, not a global.</strong> A program holds one; an editor holds one per viewport; a test holds one and never draws it at all. This is the fourth time this course has made that choice for the same reason (<a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> in 5.5, <a href="ecs-registry.html#registry"><code>registry</code></a> in 5.8, <a href="core-actions.html#action_map"><code>action_map</code></a> in 5.10): the engine does not know how many of a thing a game needs, so it declines to decide. A singleton debug drawer is the single most common shape in hobby engines and it is what makes the editor's second viewport a rewrite.</p>
+<p><strong>Usage</strong>, once per frame:</p>
+<pre class="api-as-is"><code>for (each entity with a parent) { dbg_.line(child, parent, colour); }
+...
+engine::draw_debug_lines(fb(), view, pr, dbg_);   // the flush
+dbg_.advance(time().dt());                        // END of frame</code></pre>
+<p>The order matters and is the most likely thing to get wrong: <strong>advance() runs at the END of the frame, after the flush.</strong> Run it first and every line queued this frame with the default lifetime is deleted before it is drawn — a debug system that draws nothing, which reads as "my code did not run".</p>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-debug_lines"><span class="api-k">explicit</span> <a href="gfx-debug_lines.html#debug_lines">debug_lines</a>(std::size_t capacity = <a href="gfx-debug_lines.html#k_default_debug_line_capacity">k_default_debug_line_capacity</a>)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>capacity</code></dt><dd>the hard cap, in lines. Storage is reserved up front, so a frame that queues its usual amount performs no allocation at all.</dd></dl></div></div>
+<h4>Queueing</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-line"><span class="api-k">void</span> line(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b, Uint32 colour, <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>One segment, world space to world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-ray"><span class="api-k">void</span> <a href="math-ray.html#ray">ray</a>(<a href="math-vec3.html#vec3">vec3</a> origin, <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>, Uint32 colour, <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>From a point, along a direction, for its own length. The shape a normal, a velocity or a force wants — none of which knows where it ends.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-axes"><span class="api-k">void</span> axes(
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_local,
+    <span class="api-k">float</span> length = 1.0f,
+    <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>A three-arrow triad for a transform, in the course's axis colours.</p>
+<p>Takes the full matrix rather than a position, because the whole value of a triad is that it shows ORIENTATION and SCALE. The arrows are the matrix's first three columns, which is Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s picture drawn — and the reason the basis vectors are sent as directions (w = 0) and the origin as a position (w = 1).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-box"><span class="api-k">void</span> box(<a href="math-vec3.html#vec3">vec3</a> centre, <a href="math-vec3.html#vec3">vec3</a> half_extent, Uint32 colour, <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>An axis-aligned box: 12 edges from a centre and a half-extent.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-box-2"><span class="api-k">void</span> box(
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_local,
+    <a href="math-vec3.html#vec3">vec3</a> half_extent,
+    Uint32 colour,
+    <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>An oriented box: the same 12 edges, through a matrix. Module 8's collision lessons draw a great many of these.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-sphere"><span class="api-k">void</span> <a href="math-bounds.html#sphere">sphere</a>(
+    <a href="math-vec3.html#vec3">vec3</a> centre,
+    <span class="api-k">float</span> radius,
+    Uint32 colour,
+    <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>,
+    <span class="api-k">int</span> segments = 24)</span></code></pre><div class="api-doc"><p>Three great circles — xy, yz, zx — which is the cheapest drawing that reads as a sphere from any angle. <code>segments</code> is per circle.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-ellipse"><span class="api-k">void</span> ellipse(
+    <a href="math-vec3.html#vec3">vec3</a> centre,
+    <a href="math-vec3.html#vec3">vec3</a> u,
+    <a href="math-vec3.html#vec3">vec3</a> v,
+    Uint32 colour,
+    <span class="api-k">float</span> turn = 6.28318530718f,
+    <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>,
+    <span class="api-k">int</span> segments = 48)</span></code></pre><div class="api-doc"><p><code>centre + u cos + v sin</code>: a circle if <code>u</code> and <code>v</code> are equally long and at right angles, and an ellipse otherwise. With <code>turn</code> less than a whole one it is an arc that begins at <code>u</code>. Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> asked for this, and 9.11 needs it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-pen"><span class="api-k">void</span> pen(<span class="api-k">float</span> pixels)</span></code></pre><div class="api-doc"><p>How wide the lines are that are queued from now on, in pixels.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-wire_mesh"><span class="api-k">void</span> wire_mesh(
+    std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; vertices,
+    std::span&lt;<span class="api-k">const</span> std::uint16_t&gt; indices,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_local,
+    Uint32 colour,
+    <span class="api-k">float</span> seconds = <a href="gfx-debug_lines.html#k_debug_this_frame">k_debug_this_frame</a>)</span></code></pre><div class="api-doc"><p>Every triangle's three edges, transformed by <code>world_from_local</code>.</p>
+<p>**Takes the two arrays, not the <a href="gfx-mesh.html#mesh"><code>mesh</code></a> that owns them**, and that is the include list at the top of this file being defended: <a href="gfx-mesh.html#mesh"><code>mesh</code></a> lives in gfx/mesh.hpp, which pulls in core/pool.hpp and the handle system, none of which a physics system should have to compile to draw a box. A caller with a mesh writes <code>q.wire_mesh(m.vertices, m.indices, world, colour)</code>.</p>
+<p>Shared edges are queued TWICE, exactly as draw_mesh() has drawn them twice since Lesson <a href="../lessons/02-08-space-chain.html">2.8</a> — 60 lines for the icosahedron's 30 unique edges. Honest waste, named rather than hidden; deduplicating means building an edge list, which is real work for a debug view nobody profiles.</p></div></div>
+<h4>The frame</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-advance"><span class="api-k">void</span> advance(<span class="api-k">float</span> dt)</span></code></pre><div class="api-doc"><p>Age every line by <code>dt</code> and drop the ones whose time is up. <strong>Call this at the END of the frame, after the queue has been drawn.</strong></p>
+<p>THE EXPIRY RULE IS DELIBERATELY NOT <code>remaining -= dt; if (remaining &lt;= 0) drop;</code>, and the difference only shows up in the case that matters most for reproducibility. A line queued with the default lifetime has <code>remaining == 0</code>, and under that rule a frame with <code>dt == 0</code> — a paused clock, a single-frame <code>--shot</code>, a step-through in the debugger — would never drop it. The queue would grow forever in exactly the situations you use a debug view in.</p>
+<p>So the test comes FIRST: a line whose clock has already reached zero has had its last frame, whatever <code>dt</code> is. The visible consequence is that a line asked to live two seconds lives two seconds plus one frame, which is the right way round to be wrong.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Forget everything, including the drop counter. For a scene change.</p></div></div>
+<h4>Reading</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-lines">std::span&lt;<span class="api-k">const</span> <a href="gfx-debug_lines.html#debug_line">debug_line</a>&gt; lines() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Every live line. What a backend iterates; also what a test asserts on, which is why the queue is inspectable without drawing anything.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-size">std::size_t size() <span class="api-k">const</span></span>
+<span id="debug_lines-capacity">std::size_t capacity() <span class="api-k">const</span></span>
+<span id="debug_lines-full"><span class="api-k">bool</span> full() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_lines-dropped">std::size_t dropped() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many lines have been refused since the last clear().</p>
+<p><strong>A bound with no counter is a bug that looks like a rendering artifact.</strong> Silently dropping the 4,097th line means a debug view that is missing exactly the thing you are hunting, with no way to tell that from the thing not existing. The HUD prints this; so does verify_511.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

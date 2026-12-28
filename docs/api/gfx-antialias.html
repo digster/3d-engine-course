@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/antialias.hpp · Engine API</title>
+<meta name="description" content="two problems that share a name.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="engine.html"><span class="dir">← Previous</span><span class="ttl">engine.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-blend.html"><span class="dir">Next →</span><span class="ttl">gfx/blend.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>antialias.hpp</h1>
+  </div>
+<p class="deck">two problems that share a name.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/antialias.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#aa_settings"><code>aa_settings</code></a> Everything the antialiasing needs, gathered — the bargain <a href="gfx-bloom.html#bloom_settings"><code>bloom_settings</code></a> and <a href="gfx-hdr.html#tonemap_settings"><code>tonemap_settings</code></a> both made.</li><li><a href="#aa_samples"><code>aa_samples</code></a> Samples per pixel for a given linear factor.</li><li><a href="#resolve_supersampled"><code>resolve_supersampled</code></a> Box-filter a supersampled framebuffer down to its final size.</li><li><a href="#k_specular_aa_sigma2"><code>k_specular_aa_sigma2</code></a> The screen-space filter width, in the convention of Tokuyoshi &amp; Kaplanyan (2019).</li><li><a href="#k_specular_aa_kappa"><code>k_specular_aa_kappa</code></a> The ceiling on how much roughness may be added.</li><li><a href="#filtered_alpha2"><code>filtered_alpha2</code></a> Widen <code>alpha^2</code> to cover the normal variation across one pixel.</li><li><a href="#filtered_roughness"><code>filtered_roughness</code></a> <a href="gfx-antialias.html#filtered_alpha2"><code>filtered_alpha2</code></a>, expressed in the perceptual roughness the rest of the engine speaks.</li><li><a href="#lobe_to_variation_ratio"><code>lobe_to_variation_ratio</code></a> How much of a pixel's normal variation a lobe can absorb, as a ratio.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>, and the first job is to separate them, because they have different causes, different cures, and the most popular cure fixes exactly one of them.</p>
+<p>GEOMETRIC ALIASING is the staircase on a silhouette. What is undersampled is COVERAGE — the question "how much of this pixel does the triangle cover?" answered with a yes or a no. SHADING ALIASING is the sparkle on a shiny curved surface. What is undersampled is the LIGHTING — a specular lobe narrower than the pixel that is looking for it.</p>
+<p>MSAA fixes the first and does <strong>nothing at all</strong> for the second, by construction: it multisamples coverage and shades ONCE per primitive per pixel. That is not a defect in MSAA, it is the optimisation that makes MSAA affordable, and knowing it is the difference between choosing a technique and copying one.</p>
+<p>WHAT ANTIALIASING ACTUALLY IS, WHICH IS NOT WHAT IT SOUNDS LIKE ---------------------------------------------------------------------------</p>
+<p>It is tempting to think of antialiasing as "getting a more accurate answer". It is not, and the measurement in <code>verify_614</code> §E is unusually blunt about it. Filtering the NDF at roughness 0.05 improves the per-pixel RMS error against brute-force ground truth by only <strong>2.5x</strong> — and at roughness 0.20 it makes that error slightly <em>worse</em>. Meanwhile it reduces the frame-to-frame swing from <strong>3,996x to 3.2x</strong>.</p>
+<p>So:</p>
+<pre class="api-as-is"><code>ANTIALIASING DOES NOT MAKE A PIXEL CORRECT. IT MAKES IT STABLE.</code></pre>
+<p>The artefact was never "this pixel has the wrong value". It was "this pixel changes violently when nothing in the scene did". Aliasing is high-frequency content masquerading as low-frequency content, and the only cure is to REMOVE frequencies you cannot represent — which is a loss of information you accept, because the alternative is a lie that moves.</p>
+<p>Both halves of this file are that same operation:</p>
+<ul><li>Supersampling prefilters COVERAGE by integrating over the pixel's area.</li><li><a href="gfx-antialias.html#filtered_roughness"><code>filtered_roughness</code></a> prefilters the NDF by widening it until the lobe is no narrower than the normal variation the pixel has to integrate over.</li></ul>
+<p>Both throw detail away. Both are correct.</p>
+<p>AND ITS RELATIONSHIP TO LESSON <a href="../lessons/06-13-bloom-post-stack.html">6.13</a>, WHICH IS EXACT ---------------------------------------------------------------------------</p>
+<p>6.13 had more RANGE than the display could carry, and spent AREA to encode it. This lesson has more DETAIL than the sample grid can carry, and spends SHARPNESS to buy stability. In both, the pixel grid is the thing that cannot be enlarged, and in both the fix is to convert the surplus into a currency the grid does have.</p></div>
+<h2 id="part-1">Geometric: supersampling</h2>
+
+<section class="api-i"><h3 id="aa_settings">aa_settings</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-antialias.html#aa_settings">aa_settings</a></code></pre>
+<p>Everything the antialiasing needs, gathered — the bargain <a href="gfx-bloom.html#bloom_settings"><code>bloom_settings</code></a> and <a href="gfx-hdr.html#tonemap_settings"><code>tonemap_settings</code></a> both made.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="aa_settings-factor"><span class="api-k">int</span> factor = 1</span></code></pre><div class="api-doc"><p>Linear supersampling factor. 1 is off; 2 renders at 2x2 = 4 samples per pixel, 4 at 4x4 = 16.</p>
+<p><strong>Off by default</strong>, the fifth time this course has made that call (<a href="../lessons/06-07-normal-mapping.html">6.7</a>'s <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>, 6.10's opt-in chain, 6.11's <a href="gfx-mipmap.html#mip_options"><code>mip_options</code></a>, 6.13's bloom, this): a new capability is a new path, so every prior measurement and the reference render survive it untouched.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aa_settings-specular"><span class="api-k">bool</span> specular = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Widen the NDF to match the normal variation across a pixel — the SHADING half, which supersampling addresses only by brute force and MSAA not at all. See <a href="gfx-antialias.html#filtered_roughness"><code>filtered_roughness</code></a>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="aa_samples">aa_samples</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-antialias.html#aa_samples">aa_samples</a>(<span class="api-k">int</span> factor)</code></pre>
+<p>Samples per pixel for a given linear factor. <code>factor</code> 2 means 4 samples.</p>
+</section>
+<section class="api-i"><h3 id="resolve_supersampled">resolve_supersampled</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-antialias.html#resolve_supersampled">resolve_supersampled</a>(
+    <span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; hi,
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; lo,
+    <span class="api-k">int</span> factor,
+    <span class="api-k">bool</span> encoded_average = <span class="api-k">false</span>)</code></pre>
+<p>Box-filter a supersampled framebuffer down to its final size.</p>
+<p><strong>In LINEAR LIGHT, and this is the whole correctness story of the function.</strong> A <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> holds sRGB-encoded bytes, and averaging those bytes is Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a>'s mistake wearing its fourth costume — after 6.10's mip chains and 6.11's compositing. The measurement is the same shape every time: averaging an edge between black and white in encoded bytes gives code 128, and in linear light gives code <strong>188</strong>, which is 42.9% of the light delivered instead of 100%.</p>
+<p>The symptom is specific and often misdiagnosed: antialiased edges come out <strong>too dark</strong>, so the image looks like it has a thin dark outline around every silhouette, and the usual guess is that the edges are being blended with the background twice.</p>
+<dl class="api-params"><dt><code>hi</code></dt><dd>the supersampled source; must be <code>factor</code> times <code>lo</code> in each axis.</dd><dt><code>lo</code></dt><dd>the destination. A size mismatch is a no-op rather than a partial write, for the reason <a href="gfx-hdr.html#resolve"><code>resolve</code></a> gives: half a resolved frame is worse than none.</dd><dt><code>encoded_average</code></dt><dd>average the stored BYTES instead — the bug, kept selectable because a failure you can turn on is worth more than one you have to describe. The same argument <a href="gfx-hdr.html#tonemap"><code>tonemap::clamp</code></a> and <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> make.</dd></dl>
+</section>
+<h2 id="part-2">Shading: filtering the normal distribution</h2>
+
+<section class="api-i"><h3 id="k_specular_aa_sigma2">k_specular_aa_sigma2</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-antialias.html#k_specular_aa_sigma2">k_specular_aa_sigma2</a> = 0.15915494f</code></pre>
+<p>The screen-space filter width, in the convention of Tokuyoshi &amp; Kaplanyan (2019). <strong>Quoted, not derived</strong> — it is a choice of how wide a pixel's reconstruction filter is taken to be, and 1/(2*pi) is theirs.</p>
+</section>
+<section class="api-i"><h3 id="k_specular_aa_kappa">k_specular_aa_kappa</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-antialias.html#k_specular_aa_kappa">k_specular_aa_kappa</a> = 0.18f</code></pre>
+<p>The ceiling on how much roughness may be added. <strong>Also quoted, also a fit.</strong></p>
+<p>Without it, a surface seen edge-on — where the normal swings through most of a hemisphere inside one pixel — would be filtered to fully rough, and a chrome bumper would go matte at its own silhouette. 0.18 is the paper's value and is the sort of number an artist should be allowed to change.</p>
+</section>
+<section class="api-i"><h3 id="filtered_alpha2">filtered_alpha2</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#filtered_alpha2">filtered_alpha2</a>(<span class="api-k">float</span> alpha2, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
+<p>Widen <code>alpha^2</code> to cover the normal variation across one pixel.</p>
+<p><strong>THE DERIVABLE CORE IS THAT VARIANCES ADD.</strong> A pixel does not see one normal; it sees a distribution of them, spread across its footprint. What the pixel therefore integrates is the surface's NDF <strong>convolved</strong> with that spread — and convolution adds variances. GGX's <code>alpha</code> behaves (approximately) as a standard deviation in the half-vector domain, so the filtered surface is</p>
+<pre class="api-as-is"><code>alpha&#x27;^2 = alpha^2 + 2 * sigma^2</code></pre>
+<p>with <code>sigma^2</code> the variance of the normal within the pixel, estimated from its screen-space derivatives. That is the whole idea, and it is the same idea as a mip chain: prefilter the thing being undersampled, at the frequency you can actually represent.</p>
+<p><strong>WHAT IS DERIVED AND WHAT IS NOT, stated plainly.</strong> The convolution argument is real. The factor of 2, the <code>sigma^2</code> above, and the <code>kappa</code> clamp are from Tokuyoshi &amp; Kaplanyan's paper and are fits — GGX's variance is in fact <em>infinite</em> (its tails are heavy enough that the second moment diverges), so "alpha is a standard deviation" is an approximation doing real work here. This course marks that rather than hiding it, and then measures whether it helps.</p>
+<p><strong>IT DOES, BUT NOT IN THE WAY YOU WOULD EXPECT.</strong> See this file's header: the per-pixel accuracy barely moves, and the stability improves by three orders of magnitude. That is the correct outcome and it is what antialiasing is for.</p>
+<dl class="api-params"><dt><code>dndx</code></dt><dd>d(normal)/d(screen x), a world-space vector. On the GPU this is <code>ddx(n)</code>; on the CPU it comes from the triangle, the same way Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>'s <a href="gfx-mipmap.html#uv_gradients"><code>uv_gradients</code></a> does, because a scanline rasterizer has no neighbouring fragment to subtract.</dd></dl>
+</section>
+<section class="api-i"><h3 id="filtered_roughness">filtered_roughness</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#filtered_roughness">filtered_roughness</a>(<span class="api-k">float</span> roughness, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
+<p><a href="gfx-antialias.html#filtered_alpha2"><code>filtered_alpha2</code></a>, expressed in the perceptual roughness the rest of the engine speaks.</p>
+<p>Note the double round trip — roughness to alpha, filter, alpha back to roughness — which is deliberate: the filtering is a statement about the NDF's actual width, and <code>roughness</code> is a remapping chosen to make a slider feel linear (<a href="../lessons/06-03-microfacet-theory.html">6.3</a>). Filtering the slider instead of the quantity would be filtering the wrong thing, and the error would grow with how nonlinear the remap is.</p>
+</section>
+<section class="api-i"><h3 id="lobe_to_variation_ratio">lobe_to_variation_ratio</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#lobe_to_variation_ratio">lobe_to_variation_ratio</a>(<span class="api-k">float</span> roughness, <span class="api-k">float</span> normal_turn_per_pixel)</code></pre>
+<p>How much of a pixel's normal variation a lobe can absorb, as a ratio.</p>
+<p>Above 1 the lobe is wider than the variation and the highlight is resolved; below 1 it can fall between sample points entirely, which is a <strong>sparkle</strong> rather than a staircase and is why no amount of coverage sampling helps.</p>
+<p><code>verify_614</code> §B bisects the crossover on a sphere 40 px in radius and gets <strong>roughness 0.2468</strong> — which places the demo's own 0.49 safely above it, and places every polished material Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a> introduced safely below.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

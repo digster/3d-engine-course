@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/actions.hpp · Engine API</title>
+<meta name="description" content="what the player MEANT, not which key they hit.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="audio-spatial.html"><span class="dir">← Previous</span><span class="ttl">audio/spatial.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-arena.html"><span class="dir">Next →</span><span class="ttl">core/arena.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>actions.hpp</h1>
+  </div>
+<p class="deck">what the player MEANT, not which key they hit.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/actions.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#action_id"><code>action_id</code></a> A declared action, as a small integer.</li><li><a href="#input_source"><code>input_source</code></a> Where a binding's value comes from.</li><li><a href="#mouse_axis"><code>mouse_axis</code></a> Which continuous quantity a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a> binding reads.</li><li><a href="#binding"><code>binding</code></a> One signal, mapped onto one action.</li><li><a href="#k_action_press_threshold"><code>k_action_press_threshold</code></a> The threshold at which an action counts as "held".</li><li><a href="#k_action_press_queue"><code>k_action_press_queue</code></a> How many unconsumed presses of one action are remembered.</li><li><a href="#input_snapshot"><code>input_snapshot</code></a> Anything that can answer the six questions a binding table asks.</li><li><a href="#masked_input"><code>masked_input</code></a> An input snapshot with the keyboard and/or the mouse withheld.</li><li><a href="#action_map"><code>action_map</code></a> Declared actions, their bindings, and this frame's values.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a>. Every program in this course so far reads input like this:</p>
+<pre class="api-as-is"><code>case SDL_SCANCODE_C: toggle_camera_ride(); break;</code></pre>
+<p>which is fine for a demo and wrong for a game, in four separate ways:</p>
+<ol><li>IT CANNOT BE REBOUND. The scancode is compiled in. A left-handed player, a player on a keyboard where that key is awkward, a player with a disability that makes it unreachable — all of them are out of luck, and the fix is a recompile.</li><li>IT IS ABOUT ONE DEVICE. A gamepad has no scancodes. Adding one means a second switch that must be kept in step with the first, forever, by hand.</li><li>IT CANNOT BE RECORDED. A replay system wants to store what the player MEANT — "jump" — because the binding may have changed between the recording and the playback. Storing <code>SDL_SCANCODE_SPACE</code> records a fact about a keyboard rather than a fact about the game.</li><li>IT SAYS THE WRONG THING. <code>if (key_pressed(SDL_SCANCODE_SPACE))</code> inside a jump handler is a sentence about hardware in a file about jumping. That is not a performance problem or a portability problem; it is the code failing to describe what it does, which is the kind of problem that compounds.</li></ol>
+<p>One level of indirection fixes all four:</p>
+<pre class="api-as-is"><code>an ACTION is a NAME          &quot;jump&quot;, &quot;camera_yaw&quot;
+a BINDING maps a signal onto it   Space -&gt; jump, +1
+a FRAME publishes the values      jump = 1.0, held, pressed this frame</code></pre>
+<p>THE ONE MECHANISM. Every binding contributes a SIGNED FLOAT to its action, and an action's value is the sum of its bindings' contributions. That single rule covers both things an input system has to do:</p>
+<pre class="api-as-is"><code>jump    &lt;- Space (+1)                  value 0 or 1; ask held()/pressed()
+steer   &lt;- A (-1) and D (+1)           value -1, 0 or +1; ask value()
+look_x  &lt;- mouse delta x (x sensitivity) value unbounded; ask value()</code></pre>
+<p>There is no "button action" and "axis action" mode to choose between, because the second is what the first already is once you allow a scale.</p>
+<p>WHAT THIS FILE DOES NOT DO, and it is the motivation in point 2 above, so it is said out loud rather than buried: THERE IS NO GAMEPAD SUPPORT HERE. Not because the design cannot take one — <a href="core-actions.html#binding"><code>binding::source</code></a> has room and <a href="core-actions.html#action_map"><code>action_map::update</code></a> has one arm to add — but because it could not be RUN on the machine this was written on, and untested device code in an engine is a liability rather than a feature. Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a> §7 says exactly what would need writing and verifying, and Exercise 10.2 does it. What IS demonstrated here is the property the gamepad claim rests on: one action, several bindings, on more than one device.</p></div>
+<h2 id="part-1">Naming an action</h2>
+
+<section class="api-i"><h3 id="action_id">action_id</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-actions.html#action_id">action_id</a></code></pre>
+<p>A declared action, as a small integer.</p>
+<p>A handle, not a string, for the reason every hot path in this engine is an array index: <code>value(jump)</code> is <code>values_[jump.index]</code>, and comparing two ids is comparing two <code>uint16_t</code>. The NAME still exists — <a href="core-actions.html#action_map"><code>action_map::name_of()</code></a> — because serialization, a rebinding UI and a debug HUD all need it, and none of them is on a hot path.</p>
+<p>Stable for the lifetime of the <a href="core-actions.html#action_map"><code>action_map</code></a> that issued it. Declaring the same name twice returns the same id, so a subsystem may declare the actions it uses without knowing whether somebody else already did.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="action_id-k_invalid"><span class="api-k">static</span> <span class="api-k">constexpr</span> std::uint16_t k_invalid = 0xFFFFu</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_id-index">std::uint16_t index = k_invalid</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_id-valid"><span class="api-k">constexpr</span> <span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="action_id-op-b-o-o-l"><span class="api-k">explicit</span> <span class="api-k">constexpr</span> <span class="api-k">operator</span> <span class="api-k">bool</span>() <span class="api-k">const</span></span>
+<span id="action_id-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="core-actions.html#action_id">action_id</a>, <a href="core-actions.html#action_id">action_id</a>)= <span class="api-k">default</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="input_source">input_source</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="core-actions.html#input_source">input_source</a> : std::uint8_t</code></pre>
+<p>Where a binding's value comes from.</p>
+<p>The extension point. A gamepad button and a gamepad axis are two more enumerators and two more arms in <code>update()</code>; see the note at the top of this file for why they are not here.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="input_source-key">key</span></code></pre><div class="api-doc"><p><code>code</code> is an SDL_Scancode. Contributes <a href="math-mat2.html#scale"><code>scale</code></a> while held.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input_source-mouse_button">mouse_button</span></code></pre><div class="api-doc"><p><code>code</code> is 1..5 (SDL_BUTTON_LEFT…). Contributes <a href="math-mat2.html#scale"><code>scale</code></a> while held.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input_source-mouse_axis"><a href="core-actions.html#mouse_axis">mouse_axis</a></span></code></pre><div class="api-doc"><p><code>code</code> is a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a>. Contributes delta x <a href="math-mat2.html#scale"><code>scale</code></a>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="mouse_axis">mouse_axis</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="core-actions.html#mouse_axis">mouse_axis</a> : std::uint8_t</code></pre>
+<p>Which continuous quantity a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a> binding reads.</p>
+<p>All four are DELTAS — how much the quantity moved during this frame — because an absolute cursor position is not a useful thing to bind an action to. The deltas for <code>x</code> and <code>y</code> are computed by <a href="core-actions.html#action_map"><code>action_map</code></a> from consecutive frames' positions; the wheel is already a per-frame delta in <a href="core-input.html#input"><code>input</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-x">x</span></code></pre><div class="api-doc"><p>cursor movement right, in window pixels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-y">y</span>
+<span id="mouse_axis-wheel_x">wheel_x</span>
+<span id="mouse_axis-wheel_y">wheel_y</span></code></pre><div class="api-doc"><p>cursor movement DOWN, in window pixels (+Y is down — 1.5's convention)</p></div></div>
+</section>
+<section class="api-i"><h3 id="binding">binding</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-actions.html#binding">binding</a></code></pre>
+<p>One signal, mapped onto one action.</p>
+<p><a href="math-mat2.html#scale"><code>scale</code></a> is what makes a single mechanism cover buttons and axes: bind a key with +1 and another with −1 and the action is a two-way axis; bind a mouse delta with 0.2 and the action is a sensitivity-scaled look control.</p>
+<p>Trivially copyable and free of pointers, so a binding table is <code>std::vector&lt;binding&gt;</code> and Module 9's serializer will write it as bytes.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="binding-action"><a href="core-actions.html#action_id">action_id</a> action</span>
+<span id="binding-source"><a href="core-actions.html#input_source">input_source</a> source = input_source::key</span>
+<span id="binding-code">std::int32_t code = 0</span>
+<span id="binding-scale"><span class="api-k">float</span> scale = 1.0f</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="k_action_press_threshold">k_action_press_threshold</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="core-actions.html#k_action_press_threshold">k_action_press_threshold</a> = 0.5f</code></pre>
+<p>The threshold at which an action counts as "held".</p>
+<p>A digital binding contributes ±1, so anything above zero would do; 0.5 is chosen so that an analog source (a gamepad trigger, when one arrives) has to be pushed halfway rather than brushed. <code>held()</code> compares the ABSOLUTE value, so a two-way axis is "held" when pushed either way — legal, occasionally useful, and rarely what you want to ask of an axis.</p>
+</section>
+<section class="api-i"><h3 id="k_action_press_queue">k_action_press_queue</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint8_t <a href="core-actions.html#k_action_press_queue">k_action_press_queue</a> = 4</code></pre>
+<p>How many unconsumed presses of one action are remembered. See <a href="core-actions.html#action_map"><code>action_map::consume_pressed</code></a>.</p>
+</section>
+<h2 id="part-2">What `update` needs</h2>
+
+<section class="api-i"><h3 id="input_snapshot">input_snapshot</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">concept</span> <a href="core-actions.html#input_snapshot">input_snapshot</a> = <span class="api-k">requires</span>(
+    <span class="api-k">const</span> T&amp; t,
+    SDL_Scancode key,
+    <span class="api-k">int</span> button){ ... }</code></pre>
+<p>Anything that can answer the six questions a binding table asks.</p>
+<p><a href="core-input.html#input"><code>engine::input</code></a> satisfies this without being told about it — no base class, no registration, and not one character changed in Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>'s header. That is the property a concept has and an interface does not: it describes a shape, and types that already have that shape are already members.</p>
+<p>The reason it exists at all is testability. <a href="core-input.html#input"><code>input::update()</code></a> samples SDL's live keyboard state, so a test that wants a key held would have to convince SDL that a key is held. With this, the test writes a struct with six functions and the mapping logic is exercised exactly as it ships.</p>
+</section>
+<h2 id="part-3">Handing the input to somebody else, for a while</h2>
+
+<section class="api-i"><h3 id="masked_input">masked_input</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<a href="core-actions.html#input_snapshot">input_snapshot</a> Source&gt; <span class="api-k">class</span> <a href="core-actions.html#masked_input">masked_input</a></code></pre>
+<p>An input snapshot with the keyboard and/or the mouse withheld.</p>
+<p><strong>Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>, and it is the concept above earning its keep one lesson after it was written.</strong> The moment a debug UI exists there are TWO consumers of one keyboard, and while a text field has focus the game must not act on what is being typed into it. Typing <a href="phys-ragdoll.html#spawn"><code>spawn</code></a> into a filter box must not spawn anything.</p>
+<p>This is a <code>Source</code> that satisfies <a href="core-actions.html#input_snapshot"><code>input_snapshot</code></a> by wrapping another one and lying about parts of it. <a href="core-actions.html#action_map"><code>action_map::update</code></a> takes it without knowing, and <strong>not one character of Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a>'s map changed</strong> — which is the difference between depending on a shape and depending on a type. Had <code>update</code> taken a <code>const input&amp;</code>, the only ways in would have been an <code>if</code> inside the map (the map learning about UI) or a copy of <a href="core-input.html#input"><code>input</code></a> with fields cleared (a second source of truth about the keyboard).</p>
+<p>WHY THIS IS NOT SIMPLY "SKIP update() WHILE THE UI HAS FOCUS" ---------------------------------------------------------------------------</p>
+<p>Because the map's state is levels and edges, and a level that stops being updated is a level that is stuck. Hold <strong>W</strong>, click into a text field: if the map is not updated, <code>held(forward)</code> stays true forever and the camera flies away while you type. Updating through a mask reports the key as UP, which produces the RELEASE edge — the correct and desirable behaviour, because giving focus to a text field genuinely should let go of the movement keys.</p>
+<p>It is also why we do NOT withhold the EVENT from <a href="core-input.html#input"><code>engine::input</code></a>. Both consumers see every event; the arbitration happens here, on levels, one layer later. Steal a key-up from <a href="core-input.html#input"><code>input</code></a> and <a href="core-input.html#input"><code>input</code></a> believes the key is still down — a stuck key that survives the UI closing, and a bug that looks like SDL's.</p>
+<p>THE PART THAT IS NOT OBVIOUS: YOU CANNOT MASK A DELTA ---------------------------------------------------------------------------</p>
+<p>A key is a level, so masking it is a lie told about one frame and it is complete. The cursor is not: <a href="core-actions.html#action_map"><code>action_map</code></a> derives a mouse delta by subtracting the previous frame's position from this one's, and <strong>suppressing one endpoint of a difference does not suppress the difference</strong>.</p>
+<ul><li>Report 0 while blocked and the frame the block ends reports a delta the size of the whole screen.</li><li>Report the last position before the block and the frame the block ends reports the entire distance the cursor travelled while you were using the UI — a camera that whips round when you close a panel. This is the version people ship, because it looks right until somebody drags a slider.</li></ul>
+<p>So this class keeps a <strong>virtual cursor</strong>: an offset that absorbs exactly the movement that happened while blocked. The reported position is <code>real - offset</code>, and the offset grows by <code>real - real_previous</code> on every blocked frame. The reported position therefore stops dead while the UI has the mouse and resumes from where it stopped, with no jump on either boundary — and the consumer never learns that anything happened. Worked example in Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a> §6.</p>
+<p>The wheel needs none of that, because <a href="core-input.html#input"><code>input</code></a> publishes it as a per-frame delta already: zeroing a delta is exact, not a lie about a level.</p>
+<p>**Update it once per frame, immediately before <a href="core-actions.html#action_map"><code>action_map::update</code></a>:**</p>
+<pre class="api-as-is"><code>gate_.update(in(), ui_.wants_keyboard(), ui_.wants_mouse());
+actions_.update(gate_);</code></pre>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-update"><span class="api-k">void</span> update(<span class="api-k">const</span> Source&amp; source, <span class="api-k">bool</span> block_keyboard, <span class="api-k">bool</span> block_mouse)</span></code></pre><div class="api-doc"><p>Point at this frame's source and set the two blocks.</p>
+<p>The source is taken per frame rather than at construction so that this object can be a plain member of an <a href="platform-app.html#app"><code>app</code></a> — <code>in()</code> is not available in a member initialiser, and a reference member would make the class non-assignable for no gain. It is a <strong>non-owning pointer with a frame-long lifetime</strong>: the source must outlive the queries, which for every real caller means "it is the platform's input, which outlives everything".</p></div></div>
+<h4>The six the concept asks for</h4><p>Every one is a straight forward with one branch. There is no virtual call here and no indirection that survives optimisation: <a href="core-actions.html#action_map"><code>action_map::update</code></a> is a template, so the compiler sees these bodies at the call site.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-key_down"><span class="api-k">bool</span> key_down(SDL_Scancode key) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-mouse_down"><span class="api-k">bool</span> mouse_down(<span class="api-k">int</span> button) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-mouse_x"><span class="api-k">float</span> mouse_x() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-mouse_y"><span class="api-k">float</span> mouse_y() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-wheel_x"><span class="api-k">float</span> wheel_x() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-wheel_y"><span class="api-k">float</span> wheel_y() <span class="api-k">const</span></span></code></pre></div>
+<h4>Diagnostics</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-blocking_keyboard"><span class="api-k">bool</span> blocking_keyboard() <span class="api-k">const</span></span>
+<span id="masked_input-blocking_mouse"><span class="api-k">bool</span> blocking_mouse() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="masked_input-cursor_offset_x"><span class="api-k">float</span> cursor_offset_x() <span class="api-k">const</span></span>
+<span id="masked_input-cursor_offset_y"><span class="api-k">float</span> cursor_offset_y() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How far the virtual cursor has fallen behind the real one. Exists to be asserted on: it is the whole of the delta argument above, in one number, and a HUD that prints it makes the mechanism visible while you use it.</p></div></div>
+</section>
+<h2 id="part-4">The map</h2>
+
+<section class="api-i"><h3 id="action_map">action_map</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-actions.html#action_map">action_map</a></code></pre>
+<p>Declared actions, their bindings, and this frame's values.</p>
+<p><strong>Not a singleton, and not owned by the engine.</strong> It is a value: a program holds one, a two-player game holds two, and a game that wants per-entity input puts one in a component and lets <code>view&lt;player_input&gt;</code> find it. That is the same argument <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> made in Lesson <a href="../lessons/05-05-asset-system.html">5.5</a> and <a href="ecs-registry.html#registry"><code>registry</code></a> in 5.8, and it is the reason none of them is reachable through a global — the engine does not know how many of a thing a game needs, so it declines to decide.</p>
+<p>**The per-frame contract is <a href="core-input.html#input"><code>input</code></a>'s, one layer up**, and it is the same contract for the same reason (Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>):</p>
+<ol><li>drain the SDL event queue into <a href="core-input.html#input"><code>input::feed_event</code></a></li><li><a href="core-input.html#input"><code>input::update()</code></a></li><li><a href="core-actions.html#action_map"><code>action_map::update(input)</code></a>   &lt;- exactly once, here</li><li>query as much as you like; the answers are frozen until the next update</li></ol>
+<p>Step 3 must follow step 2, because an action's value is derived from the input snapshot and a map updated first would publish last frame's answer.</p>
+<h4>Declaring</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-declare"><a href="core-actions.html#action_id">action_id</a> declare(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Declare an action, or return the id it already has.</p>
+<p>Idempotent on purpose: two subsystems may both declare <code>&quot;quit&quot;</code> without coordinating, and a scene file that names an action the program already knows about must not create a second one. Returns an invalid id only if the name is empty or the map is full (65,534 actions).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-find"><a href="core-actions.html#action_id">action_id</a> find(std::string_view <a href="ecs-name.html#name">name</a>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The id for <a href="ecs-name.html#name"><code>name</code></a>, or an invalid id. Does NOT declare — a lookup that created things would make a typo in a config file into a silent new action with no bindings and no behaviour.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-name_of">std::string_view name_of(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The name <code>id</code> was declared with, or an empty view.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-action_count">std::size_t action_count() <span class="api-k">const</span></span></code></pre></div>
+<h4>Binding</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-bind_key"><span class="api-k">bool</span> bind_key(<a href="core-actions.html#action_id">action_id</a> id, SDL_Scancode key, <span class="api-k">float</span> scale = 1.0f)</span></code></pre><div class="api-doc"><p>Bind a key. <a href="math-mat2.html#scale"><code>scale</code></a> is the value it contributes while held: +1 for a button, ±1 for the two halves of an axis.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-bind_mouse_button"><span class="api-k">bool</span> bind_mouse_button(<a href="core-actions.html#action_id">action_id</a> id, <span class="api-k">int</span> button, <span class="api-k">float</span> scale = 1.0f)</span></code></pre><div class="api-doc"><p>Bind a mouse button, 1..5 (<code>SDL_BUTTON_LEFT</code> … <code>SDL_BUTTON_X2</code>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-bind_mouse_axis"><span class="api-k">bool</span> bind_mouse_axis(<a href="core-actions.html#action_id">action_id</a> id, <a href="core-actions.html#mouse_axis">mouse_axis</a> axis, <span class="api-k">float</span> scale)</span></code></pre><div class="api-doc"><p>Bind a mouse or wheel delta. <a href="math-mat2.html#scale"><code>scale</code></a> is the sensitivity, and it is the caller's job to pick one that suits the units — a pixel of cursor movement and a notch of wheel are not comparable quantities.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-clear_bindings">std::size_t clear_bindings(<a href="core-actions.html#action_id">action_id</a> id)</span></code></pre><div class="api-doc"><p>Remove every binding for <code>id</code>. Returns how many went.</p>
+<p>The first half of a rebind: clear, then bind. Two calls rather than one <code>rebind()</code>, because an action may legitimately keep several bindings and a single-call rebind would have to guess which one is being replaced.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-bindings">std::span&lt;<span class="api-k">const</span> <a href="core-actions.html#binding">binding</a>&gt; bindings() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Every binding, in the order they were added.</p>
+<p>This is what a settings screen enumerates and what Module 9's serializer writes. It is deliberately a flat list rather than a per-action map: the natural question a rebinding UI asks is "what is bound to this action", which is a filter over a short list, and the natural question a conflict checker asks is "what else is bound to this key", which a per-action map would answer badly.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-binding_count">std::size_t binding_count(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many bindings <code>id</code> has.</p></div></div>
+<h4>The frame</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-update"><span class="api-k">template</span> &lt;<a href="core-actions.html#input_snapshot">input_snapshot</a> Source&gt; <span class="api-k">void</span> update(<span class="api-k">const</span> Source&amp; in)</span></code></pre><div class="api-doc"><p>Publish one frame of actions. Call once per frame, AFTER <a href="core-input.html#input"><code>input::update()</code></a>.</p>
+<p><strong>Templated on the SHAPE of its argument rather than its type</strong>, and the reason is worth more than the six lines it costs. This function needs something that can answer six questions — is this key down, is this mouse button down, where is the cursor, how far has the wheel turned. <a href="core-input.html#input"><code>input</code></a> is one such thing. A test's hand-built fake is another, and without this the fake would be impossible: <a href="core-input.html#input"><code>input::update()</code></a> samples SDL's live keyboard state, so a test that wanted a key held would have to make SDL believe a key was held.</p>
+<p>The <a href="core-actions.html#input_snapshot"><code>input_snapshot</code></a> concept says exactly that requirement, in code the compiler checks, so a type that nearly satisfies it fails at the definition with a readable message rather than deep inside a template. <a href="core-input.html#input"><code>engine::input</code></a> satisfies it without knowing this file exists — no base class, no registration, no change to Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>'s header.</p>
+<p>It is also free. There is no virtual call and no indirection: the compiler instantiates one copy per source type and inlines the accessors, so the production path compiles to exactly what a hand-written <code>update(const input&amp;)</code> would have.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-reset"><span class="api-k">void</span> reset()</span></code></pre><div class="api-doc"><p>Forget every value, edge and queued press.</p>
+<p>For a scene change or a window losing focus: without it, a key held while the player alt-tabs away is still "held" when they come back, and the release edge that should have fired never did.</p></div></div>
+<h4>Asking</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-value"><span class="api-k">float</span> value(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The summed value of every binding. Meaningful for an axis; for a button, prefer <code>held()</code> — two keys bound to one button action both held sum to 2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-held"><span class="api-k">bool</span> held(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is the action active right now? <strong>A level</strong> (Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-pressed"><span class="api-k">bool</span> pressed(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Did it become active this frame? <strong>An edge, and it belongs to the FRAME.</strong></p>
+<p>Read this in <code>on_event</code> or <code>on_frame</code>, never in <code>on_fixed_step</code> — the step runs zero or more times per frame (Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a>), so an edge read there fires twice on a two-step frame and not at all on a zero-step one. That is the same rule <a href="core-input.html#input"><code>input::key_pressed</code></a> carries, inherited unchanged because the underlying hazard is unchanged.</p>
+<p>If you need an edge inside the step — and physics genuinely does — use <code>consume_pressed()</code>, which exists precisely because this function cannot safely be used there.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-released"><span class="api-k">bool</span> released(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Did it become inactive this frame? The falling edge, same frame rule.</p></div></div>
+<h4>The edge that survives the step</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-consume_pressed"><span class="api-k">bool</span> consume_pressed(<a href="core-actions.html#action_id">action_id</a> id)</span></code></pre><div class="api-doc"><p>Take one queued press, if there is one. **Safe inside <code>on_fixed_step</code>.**</p>
+<p>THE PROBLEM THIS SOLVES is Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a>'s, and it is worth stating in full because it is the single most-often-got-wrong thing in a fixed-timestep engine. <code>on_fixed_step</code> runs a variable number of times per frame:</p>
+<pre class="api-as-is"><code>a frame with TWO steps   -&gt; `pressed()` is true in both, and the player
+                            jumps twice for one press
+a frame with ZERO steps  -&gt; `pressed()` was true during a frame in which
+                            no step ran, and the jump is LOST</code></pre>
+<p>Neither is fixable by the caller without keeping state, so the map keeps it. Every rising edge pushes one press onto a small queue; this function pops one and returns true. A two-step frame consumes it once and the second step gets nothing; a zero-step frame leaves it queued until a step happens.</p>
+<p>**The queue is <a href="core-actions.html#k_action_press_queue"><code>k_action_press_queue</code></a> deep and presses past that are dropped**, which is a decision rather than an oversight: an unbounded queue turns a hitch into a burst of queued jumps arriving after the player has stopped asking, which feels worse than losing them. Four is enough to survive a stutter and short enough not to feel like a recording. A fighting game with a deliberate input buffer would raise it and call the number a design parameter, which is exactly what it is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-pending_presses">std::uint8_t pending_presses(<a href="core-actions.html#action_id">action_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many presses are queued and unconsumed. Diagnostics, and the way a test can prove the queue is doing what it claims.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="action_map-clear_pending"><span class="api-k">void</span> clear_pending()</span></code></pre><div class="api-doc"><p>Drop every queued press without acting on them. Call it when a step is deliberately skipped — a pause menu, a loading screen — so that resuming does not replay what was queued while nothing was listening.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

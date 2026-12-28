@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/broadphase.hpp · Engine API</title>
+<meta name="description" content="n² is a promise you cannot keep.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-vec4.html"><span class="dir">← Previous</span><span class="ttl">math/vec4.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-cast.html"><span class="dir">Next →</span><span class="ttl">phys/cast.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>broadphase.hpp</h1>
+  </div>
+<p class="deck">n² is a promise you cannot keep.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/broadphase.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#proxy"><code>proxy</code></a> <strong>One body, as the broadphase sees it: a world-space box and an index.</strong></li><li><a href="#broadphase_pair"><code>broadphase_pair</code></a> A candidate pair, **with <code>a &lt; b</code> always**.</li><li><a href="#k_max_cells_per_proxy"><code>k_max_cells_per_proxy</code></a> The upper bound on cells a single proxy may occupy before the grid gives up on it.</li><li><a href="#broadphase_config"><code>broadphase_config</code></a> <strong>How the grid is tuned, which is really one number.</strong></li><li><a href="#broadphase_stats"><code>broadphase_stats</code></a> <strong>Where the frame went.</strong> Every field is a count the grid already had to keep, or one line to keep.</li><li><a href="#grid_query_stats"><code>grid_query_stats</code></a> What one query touched.</li><li><a href="#brute_force_pairs"><code>brute_force_pairs</code></a> <strong>Every pair whose boxes overlap, found by testing all of them.</strong></li><li><a href="#auto_cell_size"><code>auto_cell_size</code></a> <strong>A cell size chosen from the proxies: one and a half times the mean box's longest side.</strong></li><li><a href="#uniform_grid"><code>uniform_grid</code></a> <strong>A hashed uniform grid, rebuilt from scratch every frame.</strong></li><li><a href="#owner_cell"><code>owner_cell</code></a> <strong>The cell that owns a pair: the minimum corner of the overlap of their two cell ranges.</strong></li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-08-broadphase.html">8.8</a>. Four lessons of narrow phase have built something precise: 8.4's SAT, 8.5's GJK, 8.6's EPA and 8.7's manifold together answer, for ONE pair of shapes, whether they touch, how deep, which way, and at which points. <a href="../lessons/08-07-contact-manifolds.html">8.7</a> §9 measured the whole chain at 395 ns, and <a href="../lessons/08-08-broadphase.html">8.8</a> §1 re-measures it on 8.7's own fixture at <strong>432 ns</strong> — the same number, on the same machine, a lesson later.</p>
+<p>That number is the problem. A pair test costs 432 ns; a scene of <code>n</code> bodies has <code>n(n-1)/2</code> pairs; and <code>n(n-1)/2 * 432 ns</code> passes a 16.7 ms frame at <strong>n = 278</strong>. Not at ten thousand, not at "some large number" — at two hundred and seventy-eight boxes, which is a small pile of crates. The quadratic does not arrive later. It is already here.</p>
+<p class="api-sub">The shape of the fix</p>
+<p>Almost every one of those pairs is two objects at opposite ends of the room, and the arithmetic that establishes they are far apart is the same arithmetic that would establish they are touching. A broadphase is the stage that answers the cheap question — <em>could these two possibly touch?</em> — for every pair, and hands the narrow phase only the survivors.</p>
+<p>It gets to be cheap because it is allowed to be wrong in ONE direction:</p>
+<pre class="api-as-is"><code>A BROADPHASE MAY REPORT PAIRS THAT DO NOT TOUCH.
+A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
+<p>That asymmetry is the entire design, and every decision in this file falls out of it. A false positive costs one narrow-phase call, which is 432 ns and a correct answer. A false negative is an object falling through the floor, with nothing downstream able to notice. So every approximation here is made in the conservative direction, deliberately, and <a href="../lessons/08-08-broadphase.html">8.8</a> §3 checks it by running the grid's output against <a href="phys-broadphase.html#brute_force_pairs"><code>brute_force_pairs</code></a> on every frame of a test scene and requiring one to be a superset of the other.</p>
+<p class="api-sub">Why a grid</p>
+<p>The three broadphases you will meet in real engines:</p>
+<p>SWEEP AND PRUNE keeps the proxies sorted along an axis and exploits the fact that a sorted list barely changes between frames. Excellent for scenes that are wide in one axis and shallow in the others — which is most shooters, where everything stands on a floor. Its worst case is a scene with a shared coordinate on the sweep axis, and "everything standing on a floor" is also exactly that. A BVH (a tree of boxes) is what a static world uses, because a tree you build once and never move is the cheapest query there is. Refitting one every frame for moving bodies is where it stops being free. A UNIFORM GRID cuts space into equal boxes and asks each object which boxes it overlaps. Build is O(n) with no comparisons and no tree, the query is an array index, and there is nothing to keep sorted or rebalanced.</p>
+<p>This engine builds the grid, for the reason the curriculum gives it: it is the cheapest possible fix, and the interesting question is not how to write it but <strong>when it stops being enough</strong>, which is a measurement rather than an opinion. <a href="../lessons/08-08-broadphase.html">8.8</a> §9 finds the exact scene that breaks it and §10 measures the crossover below which the grid is SLOWER than the quadratic it replaces — because it is, and the number is larger than most people guess.</p>
+<p class="api-sub">The two things that are actually hard</p>
+<p>Writing "hash the cell, put the object in it" takes twenty minutes. The two problems that take the rest of the lesson:</p>
+<p>DUPLICATES. An object spanning four cells meets its neighbour in all four, and reports the pair four times. A <code>std::set</code> of pair keys fixes it and costs <strong>45% of what the entire broadphase costs</strong>. <a href="phys-broadphase.html#owner_cell"><code>owner_cell</code></a> below fixes it in three <code>max</code> calls and no memory at all — see its comment, which is the piece of this file worth reading twice. §5 predicts the duplicate count in closed form and checks it against the counter the grid keeps: <strong>3271 and 3271</strong>, exactly. THE TEAPOT IN THE STADIUM. One object a kilometre wide in a scene of one-metre crates occupies a million cells on its own. A uniform grid has no answer to this; it is the grid's defining weakness and the reason hierarchical structures exist. What it has instead is a GUARD: <code>max_cells_per_proxy</code>, past which a proxy stops being gridded and is tested against everything. §9 measures both halves — the explosion with the guard off, and what the guard costs with it on.</p>
+<p class="api-sub">What this file promises to 8.9 and 8.10</p>
+<p><a href="phys-broadphase.html#broadphase_pair"><code>broadphase_pair</code></a> carries <code>a &lt; b</code> always, and that is a contract rather than a tidiness preference. 8.7's <a href="phys-manifold.html#pair_key"><code>pair_key(a, b)</code></a> is order-INDEPENDENT and its manifold is NOT: generate a manifold for <code>(7, 3)</code> on one frame and <code>(3, 7)</code> on the next and the normal reverses, the reference face moves to the other shape, and every warm start on that pair is lost — a stack that mysteriously will not settle, three lessons downstream from the line that caused it. Sorting the pair here, once, at the only place pairs are made, is the cheapest possible place to fix that.</p>
+<p class="api-sub">What 8.14 added: the same grid, asked one question at a time</p>
+<p><code>build</code> answers "which bodies are near EACH OTHER". Gameplay asks "which bodies are near THIS" — a box, a ray, a shape on its way somewhere — and the cells and the buckets that answer the first already hold the second. <code>for_each_in</code>, <code>walk</code> and <a href="phys-character.html#sweep"><code>sweep</code></a> read them. They are <code>const</code>, they keep no scratch, and they report each body once without a "seen" mark, by the same argument <a href="phys-broadphase.html#owner_cell"><code>owner_cell</code></a> makes: see <a href="phys-character.html#sweep"><code>sweep</code></a>.</p></div>
+<h2 id="part-1">What goes in, what comes out</h2>
+
+<section class="api-i"><h3 id="proxy">proxy</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#proxy">proxy</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>One body, as the broadphase sees it: a world-space box and an index.</strong></p>
+<p>Not a shape, not a body, not a pointer to either. The broadphase's whole job is to be cheap, and the way it stays cheap is by knowing as little as possible: six floats and a number that means something to the caller. Give it a <code>rigid_body*</code> and it would be tempted to look inside one.</p>
+<p><code>index</code> is whatever the caller uses to name a body — an ECS entity's index, a slot in an array, a handle's index half (<a href="../lessons/05-04-handles.html">5.4</a>). The broadphase never dereferences it and never assumes it is contiguous or small; it only ever copies it into a pair and compares two of them for order.</p>
+<p><strong>The box is world space and it is the caller's job to keep it current.</strong> <a href="math-bounds.html#bounds_of"><code>bounds_of(shape, centre, orientation)</code></a> (<a href="../lessons/08-04-collision-primitives.html">8.4</a>) is the usual way to get one. See <a href="phys-broadphase.html#broadphase_config"><code>broadphase_config::margin</code></a> for why you might want it slightly too big.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="proxy-box"><a href="math-bounds.html#aabb">aabb</a> box{}</span>
+<span id="proxy-index">std::uint32_t index = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="broadphase_pair">broadphase_pair</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A candidate pair, **with <code>a &lt; b</code> always**.</p>
+<p>The ordering is what lets <a href="phys-manifold.html#pair_key"><code>pair_key(p.a, p.b)</code></a> index 8.7's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a> and lets <a href="phys-manifold.html#collide_manifold"><code>collide_manifold</code></a> be called with the same shape as <code>a</code> every frame. See this file's header for what happens when it is not.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_pair-a">std::uint32_t a = 0</span>
+<span id="broadphase_pair-b">std::uint32_t b = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_pair-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&amp; x, <span class="api-k">const</span> <a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&amp; y)</span></code></pre></div>
+</section>
+<h2 id="part-2">Tuning</h2>
+
+<section class="api-i"><h3 id="k_max_cells_per_proxy">k_max_cells_per_proxy</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-broadphase.html#k_max_cells_per_proxy">k_max_cells_per_proxy</a> = 4096</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The upper bound on cells a single proxy may occupy before the grid gives up on it. See <a href="phys-broadphase.html#broadphase_config"><code>broadphase_config::max_cells_per_proxy</code></a>.</p>
+<p>4096 is 16³, so a proxy sixteen cells wide on every axis still grids. The number is a guard against pathology rather than a tuning knob, and §9 measures the cliff it is standing in front of: at a 1 m cell a 200 m ground plane wants <strong>80,802 cells for itself</strong>, nearly three times what a whole scene of two thousand crates wants, and it is alone in almost all of them.</p>
+</section>
+<section class="api-i"><h3 id="broadphase_config">broadphase_config</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_config">broadphase_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>How the grid is tuned, which is really one number.</strong></p>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_config-cell_size"><span class="api-k">float</span> cell_size = 0.0f</span></code></pre><div class="api-doc"><p>Metres. **Zero means "choose one", via <a href="phys-broadphase.html#auto_cell_size"><code>auto_cell_size</code></a>.**</p>
+<p>The single decision that matters, and it is a genuine trade with a measurable minimum rather than a preference:</p>
+<p>TOO SMALL and every object spans many cells. Insertion cost grows as the CUBE of the ratio — halve the cell size and an object occupies eight times as many cells — and the duplicate work grows with it. TOO LARGE and every cell holds many objects, and the pair loop inside a cell is quadratic in its occupancy. In the limit of one enormous cell the grid is exactly the brute force it replaced, plus a hash.</p>
+<p>§6 sweeps it across three decades on two scenes and fits a two-term cost model to the counts. The minimum is broad — both wings of the curve are cubic, so the optimum moves as the SIXTH ROOT of the scene's density — which is the useful practical result: this number needs sanity rather than tuning. <a href="phys-broadphase.html#auto_cell_size"><code>auto_cell_size</code></a> supplies the sanity.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_config-margin"><span class="api-k">float</span> margin = 0.0f</span></code></pre><div class="api-doc"><p>Metres to push every face of every box out by before inserting it.</p>
+<p>Zero here, and 8.9 is who will want it non-zero. Two separate uses, and they are worth keeping apart:</p>
+<p>SPECULATION. A pair a micron short of touching produces no manifold at all (<a href="../lessons/08-07-contact-manifolds.html">8.7</a>'s <a href="phys-manifold.html#manifold_status"><code>manifold_status::none</code></a>), so a solver that wants to stop a collision BEFORE it happens has to be told about pairs that have not happened yet. <code>gjk.hpp</code> said this lesson would want a margin; this is it. HYSTERESIS. A proxy fattened by more than one frame's motion can be left alone across frames in which the body barely moved, which is the door to an incremental broadphase. This grid rebuilds from scratch every frame and does not use it that way — see <code>build</code>.</p>
+<p>It is conservative in the allowed direction: a bigger box reports more pairs and never fewer — §8 checks that containment at every margin it measures. What it costs is the cube of the fattened MINKOWSKI SUM: a pair overlaps when the difference of its centres lies in a box of extent <code>e_a + e_b</code>, and fattening each box by <code>m</code> adds <code>4m</code> to that, so the pair count goes as <code>((E + 4m)/E)³</code>. Measured within 12% of that at every margin from 1 cm to 50 cm — at 50 cm on 1.5 m crates, <strong>4.53x the pairs.</strong></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_config-max_cells_per_proxy"><span class="api-k">int</span> max_cells_per_proxy = <a href="phys-broadphase.html#k_max_cells_per_proxy">k_max_cells_per_proxy</a></span></code></pre><div class="api-doc"><p>Past this many cells, a proxy is not gridded at all — it goes on the oversized list and is tested against every other proxy directly.</p>
+<p><strong>This is the teapot-in-the-stadium guard and it is not elegant.</strong> It is what a uniform grid can do about an object far larger than its cell, which is: notice, and stop pretending. The contract survives — an oversized proxy is tested against <em>everything</em>, so no pair is lost — and the cost is linear in the number of oversized proxies times <code>n</code>, which is fine for the one ground plane and one terrain chunk a real scene has, and is a disaster if half the scene trips it. §9 measures the shape of that disaster.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_config-make_pairs"><span class="api-k">bool</span> make_pairs = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Generate the pair list. Turn it off for a grid that is only going to be QUERIED — a level's triangles, a set of triggers — where the pairs are work nobody reads: neighbouring triangles all overlap (<a href="../lessons/08-14-scene-queries.html">8.14</a> §7).</p></div></div>
+</section>
+<h2 id="part-3">What it did</h2>
+
+<section class="api-i"><h3 id="broadphase_stats">broadphase_stats</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_stats">broadphase_stats</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Where the frame went.</strong> Every field is a count the grid already had to keep, or one line to keep.</p>
+<p>This struct exists because of 3.10's rule and because a broadphase is the system in this engine where intuition is least reliable: the difference between a good cell size and a bad one is invisible in the output — the pair list is identical — and visible only here, in <code>entries</code> and <code>bucket_tests</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-proxies"><span class="api-k">int</span> proxies = 0</span></code></pre><div class="api-doc"><p>How many went in.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-cell_size"><span class="api-k">float</span> cell_size = 0.0f</span></code></pre><div class="api-doc"><p>What was used, after <a href="phys-broadphase.html#auto_cell_size"><code>auto_cell_size</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-entries"><span class="api-k">int</span> entries = 0</span></code></pre><div class="api-doc"><p>Total (proxy, cell) insertions. <strong>The cost of the build</strong>, and the number that explodes when the cell size is too small.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-buckets"><span class="api-k">int</span> buckets = 0</span></code></pre><div class="api-doc"><p>Hash table size. A power of two.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-occupied_buckets"><span class="api-k">int</span> occupied_buckets = 0</span></code></pre><div class="api-doc"><p>How many hold at least one entry.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-largest_bucket"><span class="api-k">int</span> largest_bucket = 0</span></code></pre><div class="api-doc"><p>The worst one. Its square is the worst cell's cost.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-colliding_buckets"><span class="api-k">int</span> colliding_buckets = 0</span></code></pre><div class="api-doc"><p>Buckets holding entries from <strong>more than one distinct cell</strong> — i.e. hash collisions. Harmless (the cell test below rejects those pairs) but not free, and §7 measures them, because the textbook hash is worse at this than it looks — and then measures what that is actually worth, which is less than the collision count suggests.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-bucket_tests"><span class="api-k">long</span> <span class="api-k">long</span> bucket_tests = 0</span></code></pre><div class="api-doc"><p>Pairs of entries examined inside buckets. <strong>The cost of the query.</strong></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-owner_rejects"><span class="api-k">long</span> <span class="api-k">long</span> owner_rejects = 0</span></code></pre><div class="api-doc"><p>Of those, how many were rejected by the owner-cell rule — i.e. how many duplicates the rule removed for free.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-cell_rejects"><span class="api-k">long</span> <span class="api-k">long</span> cell_rejects = 0</span></code></pre><div class="api-doc"><p>Rejected because the two entries sat in different cells of the same bucket. Exactly the cost of hash collisions.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-box_rejects"><span class="api-k">long</span> <span class="api-k">long</span> box_rejects = 0</span></code></pre><div class="api-doc"><p>Rejected by the AABB overlap test, having survived everything else.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-pairs"><span class="api-k">int</span> pairs = 0</span></code></pre><div class="api-doc"><p>Reported. <code>pairs()</code> has this many.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-oversized"><span class="api-k">int</span> oversized = 0</span></code></pre><div class="api-doc"><p>Proxies that tripped <code>max_cells_per_proxy</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-oversized_pairs"><span class="api-k">int</span> oversized_pairs = 0</span></code></pre><div class="api-doc"><p>Pairs that came from the oversized list rather than from the grid.</p></div></div>
+</section>
+<section class="api-i"><h3 id="grid_query_stats">grid_query_stats</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What one query touched. Handed to a query by the caller who wants to know, so that two queries on two threads never write to the same place.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="grid_query_stats-cells"><span class="api-k">int</span> cells = 0</span></code></pre><div class="api-doc"><p>Cells looked up.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="grid_query_stats-entries"><span class="api-k">int</span> entries = 0</span></code></pre><div class="api-doc"><p>(proxy, cell) entries read out of their buckets.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="grid_query_stats-candidates"><span class="api-k">int</span> candidates = 0</span></code></pre><div class="api-doc"><p>Proxies handed to the visitor.</p></div></div>
+</section>
+<h2 id="part-4">The reference</h2>
+
+<section class="api-i"><h3 id="brute_force_pairs">brute_force_pairs</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-broadphase.html#brute_force_pairs">brute_force_pairs</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies, std::vector&lt;<a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Every pair whose boxes overlap, found by testing all of them.</strong></p>
+<p><code>n(n-1)/2</code> AABB tests, in index order, <code>a &lt; b</code>. This is here for three reasons and only the third is about production code:</p>
+<ol><li>It is the ORACLE. A broadphase is a thing that is allowed to be wrong, so the only way to check one is against something that cannot be. §3 runs both on every frame of a tumbling scene and asserts the grid's output contains this one's.</li><li>It is the BASELINE. "The grid is faster" is not a claim until there is a number it is faster than.</li><li>It is the RIGHT ANSWER BELOW SOME n, and the n is not small. An AABB overlap test is six comparisons with no memory traffic at all; a grid build touches every proxy twice and then chases a hash table. §10 measures the crossover on this engine, and it is not small: the grid does not start winning until <strong>around a hundred proxies</strong>.</li></ol>
+<p>Returns the number of pairs, which is also <code>out.size()</code>. <code>out</code> is cleared.</p>
+</section>
+<section class="api-i"><h3 id="auto_cell_size">auto_cell_size</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-broadphase.html#auto_cell_size">auto_cell_size</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>A cell size chosen from the proxies: one and a half times the mean box's longest side.</strong></p>
+<p>The rule of thumb every source states is "about the size of an average object". §6 replaces the vague version with a two-term cost model — <code>a * entries + b * pair tests</code>, whose two constants are solved exactly from two rows of a sweep and come out the SAME on scenes of different density (<a href="../lessons/08-01-integrators.html">8.1</a> and 5.4 nanoseconds here) because they are properties of the machine rather than of the scene. Minimising it puts the optimum at <strong>2.13x</strong> the mean side on a sparse scene and <strong>1.32x</strong> on one four times denser.</p>
+<p>The optimum moves with density and the formula does not look at density, which sounds like a flaw and is a measurement: both wings of the cost curve are CUBIC in the cell size, so the minimum goes as the SIXTH ROOT of the crowd and barely moves. 1.5 sits between the two measured optima and is within a few percent of each.</p>
+<p><strong>The LONGEST side and not the mean side</strong>, because a cell has to hold a box in its worst direction. <strong>The MEAN and not the maximum</strong>, because the maximum is one ground plane away from being useless — the same observation <code>max_cells_per_proxy</code> is built on, seen from the other end.</p>
+<p>Returns 1.0 for an empty span or for proxies with no extent at all, because a cell size of zero divides.</p>
+</section>
+<h2 id="part-5">The grid</h2>
+
+<section class="api-i"><h3 id="uniform_grid">uniform_grid</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="phys-broadphase.html#uniform_grid">uniform_grid</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>A hashed uniform grid, rebuilt from scratch every frame.</strong></p>
+<p class="api-sub">Why hashed, and not an array of cells</p>
+<p>The obvious grid is a 3-D array indexed by cell coordinate. It needs the world's extent, and it allocates for every cell whether or not anything is in it: a 1 km world at a 1 m cell is 10⁹ cells, which is four gigabytes of indices for a scene of forty crates. Worse, it has a BOUNDARY — an object that walks off the edge of the array has to be clamped, wrapped, or rejected, and the first two are silent false-negative machines.</p>
+<p>Hashing the cell coordinate removes both problems at once. The table is sized against the number of OCCUPIED cells rather than the number of possible ones, so memory follows the scene rather than the world; and the coordinate is an unbounded <code>int32</code>, so there is no edge to fall off and no world bounds to declare. A scene that happens to be a kilometre across costs exactly what a scene that happens to be a metre across costs.</p>
+<p>The price is collisions: two unrelated cells can land in the same bucket, and their objects then get compared. That costs a comparison and produces no wrong answers, because every pair carries its cell coordinate and a pair from two different cells is rejected. §7 measures the collision rate, and it is the one place in this file where the textbook answer measured worse than expected — <strong>25.7% above the balls-in-bins prediction</strong> on a lattice of crates, against 3.4% for a stronger mix.</p>
+<p class="api-sub">Why rebuilt, and not updated</p>
+<p>An incremental grid moves only the proxies that changed cell, which sounds strictly better and is not: it needs a per-proxy record of which cells it is in, removal from a hash bucket is the expensive operation in every open scheme, and a physics scene's proxies mostly ALL move. A rebuild is two linear passes over contiguous memory with no removals, no tombstones and no pointer chasing, and it is O(n) rather than O(n log n).</p>
+<p>The same argument 8.7's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a> makes, one lesson later and in the same words: a structure that is thrown away every frame never rots.</p>
+<p class="api-sub">Use</p>
+<pre class="api-as-is"><code>uniform_grid grid;
+grid.build(proxies, {});                 // cell size chosen for you
+for (const broadphase_pair&amp; p : grid.pairs()) {
+    // p.a &lt; p.b, and each pair appears exactly once
+}</code></pre>
+<p>The vectors inside are kept across calls, so a grid rebuilt every frame allocates on the first few frames and then never again. §10 measures that: <strong>zero allocations</strong> over a two-thousand-frame run.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-build"><span class="api-k">void</span> build(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies, <span class="api-k">const</span> <a href="phys-broadphase.html#broadphase_config">broadphase_config</a>&amp; cfg = {})</span></code></pre><div class="api-doc"><p><strong>Rebuild the grid over these proxies and generate every candidate pair.</strong></p>
+<p>Four passes, all linear in the entries:</p>
+<ol><li>Fatten each box by <code>margin</code>, compute its cell range, and count the cells it wants. Proxies past <code>max_cells_per_proxy</code> go on the oversized list instead.</li><li>Size the table, then count how many entries fall in each bucket.</li><li>Prefix-sum the counts into offsets and scatter the entries — a counting sort, which is how the grid ends up as one contiguous array with the members of each bucket adjacent, and no per-cell allocation anywhere.</li><li>Walk each bucket and emit the surviving pairs, then test every oversized proxy against everything.</li></ol>
+<p><code>proxies</code> is not retained; the boxes are copied.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-pairs">std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&gt; pairs() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>This frame's candidate pairs. Valid until the next <code>build</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-stats"><span class="api-k">const</span> <a href="phys-broadphase.html#broadphase_stats">broadphase_stats</a>&amp; stats() <span class="api-k">const</span></span></code></pre></div>
+<h4>Queries (Lesson 8.14)</h4><p>Each is a template on the visitor so that the caller's test is inlined into the walk; a query visits a handful of bodies and an indirect call per body would be most of its cost.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-for_each_in"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">void</span> for_each_in(
+    <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box,
+    Visit&amp;&amp; visit,
+    <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Call <code>visit(index)</code> once for every proxy whose box overlaps <code>box</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-walk"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">float</span> walk(
+    <span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r,
+    <span class="api-k">float</span> t_max,
+    Visit&amp;&amp; visit,
+    <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><strong>Walk the cells a ray passes through, nearest first</strong>, and call <code>visit(index, t_max)</code> once for each proxy whose box the ray crosses.</p>
+<p>The visitor tests the real shape and returns the new <code>t_max</code>: its hit if it found a nearer one, otherwise what it was given. Return a negative number to stop. The walk ends as soon as <code>t_max</code> falls inside the cells already walked, which is the point of walking in order.</p>
+<p>Returns the final <code>t_max</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-sweep"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">float</span> <a href="phys-character.html#sweep">sweep</a>(
+    <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box,
+    <a href="math-vec3.html#vec3">vec3</a> displacement,
+    <span class="api-k">float</span> t_max,
+    Visit&amp;&amp; visit,
+    <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The same for a box on its way from where it is to <code>box + displacement</code>: the broadphase of a shape cast. In segments a cell long, nearest first.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-cell_of"><span class="api-k">static</span> std::int32_t cell_of(<span class="api-k">float</span> x, <span class="api-k">float</span> cell_size)</span></code></pre><div class="api-doc"><p>Which cell a coordinate is in, at a given cell size.</p>
+<p>**<code>std::floor</code> and not a cast to <code>int</code><strong> — and the reason usually given for that is wrong, which §4 measures rather than repeats. A C++ cast truncates TOWARD ZERO, so cells −1 and 0 merge into one double-width cell straddling the origin, and every tutorial that mentions this calls it a correctness bug. </strong>In a grid that walks an object's whole cell RANGE it is not one.<strong> The range walk needs its cell map to be MONOTONE and needs nothing else: if two intervals overlap then their images under a non-decreasing map overlap too, and truncation is non-decreasing. Measured on 3000 proxies centred on the origin: </strong>zero pairs lost**.</p>
+<p>What it costs instead is occupancy. Eight cells become one, a cell's pair loop is quadratic in what is in it, and §4 measures <strong>4.0x</strong> the comparisons in that one neighbourhood — a footnote, not a bug, and worth knowing precisely rather than fearing vaguely. Use <code>floor</code> anyway: it is the same instruction count, and a cell map that is uniform everywhere is one less thing that is only true away from the origin.</p>
+<p><strong>Defined here rather than in the .cpp, and that is a measurement.</strong> §7 times <code>hash_cell</code> at <strong>0.115 ns</strong> inlined and <strong>0.692 ns</strong> behind a call the compiler is forbidden to inline — the same three multiplies and two exclusive-ors, <strong>6.0x</strong>, and all of it the call. Inside <code>build</code> it never mattered, because that is the same translation unit; it matters to everybody else, and these two are the engine's introspection hooks into the grid, so everybody else is who calls them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-hash_cell"><span class="api-k">static</span> std::uint32_t hash_cell(std::int32_t x, std::int32_t y, std::int32_t z)</span></code></pre><div class="api-doc"><p>The bucket a cell coordinate hashes to, in a table of <code>buckets</code> slots.</p>
+<p>The standard spatial hash (Teschner et al. 2003): multiply each coordinate by a large prime and exclusive-or the results. It is one multiply and one xor per axis, which is why everybody uses it.</p>
+<p><strong>It is also measurably mediocre on exactly the input a physics scene produces</strong>, which is a lattice of small coordinates rather than random ones: §7 measures <strong>25.7%</strong> more shared buckets than chance on a lattice of crates, where a stronger mix is at 3.4%. It stays, and §7 is also why — the collision excess is worth only <strong>9.4%</strong> of the inner loop, and this hash is <strong>half the price</strong> of the mix that removes it.</p>
+<p>Inline for the reason <code>cell_of</code> above gives.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Release the memory. A rebuild does not need this; a level change does.</p></div></div>
+</section>
+<section class="api-i"><h3 id="owner_cell">owner_cell</h3>
+<pre class="api-sig"><code>std::int32_t <a href="phys-broadphase.html#owner_cell">owner_cell</a>(std::int32_t lo_a, std::int32_t lo_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>The cell that owns a pair: the minimum corner of the overlap of their two cell ranges.</strong></p>
+<p>This is the duplicate fix, and it is worth the paragraph.</p>
+<p>Two proxies whose cell ranges overlap are both present in EVERY cell of the overlap, so a naive walk reports them once per shared cell — four times for two crates meeting at a cell corner, and far worse for large objects. The usual fixes are a <code>std::set</code> of pair keys (an allocation and a tree walk per pair) or sorting the pair list and running <code>unique</code> (O(p log p) on the thing you were trying to make cheap).</p>
+<p>Neither is needed, because the overlap of two axis-aligned cell RANGES is itself an axis-aligned range, and a range has a unique minimum corner. Report the pair only from that cell and it is reported exactly once — not usually, not with high probability, exactly once — for three <code>max</code> calls and no memory. Both proxies are guaranteed to be present in that cell, because it lies in both their ranges by construction.</p>
+<p><strong>The rule is exact rather than heuristic, and the proof is one line</strong>: the cell it selects is in the overlap, both proxies are inserted into every cell of their own range, and the overlap is a subset of both.</p>
+</section>
+<h2 id="part-6">The queries (Lesson 8.14)</h2>
+
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

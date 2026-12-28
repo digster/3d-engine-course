@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anim/import.hpp · Engine API</title>
+<meta name="description" content="a character, from a file somebody else wrote.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="anim-clip.html"><span class="dir">← Previous</span><span class="ttl">anim/clip.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="anim-skeleton.html"><span class="dir">Next →</span><span class="ttl">anim/skeleton.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · anim</div>
+    <h1>anim/<wbr>import.hpp</h1>
+  </div>
+<p class="deck">a character, from a file somebody else wrote.</p>
+<pre class="api-sig"><code>#include &lt;engine/anim/import.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#rig_status"><code>rig_status</code></a> How an import ended.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#import_settings"><code>import_settings</code></a> The choices a file does not make for you.</li><li><a href="#rig_import_report"><code>rig_import_report</code></a> What <a href="anim-import.html#import_rig"><code>import_rig</code></a> did, measured.</li><li><a href="#imported_rig"><code>imported_rig</code></a> A character, ready for 7.6 and 7.7 to play.</li><li><a href="#import_rig"><code>import_rig</code></a> <strong>Import one skin of a parsed glTF file</strong>: its skeleton, the primitives it skins, and every animation that moves it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/07-07b-gltf-characters.html">7.7b</a>. Lessons <a href="../lessons/07-06-skeletal-animation.html">7.6</a> and 7.7 built every piece of a character player out of data they wrote themselves: a skeleton laid out joint by joint, a tube weighted by a formula, clips baked from functions. That was the right order to learn it in and it proves nothing about real content, because data you write yourself agrees with your code by construction. This file is where the engine meets data it did not write — a glTF 2.0 file from an exporter — and turns it into the three things 7.6 and 7.7 already know how to play:</p>
+<pre class="api-as-is"><code>gltf_scene_data (gfx/gltf.hpp)           imported_rig (this file)
+------------------------------           ------------------------
+nodes, skins[k]              -------&gt;    skeleton        (7.6)
+primitives with JOINTS/WEIGHTS -----&gt;    skinned_mesh[]  (7.6)
+animations                   -------&gt;    clip[]          (7.7)</code></pre>
+<p>The parser in <code>gfx/gltf.cpp</code> reads bytes into descriptions and makes no decisions. Every decision is here, and there are four worth knowing about before reading the code, because each one is a place a real importer goes wrong on a real file.</p>
+<ol><li>THE SKELETON IS THE SKIN'S JOINTS AND EVERY NODE ABOVE THEM. A glTF joint matrix is built from the joint's GLOBAL transform (spec §3.7.3.3: inverse binds are applied "before the base node transforms"), and a global transform includes every ancestor — joint or not. Blender's <code>Armature</code> node is not a joint and is the parent of the hip; a file converted from another tool commonly hangs a 0.01 scale or a 90-degree turn there. So the ancestors are carried INTO the skeleton as joints no vertex is weighted to. Dropping them — the obvious reading of "channels on non-joint nodes are dropped" — loses that transform, and loses any animation on it.</li><li>PARENT-BEFORE-CHILD IS OURS TO ESTABLISH. The spec imposes no order on <code>skins.joints</code>, <a href="anim-skeleton.html#skeleton"><code>skeleton</code></a> requires one (<a href="../lessons/07-06-skeletal-animation.html">7.6</a>), and the sort is paid here, once. It is STABLE — a skin that is already ordered keeps its order, which is Blender's case, and <a href="anim-import.html#rig_import_report"><code>rig_import_report::resorted</code></a> says whether it moved anything. The permutation it produces is applied to the inverse binds, to every vertex's joint indices and to every clip track in the same pass, because three arrays sorted by one permutation and a fourth by another is a character animated by its neighbours.</li><li>THE FILE'S INVERSE BINDS WIN. 7.6 derived them from the bind pose and called them derived data. In glTF they are PRIMARY data: the node transforms are whatever pose the file happened to be saved in, and the matrices are the bind. Where the two agree — Blender's case, measured — nothing changes; where they disagree the file's matrices are the truth, and <code>bind_vs_rest</code> says by how much. When the file gives no matrices at all they are the IDENTITY, by the spec's own default, not baked from the pose.</li><li>THE FILE'S CURVES ARE NOT OUR CURVES, SO THEY ARE CONVERTED TO A TOLERANCE. Our sampler (<a href="../lessons/07-07-sampling-blending.html">7.7</a>) interpolates positions and scales linearly and rotations by nlerp. A glTF sampler can be LINEAR — which for a rotation means SLERP (spec §C.4) — STEP, or CUBICSPLINE. None of the three is what we do, except LINEAR on positions and scales. So each file interval is split into the fewest equal pieces for which OUR interpolation of the file's curve stays within <a href="anim-import.html#import_settings"><code>import_settings::tolerance</code></a> of the file's curve itself, at seven probes inside every piece; STEP is held with one extra key a single float step before each change. The worst residual is reported, so "the clip is what the file said" is a number and not a hope.</li></ol>
+<p>A NOTE ON THE PROBES, because they are the difference between this working and this passing. nlerp and slerp agree EXACTLY at the midpoint of an arc — both are symmetric about it — and differ most near a quarter and three quarters of the way. A check at the midpoint alone would report zero error on every interval and never split anything. Lesson <a href="../lessons/07-07b-gltf-characters.html">7.7b</a> measures that control.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="rig_status">rig_status</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="anim-import.html#rig_status">rig_status</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>How an import ended. <code>ok</code> is the only success.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_status-ok">ok</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_status-no_such_skin">no_such_skin</span></code></pre><div class="api-doc"><p>the skin index is not in the file</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_status-empty_skin">empty_skin</span></code></pre><div class="api-doc"><p>the skin names no joints</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_status-bad_joint">bad_joint</span></code></pre><div class="api-doc"><p>a joint names a node the file does not have</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_status-too_many_joints">too_many_joints</span>
+<span id="rig_status-no_meshes">no_meshes</span></code></pre><div class="api-doc"><p>more than <a href="anim-skeleton.html#k_max_joints"><code>k_max_joints</code></a>, joints and ancestors together nothing in the file is skinned by this skin</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="anim-import.html#rig_status">rig_status</a> s)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="import_settings">import_settings</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-import.html#import_settings">import_settings</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>The choices a file does not make for you.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="import_settings-tolerance"><a href="anim-clip.html#reduction_limits">reduction_limits</a> tolerance{1.0e-4f, 8.72665e-4f, 1.0e-4f}</span></code></pre><div class="api-doc"><p>How closely OUR interpolation must follow the file's curve.</p>
+<p>**A tenth of <a href="anim-clip.html#reduce"><code>reduce</code></a>'s defaults** — 0.1 mm, 0.05°, 1e-4 of scale. The two errors CAN add, since <a href="anim-clip.html#reduce"><code>reduce</code></a> judges the importer's curve and not the file's, and the first argument for a tenth was a budget split between them. Measured (Lesson <a href="../lessons/07-07b-gltf-characters.html">7.7b</a>, Exercise 5), they barely do: importing Blender's cubic walk at 0.005°, 0.05° and 0.25° and reducing at 0.5° ends 0.501°, 0.512° and 0.513° from an exact import. What a looser import costs is KEYS after reduction — 258, 276, 329 — because it leaves wiggles the reducer then has to follow. A tenth is where that saving had mostly arrived.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="import_settings-max_split"><span class="api-k">int</span> max_split = 64</span></code></pre><div class="api-doc"><p>The most pieces one file interval may be split into. A curve that still misses at this many is reported (<code>capped</code>) rather than split forever.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="import_settings-loops"><span class="api-k">bool</span> loops = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>glTF has no loop flag — the spec leaves "loops" to the client (§3.11) — so the importer has to pick one for every clip. True, because the clips this engine plays are cycles; a death animation wants false.</p></div></div>
+</section>
+<section class="api-i"><h3 id="rig_import_report">rig_import_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-import.html#rig_import_report">rig_import_report</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>What <a href="anim-import.html#import_rig"><code>import_rig</code></a> did, measured. Counts rather than a bool, like every report in this engine.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-status"><a href="anim-import.html#rig_status">rig_status</a> status = rig_status::no_such_skin</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-skin_joints">std::size_t skin_joints = 0</span></code></pre><div class="api-doc"><p>joints the skin names</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-joints">std::size_t joints = 0</span></code></pre><div class="api-doc"><p>joints in the skeleton: the skin's plus the ancestors</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-ancestors">std::size_t ancestors = 0</span></code></pre><div class="api-doc"><p>non-joint nodes above the joints, carried as joints</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-file_order_breaks">std::size_t file_order_breaks = 0</span></code></pre><div class="api-doc"><p>Skin joints whose parent joint comes LATER in <code>skins.joints</code> — the joints a skeleton built in the file's order would have composed before their parents. Zero for Blender's exporter, which writes parents first.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-resorted">std::size_t resorted = 0</span></code></pre><div class="api-doc"><p>Skin joints whose rank among the skin's joints the sort changed. The sort is stable, so this is zero whenever <code>file_order_breaks</code> is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-identity_inverse_binds"><span class="api-k">bool</span> identity_inverse_binds = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>The file gave no <code>inverseBindMatrices</code>: the spec's identity was used.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-bind_vs_rest"><span class="api-k">float</span> bind_vs_rest = 0.0f</span></code></pre><div class="api-doc"><p><strong>How far the file's rest pose is from its bind pose</strong> — <a href="gfx-mesh.html#validate"><code>validate</code></a>'s <code>worst_bind_residual</code>, which with the file's own inverse binds in place measures exactly that. Float noise when the exporter wrote both from the same pose; large, and not an error, when the file was saved posed.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-worst_out_of_square"><span class="api-k">float</span> worst_out_of_square = 0.0f</span></code></pre><div class="api-doc"><p>The worst <code>out_of_square</code> among skeleton nodes that wrote a <code>matrix</code>. The spec says such a matrix "MUST be decomposable"; this is the check.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-skeleton"><a href="anim-skeleton.html#skeleton_report">skeleton_report</a> <a href="anim-skeleton.html#skeleton">skeleton</a>{}</span></code></pre><div class="api-doc"><p><a href="gfx-mesh.html#validate"><code>validate</code></a> of the result</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-meshes">std::size_t meshes = 0</span></code></pre><div class="api-doc"><p>skinned primitives of this skin</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-vertices">std::size_t vertices = 0</span></code></pre><div class="api-doc"><p>summed over them</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-influences">std::size_t influences[<a href="anim-skin.html#k_max_influences">k_max_influences</a> + 1]{}</span></code></pre><div class="api-doc"><p>Vertices by how many non-zero influences they KEPT (0 to 4).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-truncated">std::size_t truncated = 0</span>
+<span id="rig_import_report-worst_dropped"><span class="api-k">float</span> worst_dropped = 0.0f</span></code></pre><div class="api-doc"><p>Vertices the file gave MORE than four non-zero influences, and the largest single weight that keeping four threw away. Keep the four largest and renormalise is the standard import step (<code>anim/skin.hpp</code>), and its error is bounded by what was dropped — which is why that is the number reported.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-bad_influences">std::size_t bad_influences = 0</span></code></pre><div class="api-doc"><p>Non-zero weights naming a joint past the end of the skin, or negative weights: both MUST NOTs in the spec, both dropped, both counted.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-worst_weight_sum"><span class="api-k">float</span> worst_weight_sum = 0.0f</span></code></pre><div class="api-doc"><p>The largest <code>|sum − 1|</code> of any vertex's weights <strong>as the file stored them</strong>, before anything here renormalised. The spec's validator allows 2e-7 per non-zero weight for floats, and exactly zero for normalised integers — their sum "MUST be 255 or 65535".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-repaired">std::size_t repaired = 0</span></code></pre><div class="api-doc"><p>Vertices <a href="anim-skin.html#normalise_weights"><code>normalise_weights</code></a> had to change: the truncated, and any the file got wrong.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-frozen_vertices">std::size_t frozen_vertices = 0</span></code></pre><div class="api-doc"><p><strong>Vertices no clip in the file can move</strong> — every joint they are weighted to is one no channel animates, directly or through an ancestor.</p>
+<p>Not an error: a pack strapped to an unanimated root is frozen correctly. It is here because it is the number that found this lesson's asset bug — Blender's exporter gives any vertex bone heat failed to weight a joint it invents, <code>neutral_bone</code>, which nothing animates. Twenty-five of them, at the tip of a nose that stayed put whenever the head turned.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-clips">std::size_t clips = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-channels">std::size_t channels = 0</span></code></pre><div class="api-doc"><p>every channel in every animation</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-bound">std::size_t bound = 0</span></code></pre><div class="api-doc"><p>…that animate a joint of this skeleton</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-unbound">std::size_t unbound = 0</span></code></pre><div class="api-doc"><p>…that target another node, or none</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-morph">std::size_t morph = 0</span></code></pre><div class="api-doc"><p>…that animate morph weights (not played)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-linear">std::size_t linear = 0</span>
+<span id="rig_import_report-step">std::size_t step = 0</span>
+<span id="rig_import_report-cubic">std::size_t cubic = 0</span></code></pre><div class="api-doc"><p>bound channels by the file's interpolation</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-keys_in">std::size_t keys_in = 0</span></code></pre><div class="api-doc"><p>keys in the bound channels, as the file had them</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-keys_out">std::size_t keys_out = 0</span></code></pre><div class="api-doc"><p>keys in the clips this produced</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-split_keys">std::size_t split_keys = 0</span></code></pre><div class="api-doc"><p>added so our interpolation follows the file's</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-step_keys">std::size_t step_keys = 0</span></code></pre><div class="api-doc"><p>added to hold a STEP until its next key</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-capped">std::size_t capped = 0</span></code></pre><div class="api-doc"><p>intervals still out of tolerance at <code>max_split</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-worst_position"><span class="api-k">float</span> worst_position = 0.0f</span>
+<span id="rig_import_report-worst_rotation"><span class="api-k">float</span> worst_rotation = 0.0f</span>
+<span id="rig_import_report-worst_scale"><span class="api-k">float</span> worst_scale = 0.0f</span></code></pre><div class="api-doc"><p>The worst distance between our interpolation and the file's curve, at the probes, after splitting: metres, radians, scale units.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-sign_flips">std::size_t sign_flips = 0</span></code></pre><div class="api-doc"><p><a href="anim-clip.html#canonicalise_rotations"><code>canonicalise_rotations</code></a>, over every clip</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-unnormalised_keys">std::size_t unnormalised_keys = 0</span></code></pre><div class="api-doc"><p>rotation keys more than 1e-3 off unit, renormalised</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="rig_import_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="imported_rig">imported_rig</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-import.html#imported_rig">imported_rig</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p>A character, ready for 7.6 and 7.7 to play.</p>
+<p>Owning and movable; four vectors and a skeleton, so the compiler's special members are right and nothing here needs a destructor.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-sk"><a href="anim-skeleton.html#skeleton">skeleton</a> sk</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-joint_node">std::vector&lt;<span class="api-k">int</span>&gt; joint_node</span></code></pre><div class="api-doc"><p>For each joint of <code>sk</code>, the glTF node it came from — how a caller gets from a joint back to the file (a socket named in the file, a debug label).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-meshes">std::vector&lt;<a href="anim-skin.html#skinned_mesh">skinned_mesh</a>&gt; meshes</span></code></pre><div class="api-doc"><p>One per skinned primitive of the skin, in file order.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-mesh_material">std::vector&lt;<span class="api-k">int</span>&gt; mesh_material</span></code></pre><div class="api-doc"><p>For each mesh, its material as an index into <a href="gfx-gltf.html#gltf_scene_data"><code>gltf_scene_data::materials</code></a>, or -1 for the spec's default material. Descriptions stay descriptions: making them into engine materials is the caller's, as it was in 6.6.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-clips">std::vector&lt;<a href="anim-clip.html#clip">clip</a>&gt; clips</span></code></pre><div class="api-doc"><p>One per animation in the file that animates at least one of the joints, with tracks parallel to <code>sk.joints</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="imported_rig-clear"><span class="api-k">void</span> clear()</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="import_rig">import_rig</h3>
+<pre class="api-sig"><code><a href="anim-import.html#rig_import_report">rig_import_report</a> <a href="anim-import.html#import_rig">import_rig</a>(
+    <span class="api-k">const</span> <a href="gfx-gltf.html#gltf_scene_data">gltf_scene_data</a>&amp; file,
+    <span class="api-k">int</span> skin,
+    <span class="api-k">const</span> <a href="anim-import.html#import_settings">import_settings</a>&amp; settings,
+    <a href="anim-import.html#imported_rig">imported_rig</a>&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<p><strong>Import one skin of a parsed glTF file</strong>: its skeleton, the primitives it skins, and every animation that moves it.</p>
+<p><code>skin</code> indexes <code>file.skins</code>. A file with two characters has two skins and is imported twice; a file whose body and clothes are two skins over one armature gives two skeletons with the same joints, which is correct and wasteful and is the price of one skin, one rig.</p>
+<p><code>out</code> is cleared first and may hold partial data on failure. Load-time: every step is linear in what it touches except the curve conversion, which tries 1, 2, 3… pieces per interval, each try evaluating the file's curve at its <code>m + 1</code> nodes and <code>7m</code> probes — <code>4m(m+1) + m</code> evaluations to settle on <code>m</code>, and nine for an interval that needs no split, which is nearly all of them on sampled content.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

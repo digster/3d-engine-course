@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/debug_draw.hpp · Engine API</title>
+<meta name="description" content="drawing and measuring the things a">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-cull.html"><span class="dir">← Previous</span><span class="ttl">gfx/cull.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-debug_lines.html"><span class="dir">Next →</span><span class="ttl">gfx/debug_lines.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>debug_<wbr>draw.hpp</h1>
+  </div>
+<p class="deck">drawing and measuring the things a</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/debug_draw.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#line3"><code>line3</code></a> Draw a line whose endpoints are in VIEW space.</li><li><a href="#line3_world"><code>line3_world</code></a> Draw a WORLD-space line through the view matrix and the projector.</li><li><a href="#draw_mesh"><code>draw_mesh</code></a> Draw a mesh as a wireframe, with edge brightness standing in for depth.</li><li><a href="#draw_axes3"><code>draw_axes3</code></a> The three transformed basis vectors, in the course's axis colours.</li><li><a href="#depth_range"><code>depth_range</code></a> Paint the depth buffer itself into the framebuffer, stretched to its own range.</li><li><a href="#show_depth"><code>show_depth</code></a> Draw the depth buffer as a picture in grey, stretched between the nearest and the farthest depth in it.</li><li><a href="#count_differences"><code>count_differences</code></a> How many pixels two framebuffers disagree on, inside the viewport rectangle.</li><li><a href="#brightest_channel"><code>brightest_channel</code></a> The brightest single channel anywhere in the viewport, 0..255.</li><li><a href="#draw_debug_lines"><code>draw_debug_lines</code></a> Draw every live line in <code>queue</code> into <code>fb</code>.</li></ul></details>
+<div class="api-about"><p>HUMAN needs to see.</p>
+<p>Wireframes, axis triads, world-space lines, the depth buffer made visible, and two measurements that only exist to be printed. None of it is how a frame is rendered; all of it is how a frame is UNDERSTOOD, and every one of these was written the moment some lesson needed to see inside its own pipeline.</p>
+<p>Grouping them is Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>'s second smallest decision and its most repeatable one: they were scattered through the demo because each arrived alone, and the thing they have in common is not their shape but their PURPOSE. Debug code is a component, not a leftover — it ships disabled and it is budgeted separately (Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a>'s <code>zone::overlay</code>).</p>
+<p>LESSON <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a> SPLIT THIS FILE IN TWO, AND KEPT BOTH HALVES ---------------------------------------------------------------------------</p>
+<p>Everything below draws IMMEDIATELY into a framebuffer, through a projector, from a caller that must be holding both. gfx/debug_lines.hpp explains at length why that is the wrong shape for a debug-draw SYSTEM — the caller has to be the renderer, it only works on one surface, and a line cannot outlive the frame that asked for it.</p>
+<p>What it is exactly the right shape for is a BACKEND. So nothing here was deleted or rewritten: <a href="gfx-debug_draw.html#draw_debug_lines"><code>draw_debug_lines()</code></a> at the bottom of this file walks a queue and hands each segment to <a href="gfx-debug_draw.html#line3_world"><code>line3_world()</code></a>, which has clipped correctly since Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> and is well tested by six lessons of use. The rework is a queue put IN FRONT of these functions, not a replacement for them.</p>
+<p>The reading order is: debug_lines.hpp says what to draw and can be included by anybody; this file draws it and may be included only by code that already owns a framebuffer.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="line3">line3</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-debug_draw.html#line3">line3</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b, Uint32 colour, <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr)</code></pre>
+<p>Draw a line whose endpoints are in VIEW space.</p>
+<p>The one-dimensional case of the whole lesson, and the place the fix is easiest to read: build both endpoints in clip space, hand them to the clipper, and only then divide. Before Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> a line crossing the near plane simply vanished — which is why walking over a gridline used to make it disappear rather than run off the bottom of the screen.</p>
+<p>Returns whether the segment SURVIVED THE NEAR PLANE and reached the rasterizer. Deliberately not <code>[[nodiscard]]</code>: six lessons of call sites correctly ignore it, and the answer is only interesting in bulk — see <a href="gfx-debug_draw.html#draw_debug_lines"><code>draw_debug_lines</code></a>, where "queued 152, drawn 151" is the only way to notice that one line went behind the eye. It is NOT a promise that pixels changed; a segment fully off the side of the viewport still counts, because that is a rasterizer question and this function does not ask it (Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a> §7).</p>
+</section>
+<section class="api-i"><h3 id="line3_world">line3_world</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-debug_draw.html#line3_world">line3_world</a>(
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; <a href="ecs-view.html#view">view</a>,
+    <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
+    <a href="math-vec3.html#vec3">vec3</a> a,
+    <a href="math-vec3.html#vec3">vec3</a> b,
+    Uint32 colour)</code></pre>
+<p>Draw a WORLD-space line through the view matrix and the projector. Convenience for the world grid and axes, whose endpoints are natural world-space constants. Returns what <a href="gfx-debug_draw.html#line3"><code>line3</code></a> returned.</p>
+</section>
+<h2 id="part-1">Drawing a MESH, in MODEL SPACE</h2>
+<p>The geometry itself now lives in gfx/mesh.hpp as vertices + triangle indices (Lesson <a href="../lessons/02-12-wireframe-mesh.html">2.12</a>). What has not changed since Lesson <a href="../lessons/02-08-space-chain.html">2.8</a> is the claim those coordinates make: a mesh is not ANYWHERE. It is not at the left of the screen, not two metres from the door, not big or small. It is a shape in ITS OWN coordinates — model space — and the model matrix says where that space goes.</p>
+<p>Which is why the same twelve-vertex icosahedron and the same eight-vertex cube serve every object in the scene below, at different sizes, orientations and places. That is what model space buys, and it is why a game ships one crate and places four hundred.</p>
+<section class="api-i"><h3 id="draw_mesh">draw_mesh</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-debug_draw.html#draw_mesh">draw_mesh</a>(
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
+    <span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; geometry,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m,
+    <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
+    <span class="api-k">float</span> point_w)</code></pre>
+<p>Draw a mesh as a wireframe, with edge brightness standing in for depth.</p>
+<p>Every triangle contributes its three edges. Shared edges are therefore drawn TWICE — 60 line draws for the icosahedron's 30 unique edges — which is honest waste worth naming rather than hiding. Deduplicating would mean building an edge list, and the moment Module 3 fills these triangles the duplication vanishes on its own, so we pay it and say so.</p>
+<p>The brightness is a <strong>cue, not a calculation</strong> — there is no depth buffer yet (Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>) and no lighting (Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>), so this is simply "edges further away are dimmer" so the wireframe can be read at all. Without it a spinning wireframe is a genuinely ambiguous picture: your eye flips between two interpretations, because a wireframe has discarded the only information that could settle it.</p>
+<dl class="api-params"><dt><code>point_w</code></dt><dd>the fourth component the vertices are sent with. 1 is correct; 0 reproduces Lesson <a href="../lessons/02-06-mat4.html">2.6</a>, where every translation is ignored.</dd></dl>
+</section>
+<section class="api-i"><h3 id="draw_axes3">draw_axes3</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-debug_draw.html#draw_axes3">draw_axes3</a>(
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m,
+    <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
+    <span class="api-k">float</span> point_w,
+    <span class="api-k">float</span> dir_w)</code></pre>
+<p>The three transformed basis vectors, in the course's axis colours.</p>
+<p>Exactly Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s picture with a third arrow: the columns of the matrix, drawn. Whatever the cube is doing, these three arrows are why — and as of Lesson <a href="../lessons/02-08-space-chain.html">2.8</a> they have a name. Sending the model's basis vectors through the model matrix as DIRECTIONS returns its first three columns, so these arrows are the object's own axes, expressed in world space.</p>
+<dl class="api-params"><dt><code>dir_w</code></dt><dd>the fourth component the AXES are sent with. 0 is correct — they are directions. 1 translates them, which is the classic transform-a-normal-as-a-point bug, drawn.</dd></dl>
+</section>
+<section class="api-i"><h3 id="depth_range">depth_range</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-debug_draw.html#depth_range">depth_range</a></code></pre>
+<p>Paint the depth buffer itself into the framebuffer, stretched to its own range.</p>
+<p>Two things are true at once and both are worth seeing. Raw, the buffer is very nearly uniform white: with near = 0.3 the entire visible scene occupies about two percent of the [0,1] range, because depth is distributed as 1/z (§3.6). Stretched between the minimum and maximum actually present, the same numbers show a perfectly readable depth image. The HUD prints the two endpoints, so the readable picture never lets you forget how narrow the band is.</p>
+<p>Returns the (min, max) actually found, for the HUD.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_range-lo"><span class="api-k">float</span> lo = 1.0f</span>
+<span id="depth_range-hi"><span class="api-k">float</span> hi = 0.0f</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="show_depth">show_depth</h3>
+<pre class="api-sig"><code><a href="gfx-debug_draw.html#depth_range">depth_range</a> <a href="gfx-debug_draw.html#show_depth">show_depth</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>&amp; db, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<p>Draw the depth buffer as a picture in grey, stretched between the nearest and the farthest depth in it.</p>
+</section>
+<section class="api-i"><h3 id="count_differences">count_differences</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#count_differences">count_differences</a>(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; a, <span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; b, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<p>How many pixels two framebuffers disagree on, inside the viewport rectangle.</p>
+<p>The lesson's headline number. The painter's algorithm and the z-buffer are run on identical geometry every frame and their outputs compared; the count is the size of the region where sorting gets the wrong answer. On the icosahedron it is zero and stays zero. On the cycle it is hundreds, and no amount of improving the sort will move it.</p>
+</section>
+<section class="api-i"><h3 id="brightest_channel">brightest_channel</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#brightest_channel">brightest_channel</a>(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<p>The brightest single channel anywhere in the viewport, 0..255.</p>
+<p>Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>'s cheapest honest instrument. A highlight is by definition the brightest thing on a surface, so one number tracks it: watch it climb as the camera swings into the mirror direction, and — on a coarse mesh — watch it COLLAPSE as the object turns and the peak falls between vertices. Reading the maximum rather than a named pixel means the measurement does not have to know where the highlight went, which is exactly the thing under investigation.</p>
+<p>The value is an <em>encoded</em> channel (Lesson <a href="../lessons/01-06-colour.html">1.6</a>), because that is what the screen shows and what the reader can compare against the picture.</p>
+</section>
+<h2 id="part-2">The software backend for a debug-line queue — Lesson 5.11</h2>
+
+<section class="api-i"><h3 id="draw_debug_lines">draw_debug_lines</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#draw_debug_lines">draw_debug_lines</a>(
+    <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; <a href="ecs-view.html#view">view</a>,
+    <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
+    <span class="api-k">const</span> <a href="gfx-debug_lines.html#debug_lines">debug_lines</a>&amp; queue)</code></pre>
+<p>Draw every live line in <code>queue</code> into <code>fb</code>. Returns how many survived the near plane — see <a href="gfx-debug_draw.html#line3"><code>line3</code></a>, and note that this is a strictly honest count rather than <code>queue.size()</code> spelled twice.</p>
+<p><strong>This is the whole of the software backend</strong>, and its brevity is the point: a queue of world-space segments plus a view matrix and a projector is exactly what <a href="gfx-debug_draw.html#line3_world"><code>line3_world</code></a> already wanted, one at a time. The queue bought the decoupling; it did not have to buy a new rasterizer.</p>
+<p>NO DEPTH TEST, and that is a decision rather than an omission. Debug geometry draws over the scene, which is what you want nine times in ten — a contact normal buried inside the two objects that produced it is a contact normal you cannot see. The tenth time you <em>do</em> want occlusion, because a hierarchy line that passes behind a wall should say so, and that wants a per-line flag and a depth buffer this function is not given. Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a> Exercise 3.</p>
+<p>The return value exists so a HUD can print it beside <code>queue.dropped()</code>: drawn and refused together are the two numbers that tell you whether the picture you are looking at is the whole picture.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

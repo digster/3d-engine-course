@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/arena.hpp · Engine API</title>
+<meta name="description" content="memory that is given back all at once.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-actions.html"><span class="dir">← Previous</span><span class="ttl">core/actions.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-assert.html"><span class="dir">Next →</span><span class="ttl">core/assert.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>arena.hpp</h1>
+  </div>
+<p class="deck">memory that is given back all at once.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/arena.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#align_up"><code>align_up</code></a> The next multiple of <code>align</code>, which must be a power of two.</li><li><a href="#arena"><code>arena</code></a> Memory for things that all end at the same time: a frame, a level that is being read.</li><li><a href="#arena_scope"><code>arena_scope</code></a> What is taken from the arena while this lives is given back when it dies.</li><li><a href="#arena_allocator"><code>arena_allocator</code></a> For the standard library's containers.</li><li><a href="#arena_vector"><code>arena_vector</code></a> A <code>std::vector</code> that takes its memory from an arena.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-07-allocators.html">9.7</a>. A block of memory and a number: how much of it is taken. Asking for some is adding to the number. Giving back is setting it to zero, for everything at once, however many things that were. It is the right allocator for what is needed UNTIL something ends: a frame, a file being read, a function.</p>
+<pre class="api-as-is"><code>engine::arena scratch;
+std::span&lt;float&gt; depth = scratch.make_array&lt;float&gt;(items.size());
+engine::arena_vector&lt;int&gt; order(scratch);     // a std::vector that takes its memory here
+...
+scratch.reset();                              // and all of it is gone</code></pre>
+<p>WHAT IT ASKS OF YOU. Nothing in it is destroyed: no destructor runs. <code>make</code> and <code>make_array</code> refuse types that need one. And a pointer into an arena is good until the reset and not a moment longer. AddressSanitizer knows about arenas here, and stops a program that forgets.</p>
+<p>One thread at a time (<a href="../lessons/09-03-multithreading.html">9.3</a>). Give each thread its own, or do not share.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="align_up">align_up</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="core-arena.html#align_up">align_up</a>(std::size_t n, std::size_t align)</code></pre>
+<p>The next multiple of <code>align</code>, which must be a power of two. Lesson <a href="../lessons/09-07-allocators.html">9.7</a> §4.</p>
+</section>
+<section class="api-i"><h3 id="arena">arena</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-arena.html#arena">arena</a></code></pre>
+<p>Memory for things that all end at the same time: a frame, a level that is being read. Taking some is an addition, giving back is <code>reset</code>, and nothing is given back alone. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-arena"><span class="api-k">explicit</span> <a href="core-arena.html#arena">arena</a>(std::size_t first_block = std::size_t{64} * 1024)</span>
+<span id="arena-not-arena">~<a href="core-arena.html#arena">arena</a>()</span>
+<span id="arena-arena-2"><a href="core-arena.html#arena">arena</a>(<span class="api-k">const</span> <a href="core-arena.html#arena">arena</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="arena-op-eq"><a href="core-arena.html#arena">arena</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-arena.html#arena">arena</a>&amp;)= <span class="api-k">delete</span></span></code></pre><div class="api-doc"><p>The first block is taken when something is first asked for, with room for <code>first_block</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-allocate"><span class="api-k">void</span>* allocate(std::size_t bytes, std::size_t align = alignof(std::max_align_t))</span></code></pre><div class="api-doc"><p>Memory for <code>bytes</code>, at an address that is a multiple of <code>align</code>. Never null: if this block is full there will be another, twice as large.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-make_array"><span class="api-k">template</span> &lt;<span class="api-k">class</span> T&gt; <span class="api-k">requires</span> std::is_trivially_destructible_v&lt;T&gt; std::span&lt;T&gt; make_array(std::size_t n)</span></code></pre><div class="api-doc"><p><code>n</code> of them, all zero, or as their constructor leaves them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-make"><span class="api-k">template</span> &lt;<span class="api-k">class</span> T, <span class="api-k">class</span>... Args&gt; <span class="api-k">requires</span> std::is_trivially_destructible_v&lt;T&gt; T* make(Args&amp;&amp;... args)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-reset"><span class="api-k">void</span> reset()</span></code></pre><div class="api-doc"><p>Everything is given back. The memory stays, in ONE block with room for all that was asked for this time; so if the next frame is like the last, nothing asks the system any more.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-mark"><span class="api-k">struct</span> mark</span></code></pre><div class="api-doc"><p>A place to go back to. See <a href="core-arena.html#arena_scope"><code>arena_scope</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-here">mark here() <span class="api-k">const</span></span>
+<span id="arena-back_to"><span class="api-k">void</span> back_to(mark m)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena-used">std::size_t used() <span class="api-k">const</span></span>
+<span id="arena-most_used">std::size_t most_used() <span class="api-k">const</span></span>
+<span id="arena-capacity">std::size_t capacity() <span class="api-k">const</span></span>
+<span id="arena-block_count">std::size_t block_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bytes taken now; the most that were taken at any moment; and what we hold altogether.</p></div></div>
+</section>
+<section class="api-i"><h3 id="arena_scope">arena_scope</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-arena.html#arena_scope">arena_scope</a></code></pre>
+<p>What is taken from the arena while this lives is given back when it dies. For a function that needs scratch memory and is called by one that does as well.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="arena_scope-arena_scope"><span class="api-k">explicit</span> <a href="core-arena.html#arena_scope">arena_scope</a>(<a href="core-arena.html#arena">arena</a>&amp; a)</span>
+<span id="arena_scope-not-arena_scope">~<a href="core-arena.html#arena_scope">arena_scope</a>()</span>
+<span id="arena_scope-arena_scope-2"><a href="core-arena.html#arena_scope">arena_scope</a>(<span class="api-k">const</span> <a href="core-arena.html#arena_scope">arena_scope</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="arena_scope-op-eq"><a href="core-arena.html#arena_scope">arena_scope</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-arena.html#arena_scope">arena_scope</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="arena_allocator">arena_allocator</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> T&gt; <span class="api-k">class</span> <a href="core-arena.html#arena_allocator">arena_allocator</a></code></pre>
+<p>For the standard library's containers. Giving back does nothing: the arena does that. So a vector that grows leaves its smaller selves behind; reserve if you know how many.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="arena_allocator-value_type"><span class="api-k">using</span> value_type = T</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena_allocator-arena_allocator"><a href="core-arena.html#arena_allocator">arena_allocator</a>(<a href="core-arena.html#arena">arena</a>&amp; a)</span>
+<span id="arena_allocator-arena_allocator-2"><span class="api-k">template</span> &lt;<span class="api-k">class</span> U&gt; <a href="core-arena.html#arena_allocator">arena_allocator</a>(<span class="api-k">const</span> <a href="core-arena.html#arena_allocator">arena_allocator</a>&lt;U&gt;&amp; other)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena_allocator-allocate">T* allocate(std::size_t n)</span>
+<span id="arena_allocator-deallocate"><span class="api-k">void</span> deallocate(T*, std::size_t)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="arena_allocator-source"><a href="core-arena.html#arena">arena</a>* source() <span class="api-k">const</span></span>
+<span id="arena_allocator-op-eq-eq"><span class="api-k">template</span> &lt;<span class="api-k">class</span> U&gt; <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="core-arena.html#arena_allocator">arena_allocator</a>&lt;U&gt;&amp; other) <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="arena_vector">arena_vector</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> T&gt; <span class="api-k">using</span> <a href="core-arena.html#arena_vector">arena_vector</a> = std::vector&lt;T, <a href="core-arena.html#arena_allocator">arena_allocator</a>&lt;T&gt;&gt;</code></pre>
+<p>A <code>std::vector</code> that takes its memory from an arena. Reserve first: what it grows out of stays behind until <code>reset</code>.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

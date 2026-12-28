@@ -103,6 +103,12 @@ if(Python3_FOUND)
     add_test(NAME shaders.fit_together
              COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/shader_linkage.py" "${ENGINE_SHADER_OUTPUT_DIR}")
     set_tests_properties(shaders.fit_together PROPERTIES LABELS "gpu;unit" SKIP_RETURN_CODE 77)
+
+    # Lesson 9.13: docs/api/ says what the headers say, every type and free function has a comment, and no comment
+    # speaks of something that does not exist.
+    add_test(NAME docs.api_is_current COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/apidoc.py" --check)
+    add_test(NAME docs.reader_of_headers COMMAND Python3::Interpreter -m unittest discover "${CMAKE_SOURCE_DIR}/tools")
+    set_tests_properties(docs.api_is_current docs.reader_of_headers PROPERTIES LABELS unit)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(gpu.renderer PROPERTIES ENVIRONMENT SDL_VIDEODRIVER=offscreen)

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/lens.hpp · Engine API</title>
+<meta name="description" content="from the world to a pixel, and from a pixel into the world.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-instancing.html"><span class="dir">← Previous</span><span class="ttl">gfx/instancing.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-light.html"><span class="dir">Next →</span><span class="ttl">gfx/light.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>lens.hpp</h1>
+  </div>
+<p class="deck">from the world to a pixel, and from a pixel into the world.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/lens.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#lens"><code>lens</code></a> A camera, where it stands, and how large its picture is.</li><li><a href="#lens_of"><code>lens_of</code></a> The lens of a camera entity, for a picture of so many pixels.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>. The way there is the whole of Module 2. The way back is not a point but a ray: a pixel has two numbers and a place in the world has three.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="lens">lens</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-lens.html#lens">lens</a></code></pre>
+<p>A camera, where it stands, and how large its picture is. Pixels count from the top left, as the mouse does.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-eye"><a href="math-vec3.html#vec3">vec3</a> eye{}</span>
+<span id="lens-right"><a href="math-vec3.html#vec3">vec3</a> right{1.0f, 0.0f, 0.0f}</span>
+<span id="lens-up"><a href="math-vec3.html#vec3">vec3</a> up{0.0f, 1.0f, 0.0f}</span>
+<span id="lens-forward"><a href="math-vec3.html#vec3">vec3</a> forward{0.0f, 0.0f, -1.0f}</span>
+<span id="lens-fovy"><span class="api-k">float</span> fovy = 0.87f</span>
+<span id="lens-width"><span class="api-k">float</span> width = 1.0f</span>
+<span id="lens-height"><span class="api-k">float</span> height = 1.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-aspect"><span class="api-k">float</span> aspect() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-through"><a href="math-ray.html#ray">ray</a> through(<a href="math-vec2.html#vec2">vec2</a> pixel, <span class="api-k">float</span> range = 1000.0f) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Everything that lies behind this pixel, as far as <code>range</code>. Its direction is not of length one: <code>t</code> = 1 is at the end.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-depth_of"><span class="api-k">float</span> depth_of(<a href="math-vec3.html#vec3">vec3</a> p) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How far in front of the eye, measured along the way it looks. Behind it: negative.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-project"><span class="api-k">bool</span> <a href="phys-collide.html#project">project</a>(<a href="math-vec3.html#vec3">vec3</a> p, <a href="math-vec2.html#vec2">vec2</a>&amp; pixel) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which pixel shows <code>p</code>. False if it is behind the eye, and then <code>pixel</code> is not touched.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-pixel_at"><span class="api-k">float</span> pixel_at(<a href="math-vec3.html#vec3">vec3</a> p) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How long something at <code>p</code> has to be in the world to be one pixel long on the screen. With this a handle can be as large in the distance as in front of us.</p></div></div>
+</section>
+<section class="api-i"><h3 id="lens_of">lens_of</h3>
+<pre class="api-sig"><code><a href="gfx-lens.html#lens">lens</a> <a href="gfx-lens.html#lens_of">lens_of</a>(
+    <span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">ecs::world_transform</a>&amp; at,
+    <span class="api-k">const</span> <a href="ecs-camera.html#camera">ecs::camera</a>&amp; c,
+    <span class="api-k">float</span> width,
+    <span class="api-k">float</span> height)</code></pre>
+<p>The lens of a camera entity, for a picture of so many pixels.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/clip.hpp · Engine API</title>
+<meta name="description" content="cutting geometry against the near plane, before the divide.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-cascade.html"><span class="dir">← Previous</span><span class="ttl">gfx/cascade.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-colour.html"><span class="dir">Next →</span><span class="ttl">gfx/colour.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>clip.hpp</h1>
+  </div>
+<p class="deck">cutting geometry against the near plane, before the divide.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/clip.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#clip_vertex"><code>clip_vertex</code></a> A triangle corner as the CLIPPER sees it: a clip-space position, plus whatever that corner happens to know.</li><li><a href="#k_clip_max_vertices"><code>k_clip_max_vertices</code></a> The most vertices a triangle can have after being clipped against <strong>one</strong> plane.</li><li><a href="#near_distance"><code>near_distance</code></a> How far in front of the near plane a clip-space point is — <strong>positive inside</strong>.</li><li><a href="#near_crossing"><code>near_crossing</code></a> Where along the segment a→b the near plane is crossed, as a fraction in [0, 1].</li><li><a href="#lerp"><code>lerp</code></a> The vertex a fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, attributes and all.</li><li><a href="#clip_segment_near"><code>clip_segment_near</code></a> Clip a <strong>line segment</strong> against the near plane, in place.</li><li><a href="#clip_polygon_near"><code>clip_polygon_near</code></a> Clip a convex polygon against the near plane — <strong>Sutherland–Hodgman</strong>.</li><li><a href="#k_guard_band_px"><code>k_guard_band_px</code></a> The pixel range the rasterizer's integers are exact and overflow-free in, less a margin.</li><li><a href="#k_guard_max_vertices"><code>k_guard_max_vertices</code></a> Vertices a triangle can have after the near plane AND the four guard planes: three, plus at most one per plane.</li><li><a href="#guard_planes"><code>guard_planes</code></a> The four guard planes for a viewport, in CLIP space, as <code>(a, b, c, d)</code> with <a href="math-vec2.html#dot"><code>dot(plane, position) &gt;= 0</code></a> inside.</li><li><a href="#guard_band_of"><code>guard_band_of</code></a> </li><li><a href="#outside_guard_band"><code>outside_guard_band</code></a> Does any vertex of this polygon lie outside the guard band?</li><li><a href="#clip_polygon_guard"><code>clip_polygon_guard</code></a> Clip a convex polygon against the four guard planes, Sutherland–Hodgman once per plane, attributes interpolated by the same <a href="gfx-clip.html#lerp"><code>lerp</code></a> the near clip uses.</li></ul></details>
+<div class="api-about"><p>Everything the rasterizer has drawn so far has been geometry that was already safely in front of the camera. Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> is where that assumption is retired, because it is not an assumption a renderer gets to make: walk toward a wall and at some point part of it is behind your eye, and the triangle that describes it has one corner in front and two behind.</p>
+<p>The perspective divide (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>) cannot cope with that, and the reason is worth stating precisely rather than as a warning. The divide is x/w, and the projection matrix writes w = -z_view: positive in front of the eye, ZERO on the plane through it, NEGATIVE behind. So a vertex behind the eye does not merely land somewhere odd — dividing by a negative number FLIPS ITS SIGN, and it lands on the OPPOSITE side of the screen from where it belongs. A triangle with one such corner is drawn stretched across the whole frame, or inside out. And a vertex exactly on the eye plane divides by zero.</p>
+<p>The fix is not a bigger guard and it is not a branch inside the divide. It is to CUT the triangle along the near plane and rasterize only the part in front — which is a different triangle, with vertices the mesh never contained. Building those vertices, with all their attributes, is what this file does.</p>
+<p>TWO THINGS ARE NON-NEGOTIABLE ABOUT WHERE THIS RUNS.</p>
+<ol><li>AFTER the projection matrix, BEFORE the divide. Clip space — the space in which a vertex is a vec4 whose w is not yet 1 — is the last place where the information the clipper needs still exists. The divide is what destroys it.</li><li>Against z_clip &gt;= 0, NOT w_clip &gt;= 0. Those are two different planes, and the difference is the whole near/far distinction. See <a href="gfx-clip.html#near_distance"><code>near_distance</code></a>.</li></ol>
+<p>Only the near plane is handled here, and that asymmetry is deliberate rather than unfinished. The other five frustum planes are an OPTIMISATION: a triangle that falls off the left of the screen is drawn correctly today, just wastefully, because the rasterizer clamps its bounding box to the framebuffer. The near plane is a CORRECTNESS requirement, because the divide is undefined there. Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> §3.8 makes that argument properly, and Exercise 3.3.4 generalises the code below to all six planes for the student who wants the optimisation as well.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="clip_vertex">clip_vertex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a></code></pre>
+<p>A triangle corner as the CLIPPER sees it: a clip-space position, plus whatever that corner happens to know.</p>
+<p>The deliberate contrast is with <a href="gfx-raster.html#vertex"><code>engine::vertex</code></a> (raster.hpp), which is a SCREEN-space type — integer pixels, a device depth in [0,1], and a <code>1/w</code> that has already been computed. Everything about that type assumes the divide has happened, which is exactly what makes it the wrong type to clip with. So the projection pipeline now has two vertex types and one conversion between them:</p>
+<pre class="api-as-is"><code>model -&gt; world -&gt; view -&gt; CLIP -&gt; [clip_vertex] -&gt; divide -&gt; viewport -&gt; [vertex]
+                                   ^ here                                 ^ raster.hpp</code></pre>
+<p>Two types rather than one flexible type is a real decision. A single struct with a "have I been divided yet" flag would compile, and would let a screen-space vertex be handed to the clipper — which would silently produce nonsense, because the clipper's arithmetic is only valid before the divide. Making the two states two types makes that call fail to compile instead. Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> §4.1.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-position"><a href="math-vec4.html#vec4">vec4</a> position{}</span></code></pre><div class="api-doc"><p>Position in CLIP space: <code>proj * point(v_view)</code>, with the divide <strong>not</strong> yet applied. <code>w</code> is meaningful and may be negative or zero — that possibility is the entire reason this type exists.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-uv"><a href="math-vec2.html#vec2">vec2</a> uv{}</span></code></pre><div class="api-doc"><p>texture coordinate (Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-colour">Uint32 colour = 0xFFFFFFFFu</span></code></pre><div class="api-doc"><p>ARGB8888 as stored — i.e. sRGB-encoded</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>The surface normal at this corner, in <strong>world</strong> space — Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>.</p>
+<p>Not needed until the shading equation moved into the fragment loop. Up to 3.7 the normal was consumed in the vertex stage and only its <em>result</em>, a colour, travelled onward; per-pixel shading has to carry the input instead.</p>
+<p><strong>It must be clipped like everything else.</strong> A clipped triangle's new corner is a genuinely new surface point and needs the normal that belongs there — forget it and every triangle crossing the near plane is lit from whatever happened to be in the field, which is a bug that only appears when you walk into geometry. It is interpolated linearly and left un-normalised; the fragment renormalises anyway (§3.5), so doing it here would be work thrown away twice.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-tangent"><a href="math-vec4.html#vec4">vec4</a> tangent{0.0f, 0.0f, 0.0f, 1.0f}</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>'s varying. Carried through the clipper for the same reason the normal is: a corner the clipper INVENTS needs one, and there is nowhere else to get it from.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_vertex-world"><a href="math-vec3.html#vec3">vec3</a> world{}</span></code></pre><div class="api-doc"><p>The position of this corner in <strong>world</strong> space — Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>.</p>
+<p>The specular term needs <code>eye - position</code> per fragment, and <code>position</code> above is in clip space, which is the wrong space and (before the divide) not even a position yet. So the world position rides along as its own varying.</p></div></div>
+</section>
+<section class="api-i"><h3 id="k_clip_max_vertices">k_clip_max_vertices</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-clip.html#k_clip_max_vertices">k_clip_max_vertices</a> = 4</code></pre>
+<p>The most vertices a triangle can have after being clipped against <strong>one</strong> plane.</p>
+<p>A plane cuts a convex polygon into a convex polygon, and each cut can add at most one vertex to a triangle: three corners, one edge in and one edge out, gives a quadrilateral. Four is therefore not a guess or a safety margin, it is the exact bound — which matters, because it is what lets the caller use a fixed-size array with no capacity check and no allocation in the middle of the frame.</p>
+<p>Clipping against all six frustum planes would need nine (Exercise 3.3.4): each further plane can add one more vertex.</p>
+</section>
+<section class="api-i"><h3 id="near_distance">near_distance</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-clip.html#near_distance">near_distance</a>(<span class="api-k">const</span> <a href="math-vec4.html#vec4">vec4</a>&amp; clip_position)</code></pre>
+<p>How far in front of the near plane a clip-space point is — <strong>positive inside</strong>.</p>
+<p>This is <code>z_clip</code>, and that it is simply the z component is a gift from Lesson <a href="../lessons/02-10-perspective.html">2.10</a>'s projection matrix rather than a coincidence. That matrix's depth row is <code>z_clip = A*z_view + B</code> with <code>A = far/(near-far)</code> and <code>B = far*near/(near-far)</code>, chosen precisely so that <code>z_clip/w</code> — the device depth — is 0 at the near plane and 1 at the far one. Setting <code>z_clip = 0</code> therefore says <code>A*z_view + B = 0</code>, i.e. <code>z_view = -B/A = -near</code>: exactly <code>near</code> units in front of the eye. The plane we want has already been arranged to be the coordinate plane <code>z = 0</code>, so the "signed distance" to it costs nothing to evaluate.</p>
+<p>**This is not <code>w &gt;= 0</code>, and the difference matters.** <code>w_clip = -z_view</code>, so <code>w &gt;= 0</code> is the plane through the EYE, a distance <code>near</code> closer than this one. It is the more obvious test — "is this in front of me?" — and it is not enough: a vertex just inside it has a <code>w</code> of <code>1e-6</code>, survives the guard, and divides to a coordinate in the millions. Clipping to the near plane bounds the divide; clipping to the eye plane merely postpones it blowing up. Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> §3.4.</p>
+<p>Note that this correctly rejects points <em>behind</em> the eye too, with no separate test: there <code>z_view &gt; 0</code>, and since <code>A</code> and <code>B</code> are both negative, <code>z_clip</code> is negative as well.</p>
+</section>
+<section class="api-i"><h3 id="near_crossing">near_crossing</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-clip.html#near_crossing">near_crossing</a>(<span class="api-k">float</span> da, <span class="api-k">float</span> db)</code></pre>
+<p>Where along the segment a→b the near plane is crossed, as a fraction in [0, 1].</p>
+<p>Signed distances make this a two-line derivation rather than a plane-intersection routine. Distance varies affinely along the segment — <code>d(t) = da + t*(db - da)</code> — because a clip-space position is a linear function of the view-space position, which is itself affine along a straight edge. Setting <code>d(t) = 0</code> and solving:</p>
+<pre class="api-as-is"><code>t = da / (da - db)</code></pre>
+<p>Read it: <code>da</code> is how far in we start, <code>da - db</code> is how much distance we lose over the whole edge, so the ratio is the fraction of the edge spent getting to zero. When the two endpoints are on opposite sides — the only case this is called for — the denominator cannot be zero and the result is strictly inside (0, 1). Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> §3.5.</p>
+<p><strong>Both distances are passed in rather than recomputed</strong> because the caller has already evaluated them to decide there was a crossing at all, and because recomputing invites the classic sign slip of writing <code>db / (db - da)</code>.</p>
+</section>
+<section class="api-i"><h3 id="lerp">lerp</h3>
+<pre class="api-sig"><code><a href="gfx-clip.html#clip_vertex">clip_vertex</a> lerp(<span class="api-k">const</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&amp; a, <span class="api-k">const</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&amp; b, <span class="api-k">float</span> t)</code></pre>
+<p>The vertex a fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, attributes and all.</p>
+<p>Every component is interpolated with the <strong>same</strong> <code>t</code>, including <code>w</code>, and that uniformity is the point of clipping here rather than after the divide. In clip space the position is a linear image of the view-space position, so a straight edge is still straight and a parameter that is affine along it stays affine. Any attribute the artist authored linearly over the surface — a uv, a colour, a normal — is therefore recovered exactly by a plain lerp.</p>
+<p>It is worth being clear about what <code>t</code> is <strong>not</strong>. It is not the fraction of the way along the edge <em>as drawn on screen</em>. Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> spent itself on precisely that distinction: screen-space position is <code>a/w</code>, which is not affine in the 3-D parameter. So the crossing vertex will not appear at the fraction <code>t</code> along the on-screen segment, and it should not — it appears where the 3-D geometry says. Clipping before the divide and interpolating attributes after it are the same fact seen from two directions.</p>
+<p><strong>Colour is blended in linear light</strong>, decoding and re-encoding around the lerp, for the reason Lesson <a href="../lessons/01-06-colour.html">1.6</a> established and Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> measured: a stored sRGB value is not a quantity of light, and averaging stored values does not average light. This costs two decodes and an encode per new vertex — paid once per clipped edge, never per pixel — and it means the new corner hands <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a> a value it can decode again and get the same light back.</p>
+</section>
+<section class="api-i"><h3 id="clip_segment_near">clip_segment_near</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-clip.html#clip_segment_near">clip_segment_near</a>(<a href="gfx-clip.html#clip_vertex">clip_vertex</a>&amp; a, <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&amp; b)</code></pre>
+<p>Clip a <strong>line segment</strong> against the near plane, in place.</p>
+<p>The one-dimensional case, and the honest way in to the polygon version below: there are only three outcomes, and you can hold all three in your head at once.</p>
+<ul><li>both endpoints in front  → nothing to do, return <code>true</code></li><li>both behind              → nothing survives, return <code>false</code></li><li>one of each              → move the outside endpoint onto the plane</li></ul>
+<p>This exists because the demo draws a great many lines — the world grid, the object axes, every wireframe edge — and a line that crosses the near plane is exactly as broken as a triangle that does. Before Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> those lines simply vanished; now they are cut, so a gridline running under the camera reaches the bottom of the screen instead of disappearing when you walk over it.</p>
+<dl class="api-params"><dt>returns</dt><dd><code>false</code> if the segment lies entirely behind the near plane, in which case <code>a</code> and <code>b</code> are left untouched and there is nothing to draw.</dd></dl>
+</section>
+<section class="api-i"><h3 id="clip_polygon_near">clip_polygon_near</h3>
+<pre class="api-sig"><code>std::size_t <a href="gfx-clip.html#clip_polygon_near">clip_polygon_near</a>(std::span&lt;<span class="api-k">const</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&gt; in, std::span&lt;<a href="gfx-clip.html#clip_vertex">clip_vertex</a>&gt; out)</code></pre>
+<p>Clip a convex polygon against the near plane — <strong>Sutherland–Hodgman</strong>.</p>
+<p>The algorithm is one loop and it is easier than its reputation. Walk the polygon's edges in order; for each edge from <code>current</code> to <code>next</code>, decide what the <em>output</em> polygon should contain, based only on which side of the plane those two vertices are on:</p>
+<p>| current | next    | emit                                    | |---------|---------|-----------------------------------------| | inside  | inside  | <code>next</code>                                  | | inside  | outside | the crossing point                      | | outside | inside  | the crossing point, then <code>next</code>         | | outside | outside | nothing                                 |</p>
+<p>Three observations make it click. First, a vertex is emitted when the edge ARRIVES at it and it is inside — so each vertex is considered exactly once and nothing is emitted twice. Second, a crossing is emitted whenever the two ends disagree, in either direction. Third, the four rows collapse to two independent questions: "did we cross?" (emit the crossing) and "is <code>next</code> inside?" (emit <code>next</code>) — which is how the implementation is written, because four branches that are really two invite one of them being wrong.</p>
+<p>The output is still convex and still wound the same way as the input, which is what lets the caller fan it into triangles with <code>(out[0], out[k-1], out[k])</code> and what keeps Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s back-face test meaningful afterwards.</p>
+<dl class="api-params"><dt><code>in</code></dt><dd>the polygon, in order. A triangle is <code>count == 3</code>.</dd><dt><code>out</code></dt><dd>storage for the result; must hold at least <a href="gfx-clip.html#k_clip_max_vertices"><code>k_clip_max_vertices</code></a>.</dd><dt>returns</dt><dd>the number of vertices written — <strong>0</strong> (nothing survives) or <strong>3</strong> or <strong>4</strong>. Never 1 or 2: a convex polygon cut by a plane is either empty or has an interior.</dd></dl>
+</section>
+<h2 id="part-1">Lesson 6.17b — THE GUARD BAND, AND WHY IT NEEDED A CLIPPER</h2>
+<p>Near-plane clipping bounds the divide, and Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> stopped there: every vertex that survives has <code>w &gt;= near</code>, so <code>x/w</code> is finite. FINITE IS NOT SMALL. A vertex on the near plane sits <code>near</code> metres in front of the eye and may sit metres to the side, and its screen coordinate is that sideways distance over <code>near</code>, times the focal length, times half the target's width. A camera 1.7 m above a floor with a 0.1 m near plane keeps that under a few thousand pixels, which is why nothing in Modules 3 to 6 ever noticed. A LAMP's camera does not: 6.17b's spot light has a 5 cm near plane over an 8 m floor, and its clipped corners project to about 40,000 pixels.</p>
+<p><a href="gfx-projector.html#to_pixel"><code>to_pixel</code></a> (projector.hpp) clamps every coordinate to +-8,000, which was written for <a href="gfx-projector.html#near_mode"><code>near_mode::none</code></a> — to keep a float-to-int conversion and <a href="gfx-raster.html#edge_function"><code>edge_function</code></a>'s products defined. Under <a href="gfx-projector.html#near_mode"><code>near_mode::clip</code></a> it was never supposed to fire. When it does, it MOVES a vertex, the triangle changes shape, and every depth interpolated across it is wrong: verify_617b §F found a spot light's map reading 0.95 where the surface was at 0.987 — acne across 88% of the floor, which no bias could remove, because the map itself was wrong.</p>
+<p>The fix is the one GPUs use, and the reason they have a GUARD BAND at all: clip against four more planes, placed so that nothing reaching the rasterizer can land outside the integer range it is exact in. And ONLY when a vertex is actually outside them — so a triangle that never touched the band takes exactly the path it always took, bit for bit.</p>
+<section class="api-i"><h3 id="k_guard_band_px">k_guard_band_px</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-clip.html#k_guard_band_px">k_guard_band_px</a> = 7936.0f</code></pre>
+<p>The pixel range the rasterizer's integers are exact and overflow-free in, less a margin. <a href="gfx-projector.html#to_pixel"><code>to_pixel</code></a> clamps at 8,000; clipping at 7,936 leaves 64 px for the rounding of a vertex that lands exactly on a guard plane, so the clamp can never fire on geometry that went through <a href="gfx-clip.html#clip_polygon_guard"><code>clip_polygon_guard</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="k_guard_max_vertices">k_guard_max_vertices</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-clip.html#k_guard_max_vertices">k_guard_max_vertices</a> = 8</code></pre>
+<p>Vertices a triangle can have after the near plane AND the four guard planes: three, plus at most one per plane. The same exact-bound argument as <a href="gfx-clip.html#k_clip_max_vertices"><code>k_clip_max_vertices</code></a>, one step further.</p>
+</section>
+<section class="api-i"><h3 id="guard_planes">guard_planes</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-clip.html#guard_planes">guard_planes</a></code></pre>
+<p>The four guard planes for a viewport, in CLIP space, as <code>(a, b, c, d)</code> with <a href="math-vec2.html#dot"><code>dot(plane, position) &gt;= 0</code></a> inside.</p>
+<p>Derived from the viewport map: screen <code>x = vp.x + vp.w * (x/w + 1) / 2</code> stays below <a href="gfx-clip.html#k_guard_band_px"><code>k_guard_band_px</code></a> exactly when <code>x/w &lt;= hx</code>, where <code>hx = 2 (G - vp.x) / vp.w - 1</code>; multiplying through by <code>w</code> — positive, because the near clip ran first — gives the plane <code>hx*w - x &gt;= 0</code>. The other three are the same step.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="guard_planes-plane"><a href="math-vec4.html#vec4">vec4</a> <a href="gfx-frustum.html#plane">plane</a>[4]</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="guard_band_of">guard_band_of</h3>
+<pre class="api-sig"><code><a href="gfx-clip.html#guard_planes">guard_planes</a> <a href="gfx-clip.html#guard_band_of">guard_band_of</a>(<span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="outside_guard_band">outside_guard_band</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-clip.html#outside_guard_band">outside_guard_band</a>(std::span&lt;<span class="api-k">const</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&gt; poly, <span class="api-k">const</span> <a href="gfx-clip.html#guard_planes">guard_planes</a>&amp; g)</code></pre>
+<p>Does any vertex of this polygon lie outside the guard band? The test that keeps the ordinary path ordinary: when it says no, nothing is clipped.</p>
+</section>
+<section class="api-i"><h3 id="clip_polygon_guard">clip_polygon_guard</h3>
+<pre class="api-sig"><code>std::size_t <a href="gfx-clip.html#clip_polygon_guard">clip_polygon_guard</a>(
+    std::span&lt;<span class="api-k">const</span> <a href="gfx-clip.html#clip_vertex">clip_vertex</a>&gt; in,
+    std::span&lt;<a href="gfx-clip.html#clip_vertex">clip_vertex</a>&gt; out,
+    <span class="api-k">const</span> <a href="gfx-clip.html#guard_planes">guard_planes</a>&amp; g)</code></pre>
+<p>Clip a convex polygon against the four guard planes, Sutherland–Hodgman once per plane, attributes interpolated by the same <a href="gfx-clip.html#lerp"><code>lerp</code></a> the near clip uses.</p>
+<dl class="api-params"><dt><code>in</code></dt><dd>the near-clipped polygon (3 or 4 vertices).</dd><dt><code>out</code></dt><dd>storage for at least <a href="gfx-clip.html#k_guard_max_vertices"><code>k_guard_max_vertices</code></a>.</dd><dt>returns</dt><dd>the number of vertices written: 0, or 3 to 8.</dd></dl>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

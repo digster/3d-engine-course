@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/collide.hpp · Engine API</title>
+<meta name="description" content="are these two things touching?">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-character.html"><span class="dir">← Previous</span><span class="ttl">phys/character.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-constraint.html"><span class="dir">Next →</span><span class="ttl">phys/constraint.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>collide.hpp</h1>
+  </div>
+<p class="deck">are these two things touching?</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/collide.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#axis_source"><code>axis_source</code></a> Where a separating axis came from.</li><li><a href="#name_of"><code>name_of</code></a> <code>&quot;radial&quot;</code>, <code>&quot;face A&quot;</code>, <code>&quot;face B&quot;</code>, <code>&quot;edge-edge&quot;</code>, <code>&quot;witness&quot;</code>, <code>&quot;none&quot;</code>.</li><li><a href="#separation"><code>separation</code></a> The result of one overlap query: a direction, a signed distance, a witness.</li><li><a href="#source_of"><code>source_of</code></a> Where this result's axis came from.</li><li><a href="#flip"><code>flip</code></a> The same result as seen from the other object: the axis is reversed.</li><li><a href="#interval"><code>interval</code></a> A shadow: the interval a shape projects onto a direction.</li><li><a href="#interval_overlap"><code>interval_overlap</code></a> Do two intervals overlap, and by how much?</li><li><a href="#projected_radius"><code>projected_radius</code></a> Half the width of the box's shadow on a <strong>unit</strong> direction</li><li><a href="#project"><code>project</code></a> The box's shadow on a unit direction</li><li><a href="#project-2"><code>project</code></a> The sphere's shadow on a unit direction.</li><li><a href="#gap_on_axis"><code>gap_on_axis</code></a> The signed gap between two boxes along one <strong>unit</strong> candidate axis: positive means this axis separates them and the objects are certainly apart.</li><li><a href="#k_parallel_sin2"><code>k_parallel_sin2</code></a> Cross-product candidate axes shorter than <code>sqrt</code> of this are skipped.</li><li><a href="#collide"><code>collide</code></a> Two spheres.</li><li><a href="#collide-2"><code>collide</code></a> Two axis-aligned boxes: three interval tests, and the minimum overlap wins.</li><li><a href="#collide-3"><code>collide</code></a> A sphere against an axis-aligned box: clamp the centre into the box.</li><li><a href="#collide-4"><code>collide</code></a> A sphere against an axis-aligned box, arguments the other way round.</li><li><a href="#collide-5"><code>collide</code></a> A sphere against an oriented box.</li><li><a href="#collide-6"><code>collide</code></a> A sphere against an oriented box, arguments the other way round.</li><li><a href="#collide-7"><code>collide</code></a> <strong>Two oriented boxes: the Separating Axis Theorem, fifteen candidates.</strong></li><li><a href="#overlaps"><code>overlaps</code></a> The same question, boolean only, with no square roots and no MTV.</li><li><a href="#overlaps-2"><code>overlaps</code></a> <strong>Two axis-aligned boxes, as a yes or no.</strong> Six comparisons, no branches that matter, no memory traffic.</li><li><a href="#collide-8"><code>collide</code></a> <strong>Two arbitrary convex shapes, by GJK.</strong> The façade over <code>gjk.hpp</code>.</li><li><a href="#closest_point"><code>closest_point</code></a> The point of the box nearest <code>p</code> — <code>p</code> itself when <code>p</code> is inside.</li><li><a href="#closest_point-2"><code>closest_point</code></a> The point of the oriented box nearest <code>p</code>.</li><li><a href="#distance_squared_to"><code>distance_squared_to</code></a> Squared distance from <code>p</code> to the nearest point of the box.</li><li><a href="#distance_squared_to-2"><code>distance_squared_to</code></a> Squared distance from <code>p</code> to the nearest point of the oriented box.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-04-collision-primitives.html">8.4</a>. One question, and it is the one every physics engine is organised around. This file answers it for the three primitives in <code>shape.hpp</code>, and the answer it gives back is deliberately larger than a <code>bool</code>.</p>
+<p class="api-sub">The shadow test</p>
+<p>Hold two objects up in front of a lamp and look at the wall. If the shadows are apart, the objects are apart — no argument, no arithmetic: a point in both objects would cast a point in both shadows. Move the lamp around; every position gives you a different pair of shadows and another chance to see a gap.</p>
+<p>That is a proof of separation you can hold in one hand, and it is exactly half of a theorem. The half that is obvious runs: <strong>a gap in any shadow proves the objects are apart.</strong> The half that is not runs the other way: for CONVEX objects, if they really are apart, then some lamp position shows you the gap — so a search over directions that finds nothing is not a failed search, it is a proof of contact.</p>
+<p>A direction is the lamp position. A shadow is the projection onto that direction, which is an interval of numbers. And the theorem is the SEPARATING AXIS THEOREM:</p>
+<pre class="api-as-is"><code>Two convex sets are disjoint if and only if there is some direction L on
+which their projections do not overlap.</code></pre>
+<p>Lesson <a href="../lessons/08-04-collision-primitives.html">8.4</a> §3 derives the "only if" half from convexity and shows exactly what goes wrong without it. The practical content is §7: for two BOXES the infinite search over directions collapses to <strong>fifteen candidates</strong>, and if none of them separates, nothing does.</p>
+<p class="api-sub">What this file returns, and why it is not a bool</p>
+<p>Every test here returns a <a href="phys-collide.html#separation"><code>separation</code></a>: a direction, a signed distance along it, and which candidate axis produced it. That is more than "are they touching", and each extra field pays for itself downstream:</p>
+<ul><li><strong>When they are apart</strong>, the axis is a CERTIFICATE. Anyone can check it in four dot products, which is the property the harness in §10 is built on: it verifies the proof rather than trusting the answer.</li><li><strong>When they overlap</strong>, the axis and depth are the smallest translation that would separate them — the MTV. Lesson <a href="../lessons/08-07-contact-manifolds.html">8.7</a> turns it into a contact normal and 8.9 pushes along it.</li><li><strong>The axis index</strong> is what makes contact caching possible. Two boxes resting on each other separate on the same axis frame after frame, so 8.6 tries last frame's axis first, and 8.7 keys a persistent manifold on it.</li></ul>
+<p class="api-sub">The convention, fixed here and never varied</p>
+<p>**<a href="phys-collide.html#collide"><code>collide(a, b)</code></a> returns an axis pointing FROM <code>a</code> TOWARD <code>b</code>.** Translating <code>b</code> by <code>+axis * depth</code> separates them; translating <code>a</code> by <code>−axis * depth</code> does too. It is written on conventions.html §9e and it is checked, not assumed — §10.E applies the translation and re-tests, because a normal that points the wrong way is a solver that sucks objects together instead of pushing them apart, and that bug looks like a stability problem rather than a sign error.</p></div>
+<h2 id="part-1">The answer</h2>
+
+<section class="api-i"><h3 id="axis_source">axis_source</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-collide.html#axis_source">axis_source</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Where a separating axis came from. Derived from <a href="phys-collide.html#separation"><code>separation::axis_index</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-radial">radial</span></code></pre><div class="api-doc"><p>Centre-to-centre. Spheres, and sphere-vs-box.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-face_a">face_a</span></code></pre><div class="api-doc"><p>A face normal of the first box. Index 0-2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-face_b">face_b</span></code></pre><div class="api-doc"><p>A face normal of the second box. Index 3-5.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-edge_edge">edge_edge</span></code></pre><div class="api-doc"><p>The cross product of an edge from each. Index 6-14.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-witness">witness</span></code></pre><div class="api-doc"><p>GJK. Index -3: not a candidate axis but a pair of points.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="axis_source-none">none</span></code></pre><div class="api-doc"><p>No axis: a degenerate or trivially-empty input.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-collide.html#axis_source">axis_source</a> source)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><code>&quot;radial&quot;</code>, <code>&quot;face A&quot;</code>, <code>&quot;face B&quot;</code>, <code>&quot;edge-edge&quot;</code>, <code>&quot;witness&quot;</code>, <code>&quot;none&quot;</code>.</p>
+</section>
+<section class="api-i"><h3 id="separation">separation</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-collide.html#separation">separation</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The result of one overlap query: a direction, a signed distance, a witness.</p>
+<p>**<code>depth</code> carries the whole answer and <code>hit()</code> is derived from it**, rather than a <code>bool</code> stored beside a number that could contradict it. Positive is penetration in metres; negative is a gap in metres; and the sign change at zero is the moment of contact.</p>
+<p>That the two cases share one field is not a trick to save four bytes. It is the observation that a separating axis and a penetration axis are the same object measured in two directions, which is why the same fifteen candidates answer both questions and why the search does not change shape when the objects touch.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="separation-axis"><a href="math-vec3.html#vec3">vec3</a> axis{}</span></code></pre><div class="api-doc"><p>Unit length, <strong>pointing from the first argument toward the second</strong>. Zero only when <code>axis_index</code> is <code>-1</code> and the inputs were degenerate.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="separation-depth"><span class="api-k">float</span> depth = 0.0f</span></code></pre><div class="api-doc"><p>Metres. **Positive = overlapping by this much. Negative = apart by this much along <code>axis</code>.**</p>
+<p>When the objects are apart, this is the gap on ONE axis and therefore a <em>lower bound</em> on the true distance between them, not the distance. Two boxes offset diagonally have a gap on both x and y, and the real distance is the length of the combined offset — which the SAT never computes, because a proof of separation does not need it. Lesson <a href="../lessons/08-05-gjk.html">8.5</a>'s GJK is the algorithm that does, and this is the honest reason it exists.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="separation-axis_index"><span class="api-k">int</span> axis_index = -1</span></code></pre><div class="api-doc"><p>Which candidate produced this axis. <code>-1</code> for radial tests, <code>0-2</code> for the first box's faces, <code>3-5</code> for the second's, <code>6-14</code> for the nine edge pairs: <code>6 + 3*i + j</code> is <code>a.axis(i) × b.axis(j)</code>. <code>-2</code> is "no axis at all", a degenerate input.</p>
+<p>Lesson <a href="../lessons/08-05-gjk.html">8.5</a> adds <code>-3</code>, meaning GJK — an axis that came from a pair of WITNESS POINTS rather than from any enumerated candidate, which is the whole difference between the two algorithms expressed as an integer. It is <code>-3</code> and not <code>-2</code> because <code>-2</code> was already spoken for by <code>collide.cpp</code>'s <code>k_no_axis</code>, which <a href="phys-collide.html#source_of"><code>source_of</code></a> mapped to <code>none</code> through its final fallthrough rather than through a named case. A sentinel that is only reachable by falling off the end of a function is a sentinel waiting to be reused by mistake; both are named cases now.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="separation-axes_tested"><span class="api-k">int</span> axes_tested = 0</span></code></pre><div class="api-doc"><p>How many candidates were examined before the answer was known.</p>
+<p>Instrumentation rather than result, and it earns its place: separated pairs almost always exit on one of the first few axes, overlapping pairs always examine all fifteen, and §12 measures the distribution rather than guessing at it. A four-byte field that turns a performance argument into a histogram is cheap.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="separation-hit"><span class="api-k">bool</span> hit() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Are they touching or overlapping?</p></div></div>
+</section>
+<section class="api-i"><h3 id="source_of">source_of</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#axis_source">axis_source</a> <a href="phys-collide.html#source_of">source_of</a>(<span class="api-k">const</span> <a href="phys-collide.html#separation">separation</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Where this result's axis came from.</p>
+</section>
+<section class="api-i"><h3 id="flip">flip</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#flip">flip</a>(<span class="api-k">const</span> <a href="phys-collide.html#separation">separation</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The same result as seen from the other object: the axis is reversed.</p>
+<p>Used by the <code>(sphere, box)</code> overloads, which compute the <code>(box, sphere)</code> answer and turn it around rather than writing the whole thing twice with every sign flipped. The depth is unchanged — a penetration depth has no direction of its own.</p>
+</section>
+<h2 id="part-2">Projection: the shadow, as arithmetic</h2>
+
+<section class="api-i"><h3 id="interval">interval</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-collide.html#interval">interval</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A shadow: the interval a shape projects onto a direction.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="interval-lo"><span class="api-k">float</span> lo = 0.0f</span>
+<span id="interval-hi"><span class="api-k">float</span> hi = 0.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="interval-centre"><span class="api-k">float</span> centre() <span class="api-k">const</span></span>
+<span id="interval-radius"><span class="api-k">float</span> radius() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="interval_overlap">interval_overlap</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-collide.html#interval_overlap">interval_overlap</a>(<a href="phys-collide.html#interval">interval</a> a, <a href="phys-collide.html#interval">interval</a> b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Do two intervals overlap, and by how much? Positive is overlap.</p>
+<p>The whole SAT in one line, and the sign convention of <a href="phys-collide.html#separation"><code>separation::depth</code></a> comes straight from it.</p>
+</section>
+<section class="api-i"><h3 id="projected_radius">projected_radius</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-collide.html#projected_radius">projected_radius</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Half the width of the box's shadow on a <strong>unit</strong> direction: <code>Σᵢ hᵢ |uᵢ · L|</code>.</p>
+<p>Derived in Lesson <a href="../lessons/08-04-collision-primitives.html">8.4</a> §6, and the derivation is three lines: a point of the box is <code>c + Σ sᵢ hᵢ uᵢ</code> with each <code>sᵢ</code> in <code>[-1, 1]</code>; dotting with <code>L</code> gives <code>c·L + Σ sᵢ hᵢ (uᵢ·L)</code>; and the largest value comes from choosing each <code>sᵢ</code> to match the sign of its own term, which is what the absolute values say.</p>
+<p><strong>The absolute values are the entire content.</strong> Drop them and you get <code>|Σ hᵢ uᵢ · L|</code>, which is the projection of one particular corner rather than the radius of the shadow, and which is wrong for every direction that does not happen to point at that corner.</p>
+</section>
+<section class="api-i"><h3 id="project">project</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#interval">interval</a> <a href="phys-collide.html#project">project</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The box's shadow on a unit direction: <code>[c·L − r, c·L + r]</code>.</p>
+</section>
+<section class="api-i"><h3 id="project-2">project</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#interval">interval</a> <a href="phys-collide.html#project">project</a>(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The sphere's shadow on a unit direction. Its radius is the sphere's radius, in every direction, which is the one-line version of why spheres are cheap.</p>
+</section>
+<section class="api-i"><h3 id="gap_on_axis">gap_on_axis</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-collide.html#gap_on_axis">gap_on_axis</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; a, <span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The signed gap between two boxes along one <strong>unit</strong> candidate axis: positive means this axis separates them and the objects are certainly apart.</p>
+<p>The primitive every SAT loop is made of, exposed because the harness quotes it directly and because a reader checking a result by hand wants exactly this function.</p>
+</section>
+<h2 id="part-3">The tunable, and why there has to be one</h2>
+
+<section class="api-i"><h3 id="k_parallel_sin2">k_parallel_sin2</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="phys-collide.html#k_parallel_sin2">k_parallel_sin2</a> = 1e-6f</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Cross-product candidate axes shorter than <code>sqrt</code> of this are skipped.</p>
+<p><code>|u × v|</code> is <code>sin θ</code> for unit vectors, so this is a threshold on <code>sin²θ</code> between two edges: <code>1e-6</code> corresponds to about <strong>0.057°</strong>.</p>
+<p>WHY A DEGENERATE AXIS EXISTS AT ALL, AND WHY IT IS NOT RARE. Two objects standing on the same floor have parallel up axes whatever their yaw, so one of the nine cross products is degenerate in the single most common arrangement a game ever produces. And it is never <em>exactly</em> degenerate: both axes arrive through a quaternion-to-matrix conversion, so their cross product comes out around 1e-8 rather than 0. §F measures exactly that.</p>
+<p>**THE SURPRISE IS THAT <a href="phys-collide.html#collide"><code>collide</code></a> DOES NOT NEED THIS GUARD TO BE CORRECT<strong>, and <a href="../lessons/08-04-collision-primitives.html">8.4</a> §F is the measurement that says so. The folklore — guard the cross products or objects fall through each other — is true of a <em>different</em> formulation. Here every candidate axis is normalised before it is used, and a normalised axis is a real direction however arbitrary its direction is. If two convex bodies overlap then </strong>no** direction separates them, so an axis built from pure rounding error reports an overlap exactly like a good one. Rounding cannot invent a gap where no direction has one. Over the whole degenerate sweep, with the guard removed, the false-separation count is zero.</p>
+<p>So the guard is here for three smaller reasons, all real:</p>
+<ul><li><strong>It skips work.</strong> A parallel edge pair spans no face of the Minkowski sum, so the candidate is genuinely redundant — anything it could separate is already separated by a face normal.</li><li><strong>It keeps the MTV honest.</strong> A near-zero cross normalises to an arbitrary direction, and an arbitrary direction that happened to win the minimum would be a contact normal pointing nowhere in particular.</li><li>**It avoids <code>0/0</code>.** An exactly-zero cross normalises to NaN. Every comparison against NaN is false, so even that fails safe — but relying on that is relying on an accident.</li></ul>
+<p><a href="phys-collide.html#overlaps"><code>overlaps</code></a> below is the formulation the folklore is about, and there the epsilon is load-bearing. See its doc comment.</p>
+</section>
+<h2 id="part-4">The tests</h2>
+
+<section class="api-i"><h3 id="collide">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; a, <span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Two spheres. The cheapest true answer in collision detection.</p>
+<p><code>depth = rₐ + r_b − |t|</code>, with the axis along <code>t = c_b − cₐ</code>. One subtraction, and the only interesting case is the degenerate one: two spheres at exactly the same point have no direction between them, and this returns <code>+y</code> with the full depth rather than a zero axis or a NaN. <strong>A made-up direction is the correct answer to a question with no answer</strong>, provided it is a legal unit vector, because every caller downstream will divide by it.</p>
+</section>
+<section class="api-i"><h3 id="collide-2">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; a, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Two axis-aligned boxes: three interval tests, and the minimum overlap wins.</p>
+<p>This is the SAT with a candidate list of three, and §5 checks that claim by running the general <a href="phys-collide.html#collide"><code>collide(obb, obb)</code></a> on the same pairs and requiring identical answers.</p>
+</section>
+<section class="api-i"><h3 id="collide-3">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, <span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A sphere against an axis-aligned box: clamp the centre into the box.</p>
+</section>
+<section class="api-i"><h3 id="collide-4">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A sphere against an axis-aligned box, arguments the other way round.</p>
+</section>
+<section class="api-i"><h3 id="collide-5">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A sphere against an oriented box.</p>
+<p>One idea, and it is the only test in this file that is not a SAT: carry the sphere's centre into the box's own axes, where the box is an AABB; clamp; carry the clamped point back. The clamp is the closest point on the box, the distance to it decides the question, and the direction to it is the normal.</p>
+<p><strong>The case worth reading the implementation for is the centre INSIDE the box</strong>, where the clamp returns the centre unchanged, the distance is zero and the direction is undefined. That is not a rare edge case in a physics engine; it is what a fast-moving sphere looks like on the frame after it tunnels into a wall. The answer is the nearest face, which is a different calculation, and an implementation that skips it hands the solver a zero normal.</p>
+</section>
+<section class="api-i"><h3 id="collide-6">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s, <span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A sphere against an oriented box, arguments the other way round.</p>
+</section>
+<section class="api-i"><h3 id="collide-7">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; a, <span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Two oriented boxes: the Separating Axis Theorem, fifteen candidates.</strong></p>
+<p>Six face normals — three from each box — and nine edge-edge cross products. Lesson <a href="../lessons/08-04-collision-primitives.html">8.4</a> §7 derives why those fifteen suffice, and §7.3 builds the configuration that proves six are not enough: two long boxes crossed like the arms of a plus sign, apart, with every face-normal shadow overlapping.</p>
+<p>Returns on the <strong>first</strong> axis that separates, because one witness is a complete proof and the remaining candidates cannot change the answer. When nothing separates, all fifteen have been examined and the one with the smallest overlap is the MTV.</p>
+<p>Cross-product axes are <strong>normalised</strong> before their depth is compared, and that is a requirement rather than tidiness: the overlap <em>test</em> is invariant to the axis's length — both sides scale together — but the <em>depth</em> is not, so comparing an unnormalised edge-edge depth against a face depth compares metres against metres-times-sin-theta and picks the wrong winner. <a href="phys-collide.html#overlaps"><code>overlaps</code></a> below is the version that only answers the boolean and therefore skips every square root.</p>
+</section>
+<section class="api-i"><h3 id="overlaps">overlaps</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-collide.html#overlaps">overlaps</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; a, <span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The same question, boolean only, with no square roots and no MTV.</p>
+<p>The classic formulation: build <code>R = Aᵀ B</code> once, take its element-wise absolute value, and express all fifteen tests in terms of those nine numbers and the offset in A's frame. No cross products are ever formed and no axis is ever normalised, because an unnormalised axis answers the boolean correctly.</p>
+<p>**THE <code>+ k_parallel_sin2</code> ON THE ABSOLUTE MATRIX IS LOAD-BEARING HERE**, in a way it is not in <a href="phys-collide.html#collide"><code>collide</code></a>, and <a href="../lessons/08-04-collision-primitives.html">8.4</a> §F is the measurement. Without normalisation, the test on axis <code>aᵢ × bⱼ</code> compares quantities that all scale with <code>|aᵢ × bⱼ|</code> — so as two edges approach parallel, both sides of the comparison shrink toward zero while the rounding error in them does not, and at around <code>1e-7</code> the comparison is noise against noise. Measured on two crates meeting at a corner with a shared up axis: <strong>188 false separations in 400</strong>, every one of them a pair of solid objects reported as not touching. Adding a small positive number to every <code>|R|</code> term lifts the right-hand side back above the noise floor, which biases the comparison toward "overlapping" — the safe direction, since a false overlap costs one narrow-phase call and a false separation costs an object falling through the floor. With the epsilon: <strong>zero</strong> false separations on the same fixture.</p>
+<p>§12 measures it against <a href="phys-collide.html#collide"><code>collide</code></a> at <strong>the same answers and a fraction of the cost</strong>, which is what makes it the right thing for a broadphase's confirmation pass and the wrong thing for anything that needs a normal.</p>
+</section>
+<section class="api-i"><h3 id="overlaps-2">overlaps</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-collide.html#overlaps">overlaps</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; a, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Two axis-aligned boxes, as a yes or no.</strong> Six comparisons, no branches that matter, no memory traffic.</p>
+<p>Lesson <a href="../lessons/08-08-broadphase.html">8.8</a>, and it is <code>inline</code> where its <a href="phys-shape.html#obb"><code>obb</code></a> sibling above is not — which is not an inconsistency but the whole difference between the two functions. The OBB test is fifteen axes, nine dot products and a matrix of absolute values; the call overhead is noise against it and it belongs in a translation unit. This one is six <code>float</code> comparisons, so a function call would cost more than the test does, and a broadphase runs it a hundred thousand times a frame.</p>
+<p><strong>The separating-axis test in its simplest possible form.</strong> Two axis-aligned boxes are apart exactly when their intervals are disjoint on one of the three world axes, and they are the only axes worth trying: an AABB's face normals ARE the world axes, and two boxes with parallel edges have no edge-cross axis that is not already one of them. Three axes, two comparisons each, done. It is the same theorem as the fifteen-axis version above, with twelve of the axes removed by symmetry and the other three shared, which is why an AABB is the shape a broadphase reaches for.</p>
+<p><strong>Touching counts as overlapping.</strong> The comparisons are strict, so two boxes sharing exactly a face plane are reported as overlapping — the conservative direction, and the one 8.8's contract requires.</p>
+</section>
+<h2 id="part-5">Lesson 8.5: the same question, asked of any convex shape</h2>
+
+<section class="api-i"><h3 id="collide-8">collide</h3>
+<pre class="api-sig"><code><a href="phys-collide.html#separation">separation</a> <a href="phys-collide.html#collide">collide</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Two arbitrary convex shapes, by GJK.</strong> The façade over <code>gjk.hpp</code>.</p>
+<p>Every test above needed to know what it was holding. This one does not: it takes two <a href="phys-convex.html#convex"><code>convex</code></a> views — box, sphere, capsule, arbitrary point set, any mixture — and asks the Minkowski difference whether it contains the origin. There is no candidate axis list, because there is no enumeration.</p>
+<p>The result is the same <a href="phys-collide.html#separation"><code>separation</code></a> the rest of this file returns, so a caller can swap the specialised test for the general one without touching anything downstream. Three fields are filled differently and the doc comment is the contract:</p>
+<ul><li><code>axis_index</code> is <code>-3</code>, so <a href="phys-collide.html#source_of"><code>source_of</code></a> reports <code>witness</code>.</li><li><code>axes_tested</code> is the GJK ITERATION COUNT PLUS THE EPA ONE rather than a candidate count. Same meaning — how much work did the answer take — different unit.</li><li>**<code>depth</code> is exact on both sides of zero, as of Lesson <a href="../lessons/08-06-epa.html">8.6</a>.<strong> A gap is GJK's true distance, better than anything the SAT can produce. An overlap is EPA's minimum translation distance, which <a href="../lessons/08-06-epa.html">8.6</a> §8 measures against the SAT's MTV on 200,000 box pairs and finds agreeing to </strong>2.4e−05 m** — two algorithms with nothing in common but the set they are asking about.</li></ul>
+<p>8.5 shipped this function with a <code>+0</code> here and its doc comment called that a placeholder in as many words. It is worth knowing what filled it in: not a second search, but the SAME search continued. EPA starts from <a href="phys-gjk.html#gjk_result"><code>gjk_result:: terminal</code></a>, the simplex GJK was already carrying.</p>
+</section>
+<h2 id="part-6">Closest points</h2>
+
+<section class="api-i"><h3 id="closest_point">closest_point</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-collide.html#closest_point">closest_point</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The point of the box nearest <code>p</code> — <code>p</code> itself when <code>p</code> is inside.</p>
+<p>Three independent clamps, one per axis, and the independence is the whole reason this is three lines rather than a case analysis over 27 regions (inside, six faces, twelve edges, eight corners). Each coordinate of the closest point depends only on the same coordinate of <code>p</code>, because the box is a product of three intervals — so "which of the 27 regions is <code>p</code> in" is a question the clamp answers without ever asking it.</p>
+</section>
+<section class="api-i"><h3 id="closest_point-2">closest_point</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-collide.html#closest_point">closest_point</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The point of the oriented box nearest <code>p</code>.</p>
+<p>The same clamp, carried into the box's axes and back. <a href="math-vec2.html#dot"><code>dot(p − c, uᵢ)</code></a> is the coordinate of <code>p</code> along axis <code>i</code> — which is the transpose of the axis matrix applied to the offset, and the transpose is the inverse because the axes are orthonormal. Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s identity, doing real work.</p>
+</section>
+<section class="api-i"><h3 id="distance_squared_to">distance_squared_to</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-collide.html#distance_squared_to">distance_squared_to</a>(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Squared distance from <code>p</code> to the nearest point of the box. Zero inside.</p>
+<p>Squared, because the callers that want a comparison want it without a square root, and the caller that wants a distance can take one.</p>
+</section>
+<section class="api-i"><h3 id="distance_squared_to-2">distance_squared_to</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-collide.html#distance_squared_to">distance_squared_to</a>(<span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Squared distance from <code>p</code> to the nearest point of the oriented box.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -165,7 +165,8 @@ display; that is how the course's characterization tests run them.
 | `character` | 8.13 | A capsule character controller: grounding, slopes, steps |
 | `queries` | 8.14 | Rays and swept shapes against a courtyard made of triangles |
 | `races` | 9.3 | What two threads do to one number, and what the hardware does to a store |
-| `world` | 9.5 | Module 6 in one frame, through `world_renderer`; `--without` takes any part of it away |
+| `world` | 9.5 | Module 6 in one frame, through `world_renderer`; `--without` takes any part of it away, F1 or `--edit` is the editor |
+| `first_game` | 9.13 | A whole game in 200 lines; [the guide](docs/guide.html) explains it |
 
 Each lesson's page has the exact commands and what you should see; [CHANGELOG.md](CHANGELOG.md)
 collects every key and flag in one place.
@@ -217,11 +218,12 @@ and the compositing are ours, because those three *are* the subject), Dear ImGui
 ## Repository layout
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full tree and the reasoning behind it. The short
-version, as of **Lesson 9.5**:
+version, as of **Lesson 9.13**:
 
 ```
-engine/include/engine/   the public API — 120 headers, and the only path a demo can name
-  core/                  clock, input, fixed_step, profile, log, assert, handle, pool, bench, actions
+engine/include/engine/   the public API — 141 headers, and the only path a demo can name.
+                         docs/api/ is made from their comments (tools/apidoc.py)
+  core/                  clock, input, fixed_step, log, assert, handle, pool, actions; jobs, arena, timeline (Module 9)
   math/                  vec2–4, mat2–4, transform, euler, axis_angle, complex, quat, rotation, bounds
   gfx/                   both renderers: the software rasterizer and the SDL_GPU scene, materials,
                          shadows, mipmaps, HDR, bloom, AA, IBL, culling, the frame graph, text
@@ -232,7 +234,8 @@ engine/include/engine/   the public API — 120 headers, and the only path a dem
   phys/                  integrate through character: bodies, collision, GJK/EPA, manifolds,
                          broadphase, the solver, joints, ragdolls, casts (Module 8)
   platform/              how a program starts: platform.hpp, app.hpp, main.hpp
-  ui/                    debug_ui — the Dear ImGui lifecycle. TOOLING ONLY (5.11)
+  scene/                 levels as text, and reading them again while the program runs (9.8, 9.9)
+  ui/                    debug_ui, and the editor: tree, fields, undo, picking, handles. TOOLING ONLY (5.11, 9.10)
 engine/src/              private implementation; stb_image, stb_truetype, cgltf
                          and <imgui.h> stop here — one translation unit each
 shaders/                 HLSL, compiled by SDL_shadercross at build time
@@ -240,7 +243,9 @@ demos/                   29 programs on the public API (table above); common/ is
 docs/                    the course: index.html, lessons/, conventions, math toolbox, style guide
 docs/_template/          the lesson template, authoring guide and the checkers
 scratch/                 the pages' authoring sources: builders, fragments, figures, pins
-tools/                   not yet: the editor and asset cooker arrive in Module 9
+tools/                   apidoc.py and cpp_reader.py: docs/api/ and docs/guide.html (9.13)
+packaging/               what a package needs besides the program (9.12)
+tests/                   unit tests, tests with a graphics card, golden pictures, mutants, the package
 ```
 
 `engine/include/engine/ecs/pool.hpp` declares `engine::ecs::pool<T>`, which is **not**
