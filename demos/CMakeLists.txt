@@ -590,5 +590,14 @@ add_executable(races races/main.cpp)
 target_link_libraries(races PRIVATE engine::engine)
 engine_set_warnings(races)
 
+# ---- world: everything at once (Lesson 9.5) ------------------------------------------
+#
+# Every GPU feature of Module 6 in one frame, from a registry, through `world_renderer`.
+add_executable(world world/main.cpp)
+target_link_libraries(world PRIVATE engine::engine)
+engine_set_warnings(world)
+engine_use_assets(world)
+engine_use_shaders(world)
+
 # Last, because it looks at every program made above. Windows only (Lesson 9.2).
 engine_copy_dlls()
