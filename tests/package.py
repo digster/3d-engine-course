@@ -190,14 +190,16 @@ def main():
     home.mkdir()
     keep = {k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH", "VK_ICD_FILENAMES", "DISPLAY", "SDL_VIDEODRIVER")}
     env = {**keep, "HOME": str(home), "XDG_DATA_HOME": str(home), "SDL_AUDIODRIVER": "dummy"}
-    if system == "windows":
-        env = dict(os.environ)   # a program for Windows asks the system who it runs for, and not the environment
+    writes = home / "World"
+    if system != "linux":   # these ask the system who they run for, and not the environment
+        writes = pathlib.Path(os.environ["APPDATA"], "World") if system == "windows" else pathlib.Path.home() / "Library/Application Support/World"
+        env = {**os.environ, "SDL_AUDIODRIVER": "dummy"}
+        (writes / "log.txt").unlink(missing_ok=True)
     for p in [box, *box.rglob("*")]:
         p.chmod(p.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
     picture = room / "picture.ppm"
     run = subprocess.run([program, "--shot", picture], cwd=home, env=env, capture_output=True, timeout=300)
-    logs = [p for p in (pathlib.Path(os.environ["APPDATA"]) if system == "windows" else home).glob("**/World/log.txt")]
-    log = logs[0].read_text(encoding="utf-8", errors="replace") if logs else ""
+    log = (writes / "log.txt").read_text(encoding="utf-8", errors="replace") if (writes / "log.txt").is_file() else ""
     check(bool(log), "it keeps a log, although it lies where it may not write", run.stdout[-500:], run.stderr[-500:])
     made = picture.is_file() and picture.stat().st_size > 1_000_000
     driver = args.shot or "no graphics driver" not in log

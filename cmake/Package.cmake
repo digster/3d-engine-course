@@ -57,6 +57,11 @@ if(engine_package_processor STREQUAL "AMD64")
     set(engine_package_processor x86_64)   # Windows' name for the same thing
 endif()
 
+# SDL's library has the path to its .pdb in it as well (see below).
+if(ENGINE_SHIP AND MSVC AND TARGET SDL3-shared)
+    target_link_options(SDL3-shared PRIVATE /PDBALTPATH:%_PDB%)
+endif()
+
 function(engine_package target)
     cmake_parse_arguments(PARSE_ARGV 1 p "" "NAME;VERSION;IDENTIFIER" "")
     set(component "${target}")

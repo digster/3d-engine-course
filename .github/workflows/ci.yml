@@ -153,13 +153,6 @@ jobs:
           cmake -S . -B build
           cmake --build build --parallel 4
 
-      # All three formats, for the machines that cannot compile them (9.12).
-      - name: Hand on the compiled shaders
-        uses: actions/upload-artifact@v4
-        with:
-          name: shaders
-          path: build/shaders
-
       - name: The GPU programs, on Vulkan
         run: xvfb-run -a -s "-screen 0 1280x720x24" bash .github/scripts/run-gpu.sh build gpu-out
       - name: Upload logs and pictures
@@ -169,12 +162,48 @@ jobs:
           name: gpu-out
           path: gpu-out
 
+  # All three formats, compiled here for the machines that cannot (9.12).
+  shaders:
+    name: shaders (spir-v, dxil, msl)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+      - name: Configure, and build SDL3
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target SDL3-shared
+      - name: Cache shadercross
+        uses: actions/cache@v4
+        with:
+          path: ~/shadercross
+          key: shadercross-${{ runner.os }}-${{ hashFiles('.github/scripts/build-shadercross.sh', 'CMakeLists.txt') }}
+      - name: Build shadercross with DXC
+        run: |
+          sh .github/scripts/build-shadercross.sh "$HOME/shadercross" build/_deps/sdl3-build
+          echo "$HOME/shadercross/bin" >> "$GITHUB_PATH"
+      - name: Compile, and see whether they fit together
+        run: |
+          cmake -S . -B build
+          cmake --build build --target shaders_of_demos
+          python3 tests/shader_linkage.py build/shaders
+      - name: Hand them on
+        uses: actions/upload-artifact@v4
+        with:
+          name: shaders
+          path: build/shaders
+
   # Lesson 9.12: what somebody without a compiler gets, unpacked elsewhere and looked at. Linux is
   # built in an old system, because a program needs the C library of the machine that made it, or
   # a newer one. The archives are at the bottom of the run's page, to download and to try.
   package:
     name: package (${{ matrix.name }})
-    needs: gpu
+    needs: shaders
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     strategy:
