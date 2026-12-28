@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <span>
 #include <string>
@@ -61,6 +62,13 @@ struct field_type
     std::string_view was{};                           ///< what older files call it
 
     [[nodiscard]] const void* in(const void* component) const { return at(const_cast<void*>(component)); }
+
+    /// Give this field of `to` the value that it has in `from`, another component of the same type.
+    void copy(void* to, const void* from) const
+    {
+        if (kind == field_kind::text) { *static_cast<std::string*>(at(to)) = *static_cast<const std::string*>(in(from)); }
+        else { std::memcpy(at(to), in(from), size); }
+    }
 };
 
 namespace detail {

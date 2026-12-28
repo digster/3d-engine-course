@@ -148,6 +148,15 @@ void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store&
     }
 }
 
+void remove_model_parts(ecs::registry& world, ecs::entity whole)
+{
+    std::vector<ecs::entity> parts;
+    world.view<ecs::parent, generated, renderable>().each([&](ecs::entity e, const ecs::parent& p, const generated&, const renderable&) {
+        if (p.value == whole) { parts.push_back(e); }
+    });
+    for (const ecs::entity e : parts) { (void)ecs::destroy_subtree(world, e); }
+}
+
 int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name)
 {
     std::vector<ecs::entity> instances;
@@ -158,11 +167,7 @@ int refresh_model(ecs::registry& world, asset_store& assets, std::string_view na
     const model_load model = assets.load_model(name);
     for (const ecs::entity whole : instances)
     {
-        std::vector<ecs::entity> parts;
-        world.view<ecs::parent, generated, renderable>().each([&](ecs::entity e, const ecs::parent& p, const generated&, const renderable&) {
-            if (p.value == whole) { parts.push_back(e); }
-        });
-        for (const ecs::entity e : parts) { (void)ecs::destroy_subtree(world, e); }
+        remove_model_parts(world, whole);
         add_model_parts(world, whole, assets, model);
     }
     return static_cast<int>(instances.size());

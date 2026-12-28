@@ -47,16 +47,22 @@ struct scene_report
     int entities = 0;
     int components = 0;
     std::vector<scene_problem> problems;
+    std::vector<ecs::entity> order;   ///< each entity that was written or made, as they stand in the text (9.10)
 
     [[nodiscard]] bool ok() const { return problems.empty(); }
 };
 
-/// The world as text.
-[[nodiscard]] std::string write_scene(ecs::registry& world, const asset_store& assets, const component_types& types, scene_report& report);
+/// The world as text, or one entity of it with everything below it: enough to put it on the
+/// clipboard, into another level, or beside itself (Lesson 9.10).
+[[nodiscard]] std::string write_scene(ecs::registry& world, const asset_store& assets, const component_types& types, scene_report& report,
+                                      ecs::entity only = ecs::null_entity);
 
-/// Put everything in `text` into `world`, beside what is there. Text that cannot be read at all
-/// changes nothing. Otherwise all that makes sense is there, and the rest is in the report.
-scene_report read_scene(std::string_view text, ecs::registry& world, asset_store& assets, const component_types& types);
+/// Put everything in `text` into `world`, beside what is there, or below one of the entities that
+/// are. A reference to a name that is not in the text is looked for in the world. Text that cannot
+/// be read at all changes nothing. Otherwise all that makes sense is there, and the rest is in the
+/// report.
+scene_report read_scene(std::string_view text, ecs::registry& world, asset_store& assets, const component_types& types,
+                        ecs::entity below = ecs::null_entity);
 
 /// Write to a file. The old one is replaced when the new one is complete and not before: a full
 /// disk or a crash costs you the new version, never both. Problems go to the log.

@@ -91,11 +91,17 @@ public:
     {
     }
 
-    std::string run()
+    std::string run(entity only)
     {
-        nobody_forgotten();
+        if (!only.valid()) { nobody_forgotten(); }
         sort_entities();
         name_those_referred_to();
+        if (only.valid())
+        {
+            out_.node("scene").number(static_cast<float>(k_scene_version));
+            write(only, 0);
+            return out_.take();
+        }
 
         out_.node("scene").number(static_cast<float>(k_scene_version));
         for (const entity e : roots_) { write(e, 0); }
@@ -180,6 +186,7 @@ private:
     {
         if (depth == k_deepest) { return; }   // counted, and reported by `run`
         ++report_.entities;
+        report_.order.push_back(e);
         if (depth == 0) { out_.gap(); }
         out_.node(k_entity);
         const ecs::name* const n = world_.get<ecs::name>(e);
@@ -314,7 +321,7 @@ public:
           types_(types)
     {}
 
-    scene_report run(std::string_view text)
+    scene_report run(std::string_view text, entity below)
     {
         const text_tree tree = parse_text(text, memory_);
         if (!tree.ok())
@@ -336,7 +343,7 @@ public:
         }
         for (n = n->next; n != nullptr; n = n->next)
         {
-            if (n->name == k_entity) { read_entity(*n, ecs::null_entity); }
+            if (n->name == k_entity) { read_entity(*n, below); }
             else { problem(n->line, "expected an entity and found " + quoted(n->name)); }
         }
         join_references();
@@ -365,6 +372,7 @@ private:
             return;
         }
         ++report_.entities;
+        report_.order.push_back(e);
         if (!n.values.empty())
         {
             world_.add(e, ecs::name{std::string(n.values[0])});
@@ -567,7 +575,13 @@ private:
         for (const reference& r : references_)
         {
             const auto it = by_name_.find(r.name);
-            if (it == by_name_.end()) { problem(r.line, "nothing in this file is called " + quoted(r.name)); }
+            if (it == by_name_.end())
+            {
+                // Not in this text, which may be a part of a level. Then somebody who is there already.
+                const entity e = ecs::find_named(world_, r.name);
+                if (e.valid()) { *static_cast<entity*>(r.field->at(r.type->find(world_, r.from))) = e; }
+                else { problem(r.line, "nothing here is called " + quoted(r.name)); }
+            }
             else if (!it->second.valid()) { problem(r.line, "more than one thing in this file is called " + quoted(r.name)); }
             else { *static_cast<entity*>(r.field->at(r.type->find(world_, r.from))) = it->second; }
         }
@@ -576,6 +590,7 @@ private:
     void put_model(entity e, int line)
     {
         const std::string file = world_.get<model_instance>(e)->file;
+        if (file.empty()) { return; }   // somebody has just added it in the editor, and has not said which (9.10)
         const model_load model = assets_.load_model(file);
         if (!model.ok())
         {
@@ -660,16 +675,16 @@ void add_engine_components(component_types& types)
     types.skip<ecs::world_transform>().skip<generated>();
 }
 
-std::string write_scene(ecs::registry& world, const asset_store& assets, const component_types& types, scene_report& report)
+std::string write_scene(ecs::registry& world, const asset_store& assets, const component_types& types, scene_report& report, entity only)
 {
     ENGINE_ZONE("write scene");
-    return scene_writer(world, assets, types, report).run();
+    return scene_writer(world, assets, types, report).run(only);
 }
 
-scene_report read_scene(std::string_view text, ecs::registry& world, asset_store& assets, const component_types& types)
+scene_report read_scene(std::string_view text, ecs::registry& world, asset_store& assets, const component_types& types, entity below)
 {
     ENGINE_ZONE("read scene");
-    return scene_reader(world, assets, types).run(text);
+    return scene_reader(world, assets, types).run(text, below);
 }
 
 bool save_scene(const char* path, ecs::registry& world, const asset_store& assets, const component_types& types)

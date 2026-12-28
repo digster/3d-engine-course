@@ -327,6 +327,8 @@ add_library(engine STATIC
     # beside it, and the top-level tools/ directory is a different thing — the
     # executables that USE the engine, not part of it.
     src/ui/debug_ui.cpp
+    src/ui/edit_session.cpp      # Lesson 9.10
+    src/ui/world_editor.cpp
 )
 
 # `engine::engine` is an ALIAS, and aliases exist for one reason: a name with a

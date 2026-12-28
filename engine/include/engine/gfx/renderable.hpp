@@ -276,6 +276,9 @@ ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const m
 /// Only the parts, below an entity that is there already.
 void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model);
 
+/// Take the parts away again. Whatever hung on one of them goes with it. Lesson 9.10.
+void remove_model_parts(ecs::registry& world, ecs::entity whole);
+
 /// The model `name` has been read again (Lesson 9.9): give every instance of it new parts. Returns
 /// how many there were. Whatever hung on an old part goes with it.
 int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name);

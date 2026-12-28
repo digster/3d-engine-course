@@ -131,14 +131,16 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
-# The core, plus exactly ONE backend pair. ImGui separates "what a window looks
-# like" (the core) from "how events get in and triangles get out" (a platform
-# backend and a renderer backend), and you pick one of each.
+# The core, one platform backend, and since Lesson 9.10 both renderer backends, for the programs
+# that draw with SDL_Renderer and for those that draw with the card. ImGui separates "what a
+# window looks like" (the core) from "how events get in and triangles get out" (a platform backend
+# and a renderer backend), and a program picks one of each.
 #
 #   imgui_impl_sdl3         the PLATFORM backend: SDL_Event in, mouse/keyboard/
 #                           text/focus out. Independent of how we draw.
 #   imgui_impl_sdlrenderer3 the RENDERER backend: ImGui's vertex+index draw
 #                           lists out through an SDL_Renderer.
+#   imgui_impl_sdlgpu3      the same through SDL_GPU (Lesson 9.10).
 #
 # Lesson 5.11 §5 explains why the SDL_Renderer pair goes first and what the
 # SDL_GPU one (imgui_impl_sdlgpu3) would need instead. The platform half is
@@ -155,6 +157,8 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui_demo.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp
+    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp       # text fields for std::string (9.10)
 )
 add_library(imgui::imgui ALIAS imgui)
 
@@ -165,7 +169,8 @@ add_library(imgui::imgui ALIAS imgui)
 # links this target.
 target_include_directories(imgui PUBLIC
     ${imgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}/backends)
+    ${imgui_SOURCE_DIR}/backends
+    ${imgui_SOURCE_DIR}/misc/cpp)
 
 # Both backends include SDL3 headers, and imgui_impl_sdlrenderer3 calls into it.
 target_link_libraries(imgui PUBLIC SDL3::SDL3)

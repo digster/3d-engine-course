@@ -130,6 +130,12 @@ MUTANTS = [
     (SRC + "asset/asset_store.cpp", "            *old = std::move(*fresh.meshes_.get(h));\n", "", "a mesh is read again and thrown away", ""),
     (SRC + "asset/asset_store.cpp", "{ ours(*map); }", "{}", "a material keeps the handles of another store", ""),
     (SRC + "asset/asset_store.cpp", "            for (const mesh_handle m : made) { (void)release_mesh(m); }\n", "", "what was made from the old one stays", ""),
+    # ---- the editor (9.10)
+    (SRC + "ui/edit_session.cpp", "    steps_.resize(at_ + 1);   // whatever was undone is gone when something else is done\n", "", "what was undone comes back after something else", ""),
+    (SRC + "ui/edit_session.cpp", "if (!save_file(path, steps_[at_].text))", "if (!save_file(path, now(\"\").text))", "the world as it plays is saved, and not the level", ""),
+    (SRC + "ui/edit_session.cpp", "            *t = transform_from_affine(affine(back, -(back * translation_of(above))) * where).value;\n", "            (void)back;\n            (void)where;\n", "what is hung elsewhere jumps", ""),
+    (SRC + "ui/edit_session.cpp", "? r.order[steps_[i].selected - 1] : ecs::null_entity;", "? selected_ : ecs::null_entity;", "after undo another thing is selected, or none", ""),
+    (SRC + "scene/scene_file.cpp", "if (e.valid()) { *static_cast<entity*>(r.field->at(r.type->find(world_, r.from))) = e; }", "if (e.valid()) {}", "a copy forgets what it referred to", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the

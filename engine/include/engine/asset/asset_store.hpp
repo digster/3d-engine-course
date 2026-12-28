@@ -422,6 +422,25 @@ public:
     /// aliasing failure, in a new costume). Two lists, two types, no tag.
     [[nodiscard]] int derived_count(image_handle source) const;
 
+    /// Call `f(name, handle)` for every mesh, or every texture, that has a name. In no particular
+    /// order: sort what you show to people. For a list to choose from (Lesson 9.10).
+    template <typename F>
+    void each_mesh(F&& f) const
+    {
+        for (const auto& [name, h] : mesh_by_key_)
+        {
+            if (meshes_.contains(h)) { f(std::string_view(name), h); }
+        }
+    }
+    template <typename F>
+    void each_texture(F&& f) const
+    {
+        for (const auto& [name, h] : texture_by_key_)
+        {
+            if (const texture* t = textures_.get(h)) { f(name_of(h), h, t->space()); }
+        }
+    }
+
     // ---- Reading again (Lesson 9.9) ----------------------------------------
 
     /// Every file that has been read so far.

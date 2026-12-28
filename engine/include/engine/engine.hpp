@@ -313,3 +313,5 @@
 // that wants panels includes <imgui.h> itself, deliberately, in the file that
 // draws them.
 #include <engine/ui/debug_ui.hpp>
+#include <engine/ui/edit_session.hpp>
+#include <engine/ui/world_editor.hpp>

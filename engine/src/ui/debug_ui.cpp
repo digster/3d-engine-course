@@ -11,6 +11,7 @@
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlgpu3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace engine {
@@ -33,19 +34,14 @@ debug_ui::~debug_ui()
     stop();
 }
 
-bool debug_ui::start(SDL_Window* window, SDL_Renderer* renderer)
+bool debug_ui::make_context(SDL_Window* window, const char* kind)
 {
-    if (running_) { return true; }
-
-    // NOT AN ERROR. `surface::headless` has no window and `surface::gpu` has no
-    // SDL_Renderer, and a program built for either is a program that legitimately
-    // has no debug UI. Logging this at error level would put a red line in every
+    // NOT AN ERROR. `surface::headless` has no window, and a program without one is a program that
+    // legitimately has no debug UI. Logging this at error level would put a red line in every
     // `--shot` run in this repository and train the reader to ignore red lines.
-    if (window == nullptr || renderer == nullptr)
+    if (window == nullptr || kind == nullptr)
     {
-        ENGINE_LOG_INFO(engine::log_platform,
-                        "debug_ui: no %s — the UI is off for this run",
-                        (window == nullptr) ? "window" : "SDL_Renderer");
+        ENGINE_LOG_INFO(engine::log_platform, "debug_ui: no %s — the UI is off for this run", (window == nullptr) ? "window" : "renderer");
         return false;
     }
 
@@ -77,6 +73,13 @@ bool debug_ui::start(SDL_Window* window, SDL_Renderer* renderer)
     // 3.5 solved for assets with SDL_GetBasePath. A debug panel that always opens
     // where the code says it opens is worth more than remembered positions.
     io.IniFilename = nullptr;
+    return true;
+}
+
+bool debug_ui::start(SDL_Window* window, SDL_Renderer* renderer)
+{
+    if (running_) { return true; }
+    if (!make_context(window, renderer != nullptr ? "SDL_Renderer" : nullptr)) { return false; }
 
     if (!ImGui_ImplSDL3_InitForSDLRenderer(window, renderer))
     {
@@ -102,6 +105,29 @@ bool debug_ui::start(SDL_Window* window, SDL_Renderer* renderer)
     return true;
 }
 
+bool debug_ui::start(SDL_Window* window, SDL_GPUDevice* device, SDL_GPUTextureFormat format)
+{
+    if (running_) { return true; }
+    if (!make_context(window, device != nullptr ? "SDL_GPU" : nullptr)) { return false; }
+
+    ImGui_ImplSDLGPU3_InitInfo how;
+    how.Device = device;
+    how.ColorTargetFormat = format;
+    if (!ImGui_ImplSDL3_InitForSDLGPU(window) || !ImGui_ImplSDLGPU3_Init(&how))
+    {
+        ENGINE_LOG_ERROR(engine::log_platform, "debug_ui: ImGui's SDL_GPU backend does not start");
+        ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
+        return false;
+    }
+
+    device_ = device;
+    running_ = true;
+    g_context_live = true;
+    ENGINE_LOG_INFO(engine::log_platform, "debug_ui: Dear ImGui %s, SDL_GPU backend", IMGUI_VERSION);
+    return true;
+}
+
 void debug_ui::stop()
 {
     if (!running_) { return; }
@@ -110,11 +136,19 @@ void debug_ui::stop()
     // shutdowns reach into the context to release what they registered in it, so
     // destroying it first turns teardown into a use-after-free. The same rule
     // platform::stop() follows for the window and the renderer (Lesson 5.2).
-    ImGui_ImplSDLRenderer3_Shutdown();
+    if (device_ != nullptr)
+    {
+        // The card may still be drawing the last frame's panels, with their textures.
+        (void)SDL_WaitForGPUIdle(device_);
+        ImGui_ImplSDLGPU3_Shutdown();
+    }
+    else { ImGui_ImplSDLRenderer3_Shutdown(); }
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
 
     renderer_ = nullptr;
+    device_ = nullptr;
+    sent_ = false;
     frame_open_ = false;
     running_ = false;
     g_context_live = false;
@@ -139,7 +173,8 @@ void debug_ui::begin_frame()
     // this frame's input; ImGui::NewFrame then computes everything derived from
     // them — including WantCaptureKeyboard and WantCaptureMouse, which is why
     // this function has to run before anything asks.
-    ImGui_ImplSDLRenderer3_NewFrame();
+    if (device_ != nullptr) { ImGui_ImplSDLGPU3_NewFrame(); }
+    else { ImGui_ImplSDLRenderer3_NewFrame(); }
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     frame_open_ = true;
@@ -147,7 +182,7 @@ void debug_ui::begin_frame()
 
 void debug_ui::render()
 {
-    if (!running_ || !frame_open_) { return; }
+    if (!running_ || !frame_open_ || renderer_ == nullptr) { return; }
 
     // Render() turns this frame's widget calls into vertex and index buffers;
     // RenderDrawData feeds them to SDL_Renderer. They are two calls because a
@@ -157,6 +192,26 @@ void debug_ui::render()
     ImGui::Render();
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
     frame_open_ = false;
+}
+
+void debug_ui::send()
+{
+    if (!running_ || !frame_open_ || device_ == nullptr) { return; }
+    ImGui::Render();
+    frame_open_ = false;
+    sent_ = false;
+
+    // Buffers may be handed in one after the other, and the card does them in that order. So this
+    // is there when the frame that draws it begins, and nobody had to make room for it in theirs.
+    SDL_GPUCommandBuffer* const cb = SDL_AcquireGPUCommandBuffer(device_);
+    if (cb == nullptr) { return; }
+    ImGui_ImplSDLGPU3_PrepareDrawData(ImGui::GetDrawData(), cb);
+    sent_ = SDL_SubmitGPUCommandBuffer(cb);
+}
+
+void debug_ui::record(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) const
+{
+    if (running_ && sent_) { ImGui_ImplSDLGPU3_RenderDrawData(ImGui::GetDrawData(), cb, pass); }
 }
 
 bool debug_ui::wants_keyboard() const
