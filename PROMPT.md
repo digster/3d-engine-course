@@ -3123,3 +3123,11 @@ README has a section on playing Lamplighter; the note about the harnesses is cor
 > Also this is a command you had shown me earlier - git add -f scratch/verify_*.cpp scratch/build_verify_*.sh scratch/shot_52.ppm
 
 (Both commands stage more than is missing; an exact one is in `memory/2026-12-28.md`.)
+
+> Open the pull request
+
+(Pull request 3, the sixteen lessons that were left.)
+
+> I added the harness files and pushed. You can check if you want.
+
+(Checked; the notes say so now.)

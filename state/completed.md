@@ -550,6 +550,15 @@ completed:
         (2026-12-28. Code committed before the page. The last lesson.
         Counted afterwards: the lessons name 150 harness files. 103 have their source in git. 47 do not: the 21
         sources of 3.1 to 5.3 (verify_31, 31_render, 32, 33, 34, 37 to 39, 310, 41 to 49, 50, 52, 53 .cpp) and 26
-        build_verify_*.sh of 4.8 to 6.18; nor does the picture scratch/shot_52.ppm. If they still exist, then on the
-        author's machine. Nothing builds or tests with them: they are the evidence behind those lessons' numbers.)
+        build_verify_*.sh of 4.8 to 6.18; nor does the picture scratch/shot_52.ppm. They were on the
+        author's machine only, and the author committed all 48 the same day (c48289d). They are
+        the evidence behind those lessons' numbers, and nothing builds with them. ONE IS TESTED WITH: verify_617b, 68 and
+        69, which CI runs, compare with shot_52.ppm if it is there. It never had been, so the check had been skipped; on
+        x86-64 two bytes of 1,382,416 are out by one, and the job went red. They allow up to 16 bytes that are out by one.
+        Tried on Linux, each against an old state of the code: verify_31, 32, 33, 37, 38, 39, 41, 42, 49, 52 and 53 pass whole
+        (31 wants `-include algorithm` with GCC). 50 passes but for the picture, which is an Apple Silicon render; 44 but for
+        one check of what the driver refuses. 48 passes 17 and then finds no shaders, 43 passes 21 and then crashes, and
+        45 to 47 crash without shaders: not looked into, the shaders were probably not where they look. 310 measures times
+        and was stopped after a minute. 34 and 31_render did not compile at 3.1, 3.4 or 3.10; some were edited in later
+        lessons, so look for a later commit.)
 ```

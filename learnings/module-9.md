@@ -173,3 +173,4 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Do not write that something was tried when it was not.** "No person has played it yet" is a fact, and useful.
 - **A CI job that builds named targets does not build your new one**, and ctest then says "Not Run".
 - **What stands in a program's own way may be itself:** the lantern hid its own flame.
+- **A check that is skipped when a file is missing runs on the day somebody adds the file.** Before saying that a file is used by nothing, search for its name.
