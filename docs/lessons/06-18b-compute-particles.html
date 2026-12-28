@@ -113,7 +113,7 @@
             <code>scratch/verify_618b.cpp</code> <em>(new)</em></dd>
 
         <dt>Milestone</dt>
-        <dd>The engine can compute. <strong>71 checks green</strong>; 1,048,576 hashes bit-identical on
+        <dd>The engine can compute. <strong>73 checks green</strong>; 1,048,576 hashes bit-identical on
             the CPU and the GPU; 44,915 living particles after ten simulated seconds, the same ones
             on both processors, the worst 1.38&nbsp;µm from its twin; a million-particle step in
             0.39&nbsp;ms against 10.6&nbsp;ms for the CPU to step it and ship it; and the first
@@ -1875,7 +1875,9 @@ const float3 world  = centre + (right * c.x + up * c.y) * radius;</code></pre>
   <p>
     Run it with 1,048,576 threads and read <code>words[0]</code> back. Fifteen trials across five
     runs of the harness counted <strong>between 296 and 509</strong>. Over 99.9% of the increments
-    vanished, and the survivors are a different number each time.
+    vanished, and the survivors are a different number each time. (Apple's GPU, that is. Mesa's
+    software Vulkan device, with four CPU cores for lanes, keeps about nine in a hundred: how many
+    survive is the hardware's business, and that some are lost is not.)
   </p>
 
   <p>
@@ -2212,6 +2214,19 @@ void main(uint3 id : SV_DispatchThreadID)
     still referenced, and it cycles.
   </p>
 
+  <div class="callout warn">
+    <span class="label">Added after the December 2026 review</span>
+    <p>
+      On Vulkan the same program behaves differently, and it is the third line that moves.
+      <code>VULKAN_WaitForFences</code> <em>does</em> clean up the command buffers that have finished,
+      so with a fence wait after every step the count is <strong>38,284</strong>, exactly right. Back
+      to back it is still wrong there: 2,333 alive on one run, 8,666 on another. One flag, one
+      program, two backends, and the wait that saves you on one does nothing on the other. That is
+      what it costs to rely on behaviour the header calls undefined, and it is why the harness now
+      reports this line on other backends and checks it only on Metal.
+    </p>
+  </div>
+
   <p>
     §I then asks <em>which</em> buffer each cycled step lands on, with a fresh pool and a readback
     after every step (Figure 12). Submitted back to back, steps 1 to 3 each start from an empty
@@ -2303,8 +2318,7 @@ void main(uint3 id : SV_DispatchThreadID)
     steps of one frame share one command buffer, so the second step's pass begins while the first
     step's pass in <em>the same command buffer</em> already holds a reference: <code>cycle = true</code>
     would cycle within the frame, not merely between frames. There is no frame rate, no machine and
-    no amount of waiting short of idling the device after every pass at which the flag is right for
-    the pool. It is wrong always — and it is right for the argument buffer's clear and for the list,
+    no wait between frames at which the flag is right for the pool. It is wrong always — and it is right for the argument buffer's clear and for the list,
     which are overwritten whole. Which is to say: <strong>cycle is a buffer's load op.</strong>
     <code>cycle = true</code> is DONT_CARE; <code>cycle = false</code> is LOAD. The frame graph already
     derives a load op from whether a pass reads what it writes, and §11 teaches it to derive this one
@@ -3084,7 +3098,7 @@ void record_draw   (cb, render_pass, const particle_draw_uniforms&amp;, SDL_GPUB
       <tr><td><code>demos/CMakeLists.txt</code></td><td>modified</td>
           <td>The <code>particles</code> target.</td></tr>
       <tr><td><code>scratch/verify_618b.cpp</code></td><td>new</td>
-          <td>Every number on this page: §A to §L, 71 checks.</td></tr>
+          <td>Every number on this page: §A to §L, 73 checks.</td></tr>
     </tbody>
   </table>
   </div>
@@ -9848,6 +9862,22 @@ void check_eq(long long got, long long want, const char* what)
     std::printf(&quot;  [%s] %s  (got %lld, want %lld)\n&quot;, ok ? &quot;PASS&quot; : &quot;FAIL&quot;, what, got, want);
 }
 
+/// The backend the device came up on; empty until there is one.
+std::string g_driver;
+
+/// A fact about ONE BACKEND, where SDL&#x27;s contract promises nothing.
+///
+/// Every number on the lesson&#x27;s page came from Metal, and some checks were written
+/// as though Metal&#x27;s answer were SDL&#x27;s. The first run on Vulkan failed five of them
+/// with the engine entirely correct. So: a check on the backend it was measured on,
+/// a printed observation anywhere else.
+void check_on_metal(bool ok, const char* what)
+{
+    if (g_driver == &quot;metal&quot;) { check(ok, what); return; }
+    std::printf(&quot;  [note] true on Metal, %s on %s: %s\n&quot;, ok ? &quot;and&quot; : &quot;NOT&quot;,
+                g_driver.c_str(), what);
+}
+
 void section(const char* title)
 {
     std::printf(&quot;\n---------------------------------------------------------------------------\n&quot;);
@@ -10323,7 +10353,8 @@ void section_c(rig* r)
     }
     std::printf(&quot;  fract(sin(i) * 43758.5453), i &lt; 2^20, on both processors: %u of %u identical, &quot;
                 &quot;%u differ by more than 0.01\n&quot;, same, m, far_off);
-    check(m - same &gt; m / 3, &quot;the sine hash is not even the same function: over a third of outputs differ&quot;);
+    check(same &lt; m, &quot;the sine hash is not the same function on both processors&quot;);
+    check_on_metal(m - same &gt; m / 3, &quot;over a third of the sine hash&#x27;s outputs differ&quot;);
 
     SDL_ReleaseGPUBuffer(r-&gt;gpu.handle(), words);
     SDL_ReleaseGPUBuffer(r-&gt;gpu.handle(), rows);
@@ -10841,7 +10872,8 @@ void section_h(rig&amp; r)
     std::printf(&quot;  %u threads each add one: words[0] + 1 -&gt; %u, %u, %u (three runs); &quot;
                 &quot;InterlockedAdd -&gt; %u\n&quot;, m, racy[0], racy[1], racy[2], atomic);
     check_eq(atomic, m, &quot;InterlockedAdd: every one of 1,048,576 increments counted&quot;);
-    check(racy[0] &lt; m / 100u, &quot;the plain read-add-write loses more than 99% of them&quot;);
+    check(racy[0] &lt; m, &quot;the plain read-add-write loses increments&quot;);
+    check_on_metal(racy[0] &lt; m / 100u, &quot;the plain read-add-write loses more than 99% of them&quot;);
 
     // ---- The tail -------------------------------------------------------------
     {
@@ -11024,7 +11056,10 @@ void section_i(rig&amp; r)
     // cleans it up (METAL_Submit scans for completed buffers; METAL_WaitForFences
     // does not), so at the next step&#x27;s pass the buffer is still bound and cycles.
     // Only SDL_WaitForGPUIdle, which cleans every submitted buffer, prevents it.
-    check(results[2].serial_mismatch &gt; 1000 || results[2].alive_mismatch &gt; 1000,
+    //
+    // SDL&#x27;s VULKAN backend does the opposite: VULKAN_WaitForFences cleans every
+    // completed command buffer, so there the prediction was right.
+    check_on_metal(results[2].serial_mismatch &gt; 1000 || results[2].alive_mismatch &gt; 1000,
           &quot;cycle = true with a FENCE wait after every step: still wrong&quot;);
     check(results[3].serial_mismatch == 0 &amp;&amp; results[3].alive_mismatch == 0,
           &quot;CONTROL: after SDL_WaitForGPUIdle nothing is bound, nothing cycles, and the pool is right&quot;);
@@ -11089,8 +11124,9 @@ void section_i(rig&amp; r)
     // What is ASSERTED is only what SDL&#x27;s contract promises cannot be relied on:
     // the pool the steps produce is not the CPU&#x27;s. WHICH buffer each step lands
     // on is the backend&#x27;s business and its timing&#x27;s, and is printed, not checked.
-    check(diverged[0] &gt;= 5, &quot;back to back: from the second step on, the pool is not the CPU&#x27;s&quot;);
-    check(diverged[1] &gt;= 5, &quot;with a fence wait after each step: still not the CPU&#x27;s&quot;);
+    // On a fast enough software device a buffer can even be free again in time.
+    check_on_metal(diverged[0] &gt;= 5, &quot;back to back: from the second step on, the pool is not the CPU&#x27;s&quot;);
+    check_on_metal(diverged[1] &gt;= 5, &quot;with a fence wait after each step: still not the CPU&#x27;s&quot;);
 }
 
 // ===========================================================================
@@ -11697,7 +11733,11 @@ int main(int argc, char** argv)
     if (!SDL_Init(SDL_INIT_VIDEO)) { std::printf(&quot;  SDL_Init(VIDEO): %s\n&quot;, SDL_GetError()); }
     rig r;
     const bool have_gpu = build_rig(r);
-    if (have_gpu) { std::printf(&quot;\n  GPU: driver &#x27;%s&#x27;\n&quot;, SDL_GetGPUDeviceDriver(r.gpu.handle())); }
+    if (have_gpu)
+    {
+        g_driver = SDL_GetGPUDeviceDriver(r.gpu.handle());
+        std::printf(&quot;\n  GPU: driver &#x27;%s&#x27;\n&quot;, g_driver.c_str());
+    }
     else          { std::printf(&quot;\n  no GPU device: the device halves are skipped\n&quot;); }
 
     section_a(have_gpu ? &amp;r : nullptr);
@@ -11778,8 +11818,9 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
   <h3>Expected result</h3>
 
   <p>
-    The harness ends with <code>71 checks, 0 failure(s)</code>. It reports the device it found
-    (<code>GPU: driver 'metal'</code> on a Mac) before the device sections; with no GPU it runs §B and
+    The harness ends with <code>73 checks, 0 failure(s)</code> on a Mac and 68 on Vulkan, where five
+    facts about Metal are printed as notes instead of checked. It reports the device it found
+    (<code>GPU: driver 'metal'</code>) before the device sections; with no GPU it runs §B and
     §D–§F and skips the rest. Read §G's table — ten seconds of 0 alive/dead disagreements and a worst
     distance in micrometres — and §I's two six-step traces, which are the most instructive twenty
     lines in the lesson. The numbers that come from the hardware's scheduling — §H's lost updates, the

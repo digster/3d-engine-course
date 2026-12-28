@@ -354,6 +354,12 @@ void section_g_golden()
 
     const std::string ours = read_file("scratch/verify65.ppm");
     const std::string golden = read_file("scratch/shot_52.ppm");
+    if (golden.empty())
+    {
+        std::printf("  [skip] no scratch/shot_52.ppm here. It is one machine's render and is not in\n"
+                    "         the repository, so there is nothing on this one to compare with.\n");
+        return;
+    }
     checkf(!ours.empty() && ours.size() == golden.size(),
            "same size: %zu bytes — UNCHANGED from Lesson 6.4, because a refactor "
            "that changes the picture is not a refactor", ours.size());

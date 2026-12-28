@@ -74,6 +74,22 @@ void check_eq(long long got, long long want, const char* what)
     std::printf("  [%s] %s  (got %lld, want %lld)\n", ok ? "PASS" : "FAIL", what, got, want);
 }
 
+/// The backend the device came up on; empty until there is one.
+std::string g_driver;
+
+/// A fact about ONE BACKEND, where SDL's contract promises nothing.
+///
+/// Every number on the lesson's page came from Metal, and some checks were written
+/// as though Metal's answer were SDL's. The first run on Vulkan failed five of them
+/// with the engine entirely correct. So: a check on the backend it was measured on,
+/// a printed observation anywhere else.
+void check_on_metal(bool ok, const char* what)
+{
+    if (g_driver == "metal") { check(ok, what); return; }
+    std::printf("  [note] true on Metal, %s on %s: %s\n", ok ? "and" : "NOT",
+                g_driver.c_str(), what);
+}
+
 void section(const char* title)
 {
     std::printf("\n---------------------------------------------------------------------------\n");
@@ -549,7 +565,8 @@ void section_c(rig* r)
     }
     std::printf("  fract(sin(i) * 43758.5453), i < 2^20, on both processors: %u of %u identical, "
                 "%u differ by more than 0.01\n", same, m, far_off);
-    check(m - same > m / 3, "the sine hash is not even the same function: over a third of outputs differ");
+    check(same < m, "the sine hash is not the same function on both processors");
+    check_on_metal(m - same > m / 3, "over a third of the sine hash's outputs differ");
 
     SDL_ReleaseGPUBuffer(r->gpu.handle(), words);
     SDL_ReleaseGPUBuffer(r->gpu.handle(), rows);
@@ -1067,7 +1084,8 @@ void section_h(rig& r)
     std::printf("  %u threads each add one: words[0] + 1 -> %u, %u, %u (three runs); "
                 "InterlockedAdd -> %u\n", m, racy[0], racy[1], racy[2], atomic);
     check_eq(atomic, m, "InterlockedAdd: every one of 1,048,576 increments counted");
-    check(racy[0] < m / 100u, "the plain read-add-write loses more than 99% of them");
+    check(racy[0] < m, "the plain read-add-write loses increments");
+    check_on_metal(racy[0] < m / 100u, "the plain read-add-write loses more than 99% of them");
 
     // ---- The tail -------------------------------------------------------------
     {
@@ -1250,7 +1268,10 @@ void section_i(rig& r)
     // cleans it up (METAL_Submit scans for completed buffers; METAL_WaitForFences
     // does not), so at the next step's pass the buffer is still bound and cycles.
     // Only SDL_WaitForGPUIdle, which cleans every submitted buffer, prevents it.
-    check(results[2].serial_mismatch > 1000 || results[2].alive_mismatch > 1000,
+    //
+    // SDL's VULKAN backend does the opposite: VULKAN_WaitForFences cleans every
+    // completed command buffer, so there the prediction was right.
+    check_on_metal(results[2].serial_mismatch > 1000 || results[2].alive_mismatch > 1000,
           "cycle = true with a FENCE wait after every step: still wrong");
     check(results[3].serial_mismatch == 0 && results[3].alive_mismatch == 0,
           "CONTROL: after SDL_WaitForGPUIdle nothing is bound, nothing cycles, and the pool is right");
@@ -1315,8 +1336,9 @@ void section_i(rig& r)
     // What is ASSERTED is only what SDL's contract promises cannot be relied on:
     // the pool the steps produce is not the CPU's. WHICH buffer each step lands
     // on is the backend's business and its timing's, and is printed, not checked.
-    check(diverged[0] >= 5, "back to back: from the second step on, the pool is not the CPU's");
-    check(diverged[1] >= 5, "with a fence wait after each step: still not the CPU's");
+    // On a fast enough software device a buffer can even be free again in time.
+    check_on_metal(diverged[0] >= 5, "back to back: from the second step on, the pool is not the CPU's");
+    check_on_metal(diverged[1] >= 5, "with a fence wait after each step: still not the CPU's");
 }
 
 // ===========================================================================
@@ -1923,7 +1945,11 @@ int main(int argc, char** argv)
     if (!SDL_Init(SDL_INIT_VIDEO)) { std::printf("  SDL_Init(VIDEO): %s\n", SDL_GetError()); }
     rig r;
     const bool have_gpu = build_rig(r);
-    if (have_gpu) { std::printf("\n  GPU: driver '%s'\n", SDL_GetGPUDeviceDriver(r.gpu.handle())); }
+    if (have_gpu)
+    {
+        g_driver = SDL_GetGPUDeviceDriver(r.gpu.handle());
+        std::printf("\n  GPU: driver '%s'\n", g_driver.c_str());
+    }
     else          { std::printf("\n  no GPU device: the device halves are skipped\n"); }
 
     section_a(have_gpu ? &r : nullptr);

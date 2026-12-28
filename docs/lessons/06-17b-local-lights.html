@@ -24472,6 +24472,12 @@ void section_d()
     const int rc = demo::write_reference_shot(&quot;scratch/golden617b.ppm&quot;);
     const std::string ours = slurp(&quot;scratch/golden617b.ppm&quot;);
     const std::string golden = slurp(&quot;scratch/shot_52.ppm&quot;);
+    if (golden.empty())
+    {
+        std::printf(&quot;  [skip] no scratch/shot_52.ppm here. It is one machine&#x27;s render and is not in\n&quot;
+                    &quot;         the repository, so there is nothing on this one to compare with.\n&quot;);
+        return;
+    }
     std::size_t differing = (ours.size() == golden.size()) ? 0u : ours.size() + golden.size();
     if (differing == 0)
     {
