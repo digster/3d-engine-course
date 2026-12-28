@@ -29,6 +29,7 @@
 #include <engine/asset/asset_store.hpp>
 #include <engine/asset/search_path.hpp>
 #include <engine/core/jobs.hpp>
+#include <engine/core/user_files.hpp>
 #include <engine/ecs/camera.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/name.hpp>
@@ -218,12 +219,12 @@ public:
     }
 
     /// Somebody has closed the window, and there is something that they have not saved. Asking is not
-    /// possible any more. So put it beside the level, under another name.
+    /// possible any more. So keep it for them, where a program may write (Lesson 9.12).
     void on_stop() override
     {
         if (!session_.unsaved()) { return; }
-        const std::string file = assets_.paths().resolve(scene_).path + ".unsaved";
-        if (session_.save(file.c_str())) { SDL_Log("world: your changes are in %s", file.c_str()); }
+        const std::string file = engine::user_file("unsaved.scene");
+        if (!file.empty() && session_.save(file.c_str())) { SDL_Log("world: your changes are in %s", file.c_str()); }
     }
 
 private:

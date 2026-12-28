@@ -598,6 +598,7 @@ target_link_libraries(world PRIVATE engine::engine)
 engine_set_warnings(world)
 engine_use_assets(world)
 engine_use_shaders(world)
+engine_package(world NAME "World" VERSION 1.0.0 IDENTIFIER org.engine-course.world)   # Lesson 9.12
 
 # Last, because it looks at every program made above. Windows only (Lesson 9.2).
 engine_copy_dlls()

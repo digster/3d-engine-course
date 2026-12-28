@@ -19,7 +19,14 @@
 # is what we want — a clear failure, not a subtle one.
 cmake_minimum_required(VERSION 3.24)
 
-project(engine LANGUAGES CXX)
+# The oldest macOS that a program of ours starts on. Unless it is told, the compiler takes the one it
+# runs on, and then a program made on a new Mac does not start on last year's (Lesson 9.12). It has to
+# be said before `project`.
+if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "The oldest macOS")
+endif()
+
+project(engine VERSION 0.9.12 LANGUAGES CXX)   # the version: 0.MODULE.LESSON until it is finished
 
 # The C++ standard, set once for every target in the project. STANDARD_REQUIRED
 # makes a compiler that cannot do C++20 an error rather than a silent downgrade;
@@ -227,6 +234,13 @@ FetchContent_MakeAvailable(cgltf)
 # everything created after it, which is why it is here and not at the top.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(EngineHelpers)
+include(Package)                # Lesson 9.12
+engine_license(SDL3 "${SDL3_SOURCE_DIR}/LICENSE.txt")
+engine_license(stb "${stb_SOURCE_DIR}/LICENSE")
+engine_license(DearImGui "${imgui_SOURCE_DIR}/LICENSE.txt")
+engine_license(cgltf "${cgltf_SOURCE_DIR}/LICENSE")
+engine_license(Karla "${PROJECT_SOURCE_DIR}/assets/fonts/OFL.txt")   # the font
+engine_license(engine "${PROJECT_SOURCE_DIR}/LICENSE")
 include(Shaders)
 engine_system_headers(SDL3::SDL3 SDL3::Headers imgui)
 include(BuildRules)

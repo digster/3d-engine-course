@@ -29,6 +29,8 @@
 # Lesson 9.3 added ThreadSanitizer, and has each machine say what its processor does to two
 # threads: the ARM one does things the others do not.
 #
+# Lesson 9.12 added `package`: the program as somebody else gets it, on all three systems.
+#
 # `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
 # Linux machine can run exactly what CI runs.
 
@@ -151,6 +153,13 @@ jobs:
           cmake -S . -B build
           cmake --build build --parallel 4
 
+      # All three formats, for the machines that cannot compile them (9.12).
+      - name: Hand on the compiled shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: shaders
+          path: build/shaders
+
       - name: The GPU programs, on Vulkan
         run: xvfb-run -a -s "-screen 0 1280x720x24" bash .github/scripts/run-gpu.sh build gpu-out
       - name: Upload logs and pictures
@@ -159,6 +168,60 @@ jobs:
         with:
           name: gpu-out
           path: gpu-out
+
+  # Lesson 9.12: what somebody without a compiler gets, unpacked elsewhere and looked at. Linux is
+  # built in an old system, because a program needs the C library of the machine that made it, or
+  # a newer one. The archives are at the bottom of the run's page, to download and to try.
+  package:
+    name: package (${{ matrix.name }})
+    needs: gpu
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04, container: "debian:12", check: "--shot --glibc 2.36" }
+          - { name: windows, os: windows-2022 }
+          - { name: macos, os: macos-15 }
+    steps:
+      - name: Install build dependencies (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            g++ cmake git ca-certificates python3 binutils make pkg-config libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev mesa-vulkan-drivers
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shaders
+          path: shaders-built
+      - name: Build and pack
+        shell: bash
+        run: |
+          cmake -S . -B build-ship -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_SHIP=ON -DENGINE_WERROR=ON \
+            -DENGINE_PREBUILT_SHADERS="$PWD/shaders-built"
+          cmake --build build-ship --config RelWithDebInfo --parallel 4 --target package_world
+      - name: Unpack it somewhere else, and try
+        shell: bash
+        run: |
+          [ "$RUNNER_OS" = Linux ] && export SDL_VIDEODRIVER=offscreen
+          python=$(command -v python3 || command -v python)
+          "$python" tests/package.py build-ship world --keep package-out ${{ matrix.check }}
+      - name: Upload the program
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: |
+            build-ship/packages/*.zip
+            build-ship/packages/*.tar.gz
+            package-out
 
   sanitize:
     name: sanitize (asan, ubsan, tsan)
