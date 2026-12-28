@@ -11,6 +11,8 @@
 //     ./build/demos/world --scene mine.scene another level, from where the assets are (Lesson 9.8)
 //     ./build/demos/world --save out.scene   write the world down when it has been read
 //
+// While it runs, change assets/world.scene, a model, a picture or a shader, and look (Lesson 9.9).
+//
 // Lesson 9.5. For six modules every technique has had a program of its own. This one has all of
 // them, and it is shorter than most: it fills a registry, and `world_renderer` draws it. There is
 // no command buffer in this file, no pipeline, no shader and no texture format. It includes the
@@ -34,12 +36,17 @@
 #include <engine/math/quat.hpp>
 #include <engine/platform/app.hpp>
 #include <engine/platform/main.hpp>
+#include <engine/scene/live_reload.hpp>
 #include <engine/scene/scene_file.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -79,7 +86,7 @@ public:
         }
         if (passes_ && bench_ == 0) { bench_ = 1; }
         const bool window = shot_ == nullptr && bench_ == 0;
-        return {.title = "A World from a File - Lesson 9.8",
+        return {.title = "Change It While It Runs - Lesson 9.9",
                 .window_width = k_width,
                 .window_height = k_height,
                 .draw_to = window ? engine::surface::gpu : engine::surface::headless};
@@ -100,11 +107,17 @@ public:
         settings_.instancing = with("instancing");
 
         load_font();
-        if (!furnish()) { return false; }
-        world_.view<engine::directional_light>().each([&](const engine::directional_light& sun) { settings_.sun.key = sun; });
-        world_.view<engine::sky_settings>().each([&](const engine::sky_settings& sky) {
-            if (with("sky")) { (void)view_.set_sky(sky, jobs_.get()); }
-        });
+        // Shapes that are calculated and not loaded. The level refers to them by name.
+        cube_ = assets_.insert_mesh("cube", engine::with_normals(engine::cube_mesh(), engine::normal_style::flat));
+        (void)assets_.insert_mesh("torus", engine::make_torus(64, 32, 0.55f, 0.16f));
+        (void)assets_.insert_mesh("pane", engine::with_normals(engine::quad_mesh(), engine::normal_style::flat));
+        // What a level may contain: the engine's components, and one of ours.
+        engine::add_engine_components(types_);
+        types_.add<spin>("spin", {engine::field<&spin::axis>("axis"), engine::field<&spin::speed>("speed")});
+
+        if (!load_level()) { return false; }
+        if (save_ != nullptr && !engine::save_scene(save_, world_, assets_, types_)) { return false; }
+        if (shot_ == nullptr && bench_ == 0 && live_.start()) { live_.watch(scene_, assets_); }
         if (shot_ != nullptr || bench_ > 0)
         {
             for (int i = 0; i < k_shot_steps; ++i)
@@ -156,6 +169,7 @@ public:
     void on_frame(float alpha) override
     {
         (void)alpha;
+        look_for_changes();
         walk();
         *world_.get<transform>(eye_) = engine::ecs::look_along(focus_ + vec3{std::cos(yaw_) * std::cos(pitch_), std::sin(pitch_), std::sin(yaw_) * std::cos(pitch_)} * distance_, focus_, {0.0f, 1.0f, 0.0f});
         (void)tree_.rebuild_and_resolve(world_);
@@ -176,21 +190,34 @@ public:
 private:
     [[nodiscard]] bool with(std::string_view what) const { return without_.find(what) == std::string_view::npos; }
 
-    /// Fill the world: read the level, and add what no file can hold.
+    /// Read the level into a world of its own, and move in when it is there. If it cannot be read
+    /// we stay where we are: at the start that is nowhere, and later it is the level as it was.
+    [[nodiscard]] bool load_level()
+    {
+        engine::ecs::registry fresh;
+        if (engine::load_scene(scene_, fresh, assets_, types_).entities == 0) { return false; }
+        if (!engine::ecs::find_active_camera(fresh).valid())
+        {
+            SDL_Log("world: there is no active camera in %s", scene_);
+            return false;
+        }
+        world_ = std::move(fresh);
+        eye_ = engine::ecs::find_active_camera(world_);
+        if (!furnish()) { return false; }
+
+        world_.view<engine::directional_light>().each([&](const engine::directional_light& sun) { settings_.sun.key = sun; });
+        world_.view<engine::sky_settings>().each([&](const engine::sky_settings& sky) {
+            // Baking the light of a sky takes longer than everything else here (6.15).
+            if (!with("sky") || (sky_ && std::memcmp(&*sky_, &sky, sizeof sky) == 0)) { return; }
+            sky_ = sky;
+            (void)view_.set_sky(sky, jobs_.get());
+        });
+        return true;
+    }
+
+    /// Take out what the command line does not want, and add what no file can hold.
     [[nodiscard]] bool furnish()
     {
-        // Shapes that are calculated and not loaded. The level refers to them by name.
-        const engine::mesh_handle cube = assets_.insert_mesh("cube", engine::with_normals(engine::cube_mesh(), engine::normal_style::flat));
-        (void)assets_.insert_mesh("torus", engine::make_torus(64, 32, 0.55f, 0.16f));
-        (void)assets_.insert_mesh("pane", engine::with_normals(engine::quad_mesh(), engine::normal_style::flat));
-
-        // What a level may contain: the engine's components, and one of ours.
-        engine::component_types types;
-        engine::add_engine_components(types);
-        types.add<spin>("spin", {engine::field<&spin::axis>("axis"), engine::field<&spin::speed>("speed")});
-        if (engine::load_scene(scene_, world_, assets_, types).entities == 0) { return false; }
-        if (save_ != nullptr && !engine::save_scene(save_, world_, assets_, types)) { return false; }
-
         if (!with("lamps")) { world_.storage<engine::local_light>().clear(); }
         if (!with("glass"))
         {
@@ -215,12 +242,10 @@ private:
             stone.tint = engine::to_encoded(i % 3 == 0 ? engine::linear_rgb{0.24f, 0.27f, 0.33f} : i % 3 == 1 ? engine::linear_rgb{0.36f, 0.24f, 0.18f}
                                                                                                               : engine::linear_rgb{0.40f, 0.40f, 0.42f});
             stone.surface.roughness = 0.85f;
-            put(cube, stone, {.position = {r * std::cos(a), 0.02f, r * std::sin(a)}, .scale = {0.04f, 0.04f, 0.04f}});
+            put(cube_, stone, {.position = {r * std::cos(a), 0.02f, r * std::sin(a)}, .scale = {0.04f, 0.04f, 0.04f}});
         }
 
-        eye_ = engine::ecs::find_active_camera(world_);
-        if (!eye_.valid()) { SDL_Log("world: there is no active camera in %s", scene_); }
-        return eye_.valid();
+        return true;
     }
 
     engine::ecs::entity put(engine::mesh_handle mesh, const engine::material& m, const transform& at)
@@ -238,6 +263,7 @@ private:
         const engine::resolved_path body = engine::search_path::standard().resolve("mannequin.glb");
         engine::gltf_scene_data file;
         if (!body.ok() || !engine::load_gltf(body.path.c_str(), file).ok() || !engine::anim::import_rig(file, 0, {}, rig_).ok()) { return false; }
+        skin_.clear();
         for (std::size_t m = 0; m < rig_.meshes.size(); ++m)
         {
             skin_.push_back(assets_.insert_mesh("walker " + std::to_string(m), rig_.meshes[m].bind));
@@ -246,6 +272,19 @@ private:
             (void)engine::ecs::set_parent(world_, put(skin_.back(), {.tint = engine::to_encoded(desc.base_colour), .surface = desc.surface}, {}), walker);
         }
         return true;
+    }
+
+    /// Whatever somebody has saved since the last frame. The world is whole here: nobody is in the
+    /// middle of it.
+    void look_for_changes()
+    {
+        const engine::live_news& news = live_.update(world_, assets_, &view_);
+        if (!news.any()) { return; }
+        message_ = news.trouble;
+        for (const std::string& name : news.assets) { message_ += name + " "; }
+        if (news.shaders) { message_ += "shaders "; }
+        if (!news.others.empty()) { message_ += load_level() ? scene_ : "the level cannot be read; see the log"; }
+        message_until_ = SDL_GetTicks() + (news.trouble.empty() ? 2000u : 8000u);
     }
 
     /// Pose the character (7.6) and tell the renderer that its meshes are new.
@@ -280,6 +319,7 @@ private:
         SDL_snprintf(line, sizeof line, "%d of %d things in view, %d draw calls, %u triangles, %d shadow draws, %d lamps, %d passes",
                      report_.visible, report_.renderables, report_.draw_calls, report_.triangles, report_.shadow_calls, report_.lamps, report_.passes);
         hud_.text_top_left(font_, line, {16.0f, 14.0f}, 0xFFE8E8F0u);
+        if (SDL_GetTicks() < message_until_) { hud_.text_top_left(font_, message_.c_str(), {16.0f, 40.0f}, 0xFFFFC060u); }
     }
 
     /// The same frame again and again. The card's part includes waiting for it, as the next frame
@@ -332,6 +372,13 @@ private:
     engine::font_atlas font_;
     engine::overlay_batch hud_;
     bool have_font_ = false;
+
+    engine::component_types types_;
+    engine::live_reload live_;
+    std::string message_;
+    Uint64 message_until_ = 0;
+    std::optional<engine::sky_settings> sky_;
+    engine::mesh_handle cube_{};
 
     engine::ecs::entity eye_{};
     vec3 focus_{0.2f, 0.9f, 0.0f};
