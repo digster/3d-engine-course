@@ -31,6 +31,7 @@
 
 #include <engine/asset/asset_store.hpp>
 #include <engine/core/jobs.hpp>
+#include <engine/core/timeline.hpp>
 #include <engine/gfx/colour.hpp>
 #include <engine/gfx/cubemap.hpp>
 #include <engine/gfx/depth_buffer.hpp>
@@ -1561,9 +1562,11 @@ private:
         count
     };
 
-    /// The time since the last call goes to this stage.
+    /// The time since the last call goes to this stage, and into the timeline (9.6).
     void lap(stage s)
     {
+        static constexpr const char* k_names[] = {"sky", "shadow", "collect", "draw", "post"};
+        engine::timeline::add(k_names[static_cast<std::size_t>(s)], mark_);
         const Uint64 now = SDL_GetTicksNS();
         frame_ms_[static_cast<std::size_t>(s)] += static_cast<double>(now - mark_) * 1.0e-6;
         mark_ = now;

@@ -16,6 +16,7 @@
 #include <engine/gfx/frame_graph.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/gfx/gpu_debug.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -1013,6 +1014,7 @@ bool frame_graph::execute_one_by_one(const gpu_device& dev, SDL_GPUCommandBuffer
 void frame_graph::record_pass(SDL_GPUCommandBuffer* cb, int s) const
 {
     const pass& pp = passes_[schedule_[s]];
+    const debug_group named(cb, pp.name);   // for RenderDoc and its like (4.9): the graph knows what a pass is called
 
     // ---- 6.18b: a compute pass -----------------------------------------
     //

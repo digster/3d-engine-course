@@ -88,6 +88,12 @@ void write(const char* name, Uint64 begin);
 
 [[nodiscard]] inline bool recording() { return detail::recording.load(std::memory_order_relaxed); }
 
+/// For what is not a scope: a zone from `begin` (nanoseconds, SDL_GetTicksNS) until now.
+inline void add(const char* name, Uint64 begin)
+{
+    if (recording()) { detail::write(name, begin); }
+}
+
 /// From here to the end of the scope. Use ENGINE_ZONE.
 class zone
 {
