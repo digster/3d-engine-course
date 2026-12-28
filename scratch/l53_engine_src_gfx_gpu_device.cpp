@@ -4,9 +4,11 @@
 #include <engine/gfx/gpu_device.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/gfx/gpu_shader.hpp>
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <utility>
 
 namespace engine {
@@ -76,6 +78,28 @@ void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap)
     if (first) { SDL_strlcat(out, "(none)", cap); }
 }
 
+SDL_GPUShaderFormat shader_formats_in(const char* directory)
+{
+    const struct { SDL_GPUShaderFormat format; const char* pattern; } kinds[] = {
+        {SDL_GPU_SHADERFORMAT_SPIRV, "*.spv"},
+        {SDL_GPU_SHADERFORMAT_DXIL,  "*.dxil"},
+        {SDL_GPU_SHADERFORMAT_MSL,   "*.msl"},
+    };
+
+    SDL_GPUShaderFormat found = SDL_GPU_SHADERFORMAT_INVALID;
+    for (const auto& kind : kinds)
+    {
+        // One allocation holds the array and every name in it, so one SDL_free
+        // releases it all. A directory that does not exist returns null, which is
+        // an answer here rather than an error.
+        int count = 0;
+        char** files = SDL_GlobDirectory(directory, kind.pattern, 0, &count);
+        if (files != nullptr && count > 0) { found |= kind.format; }
+        SDL_free(files);
+    }
+    return found;
+}
+
 gpu_device::~gpu_device()
 {
     destroy();
@@ -113,12 +137,29 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
 
     gpu_report r;
 
-    // What we can supply, not what we want. SDL picks a backend that can consume
-    // at least one of these, so naming all three is how one binary runs on Metal,
-    // Vulkan and D3D12 — Lesson 4.3 compiles all three from one HLSL source.
-    r.asked = SDL_GPU_SHADERFORMAT_SPIRV
-            | SDL_GPU_SHADERFORMAT_DXIL
-            | SDL_GPU_SHADERFORMAT_MSL;
+    // WHAT WE CAN SUPPLY, NOT WHAT WE WANT — so read it off the disk. SDL picks the
+    // first backend that can consume at least one format we name, and on Windows it
+    // tries D3D12 before Vulkan. The build compiles all three formats from one HLSL
+    // source when shadercross has DXC, but only SPIR-V and MSL when glslc stands in
+    // (Lesson 4.3): name DXIL anyway and Windows hands back a D3D12 device that not
+    // one of our shaders can run on, while the Vulkan backend that could run them
+    // all is never tried.
+    //
+    // `shader_path` is the one place that knows where compiled shaders live. Any
+    // name will do; it is the directory in front of it we are after.
+    std::string shader_dir = shader_path("_");
+    shader_dir.resize(shader_dir.find_last_of('/'));
+    r.asked = shader_formats_in(shader_dir.c_str());
+
+    // No shaders at all is a program that has none yet (Lesson 4.2's probe), and a
+    // device is still worth having: nothing we name can mislead SDL about files that
+    // do not exist, so name everything the toolchain could make.
+    if (r.asked == SDL_GPU_SHADERFORMAT_INVALID)
+    {
+        r.asked = SDL_GPU_SHADERFORMAT_SPIRV
+                | SDL_GPU_SHADERFORMAT_DXIL
+                | SDL_GPU_SHADERFORMAT_MSL;
+    }
 
     // The third parameter names a specific backend ("vulkan", "metal",
     // "direct3d12"). nullptr means "you choose", which is what we want everywhere
@@ -127,7 +168,10 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
     if (device_ == nullptr)
     {
         r.status = gpu_status::no_device;
-        ENGINE_LOG_ERROR(engine::log_gpu, "SDL_CreateGPUDevice failed: %s", SDL_GetError());
+        char offered[64];
+        format_shader_formats(r.asked, offered, sizeof(offered));
+        ENGINE_LOG_ERROR(engine::log_gpu, "SDL_CreateGPUDevice failed: %s (we offered %s)",
+                         SDL_GetError(), offered);
         report_ = r;
         return r;
     }
