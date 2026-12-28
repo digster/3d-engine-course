@@ -17,7 +17,7 @@
 //
 // WHAT IT OWNS is everything else: the device, every shader and pipeline, what has been uploaded,
 // the shadow maps, the frame graph. One object, so that there is one answer to "in which order
-// do these die?" (6.18b found out what happens otherwise), and it is in `destroy`.
+// do these die?" (6.18b found out what happens otherwise).
 //
 // WHAT IT DOES NOT DO: decide anything about the world. It reads components and writes none.
 #pragma once
@@ -105,7 +105,7 @@ public:
     /// program; the log says which. Nothing is left half made.
     [[nodiscard]] bool create(SDL_Window* window, const world_renderer_config& config = {});
 
-    /// Wait for the card to finish, and release everything, in the order that needs.
+    /// Wait for the card to finish, and release everything. The destructor does the same.
     void destroy();
     [[nodiscard]] bool valid() const;
 

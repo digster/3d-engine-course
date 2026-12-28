@@ -83,6 +83,20 @@ SDL_GPUSampleCount samples_for(const gpu_device& dev, SDL_GPUTextureFormat depth
     return best;
 }
 
+/// The card is reached through SDL's video, which a program without a window may not have started.
+/// SDL counts how often it was asked for, so this is harmless if it has.
+struct video_subsystem
+{
+    bool started = SDL_InitSubSystem(SDL_INIT_VIDEO);
+    video_subsystem() = default;
+    ~video_subsystem()
+    {
+        if (started) { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    }
+    video_subsystem(const video_subsystem&) = delete;
+    video_subsystem& operator=(const video_subsystem&) = delete;
+};
+
 /// Is this placement a mirror? Then every triangle has turned its back to front, and culling
 /// back faces would remove the ones we want (3.4).
 bool mirrors(const mat4& m) { return dot(cross(xyz(m.c0), xyz(m.c1)), xyz(m.c2)) < 0.0f; }
@@ -91,8 +105,11 @@ bool mirrors(const mat4& m) { return dot(cross(xyz(m.c0), xyz(m.c1)), xyz(m.c2))
 
 struct world_renderer::state
 {
-    // ---- What lives as long as the renderer, in the order it was made. The device is first, so
-    //      that it is the last to go; `destroy` does not leave even that to the language.
+    // ---- What lives as long as the renderer. Members are destroyed from the last to the first, so
+    //      the device goes after everything that was made with it, and SDL's video after the device.
+    //      There is no list to forget something in: only this order, and it is the order in which
+    //      the things depend on each other.
+    video_subsystem video;
     gpu_device device;
     world_renderer_config config;
     SDL_GPUTextureFormat display_format = SDL_GPU_TEXTUREFORMAT_INVALID;
@@ -118,7 +135,6 @@ struct world_renderer::state
     int prefilter_levels = 0;
     frame_graph graph;
     bool log_graph = false;
-    bool video = false;             ///< we have started SDL's video, and must stop it
     SDL_GPUFence* last_frame = nullptr;   ///< of a picture, which no screen makes us wait for
 
     // ---- What a frame is made of. Kept between frames for the memory only (3.10).
@@ -181,7 +197,7 @@ struct world_renderer::state
     const draw_on_top* on_top = nullptr;
 
     [[nodiscard]] bool create(SDL_Window* window, const world_renderer_config& c);
-    void destroy();
+    ~state();
     void wait_for_last_frame();
 
     void gather(SDL_GPUCommandBuffer* cb, ecs::registry& world, const asset_store& store);
@@ -212,11 +228,14 @@ bool world_renderer::create(SDL_Window* window, const world_renderer_config& con
     return st_ != nullptr;
 }
 
-void world_renderer::destroy()
+void world_renderer::destroy() { st_.reset(); }
+
+world_renderer::state::~state()
 {
-    if (st_ == nullptr) { return; }
-    st_->destroy();
-    st_.reset();
+    if (!device.valid()) { return; }
+    wait_for_last_frame();
+    // The card may still be drawing with the members, which are about to go.
+    SDL_WaitForGPUIdle(device.handle());
 }
 
 bool world_renderer::state::create(SDL_Window* window, const world_renderer_config& c)
@@ -229,9 +248,6 @@ bool world_renderer::state::create(SDL_Window* window, const world_renderer_conf
                          c.spot_shadows, c.point_shadows, asked, k_max_shadow_passes);
         return false;
     }
-    // The card is reached through SDL's video, which a program without a window may not have
-    // started. SDL counts, so this is harmless if it has; `destroy` says the other half.
-    video = SDL_InitSubSystem(SDL_INIT_VIDEO);
     if (!device.create(window, c.debug).ok()) { return false; }   // it has said why
 
     shader_set shaders;
@@ -264,39 +280,6 @@ bool world_renderer::state::create(SDL_Window* window, const world_renderer_conf
                        || picture.create_colour_target(device, display_format, static_cast<Uint32>(c.width), static_cast<Uint32>(c.height), "picture"));
     if (!made) { ENGINE_LOG_ERROR(log_gpu, "world_renderer: not everything could be made; see above"); }
     return made;
-}
-
-void world_renderer::state::destroy()
-{
-    if (!device.valid())
-    {
-        if (video) { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
-        return;
-    }
-    wait_for_last_frame();
-    // The card may still be drawing the last frame with these.
-    SDL_WaitForGPUIdle(device.handle());
-
-    // Everything that was made with the device, and then the device. The other way round is a
-    // crash at exit, on some drivers, some of the time (6.18b).
-    graph.destroy();
-    for (gpu_texture* t : {&picture, &sky_cube, &irradiance, &prefiltered, &brdf}) { t->destroy(); }
-    lamps_buffer.destroy();
-    instances_buffer.destroy();
-    surface_sampler.destroy();
-    sky_sampler.destroy();
-    lut_sampler.destroy();
-    sparks.destroy();
-    overlay.destroy();
-    tonemap.destroy();
-    bloom.destroy();
-    sky.destroy();
-    lamp_shadows.destroy();
-    cascades.destroy();
-    surfaces.destroy();
-    assets.destroy();
-    device.destroy();
-    if (video) { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
 }
 
 /// A window's swapchain has two or three pictures, and when all are taken, asking for the next

@@ -175,8 +175,6 @@ public:
         print_report();
     }
 
-    void on_stop() override { view_.destroy(); }
-
 private:
     [[nodiscard]] bool with(std::string_view what) const { return without_.find(what) == std::string_view::npos; }
 
