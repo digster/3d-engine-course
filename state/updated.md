@@ -4,6 +4,13 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.4 A Job System. )
+         REFUTED: that copying memory does not scale (2.8 times on four threads of this server); that one look at the
+         clock is enough (the first band of a picture is empty sky, so nobody was woken; --show-threads showed it).
+         UNEXPLAINED, FOR 9.6: a program's main thread runs at one of two speeds here, a third apart, decided at each
+         start; workers in the same process never do; always slow with address randomisation off. Ruled out: the
+         stack's place in a cache line, dirty upper vector halves, glibc's AVX-512 memcpy, the virtual core.
+
 updated: 2026-12-28 (9.3 Multithreading: Data Hazards and Safety Rules. )
          FOUND: component_id_counter was a plain int (two new types on two threads could share an id); priority
          inversion in the 7.8 mixer; mutate.py's four parallel copies raced for one temporary directory (no published

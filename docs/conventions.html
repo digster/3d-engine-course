@@ -4500,6 +4500,8 @@
         <tr><td>Logging</td><td>Anybody, once the main thread has written a line</td></tr>
         <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, solvers</td><td>One thread at a time</td></tr>
         <tr><td><code>mixer</code></td><td>The thread that opened it; <code>mix_into</code>, the thread that mixes, which <strong>waits for nobody</strong></td></tr>
+        <tr><td><code>job_system</code></td><td>Anybody, jobs included. What it runs writes <strong>only its own</strong>, and gives the same
+            bits on any number of threads (<a href="lessons/09-04-job-system.html">9.4</a>)</td></tr>
         <tr><td>Windows, events, ImGui</td><td>The main thread</td></tr>
         <tr><td>An <code>SDL_GPUCommandBuffer</code></td><td>The thread that acquired it</td></tr>
       </tbody>

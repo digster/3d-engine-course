@@ -525,4 +525,6 @@ completed:
   - 9.3 Multithreading: Data Hazards and Safety Rules
         (2026-12-28. Code committed before the page. The mixer with the lock is at 3057e7c, and the harness
         builds it from there.)
+  - 9.4 A Job System
+        (2026-12-28. Code committed before the page.)
 ```

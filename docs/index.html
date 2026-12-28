@@ -127,8 +127,8 @@ table.lessons .more {
   <div class="stats">
     <div class="stat"><span class="n">115</span><span class="l">lessons</span></div>
     <div class="stat"><span class="n">10</span><span class="l">modules</span></div>
-    <div class="stat"><span class="n">~822</span><span class="l">hours</span></div>
-    <div class="stat"><span class="n">104</span><span class="l">published</span></div>
+    <div class="stat"><span class="n">~823</span><span class="l">hours</span></div>
+    <div class="stat"><span class="n">105</span><span class="l">published</span></div>
   </div>
 
   <p>
@@ -328,7 +328,7 @@ table.lessons .more {
   <h2 id="curriculum"><span class="num">4</span>The curriculum</h2>
 
   <p>
-    115 lessons, ~822 hours. Stage A lessons are marked
+    115 lessons, ~823 hours. Stage A lessons are marked
     <span class="stage-tag a">CPU</span> and Stage B <span class="stage-tag b">GPU</span>.
     Expand a module to see its lessons.
   </p>
@@ -649,7 +649,7 @@ table.lessons .more {
     <summary>
       <span class="m-num">Module 9</span>
       <span class="m-name">Professional Polish &amp; Capstone <span class="stage-tag b">GPU</span> <span class="badge new">in progress</span></span>
-      <span class="m-meta">14 lessons · ~86 h</span>
+      <span class="m-meta">14 lessons · ~87 h</span>
     </summary>
     <div class="m-body">
       <p class="m-intro">
@@ -662,7 +662,7 @@ table.lessons .more {
             <tr><td class="id">9.1</td><td><span class="t"><a href="lessons/09-01-hardening-the-build.html">Hardening the Build</a> <span class="badge done">published</span></span><span class="d">The style guide has said since the first page that exceptions and RTTI are off and that CI treats warnings as errors. <strong>None of it was switched on.</strong> This lesson hands the rules to the compiler and measures them, and two things everybody knows turn out to be wrong. An exception thrown through code compiled without exceptions <strong>does not stop there</strong>: it goes straight past, runs no destructors, and <code>noexcept</code> does not hold it. And exceptions are not slow: when nothing fails they are level with a returned code or faster, and the engine without them is 3&nbsp;% smaller and no quicker. Ten warnings are added and two turned down, the standard library checks every index for a few per cent, and each rule gets a program that <em>must not compile</em> &mdash; with tests that at first could not fail, and then found that Apple&rsquo;s Clang had one of the flags on and was not enforcing it. Ten bugs against five nets show what each kind of checking catches, and that one of the ten is caught only by a test.</span></td><td class="hrs">4 h</td></tr>
             <tr><td class="id">9.2</td><td><span class="t"><a href="lessons/09-02-testing-strategy.html">A Testing Strategy for Engine Code</a> <span class="badge done">published</span></span><span class="d">Fifty-three test programs this course has printed, run again today: nineteen pass, twenty-one fail, thirteen no longer compile, and <strong>none of the failures is a bug</strong>. So this builds a suite that stays true: seventy-six tests in a framework of two hundred lines, most of them laws and slower twins checked on random input with a seed you can bring back, and twelve golden pictures kept as 64&times;36 averages instead of hashes. Then <strong>fifty bugs are planted in the engine, one at a time</strong>. The first suite caught twenty-seven, and more than half of what it missed was in code it was running. Going down that list found a line that did nothing and a batcher that drew the whole world when nothing was visible. And the first run on a Mac found rays that fall <em>between</em> two triangles, one in twenty-four, because of a multiply that was not rounded; and the first on Windows found that <strong>no program here had ever started there</strong>.</span></td><td class="hrs">13 h</td></tr>
             <tr><td class="id">9.3</td><td><span class="t"><a href="lessons/09-03-multithreading.html">Multithreading: Data Hazards and Safety Rules</a> <span class="badge done">published</span></span><span class="d">Two threads add one to the same number, and <strong>half of it is gone</strong>. A compiler deletes a loop that waits for a flag. Two threads each write and then look, and <strong>one time in ten neither sees the other</strong>, which no order of the four steps can explain; and on an ARM Mac a note arrives before its parcel, which on x86-64 it never does. What puts things in order, what each kind of order costs, and six dull rules that keep an engine from needing many. Then the rules get a customer: the mixer&rsquo;s lock could make the audio thread wait 16&nbsp;milliseconds with 5 to spare, so it gets a <strong>queue between two owners</strong> and never waits again. ThreadSanitizer finds four of five planted mistakes, one of which no test on x86-64 can see, and misses the fifth, which the tests catch.</span></td><td class="hrs">7 h</td></tr>
-            <tr><td class="id">9.4</td><td><span class="t">A Job System</span><span class="d">Tasks, a work queue, and the discipline to use them safely. The scaffolding real engines are built on.</span></td><td class="hrs">5 h</td></tr>
+            <tr><td class="id">9.4</td><td><span class="t"><a href="lessons/09-04-job-system.html">A Job System</a> <span class="badge done">published</span></span><span class="d">The lantern takes 53&nbsp;milliseconds a frame on one processor out of four. By the end it takes <strong>20</strong>, the second of baking at start-up is a third of a second, and every picture is <strong>the same to the last bit</strong>, whoever drew which part. Two hundred lines: pieces are taken by adding one to a counter, a sleeping thread is woken only for work that is worth the call, and a loop returns when the last thread has left it. A rasterizer is shared out by rows and not by triangles, so no pixel needs a lock. Then Amdahl&rsquo;s law, which knew beforehand that it would be 2.7 times and not four, and points at the next thing to share.</span></td><td class="hrs">6 h</td></tr>
             <tr><td class="id">9.5</td><td><span class="t">The Renderer, Assembled: From an Entity to the GPU</span><span class="d">Every GPU feature Module 6 built, in one frame, behind one object a game can hold. Lesson 5.12 found that no program written from outside the engine can reach the GPU renderer; this is the answer it was promised, and what the editor and the capstone draw with.</span></td><td class="hrs">10 h</td></tr>
             <tr><td class="id">9.6</td><td><span class="t">CPU and GPU Profiling: Case Studies</span><span class="d">Real optimization, performed on <em>our</em> engine, with the measurements shown — including the ones that disproved my hypothesis. Among them the one Module 8 left here: eight sweeps of the solver against eight small steps.</span></td><td class="hrs">5 h</td></tr>
             <tr><td class="id">9.7</td><td><span class="t">Custom Allocators: Arena and Pool</span><span class="d">The last stop on the memory spiral that began with <code>new</code>. Built, then integrated only where they actually pay.</span></td><td class="hrs">5 h</td></tr>

@@ -115,6 +115,7 @@
       <li><a href="#swing-twist">Swing and twist</a></li>
       <li><a href="#casting">Casting, and a character that is not a body</a></li>
       <li><a href="#rays">Rays, trees, and the wedge at an edge</a></li>
+      <li><a href="#amdahl">What another processor is worth</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4808,6 +4809,20 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <p>
       The set of outward normals at an edge is an arc between two faces' normals. Fold the faces level and the arc is a
       point, which is why a seam in a flat floor is not an edge.
+    </p>
+  </div>
+
+  <h2 id="amdahl"><span class="num">8n</span>What another processor is worth</h2>
+
+  <div class="card">
+    <h3>Amdahl&rsquo;s law <span class="from">Lesson 9.4</span></h3>
+    <div class="eq">
+      \[ \text{speed-up} \le \frac{1}{s + \dfrac{1 - s}{n}} \]
+      <span class="eq-plain">If a part s of the time cannot be shared and the rest is shared by n threads, the work is at most 1 / (s + (1 &minus; s) / n) times faster.</span>
+    </div>
+    <p>
+      With <code>s = 0.346</code> and four threads that is 1.96; with any number of them it is less than
+      <code>1 / 0.346 = 2.9</code>. What cannot be shared decides, and not the number of processors.
     </p>
   </div>
 

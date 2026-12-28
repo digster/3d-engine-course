@@ -1,0 +1,96 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.4</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/jobs.hpp</code>, <code>engine/src/core/jobs.cpp</code></td><td>new</td><td>loops for every thread, and jobs for whichever is free</td></tr>
+      <tr><td><code>engine/include/engine/gfx/raster.hpp</code>, <code>engine/src/gfx/raster.cpp</code></td><td>modified</td><td>a triangle may be drawn into some of the rows</td></tr>
+      <tr><td><code>engine/include/engine/gfx/soft_renderer.hpp</code>, <code>engine/src/gfx/soft_renderer.cpp</code></td><td>modified</td><td><code>draw_triangles</code> in bands</td></tr>
+      <tr><td><code>engine/include/engine/gfx/cubemap.hpp</code>, <code>engine/src/gfx/cubemap.cpp</code></td><td>modified</td><td>the bake, by rows</td></tr>
+      <tr><td><code>engine/include/engine/gfx/bloom.hpp</code>, <code>engine/src/gfx/bloom.cpp</code></td><td>modified</td><td>three passes, by rows</td></tr>
+      <tr><td><code>engine/include/engine/gfx/hdr.hpp</code>, <code>engine/src/gfx/hdr.cpp</code></td><td>modified</td><td><code>resolve</code>, by rows</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/gltf_view/main.cpp</code></td><td>modified</td><td><code>--threads</code>, <code>--show-threads</code>, <code>--bench</code></td></tr>
+      <tr><td><code>tests/unit/threads.cpp</code>, <code>raster.cpp</code></td><td>modified</td><td>nine more tests</td></tr>
+      <tr><td><code>tests/mutate.py</code></td><td>modified</td><td>three more bugs</td></tr>
+      <tr><td><code>scratch/verify_94.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in seven parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/gltf_view --model lantern.glb --env --hdr --bloom --show-threads
+./build/demos/gltf_view --model lantern.glb --env --hdr --bloom --threads 1 --bench 40
+./build/demos/gltf_view --model lantern.glb --env --hdr --bloom --bench 40
+ctest --test-dir build --output-on-failure</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\gltf_view.exe --model lantern.glb --env --hdr --bloom --show-threads
+.\build\demos\RelWithDebInfo\gltf_view.exe --model lantern.glb --env --hdr --bloom --threads 1 --bench 40
+.\build\demos\RelWithDebInfo\gltf_view.exe --model lantern.glb --env --hdr --bloom --bench 40
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    The first opens the lantern in stripes, one colour for each thread, and the stripes flicker, because every frame is shared
+    out anew. Turn it round until the lantern fills the window and the stripes stay as even as before. The other two
+    print a line each:
+  </p>
+
+  <pre><code class="lang-text">bench: 1 thread(s), 40 frames, best ms: sky 16.12  shadow 4.75 ... all 51.56
+bench: 4 thread(s), 40 frames, best ms: sky  4.61  shadow 4.51 ... all 19.24</code></pre>
+
+  <p>
+    Your numbers will be your own, and <code>shadow</code> and <code>collect</code> should be the same in both lines. The
+    tests are 94 now and take half a second. The harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>, after two
+    and a half minutes.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    A job system is a counter, a lock, and a good deal of tact. Pieces are taken by adding one to a number. The lock is for
+    arriving and leaving. A piece should take microseconds, a sleeping thread is called only when there is enough left to
+    call it for, and a loop returns when the last thread has left it. Whether a loop can be shared is decided by reading it:
+    what does one turn write? If the answer is “its own”, there is nothing to lock.
+  </p>
+
+  <p>
+    The renderer writes its own rows, the bake its own texels, and the picture is the same on any number of threads because
+    the cuts do not depend on them and sums are joined in order. The lantern's frame is 2.7 times faster on four, the bake
+    3.2, and Amdahl's law has a list of what to do next, shortest gain last.
+  </p>
+
+  <p>
+    <strong>Next: 9.5 — The Renderer, Assembled.</strong> Six modules of rendering have been demonstrated one technique at a
+    time, and no program puts them in one frame. We go back to the graphics processor, and build the object that Lesson 5.12
+    promised: give it a world, and it draws it.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Gene Amdahl, <em>Validity of the single processor approach to achieving large scale computing capabilities</em>, 1967.
+        Three pages, and the formula is not in it; the argument is.</li>
+    <li>Christian Gyrling, <a href="https://www.gdcvault.com/play/1022186/Parallelizing-the-Naughty-Dog-Engine">Parallelizing
+        the Naughty Dog Engine Using Fibers</a>, GDC 2015: the next step up, where a job may wait in the middle.</li>
+    <li>Stefan Reinalter, <a href="https://blog.molecular-matters.com/2015/08/24/job-system-2-0-lock-free-work-stealing-part-1-basics/">Job
+        System 2.0: Lock-Free Work Stealing</a>, five parts: exercise 4, built.</li>
+    <li>Fabian Giesen, <a href="https://fgiesen.wordpress.com/2011/07/06/a-trip-through-the-graphics-pipeline-2011-part-6/">A trip
+        through the Graphics Pipeline, part 6</a>: how the hardware cuts a triangle into tiles.</li>
+    <li>Todd Mytkowicz and others, <em>Producing Wrong Data Without Doing Anything Obviously Wrong!</em>, ASPLOS 2009: why a
+        program may run at two speeds, and the measurement in §10 that fooled me.</li>
+  </ul>

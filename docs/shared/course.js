@@ -478,7 +478,8 @@
     "8.14": "08-14-scene-queries.html",
     "9.1": "09-01-hardening-the-build.html",
     "9.2": "09-02-testing-strategy.html",
-    "9.3": "09-03-multithreading.html"
+    "9.3": "09-03-multithreading.html",
+    "9.4": "09-04-job-system.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

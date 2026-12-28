@@ -45,9 +45,9 @@
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-04-job-system.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.4 — A Job System (not yet written)</span>
+      <span class="ttl">9.4 — A Job System</span>
     </a>
   </nav>
 
@@ -295,9 +295,13 @@
     its own:
   </p>
 
-  <pre><code class="lang-cpp">// thread one                        // thread two
+  <div class="listing">
+    <figcaption><span class="path">two doors</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">// thread one                        // thread two
 mine.store(1);                       yours.store(1);
 i_saw = yours.load();                you_saw = mine.load();</code></pre>
+  </div>
 
   <p class="worked">
     <strong>Worked.</strong> Can both see 0? Put the four steps in any order in which each thread's own two stay in theirs.
@@ -6593,9 +6597,9 @@ cmake --build build-tsan --target engine_tests
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-04-job-system.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.4 — A Job System (not yet written)</span>
+      <span class="ttl">9.4 — A Job System</span>
     </a>
   </nav>
 

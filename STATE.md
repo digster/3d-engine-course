@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.3 Multithreading: Data Hazards and Safety Rules;
+updated: 2026-12-28 (9.4 A Job System;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         104 of 115 lessons published, ~822 h). History: state/updated.md.)
+         105 of 115 lessons published, ~823 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -31,6 +31,9 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   no_waiting_audio: THE AUDIO THREAD WAITS FOR NOBODY. NOBODY WITH A DEADLINE WAITS FOR ANYBODY WITHOUT ONE.
   two_writes: TO ASK "WHO CAME FIRST" ACROSS TWO VARIABLES, BOTH SIDES WRITE ONE OF THEM.
   only_ours: A TEST THAT WRITES A FILE PUTS test::only_ours IN ITS NAME, AND NO TEST ASSUMES THAT ANOTHER THREAD HAD A TURN.
+  jobs: A FUNCTION THAT CAN SHARE ITS WORK TAKES A job_system* LAST, nullptr BY DEFAULT. THERE IS NO GLOBAL ONE.
+  deterministic_threads: THE RESULT DOES NOT DEPEND ON THE NUMBER OF THREADS, TO THE BIT.
+  raster_bands: THE RASTERIZER IS SHARED OUT BY ROWS: fill_style::first_row, last_row.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -139,12 +142,13 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~822 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~823 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
+  - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
   - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
   - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
   - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
@@ -260,6 +264,7 @@ completed:
   - 9.1 Hardening the Build
   - 9.2 A Testing Strategy for Engine Code
   - 9.3 Multithreading: Data Hazards and Safety Rules
+  - 9.4 A Job System
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -411,7 +416,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
-     09-02-testing-strategy.html, 09-03-multithreading.html
+     09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -419,7 +424,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/asset/: asset_store.hpp, search_path.hpp
   engine/include/engine/audio/: mixer.hpp, sound.hpp, spatial.hpp
   engine/include/engine/core/: actions.hpp, assert.hpp, bench.hpp, clock.hpp, fixed_step.hpp,
-     handle.hpp, input.hpp, log.hpp, pool.hpp, profile.hpp, spsc_queue.hpp, thread_owner.hpp
+     handle.hpp, input.hpp, jobs.hpp, log.hpp, pool.hpp, profile.hpp, spsc_queue.hpp,
+     thread_owner.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, pool.hpp, registry.hpp,
      view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -443,7 +449,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
-  engine/src/core/: actions.cpp, clock.cpp, fixed_step.cpp, input.cpp, log.cpp, profile.cpp
+  engine/src/core/: actions.cpp, clock.cpp, fixed_step.cpp, input.cpp, jobs.cpp, log.cpp,
+     profile.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_buffer.cpp, gpu_compute.cpp,
@@ -475,22 +482,28 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
      phys.cpp, raster.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1964 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 1999 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.4 — A Job System
+next: 9.5 — The Renderer, Assembled
 
-      Appended, like 9.1 to 9.3: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Rules
-      1 to 3 of 9.3 §8 are to become an interface. Candidates with a loop whose iterations write only their own:
-      the software rasterizer by bands or tiles, skinning, culling, clip sampling, the broadphase, query_world by
-      rays, loading assets. A condition variable costs 19 us to wake a thread and a spin 0.16, so the size of a job
-      matters: measure it. Workers call SDL_CleanupTLS() at the end. 7.8's streaming (44 MB of music) and 8.12's
-      islands both name the job system. Everything goes under ThreadSanitizer in tests/unit/threads.cpp. Results must
-      not depend on the number of threads: goldens say so.
+      Appended, like 9.1 to 9.4: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The first
+      GPU work since 6.19. No demo puts Module 6's GPU features in one frame, no program outside the engine can
+      reach the GPU renderer, and 5.12 §8.4 promised readers a renderer facade. It takes the ECS's world and a
+      camera and draws it: shadows, IBL, lamps, materials with all maps, transparency, HDR, bloom, AA, overlay, as
+      a frame graph (6.17). Upload base colour and emissive as _SRGB, the rest UNORM (6.19). Vulkan on lavapipe
+      runs here and in CI (.github/scripts/run-gpu.sh); 9.2 exercise 4 asks for a golden with a tolerance between
+      two GPUs. A job_system may help with uploads and culling; command buffers stay on their thread.
+
+      LEFT BY 9.4 (state/capabilities.md has the detail):
+        - shadow_map::render (4.5 ms) and collect_triangles (0.7) are still serial: exercise 2.
+        - No binning: exercise 3. No streaming of music, though submit() is there for it.
+        - Islands in the solver could be a parallel_for; nothing in phys takes a job_system yet.
+        - The main thread that runs at two speeds: 9.6, with what has been ruled out in verify_94.py, STARTS.
 
       LEFT BY 9.3 (state/capabilities.md has the detail):
         - The mixer still scans all channels each buffer, 3 % slower than the dense table; nobody can hear it.

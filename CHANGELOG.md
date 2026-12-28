@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.4 (written 2026-12-28).** The software renderer on every processor.
+[9.4](docs/lessons/09-04-job-system.html) adds `engine/core/jobs.hpp`. `draw_triangles`, `bake_environment`, the bloom
+passes and `resolve` take an optional `job_system*` and give the same bits with it. `fill_style` has `first_row` and
+`last_row`. `gltf_view` draws on all threads by default: `--threads 1` for one, `--show-threads` to see who drew what,
+`--bench N` for the time of each stage. The lantern's frame is 2.7 times faster on four threads.
+
 **9.3 (written 2026-12-28).** The mixer without a lock.
 [9.3](docs/lessons/09-03-multithreading.html) gives the audio thread and the main thread a queue
 (`engine/core/spsc_queue.hpp`) instead of a mutex. For callers: everything but `mix_into` belongs to the thread that

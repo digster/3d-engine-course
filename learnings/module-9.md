@@ -42,3 +42,13 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **A std::thread that calls SDL owes it SDL_CleanupTLS().**
 - **ThreadSanitizer must see the libraries too.** SDL's own atomics are arrows it cannot know about otherwise.
 - **MSVC's C4324 is alignas doing its job.** Silence it at the class.
+
+## Lesson 9.4: sharing work out
+
+- **Waking a thread costs the one who wakes it.** 9 us each here; a loop of empty pieces took 25 us until it learned
+  to do one piece and look at the clock first. And to look again after each piece.
+- **Wait for the last worker to leave, not for the last piece to be done.** The loop is on your stack.
+- **Four threads more than four times faster means the one was measured wrongly.** Start the program several times.
+- **Colour the output by thread.** The benchmark said all was well; the picture was one colour.
+- **`SDL_clamp`, `SDL_min` and `SDL_max` are macros.** Never give them `argv[++i]`.
+- **A sum in the order threads finish is not a race and is still wrong.** ThreadSanitizer cannot say so.

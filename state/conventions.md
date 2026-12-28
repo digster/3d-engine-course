@@ -5,6 +5,18 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  raster_bands: THE RASTERIZER IS SHARED OUT BY ROWS: fill_style::first_row, last_row.
+        (9.4.) Every band draws all the triangles; k_band_rows = 16, even because of 2x2 quads (6.10). Binning is
+        exercise 3.
+  deterministic_threads: THE RESULT DOES NOT DEPEND ON THE NUMBER OF THREADS, TO THE BIT.
+        (9.4.) Cut by the grain, never by threads(); reduce with parallel_reduce, which joins in order. Goldens and
+        unit tests run the parallel paths. Two hundred thousand floats added in the order threads finish gave 14
+        different sums in 200 tries.
+  jobs: A FUNCTION THAT CAN SHARE ITS WORK TAKES A job_system* LAST, nullptr BY DEFAULT. THERE IS NO GLOBAL ONE.
+        (9.4.) parallel_for(count, grain, body(first, last)); parallel_each(jobs, rows, grain, body(i)); submit and
+        wait on a job_group. A piece writes only its own. The body is const. Aim for pieces of 5 to 500 us and at
+        least ten for each thread: handing one out costs 22 ns, waking a thread 9 us for the waker and 19 until it
+        arrives. A loop shorter than 50 us wakes nobody. wait(group) runs that group's jobs and nobody else's.
   only_ours: A TEST THAT WRITES A FILE PUTS test::only_ours IN ITS NAME, AND NO TEST ASSUMES THAT ANOTHER THREAD HAD A TURN.
         (9.3.) Several copies run at once (mutate.py, two build directories). Loop until the other side has done
         enough, with a yield, instead of checking afterwards that it did.

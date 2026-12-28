@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
+    engine/core/jobs.{hpp,cpp}: job_system, job_group, parallel_for, parallel_each, parallel_reduce, submit,
+    finished, wait, this_thread. draw_triangles, bake_environment (and its three parts), bright_pass,
+    downsample, upsample_add, compute_bloom and resolve take one. gltf_view --threads, --show-threads,
+    --bench. Nine tests, three mutants (56 now).
+    MEASURED (4 threads): frame 53.5 to 20.2 ms (2.65), bake 1.11 to 0.35 s, rasterizer alone 3.39 in bands and
+    2.75 in four equal shares; Amdahl 1.96 predicted and 1.88 measured before post was shared.
+    scratch/verify_94.py: 12 checks in seven parts.
+
   - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
     engine/core/spsc_queue.hpp (2.5 ns an item of 48 bytes; 138 for a deque under a mutex), thread_owner.hpp;
     mixer.cpp split into the main thread's pool<voice> and the audio thread's channels; ecs component ids from

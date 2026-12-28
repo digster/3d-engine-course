@@ -1,0 +1,315 @@
+  <h2 id="cutting">4. Cutting a picture</h2>
+
+  <p>
+    How do you share out a rasterizer? The obvious way is to give each thread some of the triangles. Then two of them want
+    the same pixel. The depth test reads the depth, compares and writes it, which is three steps, and 9.3 opened with what
+    happens to those. A lock for every pixel would cost more than drawing it. And if two triangles are equally near, the
+    one drawn first wins; between threads, that would be a different one every time.
+  </p>
+
+  <p>
+    So do not cut the triangles. Cut the <em>screen</em>. A thread draws <strong>all</strong> the triangles, but only into
+    the rows it was given. No pixel is touched by two threads. Within a row the triangles still come in their order. Nothing
+    needs a lock, and nothing changes.
+  </p>
+
+@@SNIP:bands@@
+
+  <p>
+    What it costs is looking at every triangle once for each band. That is one comparison for most of them, made before the
+    call. On one thread, drawing in 34 bands takes 27&nbsp;ms instead of 23. A graphics processor does the same thing with
+    more care, sorting the triangles into screen tiles first. That is called <em>binning</em>, and exercise 3 is about it.
+  </p>
+
+@@FIG_WHO@@
+
+  <p>
+    And why 34 bands, for four threads? In the first timeline each has a quarter of the screen. The lantern stands in the
+    middle, the top is empty sky, and the frame is finished when the <em>last</em> of them is. In the second, whoever is
+    ready takes the next sixteen rows. Nobody planned that; it is what a counter does by itself. All four finish within a
+    seventh of a millisecond, and the picture is ready in 6.9&nbsp;ms and not 8.5. Uneven work is the normal case, and this
+    is why the pieces are many more than the threads.
+  </p>
+
+  <h2 id="grain">5. How fine to cut, and whom to wake</h2>
+
+  <p>
+    Then why not one row at a time, or one pixel? Because handing out a piece costs something: 22&nbsp;ns here, with four
+    threads after the same counter. Take four million small sums and cut them finer and finer.
+  </p>
+
+@@FIG_GRAIN@@
+
+  <p class="worked">
+    <strong>Worked.</strong> In a piece of 4,096 sums there is 6.4&nbsp;µs of work, and handing it out is 22&nbsp;ns of it:
+    a third of one per cent. In a piece of a single sum the work is 1.6&nbsp;ns and the handing out costs fourteen times as
+    much, and all four threads are fighting for one cache line besides. The loop takes 306&nbsp;ms. On one thread it was
+    6.6.
+  </p>
+
+  <p>
+    The rule that comes out of it: <strong>a piece should take between a few microseconds and a few hundred</strong>, and
+    there should be at least ten for each thread. Within that you need not be exact.
+  </p>
+
+  <h3>5.1 — The telephone</h3>
+
+  <p>
+    The other cost is larger. My first version, when it had published a loop, woke every worker. Waking one costs the thread
+    that <em>does the waking</em> 8.7&nbsp;µs here, so a loop of sixteen empty pieces took 25&nbsp;µs, to share out nothing
+    at all. A frame has many small loops. This is how a job system makes a program slower.
+  </p>
+
+  <p>
+    You cannot know beforehand whether a loop is worth it. But after one piece you can guess.
+  </p>
+
+@@SNIP:ring@@
+
+  <p>
+    Do one piece. Look at the clock. Multiply by the pieces that are left, and wake one thread for each 50&nbsp;µs of that.
+    Threads that are still looking for work join in without being called. The empty loop now takes 1.6&nbsp;µs, and nobody
+    is woken.
+  </p>
+
+  <p>
+    The <code>while</code> was an <code>if</code> at first. I ran the viewer with <code>--show-threads</code> and the whole
+    lantern was blue: one thread had drawn everything. The first band of that picture is empty sky. It took three
+    microseconds, there were sixteen more, and three times sixteen is not worth a telephone call. So it goes on looking
+    after each piece, for as long as somebody is asleep. I would not have found that by timing it, because in the benchmark
+    the workers were never asleep. The coloured picture showed it at once.
+  </p>
+
+  <p>
+    The price is at the right of the curve: with four pieces for four threads the first is done alone, and the loop is 1.9
+    times faster and not 3.8. That is where “at least ten for each thread” comes from.
+  </p>
+
+  <h2 id="amdahl">6. What it cannot do</h2>
+
+  <p>
+    Give the sky and the drawing to four threads, and the frame goes from 53.5&nbsp;ms to 28.4. That is 1.9 times faster, on
+    four threads that are busy all the time. Where did the rest go?
+  </p>
+
+@@FIG_AMDAHL@@
+
+  <p>
+    Nowhere. It is in the grey and the amber: 18.5&nbsp;ms that one thread did as before, while three watched. If
+    <code>s</code> is the part of the time that cannot be shared, and the rest is shared by <code>n</code> threads, the work
+    becomes at most
+  </p>
+
+  <div class="eq"><span class="katex-src">\[ \text{speed-up} = \frac{1}{s + \dfrac{1 - s}{n}} \]</span><span class="eq-plain">speed-up = 1 / (s + (1 − s) / n)</span></div>
+
+  <p>
+    times faster. That is <strong>Amdahl's law</strong>, and it is only the sentence before it in symbols.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> Here s&nbsp;=&nbsp;18.5&nbsp;/&nbsp;53.5&nbsp;=&nbsp;0.346. With four threads that is
+    1&nbsp;/&nbsp;(0.346&nbsp;+&nbsp;0.654&nbsp;/&nbsp;4)&nbsp;=&nbsp;<strong>1.96</strong>, and we measured 1.88. With a
+    thousand threads it is 1&nbsp;/&nbsp;0.346&nbsp;=&nbsp;<strong>2.9</strong>. No machine you can buy draws this frame
+    three times faster, until somebody shares out something else.
+  </p>
+
+  <p>
+    So take the largest part that is still serial, and look at what it writes. It is <code>post</code>: bloom and the
+    tone curve, a dozen loops over rows, each row its own. They take a <code>job_system</code> now, and the frame takes
+    20.2&nbsp;ms. That leaves 5.6 of the original 53.5, and the next one is the shadow map. It is exercise 2. This is what
+    optimising a parallel program is like: always the longest grey bar, and each is worth less than the last.
+  </p>
+
+  <h3>6.1 — And memory</h3>
+
+  <p>
+    There is a second limit that everybody will tell you about. All cores share one road to memory, and a loop that only
+    moves data fills the road and not the cores. I wrote the experiment to show it. Copying 256&nbsp;MB came out 2.8 times
+    faster on four threads, where a loop that computes came out 3.6. A difference, and not the wall I had expected. This is a
+    server, with a wide road. On a laptop with two memory channels I would expect less. <code>verify_94.py --memory</code>
+    will tell you about yours.
+  </p>
+
+  <h2 id="same">7. The same answer</h2>
+
+  <p>
+    The two pictures on the left are two runs of the same program. Threads arrive when they arrive, and no two runs are
+    shared out alike.
+  </p>
+
+@@FIG_SAME@@
+
+  <p>
+    The picture under the tint is the same, byte for byte, on 1, 2, 3, 4, 7 and 16 threads. That is not luck, and it is worth
+    insisting on. A golden picture (9.2) holds. A bug can be repeated. Two players who send each other only their input stay
+    in the same world. There are two ways to lose it.
+  </p>
+
+  <p>
+    <strong>Cutting by the number of threads.</strong> If a piece is a quarter of the work, there is another cut on another
+    machine. Ours are cut by the grain, always, even when there is one thread.
+  </p>
+
+  <p>
+    <strong>Adding in the order they finish.</strong> <code>(a&nbsp;+&nbsp;b)&nbsp;+&nbsp;c</code> and
+    <code>a&nbsp;+&nbsp;(b&nbsp;+&nbsp;c)</code> are different numbers, in floats, since each addition rounds. I added 200,000
+    of them, two hundred times, each part going into the total when it was ready, with a lock and no race. There were
+    <strong>14 different sums</strong>. ThreadSanitizer has nothing to say about it, because every access is in order; the
+    order is just not the same one. So:
+  </p>
+
+@@SNIP:reduce@@
+
+  <p>
+    Each piece leaves its result in a place of its own, and one thread joins them, first to last. One sum, always.
+  </p>
+
+  <h2 id="long">8. Work that nobody waits for</h2>
+
+  <p>
+    A frame has another kind of work: a texture to decode, a level to read. It takes longer than a frame and nobody must
+    wait for it.
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">a job that takes longer than a frame</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">engine::job_group loading;
+jobs.submit(loading, [&amp;] { load_gltf("cave.glb", cave); });
+
+// every frame:
+if (jobs.finished(loading)) { /* `cave` is all here, and it is ours */ }</code></pre>
+  </div>
+
+  <p>
+    Any worker takes it, when there is no loop to help with. Then that worker is gone for a while, and nothing depends on
+    it: a loop never waits for a <em>worker</em>, only for its pieces, and we can do all of those alone.
+  </p>
+
+  <p>
+    There is a trap in <code>wait</code>. A thread that waits should make itself useful, so it takes jobs from the queue.
+    Whose? If it takes any, then the main thread, waiting for something short in the middle of a frame, may pick up the
+    loading of a level, and the frame is half a second long. So it helps with the group it waits for and with nothing else.
+    There is a test for that in which the only worker is busy and a long job is next in the queue.
+  </p>
+
+  <h2 id="implementation">9. Giving it to the engine</h2>
+
+  <p>
+    There is no global job system. A function that can use one takes a pointer, last, and the default is
+    <code>nullptr</code>. Whoever calls it decides, a test can pass one with three threads, and the engine still has no
+    hidden state (9.3 §8).
+  </p>
+
+  <p>
+    Most of the work was reading loops. For each one, two questions. <em>What does one turn write?</em> If the answer is “its
+    own row”, it can be shared. <em>What does it read, and who writes that?</em> <code>upsample_add</code> reads the smaller
+    level and writes the larger, so its rows are free, and the levels must stay in order. The bake is three independent
+    integrals for each texel, and its change is one line in three places:
+  </p>
+
+@@SNIP:rows@@
+
+  <p>
+    <code>parallel_each</code> is <code>parallel_for</code> for people who count rows in <code>int</code>. The bake takes
+    0.35&nbsp;s on four threads and took 1.11. That was 6.15's apology for precomputing, a wait at every start, and it is
+    the change that people will notice.
+  </p>
+
+  <p>
+    <code>collect_triangles</code> is still serial. It appends to one list, and the length of that list depends on what came
+    before. It could be done, with a list for each piece and a joining at the end, and it is 0.7&nbsp;ms. Not yet.
+  </p>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>It is slower than before</h3>
+  <p>
+    <strong>Cause:</strong> pieces that are too small. <strong>Fix:</strong> a larger grain. If the whole loop takes less than
+    50&nbsp;µs, let it be.
+  </p>
+
+  <h3>The answer changes from run to run</h3>
+  <p>
+    <strong>Cause:</strong> a race, or an order. ThreadSanitizer tells you about the first. If it is silent, look for
+    something that is added to, appended to or taken as the best <em>so far</em>, by whoever is ready. <strong>Fix:</strong>
+    <code>parallel_reduce</code>, and a rule for ties.
+  </p>
+
+  <h3>A crash somewhere else, right after a loop</h3>
+  <p>
+    <strong>Cause:</strong> something was used after its owner had returned, on another thread: a loop's own variables (§3.2),
+    or a reference captured by a job that outlived the function. <strong>Fix:</strong> for a job, capture by value, or let the
+    <code>job_group</code> live where the data lives. Its destructor asserts that its jobs are done.
+  </p>
+
+  <h3>It hangs, and every thread is waiting</h3>
+  <p>
+    <strong>Cause:</strong> a job that waits, without <code>wait</code>, for a job that has no thread to run on. With one
+    worker, two jobs that wait for each other never finish. <strong>Fix:</strong> do not wait inside a job, except for a
+    group of your own through <code>wait</code>, which does the group's jobs itself.
+  </p>
+
+  <h3>I asked for one thread and got thirty</h3>
+  <p>
+    <strong>Cause:</strong> <code>SDL_clamp(SDL_atoi(argv[++i]), 0, 64)</code>. <code>SDL_clamp</code> is a macro, and writes
+    its argument three times, so <code>i</code> went up by three and the program read the wrong word. <strong>Fix:</strong>
+    <code>std::clamp</code>. It looked like a deadlock in a job system one hour old, and I was grateful for the debugger's
+    list of threads: they have names now, and there were thirty of them, all asleep.
+  </p>
+
+  <h3>One thread is mysteriously slow</h3>
+  <p>
+    <strong>Cause:</strong> I do not know yet. On this machine the main thread of a program runs either at full speed or a
+    third slower, decided anew each time it starts, and the workers never do. It made four threads look 4.5 times faster than
+    one. <strong>Fix, for a measurement:</strong> start the program several times and keep the best of each number, as this
+    lesson's harness does. When four threads are more than four times faster, it is the one that you have measured wrongly.
+    Lesson 9.6 has the tools to look further.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Read the loops (guided)</h3>
+  <p>
+    Which of these can be shared out as they stand: <code>skin_into</code>, <code>batch_instances</code>,
+    <code>cull_visible</code>, <code>body_world::integrate_velocities</code>, the solver's sweeps?
+  </p>
+  <p>
+    <em>Hint:</em> what does one turn write, and what does the next one read? <em>Solution:</em> skinning and integration
+    write one element each: yes. Culling appends to a list: only with a list for each piece, joined in order. Batching sorts:
+    no, although sorts can be. The solver's sweeps read what the last contact has just written, on purpose (8.10): no,
+    except that two <em>islands</em> have nothing in common, and that is a loop over islands.
+  </p>
+
+  <h3>2 — The next grey bar (guided)</h3>
+  <p>
+    Share out <code>shadow_map::render</code> and predict the new frame time before you measure it.
+  </p>
+  <p>
+    <em>Hint:</em> it draws triangles into rows of a depth buffer. <em>Solution sketch:</em> <code>first_row</code> and
+    <code>last_row</code> work for a depth-only fill as well, so it is <code>draw_triangles</code>'s loop once more. 4.5&nbsp;ms
+    become about 1.3, the frame 17, and <code>s</code> is 0.013. Now <code>collect</code> is the longest bar that is left, and
+    it is not worth much.
+  </p>
+
+  <h3>3 — Bins (engine challenge)</h3>
+  <p>
+    Stop looking at every triangle once for each band. Sort their numbers into a list for each band first, and find out how
+    many triangles it takes before that is quicker.
+  </p>
+  <p>
+    <em>Hint:</em> two passes over the triangles: count, then fill. <em>Solution sketch:</em> count how many triangles touch
+    each band, add up the counts to get where each list starts, and fill one array of numbers. Triangles stay in order within
+    a band, or the picture changes. With 3,848 of them we pay about 3&nbsp;ms of processor time in 34 bands, so there is
+    something to win, and with a hundred thousand it is the only way.
+  </p>
+
+  <h3>4 — Stealing (open)</h3>
+  <p>
+    Our jobs go through one queue with one lock. Look up the work-stealing deque of Chase and Lev, in which each thread has
+    a queue of its own and takes from others when it is empty. Write a benchmark in which our design is the bottleneck, and
+    ask yourself whether a game would ever look like that.
+  </p>
+  <p>
+    <em>Hint:</em> a hundred thousand separate jobs of a microsecond each. Would you not have written a loop?
+  </p>

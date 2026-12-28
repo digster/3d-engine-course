@@ -7,11 +7,11 @@ There is no engine to download here and no framework doing the interesting parts
 write the math library, the rasterizer, the ECS, the renderer, the physics, and the editor. By
 the end you have a real engine and a game built on its public API.
 
-**Status:** 104 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
+**Status:** 105 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
 toolchain, the loop and the pixel, two modules of software rasterizer, SDL_GPU, the refactor into an
 engine with an ECS, advanced rendering, rotation, animation and audio, and physics. **Module 9 — Professional
-Polish & Capstone** is being written: the build's own rules (9.1), a test suite (9.2) and the rules for threads (9.3) are done,
-and eleven lessons are left. The [course index](docs/index.html) has the module
+Polish & Capstone** is being written: the build's own rules (9.1), a test suite (9.2), the rules for threads (9.3) and a job
+system (9.4) are done, and ten lessons are left. The [course index](docs/index.html) has the module
 map, every lesson and its hours; what each lesson added to the engine, and the keys and flags
 that show it, is in [CHANGELOG.md](CHANGELOG.md).
 
