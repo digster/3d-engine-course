@@ -1,4 +1,4 @@
-# CI v1 — "cross-platform from day one", measured instead of claimed.
+# CI v3 — "cross-platform from day one", measured instead of claimed.
 #
 # Until 2026-09-26 every build and every check in this course had run on one
 # machine: macOS, Apple Clang, Metal. The course promises Windows, Linux and
@@ -9,14 +9,19 @@
 # nothing ran the programs. The December 2026 review ran them on Linux by hand and
 # found eleven defects no Mac could show, so v2 does what it did:
 #
-#   build      the four toolchains, unchanged. It still does not pass -Werror; each
-#              job publishes a warning count and the build log. Lesson 9.1 turns
-#              warnings into errors. Shaders are skipped here on purpose: this is
+#   build      the four toolchains. Shaders are skipped here on purpose: this is
 #              what a student has before installing the shader toolchain.
 #   gpu        every shader through DXC (SPIR-V, DXIL and MSL), then the GPU
 #              programs and harnesses on Vulkan with the validation layer on.
 #   sanitize   every software demo under AddressSanitizer and UBSan.
 #   docs       the authoring checks.
+#
+# v3 is Lesson 9.1. The build job used to COUNT warnings, and reported 0 on Windows for
+# three months while the compiler was printing three about engine/src/core/actions.cpp: it
+# printed them against the standard library's header, where a template is written, and the
+# count only looked at lines naming engine/ or demos/. Now a warning is an error, which
+# has nowhere to be miscounted, `ctest` checks that the rules are still switched on, and
+# the lines a change touches are checked against .clang-format.
 #
 # `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
 # Linux machine can run exactly what CI runs.
@@ -68,40 +73,25 @@ jobs:
         env:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_WERROR=ON
 
-      # tee + PIPESTATUS: keep the full log for the warning count below while
-      # still failing the step on a compile ERROR.
+      # tee + PIPESTATUS: keep the full log for the upload while still failing the step.
       - name: Build
         shell: bash
         run: |
           cmake --build build --config RelWithDebInfo --parallel 4 2>&1 | tee build.log
           exit ${PIPESTATUS[0]}
 
-      # Only OUR warnings: engine/ and demos/. Third-party code is included as
-      # SYSTEM headers (cpp-style.html §9), so its warnings should not appear at
-      # all — if they do, that is worth seeing too, but it is not counted here.
-      - name: Count warnings in engine/ and demos/
-        if: always()
+      - name: Tests
         shell: bash
-        run: |
-          grep -E '(engine|demos)[/\\][^ ]*[:(][0-9]+.*warning' build.log | sort -u > warnings.txt || true
-          count=$(wc -l < warnings.txt | tr -d ' ')
-          {
-            echo "### ${{ matrix.name }}: ${count} warning(s) in engine/ and demos/"
-            echo '```'
-            head -n 50 warnings.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
 
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log-${{ matrix.name }}
-          path: |
-            build.log
-            warnings.txt
+          path: build.log
 
   gpu:
     name: gpu (vulkan, validation)
@@ -203,6 +193,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Format (only the lines this change touched)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format-18
+          sudo ln -sf /usr/bin/clang-format-18 /usr/local/bin/clang-format
+          sudo ln -sf /usr/bin/git-clang-format-18 /usr/local/bin/git-clang-format
+          bash .github/scripts/check-format.sh
       - name: Checker unit tests
         run: python3 -m unittest discover docs/_template/tests
       - name: Curriculum (index, totals, badges, nav, links, STATE)
