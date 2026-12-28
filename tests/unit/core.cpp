@@ -101,6 +101,15 @@ struct speed
     float value = 0.0f;
 };
 
+/// Attach it, or change the one that is there: attaching a second is a mistake the registry
+/// asserts on (5.8), and this test is about what the registry does when it is used well.
+template <typename T>
+void put(ecs::registry& world, ecs::entity e, T value)
+{
+    if (T* have = world.get<T>(e)) { *have = value; }
+    else { world.add(e, value); }
+}
+
 } // namespace
 
 TEST(core, a_registry_behaves_like_a_table)
@@ -132,12 +141,12 @@ TEST(core, a_registry_behaves_like_a_table)
             else if (what < 6 && x.alive)
             {
                 x.points = r.whole(0, 99);
-                world.add(x.e, health{*x.points});
+                put(world, x.e, health{*x.points});
             }
             else if (what < 8 && x.alive)
             {
                 x.speed = r.unit();
-                world.add(x.e, speed{*x.speed});
+                put(world, x.e, speed{*x.speed});
             }
             else if (what == 8)
             {

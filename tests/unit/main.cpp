@@ -9,6 +9,8 @@
 //     engine_tests --groups a b c     fail unless exactly these groups exist (for CMake)
 #include "check.hpp"
 
+#include <SDL3/SDL_assert.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -55,6 +57,18 @@ bool report(bool ok, const char* what, const char* file, int line, const char* d
     return false;
 }
 
+namespace {
+
+/// The engine's own assertions (5.3) are checks as well. Unhandled, one of them stops a debug
+/// build and asks the person at the keyboard what to do, and under ctest nobody is there.
+SDL_AssertState SDLCALL failed_assertion(const SDL_AssertData* data, void*)
+{
+    (void)report(false, data->condition, data->filename, data->linenum, "an assertion in the engine");
+    return SDL_ASSERTION_IGNORE;
+}
+
+} // namespace
+
 } // namespace test
 
 int main(int argc, char** argv)
@@ -98,6 +112,7 @@ int main(int argc, char** argv)
         for (std::size_t i = tests.size(); i > 1; --i) { std::swap(tests[i - 1], tests[r.bits() % i]); }
     }
 
+    SDL_SetAssertionHandler(test::failed_assertion, nullptr);
     int ran = 0;
     int failed = 0;
     const auto start = std::chrono::steady_clock::now();

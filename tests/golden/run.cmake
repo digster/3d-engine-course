@@ -8,6 +8,7 @@ separate_arguments(arguments NATIVE_COMMAND "${ARGS}")
 file(REMOVE "${SHOT}")
 set(ENV{SDL_VIDEODRIVER} dummy)   # no window, and no sound card
 set(ENV{SDL_AUDIODRIVER} dummy)
+set(ENV{SDL_ASSERT} abort)        # and nobody to answer a debug build's question
 execute_process(COMMAND "${DEMO}" ${arguments} --shot "${SHOT}" RESULT_VARIABLE drew OUTPUT_VARIABLE said ERROR_VARIABLE said TIMEOUT 120)
 if(NOT drew EQUAL 0 OR NOT EXISTS "${SHOT}")
     message(FATAL_ERROR "the demo did not draw a picture (${drew}):\n${said}")
