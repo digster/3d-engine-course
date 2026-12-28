@@ -231,6 +231,7 @@ std::span<const world_renderer::pass_cost> world_renderer::pass_costs() const { 
 
 bool world_renderer::create(SDL_Window* window, const world_renderer_config& config)
 {
+    ENGINE_ZONE("world_renderer::create");
     destroy();
     st_ = std::make_unique<state>();
     if (!st_->create(window, config)) { destroy(); }
@@ -314,6 +315,7 @@ bool world_renderer::set_sky(const sky_settings& sky, job_system* jobs)
 
 bool world_renderer::set_sky(const cube_map& shown, const cube_map& light, job_system* jobs)
 {
+    ENGINE_ZONE("world_renderer::set_sky");
     const environment env = bake_environment(light, 32, 6, 64, jobs);
     if (!shown.valid() || !env.valid()) { return false; }
 

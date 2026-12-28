@@ -1433,7 +1433,6 @@ public:
 
         if (hdr_ && hdr_fb_)
         {
-            const engine::hdr_stats st = engine::measure(*hdr_fb_);
 
             // LESSON 6.13. The bloom runs on the HDR buffer BEFORE the resolve,
             // because it is looking for exactly the values above 1 that 6.12 let
@@ -1457,6 +1456,9 @@ public:
 
             if (shot_path_ != nullptr)
             {
+                // Here and not above, where it was until 9.6: a millisecond in every frame, for
+                // numbers that only these lines read.
+                const engine::hdr_stats st = engine::measure(*hdr_fb_);
                 SDL_Log("  hdr           : max channel %.4f (%.1f stops), max luminance %.4f",
                         static_cast<double>(st.max_channel),
                         static_cast<double>(SDL_log(SDL_max(st.max_channel, 1e-6f))
