@@ -1320,7 +1320,9 @@ if (!SDL_SetGPUSwapchainParameters(device_, window_, report_.composition, mode))
     const float3 c = saturate(lit);
     const float3 low  = c * 12.92f;
     const float3 high = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
-    return float4(c &lt;= 0.0031308f ? low : high, 1.0f);
+    return float4(c.r &lt;= 0.0031308f ? low.r : high.r,
+                  c.g &lt;= 0.0031308f ? low.g : high.g,
+                  c.b &lt;= 0.0031308f ? low.b : high.b, 1.0f);
 }
 
 return float4(lit, 1.0f);</code></pre>
@@ -1332,6 +1334,23 @@ return float4(lit, 1.0f);</code></pre>
     "the sRGB curve" that disagree produce a bug visible only in a diff, and §6's table is what
     proves these two do not.
   </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      The three-line choice above was first published as one vector expression,
+      <code>c &lt;= 0.0031308f ? low : high</code>. That is legal in HLSL 2018 and an error in HLSL
+      2021, where <code>?:</code> takes a <em>scalar</em> condition — so this shader compiled through
+      <code>glslc</code> and failed through DXC, the compiler inside the shadercross that Lesson 4.3
+      recommends: <code>condition for short-circuiting ternary operator must be scalar</code>. HLSL
+      2021's own spelling, <code>select()</code>, fails the other way round. One comparison per
+      channel is the form both accept, and it renders the same bytes. Every later listing of this
+      shader, and those of 6.12's <code>tonemap.frag.hlsl</code> and 6.18's
+      <code>overlay.frag.hlsl</code>, carry the corrected form. The habit worth keeping: a shader is
+      portable when it has been through every compiler you ship with, not when it has been through
+      yours.
+    </p>
+  </div>
 
   <p>
     The flag lives in the per-frame light uniform, and it cost nothing to add:
@@ -2594,7 +2613,12 @@ float4 main(Input input) : SV_Target0
         const float3 c = saturate(lit);
         const float3 low  = c * 12.92f;
         const float3 high = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
-        return float4(c &lt;= 0.0031308f ? low : high, 1.0f);
+        // PER CHANNEL, SPELT OUT. `c &lt;= t ? low : high` on whole vectors is HLSL 2018:
+        // glslc accepts it, but DXC compiles HLSL 2021, where `?:` takes only a scalar
+        // condition. (`select()` is 2021&#x27;s vector form, and glslc does not know it.)
+        return float4(c.r &lt;= 0.0031308f ? low.r : high.r,
+                      c.g &lt;= 0.0031308f ? low.g : high.g,
+                      c.b &lt;= 0.0031308f ? low.b : high.b, 1.0f);
     }
 
     return float4(lit, 1.0f);
