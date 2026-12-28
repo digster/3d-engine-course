@@ -117,7 +117,10 @@ Shaders are authored in **HLSL** and cross-compiled to SPIR-V / DXIL / MSL with
 `cmake/Shaders.cmake` warns and skips the shaders — but the GPU paths have nothing to load.
 
 Every push is built by CI on four toolchains — Ubuntu with GCC and with Clang, Windows with
-MSVC, macOS with Apple Clang — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+MSVC, macOS with Apple Clang. Two more jobs run it: every shader through DXC and the GPU programs
+on a software Vulkan device with validation on, and every software demo under AddressSanitizer and
+UBSan. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml); the scripts behind those two are
+in `.github/scripts/` and run on any Linux machine.
 
 ### Running the demos
 

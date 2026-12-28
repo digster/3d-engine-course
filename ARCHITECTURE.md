@@ -3327,9 +3327,16 @@ updates the head (a headline, a hazard line, the status) and appends its detail 
 
 `.github/workflows/ci.yml` builds on Linux (GCC, Clang), Windows (MSVC) and macOS (Apple Clang),
 counts warnings in `engine/` and `demos/` per toolchain (step summary + build-log artifact), and
-runs the authoring checks with full git history. Version 1 does not pass `-Werror` and compiles
-no shaders (no runner has SDL_shadercross): it measures the cross-platform state first.
-`-Werror` and shader compilation with DXC are planned for Module 9's hardening lesson.
+runs the authoring checks with full git history. That job does not pass `-Werror` yet (Lesson 9.1)
+and skips shaders on purpose, as a student without the toolchain would.
+
+Since December 2026 two jobs run the programs instead of only compiling them. The first run of
+each on a machine that was not a Mac had found ten defects.
+
+| Job | What it does | Run it yourself (Linux) |
+|---|---|---|
+| `gpu` | shadercross with prebuilt DXC, all shaders to SPIR-V/DXIL/MSL, then `particles`, `sandbox` and the Module 6 GPU harnesses on Mesa's lavapipe with the Khronos validation layer. Fails on a validation message or a program that does not exit. | `.github/scripts/build-shadercross.sh`, then `xvfb-run bash .github/scripts/run-gpu.sh build out` |
+| `sanitize` | every software demo's `--shot` frame, and `scratch/verify_review.cpp`, under ASan and UBSan | `bash .github/scripts/run-demos.sh build-asan out` |
 
 ### Shaders (Module 4+)
 
