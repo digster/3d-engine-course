@@ -86,7 +86,7 @@ struct image_data
     [[nodiscard]] bool valid() const
     {
         return width > 0 && height > 0
-            && pixels.size() == static_cast<std::size_t>(width) * height * 4u;
+            && pixels.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u;
     }
 };
 

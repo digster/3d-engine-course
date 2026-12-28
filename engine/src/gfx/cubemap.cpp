@@ -20,6 +20,13 @@ namespace {
 
 constexpr float k_pi = std::numbers::pi_v<float>;
 
+/// Where the middle of texel `i` of `n` falls, in [0, 1]. Ten copies of this were ten
+/// silent int-to-float conversions; here it is once, with the conversions said out loud.
+[[nodiscard]] constexpr float texel_centre(int i, int n)
+{
+    return (static_cast<float>(i) + 0.5f) / static_cast<float>(n);
+}
+
 /// The face table from the header, as data.
 ///
 /// Each row names which COMPONENT of the direction supplies `sc`, `tc` and `ma`,
@@ -220,7 +227,7 @@ cube_map::cube_map(int size, int levels)
 
     size_ = size;
     levels_ = levels;
-    faces_.reserve(static_cast<std::size_t>(k_cube_faces) * levels);
+    faces_.reserve(static_cast<std::size_t>(k_cube_faces) * static_cast<std::size_t>(levels));
 
     // LEVEL-MAJOR, so that the six faces of one level are contiguous. Every loop
     // in this file walks a level at a time (a prefilter pass, an upload, a
@@ -241,13 +248,13 @@ int cube_map::size_at(int level) const
 hdr_buffer& cube_map::face(cube_face f, int level)
 {
     const int l = std::clamp(level, 0, levels_ - 1);
-    return faces_[static_cast<std::size_t>(l) * k_cube_faces + static_cast<int>(f)];
+    return faces_[static_cast<std::size_t>(l * k_cube_faces + static_cast<int>(f))];
 }
 
 const hdr_buffer& cube_map::face(cube_face f, int level) const
 {
     const int l = std::clamp(level, 0, levels_ - 1);
-    return faces_[static_cast<std::size_t>(l) * k_cube_faces + static_cast<int>(f)];
+    return faces_[static_cast<std::size_t>(l * k_cube_faces + static_cast<int>(f))];
 }
 
 std::size_t cube_map::texel_count() const
@@ -274,13 +281,13 @@ linear_rgb cube_map::sample(vec3 d, int level) const
     // texel *grid* is uv*n - 0.5 — the same half-texel shift Lesson 3.9 derived
     // for bilinear sampling, and the same one whose absence shifts an image by
     // half a texel and makes a checkerboard look subtly wrong.
-    const float fx = t.u * n - 0.5f;
-    const float fy = t.v * n - 0.5f;
+    const float fx = t.u * static_cast<float>(n) - 0.5f;
+    const float fy = t.v * static_cast<float>(n) - 0.5f;
 
     const int x0 = static_cast<int>(std::floor(fx));
     const int y0 = static_cast<int>(std::floor(fy));
-    const float tx = fx - x0;
-    const float ty = fy - y0;
+    const float tx = fx - static_cast<float>(x0);
+    const float ty = fy - static_cast<float>(y0);
 
     // CLAMP, NOT WRAP, and not a jump to the neighbouring face either. The header
     // documents this limit; the clamp is what makes it a seam rather than a
@@ -309,7 +316,7 @@ linear_rgb cube_map::sample_level(vec3 d, float level) const
     const float clamped = std::clamp(level, 0.0f, static_cast<float>(levels_ - 1));
     const int lo = static_cast<int>(std::floor(clamped));
     const int hi = std::min(lo + 1, levels_ - 1);
-    const float t = clamped - lo;
+    const float t = clamped - static_cast<float>(lo);
 
     if (lo == hi || t <= 0.0f) { return sample(d, lo); }
 
@@ -394,8 +401,8 @@ cube_map make_sky_environment(int size, const sky_settings& s)
                 // whatever direction the lookup will later produce for it, so
                 // the two agree by construction rather than by agreement.
                 const vec3 d = cube_to_direction(static_cast<cube_face>(f),
-                                                 (x + 0.5f) / size,
-                                                 (y + 0.5f) / size);
+                                                 texel_centre(x, size),
+                                                 texel_centre(y, size));
                 row[x] = sky_radiance(s, d);
             }
         }
@@ -421,7 +428,7 @@ cube_map irradiance_map(const cube_map& env, int out_size)
     // convolution goes from minutes to a couple of seconds.
     struct sample_point { vec3 dir; linear_rgb radiance; float weight; };
     std::vector<sample_point> points;
-    points.reserve(static_cast<std::size_t>(k_cube_faces) * in_size * in_size);
+    points.reserve(static_cast<std::size_t>(k_cube_faces * in_size * in_size));
 
     for (int f = 0; f < k_cube_faces; ++f)
     {
@@ -432,8 +439,8 @@ cube_map irradiance_map(const cube_map& env, int out_size)
             for (int x = 0; x < in_size; ++x)
             {
                 points.push_back({cube_to_direction(static_cast<cube_face>(f),
-                                                    (x + 0.5f) / in_size,
-                                                    (y + 0.5f) / in_size),
+                                                    texel_centre(x, in_size),
+                                                    texel_centre(y, in_size)),
                                   row[x],
                                   // THE WEIGHT THE WHOLE FILE EXISTS FOR. Drop
                                   // it and the corners count 5.196x too much.
@@ -451,8 +458,8 @@ cube_map irradiance_map(const cube_map& env, int out_size)
             for (int x = 0; x < out_size; ++x)
             {
                 const vec3 n = cube_to_direction(static_cast<cube_face>(f),
-                                                 (x + 0.5f) / out_size,
-                                                 (y + 0.5f) / out_size);
+                                                 texel_centre(x, out_size),
+                                                 texel_centre(y, out_size));
 
                 // Accumulate in DOUBLE. A sun disc contributes single samples
                 // around 6,000 into a sum whose other terms are around 1e-4, and
@@ -465,10 +472,10 @@ cube_map irradiance_map(const cube_map& env, int out_size)
                 {
                     const float cosine = dot(n, p.dir);
                     if (cosine <= 0.0f) { continue; }
-                    const double w = static_cast<double>(cosine) * p.weight;
-                    r += p.radiance.r * w;
-                    g += p.radiance.g * w;
-                    b += p.radiance.b * w;
+                    const double w = static_cast<double>(cosine) * static_cast<double>(p.weight);
+                    r += static_cast<double>(p.radiance.r) * w;
+                    g += static_cast<double>(p.radiance.g) * w;
+                    b += static_cast<double>(p.radiance.b) * w;
                 }
                 row[x] = {static_cast<float>(r), static_cast<float>(g),
                           static_cast<float>(b)};
@@ -536,8 +543,8 @@ cube_map prefilter_environment(const cube_map& env, int levels, int samples)
                     // as the normal, the view and the reflection all at once.
                     // Everything the prefilter cannot do follows from this line.
                     const vec3 r = cube_to_direction(static_cast<cube_face>(f),
-                                                     (x + 0.5f) / n,
-                                                     (y + 0.5f) / n);
+                                                     texel_centre(x, n),
+                                                     texel_centre(y, n));
 
                     if (level == 0)
                     {
@@ -581,10 +588,10 @@ cube_map prefilter_environment(const cube_map& env, int levels, int samples)
                         // anything. It is the second fitted step in this lesson,
                         // and §5.4 marks it as such.
                         const linear_rgb c = env.sample(l, 0);
-                        sr += static_cast<double>(c.r) * n_dot_l;
-                        sg += static_cast<double>(c.g) * n_dot_l;
-                        sb += static_cast<double>(c.b) * n_dot_l;
-                        sw += n_dot_l;
+                        sr += static_cast<double>(c.r) * static_cast<double>(n_dot_l);
+                        sg += static_cast<double>(c.g) * static_cast<double>(n_dot_l);
+                        sb += static_cast<double>(c.b) * static_cast<double>(n_dot_l);
+                        sw += static_cast<double>(n_dot_l);
                     }
 
                     if (sw > 0.0)
@@ -656,8 +663,8 @@ brdf_terms integrate_brdf(float n_dot_v, float roughness, int samples)
         // so the integral is F0 * integral(weight * (1 - fc)) + integral(weight * fc),
         // and neither integral mentions F0. One table, every material.
         const float fc = std::pow(1.0f - v_dot_h, 5.0f);
-        scale += static_cast<double>(weight) * (1.0f - fc);
-        bias += static_cast<double>(weight) * fc;
+        scale += static_cast<double>(weight) * static_cast<double>(1.0f - fc);
+        bias += static_cast<double>(weight) * static_cast<double>(fc);
     }
 
     return {static_cast<float>(scale / samples), static_cast<float>(bias / samples)};
@@ -672,10 +679,10 @@ texture make_brdf_lut(int size, int samples)
 
     for (int y = 0; y < size; ++y)
     {
-        const float roughness = (y + 0.5f) / size;
+        const float roughness = texel_centre(y, size);
         for (int x = 0; x < size; ++x)
         {
-            const float ndv = (x + 0.5f) / size;
+            const float ndv = texel_centre(x, size);
             const brdf_terms t = integrate_brdf(ndv, roughness, samples);
 
             // 8 BITS PER CHANNEL, AND THIS IS THE ONE PLACE IN THE FILE WHERE

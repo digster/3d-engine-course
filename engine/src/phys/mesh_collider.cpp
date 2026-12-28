@@ -175,7 +175,7 @@ void mesh_collider::link_neighbours(std::span<const std::uint32_t> corner_ids, m
         for (std::uint8_t e = 0; e < 3; ++e)
         {
             const std::uint32_t p = corner_ids[3 * slot + e];
-            const std::uint32_t q = corner_ids[3 * slot + (e + 1) % 3];
+            const std::uint32_t q = corner_ids[3 * slot + static_cast<std::uint32_t>((e + 1) % 3)];
             sides.push_back({std::min(p, q), std::max(p, q), slot, e, p < q});
         }
     }

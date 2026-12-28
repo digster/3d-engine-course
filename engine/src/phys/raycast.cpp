@@ -213,9 +213,13 @@ triangle_hit raycast(const triangle_ray& r, const triangle& tri, float t_max)
     // to the same float. Ask again in double, where these products are exact.
     if (u == 0.0f || v == 0.0f || w == 0.0f)
     {
-        u = static_cast<float>(static_cast<double>(cx) * by - static_cast<double>(cy) * bx);
-        v = static_cast<float>(static_cast<double>(ax) * cy - static_cast<double>(ay) * cx);
-        w = static_cast<float>(static_cast<double>(bx) * ay - static_cast<double>(by) * ax);
+        const auto exactly = [](float p0, float q0, float p1, float q1) {
+            return static_cast<float>(static_cast<double>(p0) * static_cast<double>(q0)
+                                      - static_cast<double>(p1) * static_cast<double>(q1));
+        };
+        u = exactly(cx, by, cy, bx);
+        v = exactly(ax, cy, ay, cx);
+        w = exactly(bx, ay, by, ax);
     }
 
     // All the same sign, or zero: inside. Which sign says which face.

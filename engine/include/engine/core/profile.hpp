@@ -162,7 +162,7 @@ public:
     [[nodiscard]] static Uint64 now_ticks() { return SDL_GetPerformanceCounter(); }
 
 private:
-    [[nodiscard]] static constexpr int index(zone z) { return static_cast<int>(z); }
+    [[nodiscard]] static constexpr std::size_t index(zone z) { return static_cast<std::size_t>(z); }
 
     Uint64 freq_ = 1;
     double resolution_ns_ = 0.0;

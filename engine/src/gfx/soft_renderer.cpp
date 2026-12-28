@@ -48,6 +48,8 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
     const int count = static_cast<int>(objects.size());
     for (int i = 0; i < count; ++i)
     {
+        const scene_object& object = objects[static_cast<std::size_t>(i)];
+
         // ---- Lesson 5.4: resolve the handle, ONCE, at the top --------------
         //
         // `objects[i].geometry` is a `mesh_handle` — four bytes that mean nothing
@@ -63,7 +65,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
         // per vertex would have made handles cost something real. Resolve at the
         // boundary and use the view inside is the rule, and it is the same rule
         // every engine follows with every resource.
-        const mesh_data* geometry_data = meshes.get(objects[i].geometry);
+        const mesh_data* geometry_data = meshes.get(object.geometry);
         if (geometry_data == nullptr)
         {
             // Skip the object and draw the rest of the scene. A missing asset
@@ -81,7 +83,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
         // to be taken separately and there is nothing left for the composed matrix
         // to do. The composition was a real optimisation; view-dependent shading is
         // what bought it out.
-        const mat4 world_from_model = model_matrix(objects[i].xform, order);
+        const mat4 world_from_model = model_matrix(object.xform, order);
 
         // ---- Lesson 3.6: the matrix that transforms NORMALS ----------------
         //
@@ -175,13 +177,13 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
             if (per_vertex_light && nsrc == normal_source::vertex)
             {
                 vertex_colour.push_back(
-                    shade_encoded(objects[i].mat.tint, world_normal.back(),
+                    shade_encoded(object.mat.tint, world_normal.back(),
                                           eye_world - world_pos.back(), lights,
-                                          objects[i].mat.surface, spec_model));
+                                          object.mat.surface, spec_model));
             }
             else
             {
-                vertex_colour.push_back(objects[i].mat.tint);
+                vertex_colour.push_back(object.mat.tint);
             }
 
             // How far the naive transform would have tilted this normal. Measured
@@ -272,7 +274,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
             case shade_eval::palette:
                 // Lesson 3.1's ramp: no normal, no light, indexed by triangle
                 // number. Kept so the comparison is one keypress away.
-                colour_a = colour_b = colour_c = face_shade(objects[i].mat.tint, f);
+                colour_a = colour_b = colour_c = face_shade(object.mat.tint, f);
                 break;
 
             case shade_eval::flat:
@@ -292,8 +294,8 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                                          ? face_world
                                          : na + nb + nc;
                 colour_a = colour_b = colour_c =
-                    shade_encoded(objects[i].mat.tint, n_mid, eye_world - centroid,
-                                          lights, objects[i].mat.surface, spec_model);
+                    shade_encoded(object.mat.tint, n_mid, eye_world - centroid,
+                                          lights, object.mat.surface, spec_model);
                 break;
             }
 
@@ -310,9 +312,9 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                     {
                         return vertex_colour[vi];
                     }
-                    return shade_encoded(objects[i].mat.tint, n,
+                    return shade_encoded(object.mat.tint, n,
                                                  eye_world - world_pos[vi], lights,
-                                                 objects[i].mat.surface, spec_model);
+                                                 object.mat.surface, spec_model);
                 };
                 colour_a = pick(a, na);
                 colour_b = pick(b, nb);
@@ -326,7 +328,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                 // interpolated normal and position. This is the only branch that
                 // sends the equation's INPUTS down the pipeline instead of its
                 // output — which is the whole of Lesson 3.8 in one case label.
-                colour_a = colour_b = colour_c = objects[i].mat.tint;
+                colour_a = colour_b = colour_c = object.mat.tint;
                 break;
             }
 
@@ -441,7 +443,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                 // The material travels with the geometry, because per-pixel
                 // shading reads it inside the fill. See `raster_triangle::surface`
                 // for why that is a cheat a GPU could not make.
-                tri.surface = objects[i].mat.surface;
+                tri.surface = object.mat.surface;
                 // Every piece of a clipped triangle lies in the SAME plane, so they
                 // share one face normal and one answer from the wrong test.
                 tri.front_by_forward = front_by_forward;

@@ -753,16 +753,16 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // being textured. Note it is taken from the ALBEDO map and
             // nowhere else: glTF says base colour carries the alpha, and a
             // normal map's fourth byte is padding somebody's exporter chose.
-            const texel_sample s = mipped
+            const texel_sample tap = mipped
                 ? sample_mipped_rgba(*style.albedo.mips, style.albedo.samp,
                                      vec2{uu, vv},
                                      uv_gradients(dnum_dx, dnum_dy, dw_dx, dw_dy,
                                                   vec2{uu, vv}, w_recip))
                 : sample_rgba(*style.albedo.image, style.albedo.samp, uu, vv);
             // 6.19: glTF's factor multiplies the image. White by default.
-            albedo = {s.colour.r * style.albedo_factor.r, s.colour.g * style.albedo_factor.g,
-                      s.colour.b * style.albedo_factor.b};
-            out_alpha = style.opacity * s.alpha;
+            albedo = {tap.colour.r * style.albedo_factor.r, tap.colour.g * style.albedo_factor.g,
+                      tap.colour.b * style.albedo_factor.b};
+            out_alpha = style.opacity * tap.alpha;
         }
         else
         {
@@ -945,10 +945,11 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
                         k, p, gn, dot(gn, at.to_light));
                 }
 
-                const linear_rgb c = shade_local(albedo, p, shading_normal, style.eye - p,
-                                                 lamp, surface, style.model,
-                                                 ndf_model::ggx, lamp_visibility);
-                direct = {direct.r + c.r, direct.g + c.g, direct.b + c.b};
+                const linear_rgb from_lamp = shade_local(albedo, p, shading_normal, style.eye - p,
+                                                         lamp, surface, style.model,
+                                                         ndf_model::ggx, lamp_visibility);
+                direct = {direct.r + from_lamp.r, direct.g + from_lamp.g,
+                          direct.b + from_lamp.b};
             }
         }
 
@@ -1058,14 +1059,14 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // a wrapper over this one — so the colour is bit-identical
             // and the coverage now arrives instead of being dropped on
             // the floor inside the sampler.
-            const texel_sample s = mipped
+            const texel_sample tap = mipped
                 ? sample_mipped_rgba(*style.albedo.mips, style.albedo.samp,
                                      vec2{uu, vv},
                                      uv_gradients(dnum_dx, dnum_dy, dw_dx, dw_dy,
                                                   vec2{uu, vv}, w_recip))
                 : sample_rgba(*style.albedo.image, style.albedo.samp, uu, vv);
-            out_alpha = style.opacity * s.alpha;
-            return to_encoded(s.colour, style.encode);
+            out_alpha = style.opacity * tap.alpha;
+            return to_encoded(tap.colour, style.encode);
         }
         else if (lit)
         {
@@ -1195,7 +1196,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
     const auto commit_transparent = [&](Uint32* row, linear_rgb* hdr_row,
                                         float* zrow, int x,
                                         float f0, float f1, float f2,
-                                        Uint32 colour, linear_rgb lin, float a) {
+                                        Uint32 colour, linear_rgb lin, float alpha) {
         if (masked)
         {
             // THE TEST, and it is a comparison rather than a blend: below the
@@ -1204,7 +1205,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // fully opaque. That is what makes masking cheap and order-free: the
             // result is an ordinary opaque pixel that happens to have a hole
             // punched somewhere else.
-            if (a < style.alpha_cutoff) { return; }
+            if (alpha < style.alpha_cutoff) { return; }
 
             // NOW the depth write, and the order is the lesson. A discarded
             // fragment must leave the depth buffer alone, or the hole in the
@@ -1255,14 +1256,14 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         if (hdr_row != nullptr)
         {
             hdr_row[x] = (style.src_storage == alpha_storage::premultiplied)
-                       ? over_premultiplied(lin, a, hdr_row[x])
-                       : over(lin, a, hdr_row[x]);
+                       ? over_premultiplied(lin, alpha, hdr_row[x])
+                       : over(lin, alpha, hdr_row[x]);
             return;
         }
 
         row[x] = style.blend_encoded
-               ? blend_over_encoded(row[x], colour, a)
-               : blend_over(row[x], colour, a, style.encode, style.src_storage);
+               ? blend_over_encoded(row[x], colour, alpha)
+               : blend_over(row[x], colour, alpha, style.encode, style.src_storage);
     };
 
     /// Probe, shade, commit — the scanline traversal's whole transparent path.
@@ -1275,12 +1276,12 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         // without changing anybody's depth.
         if (!depth_probe(zrow, x, f0, f1, f2)) { return; }
 
-        float a = 1.0f;
+        float alpha = 1.0f;
         linear_rgb lin{};
         Uint32 colour = 0u;
-        if (hdr_row != nullptr) { lin = fragment_linear(f0, f1, f2, a); }
-        else                    { colour = fragment(f0, f1, f2, a); }
-        commit_transparent(row, hdr_row, zrow, x, f0, f1, f2, colour, lin, a);
+        if (hdr_row != nullptr) { lin = fragment_linear(f0, f1, f2, alpha); }
+        else                    { colour = fragment(f0, f1, f2, alpha); }
+        commit_transparent(row, hdr_row, zrow, x, f0, f1, f2, colour, lin, alpha);
     };
 
     // **Unbias, then divide** — needed by both traversals and spelt once. The

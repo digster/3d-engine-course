@@ -157,7 +157,7 @@ bool shelf_pack(const std::vector<baked_bitmap>& glyphs, const std::vector<int>&
 
     for (const int i : order)
     {
-        const baked_bitmap& g = glyphs[i];
+        const baked_bitmap& g = glyphs[static_cast<std::size_t>(i)];
         if (g.w == 0 || g.h == 0)
         {
             // A space. No rectangle, no placement, and deliberately not given a
