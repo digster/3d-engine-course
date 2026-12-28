@@ -6,6 +6,7 @@
 
 #include <engine/asset/asset_store.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
 #include <engine/ecs/camera.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
@@ -120,6 +121,7 @@ struct world_renderer::state
     gpu_scene_renderer surfaces;
     gpu_shadow_map cascades;
     gpu_local_shadows lamp_shadows;
+    gpu_instanced_depth depth_batches;
     gpu_skybox sky;
     gpu_bloom bloom;
     gpu_tonemap_pass tonemap;
@@ -135,6 +137,9 @@ struct world_renderer::state
     int prefilter_levels = 0;
     frame_graph graph;
     bool log_graph = false;
+    bool time_graph = false;
+    std::vector<frame_graph::pass_time> times;
+    std::vector<pass_cost> costs;
     SDL_GPUFence* last_frame = nullptr;   ///< of a picture, which no screen makes us wait for
 
     // ---- What a frame is made of. Kept between frames for the memory only (3.10).
@@ -142,6 +147,7 @@ struct world_renderer::state
     std::vector<aabb> bounds;
     std::vector<int> visible;
     std::vector<int> solid;                     ///< indices of visible things that may be batched
+    std::vector<int> by_mesh;                   ///< everything that casts a shadow, sorted
     std::vector<gpu_draw_item> single;          ///< opaque, and cannot be
     std::vector<gpu_draw_item> glass;           ///< blended, furthest first
     std::vector<std::pair<float, int>> by_depth;
@@ -164,7 +170,7 @@ struct world_renderer::state
         const state* st = nullptr;
         int lamp_job = -1;          ///< an index into `lamp_shadows`' jobs, or -1 for a cascade
         light_camera cam;
-        std::vector<gpu_draw_item> casters;
+        std::vector<depth_batch> casters;   ///< their placements are in `instances`, after the scene's
     };
     std::array<shadow_pass, k_max_shadow_passes> shadow_passes;
     struct bloom_pass
@@ -201,8 +207,9 @@ struct world_renderer::state
     void wait_for_last_frame();
 
     void gather(SDL_GPUCommandBuffer* cb, ecs::registry& world, const asset_store& store);
-    void choose(SDL_GPUCommandBuffer* cb);
+    void choose();
     int fit_shadows();
+    void send_instances(SDL_GPUCommandBuffer* cb);
     void declare(SDL_GPUTexture* target, Uint32 width, Uint32 height, int shadow_count);
 
     static void run_shadow(const fg_pass_context& ctx, void* user);
@@ -219,6 +226,8 @@ bool world_renderer::valid() const { return st_ != nullptr; }
 const gpu_device& world_renderer::device() const { return st_->device; }
 SDL_GPUTextureFormat world_renderer::display_format() const { return st_->display_format; }
 void world_renderer::log_next_frame() { st_->log_graph = true; }
+void world_renderer::time_next_frame() { st_->time_graph = st_->device.window() == nullptr; }
+std::span<const world_renderer::pass_cost> world_renderer::pass_costs() const { return st_->costs; }
 
 bool world_renderer::create(SDL_Window* window, const world_renderer_config& config)
 {
@@ -266,6 +275,7 @@ bool world_renderer::state::create(SDL_Window* window, const world_renderer_conf
     assets.create(device);
     const bool made = surfaces.create(device, shaders.scene.handle(), shaders.surface.handle(), depth_format, k_hdr_format, samples, shaders.scene_instanced.handle())
                    && cascades.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), c.shadow_resolution, shadow_format, k_max_cascades)
+                   && depth_batches.create(device, shaders.scene_instanced.handle(), shaders.shadow_fs.handle(), shadow_format)
                    && lamp_shadows.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), shadow_format, {}, c.spot_shadows, c.point_shadows)
                    && sky.create(device, shaders.sky_vs.handle(), shaders.sky_fs.handle(), k_hdr_format, depth_format, samples)
                    && bloom.create(device, shaders.screen.handle(), shaders.bright.handle(), shaders.down.handle(), shaders.up.handle())
@@ -289,6 +299,7 @@ bool world_renderer::state::create(SDL_Window* window, const world_renderer_conf
 void world_renderer::state::wait_for_last_frame()
 {
     if (last_frame == nullptr) { return; }
+    ENGINE_ZONE("wait for the card");
     (void)SDL_WaitForGPUFences(device.handle(), true, &last_frame, 1);
     SDL_ReleaseGPUFence(device.handle(), last_frame);
     last_frame = nullptr;
@@ -350,6 +361,7 @@ void world_renderer::step_sparks(const emitter_settings& emitter, float h)
 frame_report world_renderer::draw(ecs::registry& world, const asset_store& assets, const frame_settings& settings,
                                   const overlay_batch* hud, const draw_on_top& on_top)
 {
+    ENGINE_ZONE("world_renderer::draw");
     state& s = *st_;
     s.report = {};
     s.assets.reset_uploads();
@@ -385,8 +397,9 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
     s.on_top = on_top ? &on_top : nullptr;
 
     s.gather(cb, world, assets);
-    s.choose(cb);
+    s.choose();
     const int shadows = s.fit_shadows();
+    s.send_instances(cb);
     s.hud = hud != nullptr && s.overlay.upload(cb, *hud) ? hud : nullptr;
     if (s.lamp_count > 0)
     {
@@ -405,9 +418,22 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
             SDL_SetLogPriority(log_gpu, usual);
             s.log_graph = false;
         }
-        s.graph.execute(cb);
         s.report.passes = s.graph.live_pass_count();
         s.report.drawn = true;
+        if (s.time_graph)
+        {
+            // Every pass its own command buffer, and `cb` went with the first of them.
+            s.time_graph = false;
+            s.costs.clear();
+            const bool timed = s.graph.execute_one_by_one(s.device, cb, s.times);
+            for (const frame_graph::pass_time& t : s.times) { s.costs.push_back({t.name, static_cast<float>(t.ns) * 1.0e-6f}); }
+            s.spark_step_count = 0;
+            s.report.uploads = s.assets.uploads();
+            s.report.drawn = timed;
+            return s.report;
+        }
+        ENGINE_ZONE("record");
+        s.graph.execute(cb);
     }
     s.spark_step_count = 0;
     s.report.uploads = s.assets.uploads();
@@ -420,6 +446,7 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
 /// seven hundred lines that 5.12 found inside the sandbox.
 void world_renderer::state::gather(SDL_GPUCommandBuffer* cb, ecs::registry& world, const asset_store& store)
 {
+    ENGINE_ZONE("gather");
     items.clear();
     bounds.clear();
     lamps.clear();
@@ -466,8 +493,9 @@ void world_renderer::state::gather(SDL_GPUCommandBuffer* cb, ecs::registry& worl
 
 /// What the camera sees, and in which of three ways to draw it: many at once, one by one, or one
 /// by one from the back.
-void world_renderer::state::choose(SDL_GPUCommandBuffer* cb)
+void world_renderer::state::choose()
 {
+    ENGINE_ZONE("choose");
     visible.resize(items.size());
     if (settings.culling)
     {
@@ -501,6 +529,12 @@ void world_renderer::state::choose(SDL_GPUCommandBuffer* cb)
     for (const auto& [depth, i] : by_depth) { glass.push_back(items[static_cast<std::size_t>(i)]); }
 
     batch_instances(items, solid, instances, batches);
+}
+
+/// The placements of everything that is drawn many at a time, for the scene and for every shadow
+/// map, in one buffer that is written once (9.5 found out what happens to one that is not).
+void world_renderer::state::send_instances(SDL_GPUCommandBuffer* cb)
+{
     if (instances.empty()) { return; }
     const Uint32 bytes = static_cast<Uint32>(instances.size() * sizeof(gpu_instance));
     if (instances_buffer.size() < bytes)
@@ -515,6 +549,7 @@ void world_renderer::state::choose(SDL_GPUCommandBuffer* cb)
 /// Where every shadow map looks from, and what it can see. Returns how many passes that is.
 int world_renderer::state::fit_shadows()
 {
+    ENGINE_ZONE("fit shadows");
     light = {};
     light.to_light = settings.sun.key.to_light();
     light.key = vec3{settings.sun.key.colour.r, settings.sun.key.colour.g, settings.sun.key.colour.b} * settings.sun.key.irradiance;
@@ -527,11 +562,19 @@ int world_renderer::state::fit_shadows()
         light.ibl_max_level = static_cast<float>(prefilter_levels - 1);
     }
 
+    // Glass casts no shadow here. Everything else, with the same meshes side by side: a shadow
+    // map sees no materials, so a run of one mesh is one draw (9.6).
     aabb casters;
+    by_mesh.clear();
     for (std::size_t i = 0; i < items.size(); ++i)
     {
-        if (items[i].blend == blend_style::opaque) { casters.expand(bounds[i]); }
+        if (items[i].blend != blend_style::opaque) { continue; }
+        casters.expand(bounds[i]);
+        by_mesh.push_back(static_cast<int>(i));
     }
+    std::sort(by_mesh.begin(), by_mesh.end(), [&](int a, int b) {
+        return std::less<const gpu_mesh*>{}(items[static_cast<std::size_t>(a)].mesh, items[static_cast<std::size_t>(b)].mesh);
+    });
 
     int n = 0;
     const auto add = [&](const light_camera& cam, int lamp_job) {
@@ -541,12 +584,19 @@ int world_renderer::state::fit_shadows()
         p.lamp_job = lamp_job;
         p.cam = cam;
         p.casters.clear();
-        // Glass casts no shadow here. What the light cannot see casts none either, and the
-        // light's frustum was fitted to include whatever stands between it and the slice (6.9).
+        // What the light cannot see casts no shadow, and the light's frustum was fitted to include
+        // whatever stands between it and the slice (6.9).
         const frustum f = frustum_of(cam.clip_from_world);
-        for (std::size_t i = 0; i < items.size(); ++i)
+        for (const int index : by_mesh)
         {
-            if (items[i].blend == blend_style::opaque && (!settings.culling || intersects(f, bounds[i]))) { p.casters.push_back(items[i]); }
+            const std::size_t i = static_cast<std::size_t>(index);
+            if (settings.culling && !intersects(f, bounds[i])) { continue; }
+            if (p.casters.empty() || p.casters.back().mesh != items[i].mesh || !settings.instancing)
+            {
+                p.casters.push_back({items[i].mesh, static_cast<int>(instances.size()), 0});
+            }
+            instances.push_back(instance_of(items[i].world_from_model, items[i].normal_from_model));
+            ++p.casters.back().count;
         }
         report.shadow_calls += static_cast<int>(p.casters.size());
         ++n;
@@ -572,6 +622,7 @@ int world_renderer::state::fit_shadows()
 /// the loads and the stores, and which memory can be used twice (6.17).
 void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32 height, int shadow_count)
 {
+    ENGINE_ZONE("declare");
     graph.reset();
 
     // ---- Shadows: a layer of an array, or a face of a cube, for each
@@ -697,9 +748,8 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
 void world_renderer::state::run_shadow(const fg_pass_context& ctx, void* user)
 {
     const auto& p = *static_cast<const shadow_pass*>(user);
-    const int count = static_cast<int>(p.casters.size());
-    if (p.lamp_job < 0) { p.st->cascades.render_into(ctx.cb, ctx.pass, p.casters.data(), count, p.cam); }
-    else { p.st->lamp_shadows.render_into(ctx.cb, ctx.pass, p.lamp_job, p.casters.data(), count); }
+    const int side = p.lamp_job < 0 ? p.st->cascades.resolution() : p.st->lamp_shadows.job(p.lamp_job).resolution;
+    p.st->depth_batches.record(ctx.cb, ctx.pass, side, p.cam, p.casters, p.st->instances_buffer.handle());
 }
 
 void world_renderer::state::run_scene(const fg_pass_context& ctx, void* user)

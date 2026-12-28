@@ -369,6 +369,30 @@ TEST(gpu, the_sun_has_a_shadow)
     CHECK(furthest(s.shot(), bare) <= 1);
 }
 
+TEST(gpu, casters_of_two_kinds_keep_their_shapes)
+{
+    // Shadows are drawn by the mesh and not by the thing (9.6). A tall one and a flat one, both
+    // behind the camera, with the sun behind them.
+    studio s;
+    s.settings.sun.key.direction = {0.0f, 0.0f, -1.0f};
+    s.settings.sun.key.irradiance = 3.0f;
+    const auto stretched = [](float x, float y) {
+        mesh_data m = with_normals(cube_mesh(), normal_style::flat);
+        for (vec3& v : m.vertices) { v = {v.x * x, v.y * y, v.z}; }
+        return m;
+    };
+    s.put(s.cube, plaster(), {.position = {0.0f, 0.0f, -2.0f}, .scale = {8.0f, 8.0f, 0.5f}});
+    s.put(s.assets.insert_mesh("tall", stretched(0.4f, 2.4f)), plaster(), {.position = {-1.0f, 0.0f, 9.0f}});
+    s.put(s.assets.insert_mesh("flat", stretched(1.2f, 0.4f)), plaster(), {.position = {1.0f, 0.0f, 9.0f}});
+    const framebuffer p = s.shot();
+    // The wall is 7 away instead of 5: 11.4 pixels to a unit.
+    CHECK(level(p.pixel_at(32 - 11, 32)) < 5 && level(p.pixel_at(32 + 11, 32)) < 5);
+    CHECK(level(p.pixel_at(32 - 11, 32 - 10)) < 5);     // the tall one's shadow is tall
+    CHECK(level(p.pixel_at(32 + 11, 32 - 10)) > 150);   // and the flat one's is not
+    CHECK(level(p.pixel_at(32 + 16, 32)) < 5);          // but wide
+    CHECK(level(p.pixel_at(32 - 16, 32)) > 150);
+}
+
 TEST(gpu, a_lamp_goes_where_its_entity_goes)
 {
     const auto lit = [](const transform& at, const local_light& l) {
@@ -508,6 +532,24 @@ TEST(gpu, the_biggest_frame_it_may_ask_for)
     // And one that is too big is refused when it is made, not in the middle of a game.
     world_renderer greedy;
     CHECK(!greedy.create(nullptr, {.point_shadows = 5, .width = 64, .height = 64}));
+}
+
+TEST(gpu, one_pass_at_a_time_is_the_same_picture)
+{
+    studio s;
+    s.settings.sun.key.direction = normalised(vec3{-0.4f, -1.0f, -0.5f});
+    s.settings.sun.key.irradiance = 3.0f;
+    s.settings.bloom.enabled = true;
+    for (int i = 0; i < 9; ++i) { s.put(s.cube, plaster(), {.position = {static_cast<float>(i % 3) - 1.0f, static_cast<float>(i / 3) - 1.0f, 0.0f}, .scale = {0.5f, 0.5f, 0.5f}}); }
+    const framebuffer usual = s.shot();
+    if (!s.ready) { return; }
+    s.view.time_next_frame();
+    CHECK_EQ(furthest(usual, s.shot()), 0);
+    // What came before, a command buffer with nothing in it, and then every pass.
+    CHECK_EQ(static_cast<int>(s.view.pass_costs().size()), s.report.passes + 2);
+    for (const auto& p : s.view.pass_costs()) { CHECK(p.ms > 0.0f && p.name != nullptr); }
+    // Nine cubes and three cascades: one draw for each map.
+    CHECK_EQ(s.report.shadow_calls, 3);
 }
 
 TEST(gpu, sparks_fly)

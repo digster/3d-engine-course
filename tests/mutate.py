@@ -101,6 +101,12 @@ MUTANTS = [
     # ---- into the renderer (9.5)
     (SRC + "gfx/cascade.cpp", "slice_corners(cam, near_d, far_d), casters", "slice_corners(cam, near_d, 0.5f * far_d), casters", "a cascade ends before the next begins", ""),
     (SRC + "gfx/renderable.cpp", "        (void)ecs::set_parent(world, part, whole);\n", "", "a model's parts stay behind when it is moved", ""),
+    # ---- measuring, and what it found (9.6)
+    (SRC + "core/timeline.cpp", "while (!open.empty() && e.begin < open.back().begin)", "while (false)", "a zone is charged for its neighbours", ""),
+    (SRC + "core/timeline.cpp", "        b.ready.store(0, std::memory_order_relaxed);\n", "", "a new recording has the old one in it", ""),
+    (SRC + "core/jobs.cpp", "                flush_denormals();\n", "", "workers compute with denormals", "on Linux a thread inherits the setting from the one that made it; elsewhere it does not"),
+    (SRC + "gfx/instancing.cpp", "if (groups.size() * 2 > table.size())", "if (groups.size() + 1 > table.size())", "the table of kinds fills up before it grows", "it only gets slow: with one place left a search still ends"),
+    (SRC + "gfx/instancing.cpp", "out_instances[static_cast<std::size_t>(next++)]", "out_instances[static_cast<std::size_t>(next)]", "every instance of a batch in the same place", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the
@@ -120,6 +126,8 @@ GPU_MUTANTS = [
     (WR, "frustum_of(cam.clip_from_world)", "frustum_of(camera.clip_from_world)", "only what the camera sees casts a shadow", ""),
     (WR, "transformed(assets.bounds(r.mesh), w.matrix)", "assets.bounds(r.mesh)", "culled by where it was modelled and not where it is", ""),
     (WR, "normalised_or(linear_of(w.matrix) * l.direction, l.direction)", "l.direction", "a lamp moves with its entity and does not turn with it", ""),
+    (WR, "p.casters.back().mesh != items[i].mesh || ", "", "casters of every kind drawn as the first of them", ""),
+    (WR, "p.casters.push_back({items[i].mesh, static_cast<int>(instances.size()), 0});", "p.casters.push_back({items[i].mesh, 0, 0});", "shadow draws take the scene's placements", ""),
     (WR, "if (instances_buffer.size() < bytes)", "if (!instances_buffer.valid())", "the first frame decides how much may ever be drawn at once", ""),
 ]
 

@@ -37,6 +37,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 
 namespace engine {
 
@@ -149,6 +150,19 @@ public:
 
     /// Write the next frame's passes to the log, with what each loads and stores (6.17).
     void log_next_frame();
+
+    /// Draw the next frame one pass at a time, waiting for the card after each, and see
+    /// `pass_costs` for how long each took. Slow, and only without a window. Lesson 9.6.
+    void time_next_frame();
+
+    struct pass_cost
+    {
+        const char* name = nullptr;
+        float ms = 0.0f;
+    };
+    /// In the order they ran. The first is everything before the passes, and the second is an empty
+    /// command buffer: smaller differences than that mean nothing.
+    [[nodiscard]] std::span<const pass_cost> pass_costs() const;
 
 private:
     struct state;

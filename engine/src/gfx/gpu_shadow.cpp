@@ -4,6 +4,7 @@
 
 #include <engine/core/log.hpp>
 #include <engine/gfx/gpu_mesh.hpp>
+#include <engine/gfx/instancing.hpp>
 
 namespace engine {
 
@@ -25,17 +26,27 @@ namespace {
 /// test and write, cull NONE.
 [[nodiscard]] bool build_depth_only_pipeline(const gpu_device& dev,
                                              SDL_GPUShader* vertex, SDL_GPUShader* fragment,
-                                             SDL_GPUTextureFormat format, gpu_pipeline& out)
+                                             SDL_GPUTextureFormat format, gpu_pipeline& out,
+                                             bool instanced = false)
 {
     pipeline_desc desc(dev, vertex, fragment);
 
-    // ONE ATTRIBUTE OUT OF FOUR, and the buffer is unchanged. `gpu_vertex_pnu` is
-    // 48 bytes with position, normal, uv and tangent interleaved; this pipeline
-    // declares the position and the hardware never fetches the rest. A vertex
-    // layout is per-PIPELINE state, which Lesson 6.7 established when `describe`
-    // grew its `with_tangent` parameter, and this is that fact at its limit.
-    desc.vertex_buffer(0, static_cast<Uint32>(sizeof(gpu_vertex_pnu)));
-    desc.attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0);
+    // The instanced shader (9.6) reads every attribute, whether depth needs it or not.
+    if (instanced)
+    {
+        gpu_mesh::describe(desc, 0);
+        describe_instances(desc, 1);
+    }
+    else
+    {
+        // ONE ATTRIBUTE OUT OF FOUR, and the buffer is unchanged. `gpu_vertex_pnu` is
+        // 48 bytes with position, normal, uv and tangent interleaved; this pipeline
+        // declares the position and the hardware never fetches the rest. A vertex
+        // layout is per-PIPELINE state, which Lesson 6.7 established when `describe`
+        // grew its `with_tangent` parameter, and this is that fact at its limit.
+        desc.vertex_buffer(0, static_cast<Uint32>(sizeof(gpu_vertex_pnu)));
+        desc.attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0);
+    }
 
     SDL_GPUGraphicsPipelineCreateInfo& raw = desc.raw();
 
@@ -638,6 +649,37 @@ void gpu_local_shadows::render_into(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass*
     const local_shadow_job& job = jobs_[static_cast<std::size_t>(job_index)];
     record_depth_draws(cb, pass, pipeline_, job.resolution, job.cam.clip_from_world,
                        items, count, log);
+}
+
+bool gpu_instanced_depth::create(const gpu_device& dev, SDL_GPUShader* instanced_vertex, SDL_GPUShader* fragment, SDL_GPUTextureFormat format)
+{
+    if (instanced_vertex == nullptr || fragment == nullptr || !build_depth_only_pipeline(dev, instanced_vertex, fragment, format, pipeline_, true))
+    {
+        ENGINE_LOG_ERROR(engine::log_gpu, "gpu_shadow: the instanced depth-only pipeline was not created");
+        return false;
+    }
+    return true;
+}
+
+void gpu_instanced_depth::record(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass, int resolution, const light_camera& cam,
+                                 std::span<const depth_batch> batches, SDL_GPUBuffer* instances) const
+{
+    if (!valid() || cb == nullptr || pass == nullptr || instances == nullptr || batches.empty()) { return; }
+
+    const float side = static_cast<float>(resolution);
+    const SDL_GPUViewport whole{.x = 0.0f, .y = 0.0f, .w = side, .h = side, .min_depth = 0.0f, .max_depth = 1.0f};
+    SDL_SetGPUViewport(pass, &whole);
+    SDL_BindGPUGraphicsPipeline(pass, pipeline_.handle());
+    const camera_uniforms light{cam.clip_from_world};
+    SDL_PushGPUVertexUniformData(cb, 0, &light, sizeof light);
+    for (const depth_batch& b : batches)
+    {
+        if (b.mesh == nullptr || !b.mesh->valid()) { continue; }
+        b.mesh->bind(pass, 0);
+        const SDL_GPUBufferBinding placements{.buffer = instances, .offset = static_cast<Uint32>(b.first) * static_cast<Uint32>(sizeof(gpu_instance))};
+        SDL_BindGPUVertexBuffers(pass, 1, &placements, 1);
+        b.mesh->draw(pass, static_cast<Uint32>(b.count));
+    }
 }
 
 } // namespace engine

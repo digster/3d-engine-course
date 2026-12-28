@@ -5,6 +5,9 @@
 //     ./build/demos/world --without sky,shadows,lamps,glass,sparks,bloom,aa,culling,instancing
 //     ./build/demos/world --graph            the passes of the first frame, in the log
 //     ./build/demos/world --bench 200        frames without a window, and what one costs
+//     ./build/demos/world --passes           what each pass costs the card (Lesson 9.6)
+//     ./build/demos/world --many 20000       so many more things, to see what gets slow
+//     ./build/demos/world --shadow-size 1024 half of what it is, in each direction
 //
 // Lesson 9.5. For six modules every technique has had a program of its own. This one has all of
 // them, and it is shorter than most: it fills a registry, and `world_renderer` draws it. There is
@@ -69,10 +72,14 @@ public:
             const std::string_view a = argv[i];
             const char* const next = i + 1 < argc ? argv[i + 1] : nullptr;
             if (a == "--graph") { log_graph_ = true; }
+            else if (a == "--passes") { passes_ = true; }
+            else if (a == "--shadow-size" && next != nullptr) { shadow_size_ = std::max(16, SDL_atoi(argv[++i])); }
+            else if (a == "--many" && next != nullptr) { many_ = std::max(0, SDL_atoi(argv[++i])); }
             else if (a == "--shot" && next != nullptr) { shot_ = argv[++i]; }
             else if (a == "--bench" && next != nullptr) { bench_ = std::max(1, SDL_atoi(argv[++i])); }
             else if (a == "--without" && next != nullptr) { without_ = argv[++i]; }
         }
+        if (passes_ && bench_ == 0) { bench_ = 1; }
         const bool window = shot_ == nullptr && bench_ == 0;
         return {.title = "The Renderer, Assembled - Lesson 9.5",
                 .window_width = k_width,
@@ -83,7 +90,7 @@ public:
     [[nodiscard]] bool on_start() override
     {
         jobs_ = std::make_unique<engine::job_system>();
-        const engine::world_renderer_config config{.samples = with("aa") ? 4 : 1, .sparks = with("sparks") ? 1u << 14 : 0u, .width = k_width, .height = k_height};
+        const engine::world_renderer_config config{.samples = with("aa") ? 4 : 1, .shadow_resolution = shadow_size_, .sparks = with("sparks") ? 1u << 14 : 0u, .width = k_width, .height = k_height};
         if (!view_.create(window(), config)) { return false; }
 
         engine::sky_settings dusk;
@@ -261,6 +268,15 @@ private:
             (void)engine::ecs::set_parent(world_, put(skin_.back(), {.tint = engine::to_encoded(desc.base_colour), .surface = desc.surface}, {}), walker);
         }
 
+        // A crowd of pebbles on the floor, small enough not to change the picture much and many
+        // enough to change the time (9.6).
+        for (int i = 0; i < many_; ++i)
+        {
+            const float a = 2.39996f * static_cast<float>(i);   // the golden angle: no two in a line
+            const float r = 12.0f * std::sqrt((static_cast<float>(i) + 0.5f) / static_cast<float>(many_));
+            put(cube, stone[i % 3], {.position = {r * std::cos(a), 0.02f, r * std::sin(a)}, .scale = {0.04f, 0.04f, 0.04f}});
+        }
+
         eye_ = place({});
         world_.add(eye_, engine::ecs::camera{.fovy = 40.0f * k_pi / 180.0f, .near_plane = 0.1f, .far_plane = 80.0f});
         (void)engine::ecs::set_active_camera(world_, eye_);
@@ -308,7 +324,29 @@ private:
         const Uint64 start = SDL_GetTicksNS();
         for (int i = 0; i < bench_; ++i) { report_ = view_.draw(world_, assets_, settings_, &hud_); }
         SDL_Log("world: %d frames, %.2f ms each", bench_, static_cast<double>(SDL_GetTicksNS() - start) * 1.0e-6 / bench_);
+        if (passes_) { print_passes(); }
         request_quit();
+    }
+
+    /// The best of a few frames for each pass, because the machine is doing other things as well.
+    void print_passes()
+    {
+        std::vector<engine::world_renderer::pass_cost> best;
+        for (int i = 0; i < 9; ++i)
+        {
+            view_.time_next_frame();
+            report_ = view_.draw(world_, assets_, settings_, &hud_);
+            const auto now = view_.pass_costs();
+            if (best.empty()) { best.assign(now.begin(), now.end()); }
+            for (std::size_t k = 0; k < std::min(best.size(), now.size()); ++k) { best[k].ms = std::min(best[k].ms, now[k].ms); }
+        }
+        float all = 0.0f;
+        for (const auto& p : best)
+        {
+            SDL_Log("pass: %7.3f ms  %s", static_cast<double>(p.ms), p.name);
+            all += p.ms;
+        }
+        SDL_Log("pass: %7.3f ms  all of them, one by one", static_cast<double>(all));
     }
 
     void print_report()
@@ -348,6 +386,9 @@ private:
     std::string_view without_;
     bool log_graph_ = false;
     int bench_ = 0;
+    bool passes_ = false;
+    int many_ = 0;
+    int shadow_size_ = 2048;
     bool ready_ = false;
     bool printed_ = false;
 };
