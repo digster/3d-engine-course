@@ -153,6 +153,7 @@ GPU_MUTANTS = [
     (WR, "p.casters.push_back({items[i].mesh, static_cast<int>(instances.size()), 0});", "p.casters.push_back({items[i].mesh, 0, 0});", "shadow draws take the scene's placements", ""),
     (WR, "if (instances_buffer.size() < bytes)", "if (!instances_buffer.valid())", "the first frame decides how much may ever be drawn at once", ""),
     # ---- while it runs (9.9)
+    (SRC + "gfx/world_renderer.cpp", "if (needs && !(now[i] == (*needs)[i]))", "if (false)", "a shader that reads what nobody binds", ""),
     (SRC + "gfx/world_renderer.cpp", "    if (fresh == nullptr) { return false; }\n\n    // The card may be busy", "    if (fresh == nullptr) { st_->programs.reset(); return false; }\n\n    // The card may be busy", "a shader that does not work takes the old ones with it", ""),
 ]
 

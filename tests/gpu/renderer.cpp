@@ -614,6 +614,27 @@ TEST(gpu, a_shader_that_does_not_work_changes_nothing)
     CHECK_EQ(furthest(before, s.shot()), 0);
 }
 
+TEST(gpu, a_shader_that_wants_something_else_is_refused)
+{
+    // It compiles, and the card would take it. But C++ binds one texture for the sky, and this one
+    // reads a dozen: what they are then is anybody's guess.
+    studio s;
+    (void)s.put(s.cube, glowing({0.5f, 0.2f, 0.1f}), {});
+    const framebuffer before = s.shot();
+    if (!s.ready) { return; }
+    const std::string dir = std::string(SDL_GetBasePath()) + "shaders/";
+    const char* const kinds[] = {".json", ".spv", ".msl", ".dxil"};
+    for (const char* k : kinds)
+    {
+        (void)SDL_RenamePath((dir + "skybox.frag" + k).c_str(), (dir + "skybox.frag" + k + ".away").c_str());
+        (void)SDL_CopyFile((dir + "scene.frag" + k).c_str(), (dir + "skybox.frag" + k).c_str());
+    }
+    CHECK(!s.view.reload_shaders());
+    for (const char* k : kinds) { (void)SDL_RenamePath((dir + "skybox.frag" + k + ".away").c_str(), (dir + "skybox.frag" + k).c_str()); }
+    CHECK_EQ(furthest(before, s.shot()), 0);
+    CHECK(s.view.reload_shaders());
+}
+
 TEST(gpu, new_data_behind_an_old_handle_is_drawn)
 {
     studio s;

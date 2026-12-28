@@ -28,6 +28,10 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 namespace engine {
@@ -53,20 +57,44 @@ struct shader_set
     gpu_shader spark_vs, spark_fs;
     gpu_shader overlay_vs, overlay_fs;
 
-    [[nodiscard]] bool load(const gpu_device& dev, bool sparks)
-    {
-        using enum shader_stage;
-        return scene.load(dev, "scene.vert", vertex) && scene_instanced.load(dev, "scene_instanced.vert", vertex)
-            && surface.load(dev, "scene.frag", fragment)
-            && shadow_vs.load(dev, "shadow.vert", vertex) && shadow_fs.load(dev, "shadow.frag", fragment)
-            && sky_vs.load(dev, "skybox.vert", vertex) && sky_fs.load(dev, "skybox.frag", fragment)
-            && screen.load(dev, "fullscreen.vert", vertex) && tonemap.load(dev, "tonemap.frag", fragment)
-            && bright.load(dev, "bloom_bright.frag", fragment) && down.load(dev, "bloom_down.frag", fragment)
-            && up.load(dev, "bloom_up.frag", fragment)
-            && overlay_vs.load(dev, "overlay.vert", vertex) && overlay_fs.load(dev, "overlay.frag", fragment)
-            && (!sparks || (spark_vs.load(dev, "particle.vert", vertex) && spark_fs.load(dev, "particle.frag", fragment)));
-    }
+    [[nodiscard]] bool load(const gpu_device& dev, bool sparks);
 };
+
+struct shader_file
+{
+    gpu_shader shader_set::*member;
+    const char* name;
+    shader_stage stage;
+};
+
+constexpr shader_file k_shader_files[] = {
+    {&shader_set::scene, "scene.vert", shader_stage::vertex},
+    {&shader_set::scene_instanced, "scene_instanced.vert", shader_stage::vertex},
+    {&shader_set::surface, "scene.frag", shader_stage::fragment},
+    {&shader_set::shadow_vs, "shadow.vert", shader_stage::vertex},
+    {&shader_set::shadow_fs, "shadow.frag", shader_stage::fragment},
+    {&shader_set::sky_vs, "skybox.vert", shader_stage::vertex},
+    {&shader_set::sky_fs, "skybox.frag", shader_stage::fragment},
+    {&shader_set::screen, "fullscreen.vert", shader_stage::vertex},
+    {&shader_set::tonemap, "tonemap.frag", shader_stage::fragment},
+    {&shader_set::bright, "bloom_bright.frag", shader_stage::fragment},
+    {&shader_set::down, "bloom_down.frag", shader_stage::fragment},
+    {&shader_set::up, "bloom_up.frag", shader_stage::fragment},
+    {&shader_set::overlay_vs, "overlay.vert", shader_stage::vertex},
+    {&shader_set::overlay_fs, "overlay.frag", shader_stage::fragment},
+    {&shader_set::spark_vs, "particle.vert", shader_stage::vertex},
+    {&shader_set::spark_fs, "particle.frag", shader_stage::fragment},
+};
+constexpr std::size_t k_spark_files = 2;   // the last ones, and not everybody has sparks
+
+/// What each of them reads: so many textures, so many buffers.
+using shader_needs = std::array<shader_resources, std::size(k_shader_files)>;
+
+bool shader_set::load(const gpu_device& dev, bool sparks)
+{
+    const std::span<const shader_file> wanted(k_shader_files, std::size(k_shader_files) - (sparks ? 0 : k_spark_files));
+    return std::all_of(wanted.begin(), wanted.end(), [&](const shader_file& f) { return (this->*f.member).load(dev, f.name, f.stage); });
+}
 
 /// The most samples a pixel may have, up to what was asked for (6.14).
 SDL_GPUSampleCount samples_for(const gpu_device& dev, SDL_GPUTextureFormat depth, int asked)
@@ -136,6 +164,7 @@ struct world_renderer::state
 
     gpu_assets assets;
     std::unique_ptr<shader_programs> programs;
+    std::optional<shader_needs> needs;   ///< of the first shaders. What we bind was written for those.
     font_atlas font;                ///< for the overlay, if that is made again
     gpu_sampler surface_sampler;
     gpu_sampler sky_sampler;
@@ -214,7 +243,7 @@ struct world_renderer::state
     const draw_on_top* on_top = nullptr;
 
     [[nodiscard]] bool create(SDL_Window* window, const world_renderer_config& c);
-    [[nodiscard]] std::unique_ptr<shader_programs> make_programs() const;
+    [[nodiscard]] std::unique_ptr<shader_programs> make_programs();
     ~state();
     void wait_for_last_frame();
 
@@ -261,7 +290,7 @@ world_renderer::state::~state()
 }
 
 /// All of them or none. What is wrong has been logged by whoever noticed it.
-std::unique_ptr<shader_programs> world_renderer::state::make_programs() const
+std::unique_ptr<shader_programs> world_renderer::state::make_programs()
 {
     ENGINE_ZONE("make shader programs");
     shader_set shaders;
@@ -270,6 +299,23 @@ std::unique_ptr<shader_programs> world_renderer::state::make_programs() const
         ENGINE_LOG_ERROR(log_gpu, "world_renderer: a shader is missing or cannot be used. They belong in `shaders/` beside the program (4.3)");
         return nullptr;
     }
+
+    // A shader that reads another texture than the one before compiles, and the card takes it. But
+    // the lines that bind the textures are in this program, and they are as they were (9.9).
+    shader_needs now;
+    for (std::size_t i = 0; i < now.size(); ++i)
+    {
+        now[i] = (shaders.*k_shader_files[i].member).resources();
+        if (needs && !(now[i] == (*needs)[i]))
+        {
+            const shader_resources& was = (*needs)[i];
+            ENGINE_LOG_ERROR(log_gpu, "world_renderer: %s reads %u textures and %u buffers now, and the program gives it %u and %u. That needs a change in C++, and a new start",
+                             k_shader_files[i].name, now[i].samplers + now[i].storage_textures, now[i].uniform_buffers + now[i].storage_buffers,
+                             was.samplers + was.storage_textures, was.uniform_buffers + was.storage_buffers);
+            return nullptr;
+        }
+    }
+
     auto p = std::make_unique<shader_programs>();
     const bool made = p->surfaces.create(device, shaders.scene.handle(), shaders.surface.handle(), depth_format, k_hdr_format, samples, shaders.scene_instanced.handle())
                    && p->cascades.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), config.shadow_resolution, shadow_format, k_max_cascades)
@@ -280,7 +326,9 @@ std::unique_ptr<shader_programs> world_renderer::state::make_programs() const
                    && p->tonemap.create(device, shaders.screen.handle(), shaders.tonemap.handle(), display_format)
                    && p->overlay.create(device, shaders.overlay_vs.handle(), shaders.overlay_fs.handle(), display_format)
                    && (config.sparks == 0 || p->sparks.create(device, config.sparks, shaders.spark_vs.handle(), shaders.spark_fs.handle(), k_hdr_format, depth_format, samples));
-    return made ? std::move(p) : nullptr;
+    if (!made) { return nullptr; }
+    needs = now;
+    return p;
 }
 
 bool world_renderer::state::create(SDL_Window* window, const world_renderer_config& c)
