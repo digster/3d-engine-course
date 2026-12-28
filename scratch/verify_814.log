@@ -1,0 +1,179 @@
+verify_814 — scene queries and a static mesh collider
+
+§3  A RAY AGAINST A SOLID
+------------------------------------------------------------------------------
+  40,000 rays at each shape, against a referee marched in double
+    shape        hits   wrong yes/no        worst position        worst normal      ns
+                         form   cast       form        cast          form          form   cast
+    sphere     21202        0     62   8.65e-07 m   1.01e-05 m     9.79e-06     15.4   3655
+             (closing the last millimetre from the cast's certified bound: 1.02e-05 m)
+    box        26998        0     56   1.01e-06 m   5.37e-04 m     0.00e+00     18.6    480
+             (closing the last millimetre from the cast's certified bound: 5.42e-04 m)
+    capsule    15816        0     71   1.09e-06 m   6.38e-04 m     7.32e-05     29.5   3295
+             (closing the last millimetre from the cast's certified bound: 4.90e-02 m)
+
+  3000 rays that start inside a solid: 3000 say so, 0 claim a surface
+
+  a ball of radius 0.5 m, aimed at from farther and farther away; 20,000 rays per row, aimed
+  uniformly over a disc of radius 1 m (a quarter should hit)
+     distance      true hits   b²−4ac wrong   ours wrong   worst error b²−4ac      ours
+         10 m           5054              0            0           0.0005 m    0.0000 m
+        100 m           4967             21            0           0.0406 m    0.0001 m
+       1000 m           5033           1614            0           0.4995 m    0.0011 m
+       4000 m           4971          10204            0           2.1071 m    0.0028 m
+      10000 m           4965          11807            0           6.0164 m    0.0051 m
+
+  10000 vertical rays lying exactly in a face of a unit box
+    in the plane x = min:   min/max form hits 10000   ours 10000
+    in the plane x = max:   min/max form hits     0   ours 10000
+
+  20,000 points projected to a pixel and asked for again: the ray passes within 4.8e-06 of
+    the distance to them
+
+§4  A RAY AGAINST A TRIANGLE
+------------------------------------------------------------------------------
+  worked example: hit 1, front 1, t = 0.500000, weights (0.5000, 0.2500, 0.2500)
+
+  a closed ball of 1280 triangles, 10 m across the middle, shot at from inside
+    aimed at                rays   M–T, eps 0   M–T, eps 1e-6   ours    (rays that got out)
+    the middle of a face    30000            0               0      0
+    a point on an edge      30000         2544               0      0
+    a corner                30000         2580               0      0
+    the epsilon that hides it here makes every triangle bigger by a millionth of itself, and
+    leaks 0; ours needs no number
+
+  a triangle test: Möller–Trumbore 5.4 ns, inlined here; ours 7.3 ns, through a call
+
+§5  A RAY THROUGH THE GRID
+------------------------------------------------------------------------------
+  2,000 bodies in a 40 m cube, 24000 rays, 12048 of which hit something
+     cell    wrong      cells   entries   candidates    ns/ray
+     1.93*      0       14.2      11.4         1.08       865
+     0.50       0       52.7       5.8         1.07      1589
+     1.00       0       26.7       6.9         1.07      1026
+     2.00       0       14.0      11.5         1.08       889
+     4.00       0        7.7      27.7         1.10       999
+     8.00       0        4.2      73.7         1.12      1602
+    * chosen by auto_cell_size.  Testing all 2,000: 30888 ns/ray, 36x
+
+  600 six-metre beams and 600 balls: stopping at the first cell that yields a hit
+    reports 14 of 3000 hits that are not the nearest thing, by up to 2.65 m
+  bodies offered over all rays, at a 1 m cell: 38640, of which repeats: 0
+
+§6  A SHAPE THROUGH THE GRID
+------------------------------------------------------------------------------
+  a capsule swept among 2,000 bodies, 1 m cells
+    length    sweeps    wrong   cells walked   cells in the trip's box   candidates
+     0.05 m     3000        0           10.9                    10.9           0.43
+     1.00 m     3000        0           19.3                    19.3           0.67
+    10.00 m     1000        0          110.6                   307.4           1.77
+    40.00 m     1000        0          135.0                  7783.8           2.16
+
+  8.13 §12's corridor: a character walking past N boxes, microseconds a move
+       N    every body    the grid   building the grid    candidates
+       10         4.33        3.74                 0.8          2.13
+      100        14.58        3.61                 3.7          2.13
+     1000       125.91        3.59                39.3          2.13
+    10000      1355.44        3.58               539.8          2.13
+    10,000 boxes: 379x less, and 0.96x the ten-box figure
+
+  400 balls flying about, a ray at each one every step for two seconds; the grid built when?
+     speed   one step    before the step   ...with the slack    after the step   (balls the ray missed)
+       1 m/s   0.017 m           0                  0                 0      of 6960
+      10 m/s   0.167 m        1091                  0                 0      of 6959
+      60 m/s   1.000 m        6885                  0                 0      of 6960
+
+§7  THE TREE
+------------------------------------------------------------------------------
+  assets/courtyard.glb, as built
+                    triangles   dropped   vertices   positions   shared   ridges    open   tangled
+    welded              12405        29      14169        6364    18480     9145     251         1
+    by index            12405        29      14169       14169    13648     5829    9919         0
+
+  3000 rays into it, 1189 of which hit: 0 answers differ from testing all 12434 triangles
+
+  rays 30 m long; ns per ray, and the tests behind them
+    mesh               triangles   structure        build ms    boxes  triangles   ns/ray   expected
+    even hills             12482   tree, area           8.69     17.2        1.2      259       22.7
+                                   tree, median         4.61     19.2        3.3      332       30.8
+                                   8.8's grid           0.50      5.9c       1.1      421        0.0
+    the courtyard          12434   tree, area          10.44     27.0        2.1      417       23.9
+                                   tree, median         5.29     35.3        5.3      594       34.5
+                                   8.8's grid           0.49      9.5c       1.8      596        0.0
+    one teapot             20482   tree, area          21.08      4.3        0.8       68        6.0
+                                   tree, median         9.42     11.0        1.1      134       15.9
+                                   8.8's grid           0.56      0.0c       0.7       47        0.0
+    twelve teapots         61442   tree, area          67.05      9.2        0.4      116        5.3
+                                   tree, median        29.94     33.1        5.8      426       22.2
+                                   8.8's grid           2.96    273.1c       0.4     3775        0.0
+    c = cells walked, not boxes tested
+
+  273616 rays that hit a triangle at its rim: the triangle's own box, tested to the last bit, says
+    "missed" 18277 times; with the exit nudged by 5e-07, 0
+
+§8  A SHAPE AGAINST A MESH
+------------------------------------------------------------------------------
+  a character's capsule swept through the courtyard, against casting at all 12434 triangles
+    length   sweeps    hits   differ     by up to    boxes   triangles cast    gjk    us/sweep   testing all
+     0.05 m      250      11        0      0.00 mm     29.1             1.27   10.0        1.55           484
+     1.00 m      250      76        4      0.36 mm     36.4             2.44   46.9        6.13           503
+    10.00 m      250     209       11      0.68 mm     56.1             5.54  134.9       17.28           721
+    where they differ, casting at everything stopped EARLY, clear of the skin: every time
+
+  a 1 m crate over one 10 m triangle, its centre at height y: the way out, and how far
+        y     convex pair (8.6)       one-sided
+    +0.45     up   0.05 m           up   0.05 m
+    +0.10     up   0.40 m           up   0.40 m
+    +0.01     up   0.49 m           up   0.49 m
+    -0.01     down 0.49 m           none 0.00 m
+    -0.10     down 0.40 m           none 0.00 m
+
+§9  THE EDGE THAT IS NOT THERE
+------------------------------------------------------------------------------
+  forty frictionless 1 m crates pushed at 2.022 m/s across flat ground made of 1 m squares, 3 s each
+                                   lost speed    worst end    mean end   sideways normals     rose
+    narrow phase believed             21 of 40    0.025 m/s   1.456 m/s    9911 of 49118    0.075 m
+    clamped, vertices split           21 of 40    0.025 m/s   1.456 m/s    9911 of 49118    0.075 m
+    clamped, split then welded         0 of 40    2.022 m/s   2.022 m/s       0 of 50404    0.000 m
+    clamped                            0 of 40    2.022 m/s   2.022 m/s       0 of 50404    0.000 m
+
+  the same at 4 m/s over ground that rolls 25 cm up and down, no edge sharper than 8.7 degrees
+    narrow phase believed          worst  0.000 m/s   mean  1.414 m/s   sideways normals  6989 of 54474
+    edges on or off at 5 deg       worst  0.000 m/s   mean  1.283 m/s   sideways normals  3324 of 50204
+    the wedge                      worst  1.667 m/s   mean  2.064 m/s   sideways normals     0 of 53250
+
+  forty balls on the flat ground: believed, 40 lose speed (worst 1.8747 m/s, up to 0.0056 m of hop);
+    clamped, 0 (worst 2.0224, 0.0000)
+
+§10  WHAT A SHEET CANNOT DO
+------------------------------------------------------------------------------
+  a ball of radius 0.25 m thrown down at a sheet, 400 phases of the step each
+       speed    travel/step    through    1 - r/(v h)    cast first
+       10 m/s      0.167 m        0.0 %          0.0 %        0 %
+       15 m/s      0.250 m        0.0 %          0.0 %        0 %
+       20 m/s      0.333 m       25.0 %         25.0 %        0 %
+       30 m/s      0.500 m       50.0 %         50.0 %        0 %
+       60 m/s      1.000 m       75.0 %         75.0 %        0 %
+      120 m/s      2.000 m       87.5 %         87.5 %        0 %
+
+§11  THE LEVEL, AND THE BILL
+------------------------------------------------------------------------------
+  8.13's course — curb, stairs, drop, ramp, an oblique wall — as 10 boxes and as 120 triangles, 8 s
+    never more than 0.82 mm apart (0.50 mm in height); grounded differs on 0 frames of 480;
+    step-ups 5 and 5; it ends at (18.631, 0.910, 2.010) and (18.631, 0.910, 2.010)
+    a move costs 6.4 us on the boxes (3.8 casts) and 6.8 us on the triangles (3.4 casts)
+
+  48 characters wandering the courtyard at 4 m/s for 20 s each: 0 fell out of the world
+    on the ground 93.9 % of the time; 86 step-ups, 23 snaps, 0 recoveries; highest foothold 3.74 m
+    31.1 us a move on average, 11.5 casts; the worst single move 455 us and 136 casts,
+      at (3.6, 1.2, 2.2)
+
+  in the courtyard, with 400 crates and balls; microseconds
+    a ray, 30 m                             0.86     (the mesh alone 0.49, the bodies alone 0.43)
+    the same, bodies before the mesh        0.91
+    line of sight, 30 m                     0.70
+    a camera boom: a 0.2 m ball, 4 m        5.56
+    a blast: what is within 2 m             5.30     (3.7 things)
+    one per cent of a 60 Hz frame is 167 us: 195 rays
+
+PASS: 90 checks, 0 failures  (9.25 s)

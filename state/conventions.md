@@ -378,6 +378,34 @@ conventions:
         steps max (worst seen 7). cast_result::surface_normal points OBSTACLE
         -> MOVER — the named exception to 9e's a -> b. ONE CONVEX OBSTACLE PER
         CAST. skin >= 1 mm (0 and 0.1 mm both measured worse).
+  ray: A RAY HAS AN END: t IS A FRACTION OF ITS DISPLACEMENT, AS IN cast; A FILTER ERRS TOWARD "MAYBE".
+        (8.14.) `ray` stores origin + displacement and t is in [0,1]; metres are t * r.length(). A ray
+        that starts inside a solid reports started_inside and is NOT a hit (as cast); a triangle has no
+        inside. Normals point out of the surface. The slab test picks near/far planes by the SIGN of the
+        direction and replaces a bound only if provably tighter, so 0*inf keeps the box; its exit is
+        nudged by k_slab_slack (5e-7): without it a triangle's own box denied 18,277 of 273,616 rim hits.
+        Neighbouring triangles must do the SAME arithmetic (shared shear), never each its own frame:
+        Moeller-Trumbore let out 1 ray in 12 aimed at an edge. Never close a gap with an epsilon.
+        cast_result::distance is a certified LOWER BOUND: step with it, never measure with it (a point
+        cast finished from it was 49 mm wrong on a capsule; from `point` and the normal, 0.6 mm).
+  query: *** THE GRID IS BUILT AT THE END OF THE STEP, AND A QUERY IS const WITH NO SCRATCH. ***
+        (8.14.) After integrate_positions: current for gameplay, and the next step's broadphase, because
+        integrate_velocities moves nothing. Built before the step, 1,091 of 6,959 rays at 10 m/s missed
+        a ball they were aimed at. Otherwise set grid_slack >= the travel. Rebuild after adding or
+        teleporting. Once-only visits are STATELESS: a body is new if the previous cell (ray) or piece
+        (sweep) could not see it, or by owner_cell (region). A walk stops when t_max is nearer than the
+        wall it is about to cross, never at the first hit. Meshes are asked first. `ignore` is the
+        asker's own body. query_world's grid indices are body indices.
+  mesh_collider: *** A MESH IS A STATIC ONE-SIDED SHEET, WELDED BEFORE IT IS LINKED, AND ITS NORMALS
+        ARE CLAMPED TO THE WEDGE. *** (8.14.) World-space vertices, no pose; front = CCW; a body whose
+        centre is behind a triangle is not touching it; bodies in the simulation see it as a make_fixed
+        body with no_shape(). Weld by EXACT position (an exporter's split vertices are copies): by index
+        an exported mesh has no neighbours and the clamp silently does nothing. A contact normal is
+        clamped to the wedge between the triangle's normal and the neighbour's across the edge it leans
+        over: open at a ridge, one direction at a flat or hollow seam, anything at a border. A sharp-edge
+        flag is worse than nothing on gentle ridges. Depth is re-measured along the clamped axis.
+        Cache key: mesh_pair_key(body, mesh body, triangle). Print mesh_report for a level you did not
+        make. Thickness zero: a body passes through with odds 1 - r/(v h) unless it is cast first.
   character: *** A CHARACTER IS A QUESTION, NOT A BODY. *** 8.13,
         engine/include/engine/phys/character.hpp. Capsule along world +y,
         position = capsule CENTRE, no mass, radius 0.3, half_height 0.6, skin

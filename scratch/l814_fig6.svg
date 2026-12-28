@@ -1,0 +1,92 @@
+<svg viewBox="0 0 980 382" role="img" aria-labelledby="i6-t i6-d">
+  <title id="i6-t">The surface-area rule, and what a tree is worth over a grid</title>
+  <desc id="i6-d">Left: eight triangles in a long box, six at one end and two at the other, cut through the gap and at the median, with the expected cost of each. Right: bars of nanoseconds per ray for two trees and the uniform grid on four meshes; the grid is close on the first three and thirty times slower on the last.</desc>
+  <defs>
+    <marker id="e-i-i6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-i6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-i6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-i6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-i6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<text x="26" y="28" class="sm" text-anchor="start">Where to cut eight triangles</text>
+<text x="26" y="54" class="xs" text-anchor="start">through the gap: six and two</text>
+<rect x="40" y="64" width="340.0" height="34.0" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<rect x="40.0" y="66" width="34.0" height="30.0" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="1.4" fill-opacity="0.16"/>
+<rect x="346.0" y="66" width="34.0" height="30.0" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="1.4" fill-opacity="0.16"/>
+<path d="M 41.10,78.20 L 49.10,78.20 L 45.10,69.20 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 44.50,87.72 L 52.50,87.72 L 48.50,78.72 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 49.60,83.64 L 57.60,83.64 L 53.60,74.64 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 54.70,79.56 L 62.70,79.56 L 58.70,70.56 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 61.50,89.08 L 69.50,89.08 L 65.50,80.08 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 66.60,85.00 L 74.60,85.00 L 70.60,76.00 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 347.10,80.92 L 355.10,80.92 L 351.10,71.92 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 365.80,90.44 L 373.80,90.44 L 369.80,81.44 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<text x="26" y="116.0" class="xs mono t-ok" text-anchor="start">1 + (3·6 + 3·2)/21 = 2.14 tests expected</text>
+<text x="26" y="150" class="xs" text-anchor="start">at the median: four and four</text>
+<rect x="40" y="160" width="340.0" height="34.0" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<rect x="40.0" y="162" width="23.799999999999997" height="30.0" rx="0" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.4" fill-opacity="0.16"/>
+<rect x="60.4" y="162" width="319.6" height="30.0" rx="0" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.4" fill-opacity="0.16"/>
+<path d="M 41.10,174.20 L 49.10,174.20 L 45.10,165.20 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 44.50,183.72 L 52.50,183.72 L 48.50,174.72 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 49.60,179.64 L 57.60,179.64 L 53.60,170.64 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 54.70,175.56 L 62.70,175.56 L 58.70,166.56 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 61.50,185.08 L 69.50,185.08 L 65.50,176.08 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 66.60,181.00 L 74.60,181.00 L 70.60,172.00 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 347.10,176.92 L 355.10,176.92 L 351.10,167.92 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<path d="M 365.80,186.44 L 373.80,186.44 L 369.80,177.44 Z" fill="#5082e6" fill-opacity="0.6" stroke="#5082e6" stroke-width="0.8"/>
+<text x="26" y="212.0" class="xs mono t-bad" text-anchor="start">1 + (2.4·4 + 19.8·4)/21 = 5.23</text>
+<text x="26" y="244" class="xs muted" text-anchor="start">A line that enters the big box enters a box inside it with</text>
+<text x="26" y="259" class="xs muted" text-anchor="start">probability equal to the ratio of their surfaces: 3/21 for</text>
+<text x="26" y="274" class="xs muted" text-anchor="start">each green box, 19.8/21 for the long red one. The median cut</text>
+<text x="26" y="289" class="xs muted" text-anchor="start">makes a box that is nearly the parent again, full of air. Not</text>
+<text x="26" y="304" class="xs muted" text-anchor="start">cutting at all: 8.</text>
+<text x="450" y="28" class="sm" text-anchor="start">ns for a 30 m ray, three structures, four meshes</text>
+<text x="450" y="68" class="xs" text-anchor="start">even hills, 12,482</text>
+<rect x="470" y="74" width="148.17563850714222" height="12" rx="1" fill="#5ac878" stroke="#5ac878" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="624.1756385071423" y="84" class="xs mono" text-anchor="start">259</text>
+<text x="966" y="84" class="xs mono muted" text-anchor="end">8.69 ms</text>
+<rect x="470" y="89" width="162.5417683070927" height="12" rx="1" fill="#f0961e" stroke="#f0961e" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="638.5417683070928" y="99" class="xs mono" text-anchor="start">332</text>
+<text x="966" y="99" class="xs mono muted" text-anchor="end">4.61 ms</text>
+<rect x="470" y="104" width="176.28252643049373" height="12" rx="1" fill="#e05c5c" stroke="#e05c5c" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="652.2825264304937" y="114" class="xs mono" text-anchor="start">421</text>
+<text x="966" y="114" class="xs mono muted" text-anchor="end">0.50 ms</text>
+<text x="450" y="134" class="xs" text-anchor="start">the courtyard, 12,434</text>
+<rect x="470" y="140" width="175.73019437092105" height="12" rx="1" fill="#5ac878" stroke="#5ac878" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="651.730194370921" y="150" class="xs mono" text-anchor="start">417</text>
+<text x="966" y="150" class="xs mono muted" text-anchor="end">10.44 ms</text>
+<rect x="470" y="155" width="196.19936946917122" height="12" rx="1" fill="#f0961e" stroke="#f0961e" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="672.1993694691712" y="165" class="xs mono" text-anchor="start">594</text>
+<text x="966" y="165" class="xs mono muted" text-anchor="end">5.29 ms</text>
+<rect x="470" y="170" width="196.3938447575998" height="12" rx="1" fill="#e05c5c" stroke="#e05c5c" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="672.3938447575998" y="180" class="xs mono" text-anchor="start">596</text>
+<text x="966" y="180" class="xs mono muted" text-anchor="end">0.49 ms</text>
+<text x="450" y="200" class="xs" text-anchor="start">one teapot, 20,482</text>
+<rect x="470" y="206" width="70.80317214580316" height="12" rx="1" fill="#5ac878" stroke="#5ac878" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="546.8031721458032" y="216" class="xs mono" text-anchor="start">68</text>
+<text x="966" y="216" class="xs mono muted" text-anchor="end">21.08 ms</text>
+<rect x="470" y="221" width="110.04898705377407" height="12" rx="1" fill="#f0961e" stroke="#f0961e" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="586.0489870537741" y="231" class="xs mono" text-anchor="start">134</text>
+<text x="966" y="231" class="xs mono muted" text-anchor="end">9.42 ms</text>
+<rect x="470" y="236" width="49.43334700163112" height="12" rx="1" fill="#e05c5c" stroke="#e05c5c" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="525.4333470016311" y="246" class="xs mono" text-anchor="start">47</text>
+<text x="966" y="246" class="xs mono muted" text-anchor="end">0.56 ms</text>
+<text x="450" y="266" class="xs" text-anchor="start">twelve teapots, 61,442</text>
+<rect x="470" y="272" width="101.70323208674762" height="12" rx="1" fill="#5ac878" stroke="#5ac878" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="577.7032320867477" y="282" class="xs mono" text-anchor="start">116</text>
+<text x="966" y="282" class="xs mono muted" text-anchor="end">67.05 ms</text>
+<rect x="470" y="287" width="176.96560808219036" height="12" rx="1" fill="#f0961e" stroke="#f0961e" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="652.9656080821903" y="297" class="xs mono" text-anchor="start">426</text>
+<text x="966" y="297" class="xs mono muted" text-anchor="end">29.94 ms</text>
+<rect x="470" y="302" width="303.19173737193603" height="12" rx="1" fill="#e05c5c" stroke="#e05c5c" stroke-width="0.8" fill-opacity="0.6"/>
+<text x="779.191737371936" y="312" class="xs mono" text-anchor="start">3,775</text>
+<text x="966" y="312" class="xs mono muted" text-anchor="end">2.96 ms</text>
+<text x="966" y="68" class="xs muted" text-anchor="end">to build</text>
+<text x="470" y="334" class="xs muted" text-anchor="start">log scale</text>
+<line x1="550.0" y1="330.0" x2="570.0" y2="330.0" stroke="#5ac878" stroke-width="2.4" fill="none"/>
+<text x="578" y="334" class="xs" text-anchor="start">a tree cut by surface area</text>
+<line x1="550.0" y1="347.0" x2="570.0" y2="347.0" stroke="#f0961e" stroke-width="2.4" fill="none"/>
+<text x="578" y="351" class="xs" text-anchor="start">a tree cut at the median</text>
+<line x1="550.0" y1="364.0" x2="570.0" y2="364.0" stroke="#e05c5c" stroke-width="2.4" fill="none"/>
+<text x="578" y="368" class="xs" text-anchor="start">8.8's grid, over triangles</text>
+</svg>

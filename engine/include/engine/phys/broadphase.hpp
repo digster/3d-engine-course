@@ -87,11 +87,23 @@
 // settle, three lessons downstream from the line that caused it. Sorting the
 // pair here, once, at the only place pairs are made, is the cheapest possible
 // place to fix that.
+//
+// ---- WHAT 8.14 ADDED: THE SAME GRID, ASKED ONE QUESTION AT A TIME -----------
+//
+// `build` answers "which bodies are near EACH OTHER". Gameplay asks "which bodies
+// are near THIS" — a box, a ray, a shape on its way somewhere — and the cells and
+// the buckets that answer the first already hold the second. `for_each_in`,
+// `walk` and `sweep` read them. They are `const`, they keep no scratch, and they
+// report each body once without a "seen" mark, by the same argument `owner_cell`
+// makes: see `sweep`.
 
 #pragma once
 
 #include <engine/math/bounds.hpp>
+#include <engine/math/ray.hpp>
 #include <engine/math/vec3.hpp>
+
+#include <algorithm>
 
 #include <cmath>
 #include <cstdint>
@@ -215,6 +227,11 @@ struct broadphase_config
     /// is a disaster if half the scene trips it. §9 measures the shape of that
     /// disaster.
     int max_cells_per_proxy = k_max_cells_per_proxy;
+
+    /// Generate the pair list. Turn it off for a grid that is only going to be
+    /// QUERIED — a level's triangles, a set of triggers — where the pairs are
+    /// work nobody reads: neighbouring triangles all overlap (8.14 §7).
+    bool make_pairs = true;
 };
 
 // ---------------------------------------------------------------------------
@@ -267,6 +284,15 @@ struct broadphase_stats
 
     /// Pairs that came from the oversized list rather than from the grid.
     int oversized_pairs = 0;
+};
+
+/// What one query touched. Handed to a query by the caller who wants to know, so
+/// that two queries on two threads never write to the same place.
+struct grid_query_stats
+{
+    int cells = 0;       ///< Cells looked up.
+    int entries = 0;     ///< (proxy, cell) entries read out of their buckets.
+    int candidates = 0;  ///< Proxies handed to the visitor.
 };
 
 // ---------------------------------------------------------------------------
@@ -401,6 +427,34 @@ public:
 
     [[nodiscard]] const broadphase_stats& stats() const { return stats_; }
 
+    // ---- Queries (Lesson 8.14) ---------------------------------------------
+    //
+    // Each is a template on the visitor so that the caller's test is inlined into
+    // the walk; a query visits a handful of bodies and an indirect call per body
+    // would be most of its cost.
+
+    /// Call `visit(index)` once for every proxy whose box overlaps `box`.
+    template <class Visit>
+    void for_each_in(const aabb& box, Visit&& visit, grid_query_stats* stats = nullptr) const;
+
+    /// **Walk the cells a ray passes through, nearest first**, and call
+    /// `visit(index, t_max)` once for each proxy whose box the ray crosses.
+    ///
+    /// The visitor tests the real shape and returns the new `t_max`: its hit if it
+    /// found a nearer one, otherwise what it was given. Return a negative number to
+    /// stop. The walk ends as soon as `t_max` falls inside the cells already
+    /// walked, which is the point of walking in order.
+    ///
+    /// Returns the final `t_max`.
+    template <class Visit>
+    float walk(const ray& r, float t_max, Visit&& visit, grid_query_stats* stats = nullptr) const;
+
+    /// The same for a box on its way from where it is to `box + displacement`: the
+    /// broadphase of a shape cast. In segments a cell long, nearest first.
+    template <class Visit>
+    float sweep(const aabb& box, vec3 displacement, float t_max, Visit&& visit,
+                grid_query_stats* stats = nullptr) const;
+
     /// Which cell a coordinate is in, at a given cell size.
     ///
     /// **`std::floor` and not a cast to `int`** — and the reason usually given
@@ -481,6 +535,18 @@ private:
 
     void emit(std::uint32_t item_a, std::uint32_t item_b);
 
+    [[nodiscard]] cell_range range_of(const aabb& box) const;
+
+    [[nodiscard]] static bool overlap(const cell_range& a, const cell_range& b)
+    {
+        return a.lo[0] <= b.hi[0] && b.lo[0] <= a.hi[0] && a.lo[1] <= b.hi[1] && b.lo[1] <= a.hi[1] &&
+               a.lo[2] <= b.hi[2] && b.lo[2] <= a.hi[2];
+    }
+
+    /// Call `f(entry)` for every entry of one cell.
+    template <class F>
+    void for_each_entry(std::int32_t x, std::int32_t y, std::int32_t z, F&& f) const;
+
     std::vector<aabb> boxes_;            ///< Fattened, gridded proxies only.
     std::vector<std::uint32_t> ids_;     ///< Their caller indices.
     std::vector<cell_range> ranges_;
@@ -498,6 +564,7 @@ private:
     std::vector<broadphase_pair> pairs_;
     broadphase_stats stats_{};
     float cell_ = 1.0f;
+    aabb bounds_{};                      ///< Around every gridded box. A ray stops at its edge.
 };
 
 /// **The cell that owns a pair: the minimum corner of the overlap of their two
@@ -525,6 +592,244 @@ private:
 [[nodiscard]] inline std::int32_t owner_cell(std::int32_t lo_a, std::int32_t lo_b)
 {
     return lo_a > lo_b ? lo_a : lo_b;
+}
+
+// ---------------------------------------------------------------------------
+// The queries (Lesson 8.14)
+// ---------------------------------------------------------------------------
+
+inline uniform_grid::cell_range uniform_grid::range_of(const aabb& box) const
+{
+    return {{cell_of(box.min.x, cell_), cell_of(box.min.y, cell_), cell_of(box.min.z, cell_)},
+            {cell_of(box.max.x, cell_), cell_of(box.max.y, cell_), cell_of(box.max.z, cell_)}};
+}
+
+template <class F>
+void uniform_grid::for_each_entry(std::int32_t x, std::int32_t y, std::int32_t z, F&& f) const
+{
+    const auto mask = static_cast<std::uint32_t>(starts_.size() - 2u);   // buckets − 1
+    const std::uint32_t b = hash_cell(x, y, z) & mask;
+    for (std::uint32_t i = starts_[b]; i < starts_[b + 1u]; ++i)
+    {
+        const entry& e = entries_[i];
+        if (e.cx == x && e.cy == y && e.cz == z) { f(e); }   // a colliding cell's entries are not ours
+    }
+}
+
+template <class Visit>
+void uniform_grid::for_each_in(const aabb& box, Visit&& visit, grid_query_stats* stats) const
+{
+    grid_query_stats local;
+    const auto offer = [&](std::uint32_t item) {
+        if (!(boxes_[item].min.x <= box.max.x && box.min.x <= boxes_[item].max.x &&
+              boxes_[item].min.y <= box.max.y && box.min.y <= boxes_[item].max.y &&
+              boxes_[item].min.z <= box.max.z && box.min.z <= boxes_[item].max.z))
+        {
+            return;
+        }
+        ++local.candidates;
+        visit(ids_[item]);
+    };
+
+    if (!boxes_.empty())
+    {
+        const cell_range q = range_of(box);
+        const std::int64_t cells = (static_cast<std::int64_t>(q.hi[0]) - q.lo[0] + 1) *
+                                   (static_cast<std::int64_t>(q.hi[1]) - q.lo[1] + 1) *
+                                   (static_cast<std::int64_t>(q.hi[2]) - q.lo[2] + 1);
+
+        // A box bigger than the scene covers more cells than there are bodies, and
+        // looking in all of them is the teapot-in-the-stadium mistake made by the
+        // question instead of by the answer. Read the bodies instead.
+        if (cells > static_cast<std::int64_t>(boxes_.size()))
+        {
+            for (std::uint32_t item = 0; item < boxes_.size(); ++item) { offer(item); }
+        }
+        else
+        {
+            for (std::int32_t z = q.lo[2]; z <= q.hi[2]; ++z)
+            {
+                for (std::int32_t y = q.lo[1]; y <= q.hi[1]; ++y)
+                {
+                    for (std::int32_t x = q.lo[0]; x <= q.hi[0]; ++x)
+                    {
+                        ++local.cells;
+                        for_each_entry(x, y, z, [&](const entry& e) {
+                            ++local.entries;
+                            // A proxy in several of these cells would be offered several
+                            // times. Only the minimum corner of the overlap may: this
+                            // file's `owner_cell`, with the question as the second proxy.
+                            const cell_range& r = ranges_[e.item];
+                            if (x == owner_cell(r.lo[0], q.lo[0]) && y == owner_cell(r.lo[1], q.lo[1]) &&
+                                z == owner_cell(r.lo[2], q.lo[2]))
+                            {
+                                offer(e.item);
+                            }
+                        });
+                    }
+                }
+            }
+            for (const std::uint32_t item : big_) { offer(item); }
+        }
+    }
+    if (stats != nullptr) { *stats = local; }
+}
+
+template <class Visit>
+float uniform_grid::walk(const ray& r, float t_max, Visit&& visit, grid_query_stats* stats) const
+{
+    grid_query_stats local;
+    const slab_ray slabs{r};
+    float t_enter = 0.0f;
+    const auto offer = [&](std::uint32_t item) {
+        float t = 0.0f;
+        if (!ray_hits_box(slabs, boxes_[item], t_max, t)) { return; }
+        ++local.candidates;
+        t_max = visit(ids_[item], t_max);
+    };
+
+    // The oversized proxies are in no cell, so they are asked first — and being
+    // floors and walls, they usually shorten the ray before the walk begins.
+    for (const std::uint32_t item : big_) { offer(item); }
+
+    if (ray_hits_box(slabs, bounds_, t_max, t_enter))
+    {
+        // Start in the cell where the ray enters the scene, clamped because
+        // rounding can put that point a hair outside it.
+        const cell_range all = range_of(bounds_);
+        const vec3 start = r.at(t_enter);
+        const float d[3] = {r.displacement.x, r.displacement.y, r.displacement.z};
+        const float o[3] = {r.origin.x, r.origin.y, r.origin.z};
+        const float s[3] = {start.x, start.y, start.z};
+        std::int32_t cell[3];
+        std::int32_t step[3];
+        for (int i = 0; i < 3; ++i)
+        {
+            cell[i] = std::clamp(cell_of(s[i], cell_), all.lo[i], all.hi[i]);
+            step[i] = d[i] > 0.0f ? 1 : d[i] < 0.0f ? -1 : 0;
+        }
+
+        // The `t` at which the ray crosses out of the current cell on each axis.
+        // Computed from the cell number every time and never accumulated: adding a
+        // rounded cell width a thousand times drifts, a multiplication does not.
+        const auto crossing = [&](int i) {
+            if (step[i] == 0) { return 1e30f; }
+            const std::int32_t plane = cell[i] + (step[i] > 0 ? 1 : 0);
+            return (static_cast<float>(plane) * cell_ - o[i]) / d[i];
+        };
+
+        std::int32_t last[3] = {cell[0], cell[1], cell[2]};
+        bool first = true;
+        while (true)
+        {
+            ++local.cells;
+            for_each_entry(cell[0], cell[1], cell[2], [&](const entry& e) {
+                ++local.entries;
+                // Seen already? A body's cells form a box, a straight line enters a
+                // box once, so it was in the previous cell or it has never been met.
+                const cell_range& g = ranges_[e.item];
+                const bool seen = !first && last[0] >= g.lo[0] && last[0] <= g.hi[0] && last[1] >= g.lo[1] &&
+                                  last[1] <= g.hi[1] && last[2] >= g.lo[2] && last[2] <= g.hi[2];
+                if (!seen) { offer(e.item); }
+            });
+            first = false;
+
+            const float t[3] = {crossing(0), crossing(1), crossing(2)};
+            const int axis = t[0] < t[1] ? (t[0] < t[2] ? 0 : 2) : (t[1] < t[2] ? 1 : 2);
+
+            // NOT "stop at the first hit". A body found in this cell may be met
+            // several cells further on, and something nearer may live in between; the
+            // walk may stop only when the hit is behind the wall it is about to cross.
+            if (t[axis] >= t_max) { break; }
+
+            for (int i = 0; i < 3; ++i) { last[i] = cell[i]; }
+            cell[axis] += step[axis];
+            if (cell[axis] < all.lo[axis] || cell[axis] > all.hi[axis]) { break; }
+        }
+    }
+    if (stats != nullptr) { *stats = local; }
+    return t_max;
+}
+
+template <class Visit>
+float uniform_grid::sweep(const aabb& box, vec3 displacement, float t_max, Visit&& visit,
+                          grid_query_stats* stats) const
+{
+    grid_query_stats local;
+
+    // A box sweeping past a box is its centre — a ray — against the other box grown
+    // by its half extents: 8.4's Minkowski sum, one more time.
+    const vec3 half = box.extent() * 0.5f;
+    const ray centre{box.centre(), displacement};
+    const slab_ray slabs{centre};
+    const auto offer = [&](std::uint32_t item) {
+        const aabb grown{boxes_[item].min - half, boxes_[item].max + half};
+        float t = 0.0f;
+        if (!ray_hits_box(slabs, grown, t_max, t)) { return; }
+        ++local.candidates;
+        t_max = visit(ids_[item], t_max);
+    };
+
+    for (const std::uint32_t item : big_) { offer(item); }
+
+    float t_enter = 0.0f;
+    const aabb reach{bounds_.min - half, bounds_.max + half};
+    if (!bounds_.empty() && ray_hits_box(slabs, reach, t_max, t_enter))
+    {
+        // The box of a long diagonal sweep is mostly air, and its cells grow as the
+        // cube of its length. Cut the trip into pieces a cell long and walk them in
+        // order: the cells then follow the path.
+        const float longest = std::max(std::fabs(displacement.x),
+                                       std::max(std::fabs(displacement.y), std::fabs(displacement.z)));
+        const int pieces = std::max(1, static_cast<int>(std::ceil(longest / cell_)));
+        const cell_range all = range_of(bounds_);
+
+        cell_range last{};
+        bool first = true;
+        for (int k = static_cast<int>(t_enter * static_cast<float>(pieces)); k < pieces; ++k)
+        {
+            const float t0 = static_cast<float>(k) / static_cast<float>(pieces);
+            const float t1 = static_cast<float>(k + 1) / static_cast<float>(pieces);
+            if (t0 > t_max) { break; }
+
+            aabb piece;
+            piece.expand(centre.at(t0));
+            piece.expand(centre.at(t1));
+            piece.min -= half;
+            piece.max += half;
+            const cell_range q = range_of(piece);
+
+            for (std::int32_t z = std::max(q.lo[2], all.lo[2]); z <= std::min(q.hi[2], all.hi[2]); ++z)
+            {
+                for (std::int32_t y = std::max(q.lo[1], all.lo[1]); y <= std::min(q.hi[1], all.hi[1]); ++y)
+                {
+                    for (std::int32_t x = std::max(q.lo[0], all.lo[0]); x <= std::min(q.hi[0], all.hi[0]); ++x)
+                    {
+                        ++local.cells;
+                        for_each_entry(x, y, z, [&](const entry& e) {
+                            ++local.entries;
+                            // Once per piece, by `owner_cell`; and not again if the piece
+                            // before could already see it. On each axis the piece only
+                            // ever moves one way, so the pieces that see a given body are
+                            // consecutive and the previous one is the only one to ask.
+                            const cell_range& g = ranges_[e.item];
+                            if (x != owner_cell(g.lo[0], q.lo[0]) || y != owner_cell(g.lo[1], q.lo[1]) ||
+                                z != owner_cell(g.lo[2], q.lo[2]))
+                            {
+                                return;
+                            }
+                            if (!first && overlap(g, last)) { return; }
+                            offer(e.item);
+                        });
+                    }
+                }
+            }
+            last = q;
+            first = false;
+        }
+    }
+    if (stats != nullptr) { *stats = local; }
+    return t_max;
 }
 
 } // namespace engine::phys

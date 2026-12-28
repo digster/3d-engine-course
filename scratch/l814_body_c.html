@@ -1,0 +1,214 @@
+  <h2 id="seams">9. The edge that is not there</h2>
+
+  <p>
+    Here is an experiment. Take a flat floor, eighteen metres by ten, made of one-metre squares, two triangles to a
+    square. Put a crate on it with no friction at all, and push it off at 2&nbsp;m/s. Nothing on this floor can slow
+    it down. Do this forty times, each crate starting a couple of centimetres from the last.
+  </p>
+
+  <p>
+    <strong>Twenty-one of the forty lose speed. The worst ends at 2.5&nbsp;cm/s</strong>, and some hop
+    7&nbsp;cm into the air. Watch it in the demo, scene [3], on the left. It looks like a crate catching on the edge
+    of a paving stone. There are no stones. The floor is flat to the last bit.
+  </p>
+
+  @@FIG_SEAM@@
+
+  <h3>The right answer to the wrong question</h3>
+
+  <p>
+    Figure&nbsp;7 slows it down. The crate is resting, so it is not exactly <em>on</em> the floor. 8.10 lets it sink
+    up to 5&nbsp;mm, the slop, so that contacts do not flicker. It slides forward, and its front face crosses onto
+    the next triangle by, say, two millimetres. Now the narrow phase is asked about the crate and <em>that
+    triangle</em>, and nothing else. It is shown a thin plate, starting two millimetres behind the crate's front
+    face, with the crate overlapping it. What is the shortest way to separate them? Up is 4.5&nbsp;mm. Back is 2. So
+    the answer is <em>back</em>, and the solver stops the crate.
+  </p>
+
+  <p>
+    EPA is not wrong. If that triangle were a plate lying on the ground, the crate really would be hitting its edge.
+    What EPA was not told is that another triangle continues the floor on the other side of that edge, so the edge is
+    not a place where the world ends. The physics literature calls these <strong>ghost collisions</strong> or
+    <strong>internal edges</strong>, and every engine that collides against meshes has code for them.
+  </p>
+
+  <h3>What a surface can really do</h3>
+
+  <p>
+    So put the neighbour back. Look along the shared edge, so that the two triangles are two lines meeting at a
+    point, and ask which directions a body <em>outside</em> the surface could be pushed in at that point.
+    Figure&nbsp;8 has the four cases.
+  </p>
+
+  <p>
+    If the neighbour falls away, it is a <strong>ridge</strong>. A ball touching it can be touching it from straight
+    above, from the far slope, or from anywhere between. The legal directions are the wedge from this triangle's
+    normal to the neighbour's. Fold the neighbour up and the wedge narrows. When the two are level, the wedge has
+    closed to <strong>one</strong> direction, the one they share. That is a <strong>seam</strong>, and there is
+    nothing else a seam can do. Fold further, into a <strong>hollow</strong>, and a body cannot reach the edge at
+    all without touching one of the faces first; again only the face's own normal is left. And if there is no
+    neighbour, the sheet ends there, and any direction is real.
+  </p>
+
+  @@FIG_WEDGE@@
+
+  <p>
+    So take the direction the narrow phase answered and put it back inside the wedge. Measure both as angles across
+    the edge, from this triangle's normal <code>n</code> toward its outward side <code>o</code>:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \theta = \operatorname{atan2}(N\cdot o,\; N\cdot n) \qquad \varphi = \max\!\big(0,\; \operatorname{atan2}(n'\cdot o,\; n'\cdot n)\big) \qquad \text{keep } N \text{ if } \theta \le \varphi \]</span>
+    <span class="eq-plain">theta is how far the answer N leans across the edge, phi how far the neighbour's normal n' does (zero if it leans the other way); keep N when theta &lt;= phi, otherwise use n' on a ridge and n on a seam or in a hollow</span>
+  </div>
+
+  <p class="worked">
+    <strong>With numbers.</strong> The floor, <code>n&nbsp;=&nbsp;(0,&nbsp;1,&nbsp;0)</code>, and the amber triangle's
+    near edge, whose outward side is back toward the crate: <code>o&nbsp;=&nbsp;(−1,&nbsp;0,&nbsp;0)</code>. The
+    narrow phase said back, <code>N&nbsp;=&nbsp;(−1,&nbsp;0,&nbsp;0)</code>, so
+    <code>θ&nbsp;=&nbsp;atan2(1,&nbsp;0)&nbsp;=&nbsp;90°</code>. The neighbour is level, so
+    <code>φ&nbsp;=&nbsp;0</code>, and 90 is more than 0: use <code>n</code>. Now suppose the crate had come over the
+    top of a 10° ridge onto a falling triangle. The falling triangle's normal is <code>n</code>, and the flat one
+    behind it leans 10° toward <code>o</code>. The narrow phase again says back, 100° away. The wedge is 10° wide,
+    so the answer is its near wall, the flat triangle's normal: up.
+  </p>
+
+  <p>
+    A new direction needs a new depth, because how far out depends on which way. 8.6's <code>depth_along</code> gives
+    it for one support point from each shape. It sometimes says the two are not touching at all along the real
+    normal, and then there is no contact, which is also right.
+  </p>
+
+  <p>
+    Which edge is it? That is a support query as well. Ask the triangle which of its vertices are farthest along
+    <code>N</code>. If all three tie, the direction is the face's own. Two is an edge. One is a corner, and of the
+    two edges that meet there, the one that <code>N</code> leans over most is the one being crossed.
+  </p>
+
+  <h3>Why not a flag?</h3>
+
+  <p>
+    The common shortcut is to mark each edge once, when the mesh is built: sharp enough to believe, or not. Five
+    degrees is a typical threshold. On the flat floor that is just as good. So the harness tries ground that rolls,
+    25&nbsp;cm up and down, with edges as sharp as 8.7 degrees. The sharper ones are real ridges, they pass the threshold, and
+    whatever the narrow phase says on them is believed. The forty crates end at a mean of 1.28&nbsp;m/s, which is
+    <em>slower than with no repair at all</em>. With the wedge, 2.06, and no contact in 53,250 has an impossible
+    normal. A gentle ridge is a real edge and still a trap. The question was never whether the edge is real. It is
+    where on it you were hit.
+  </p>
+
+  <h3>Neighbours are not in the file</h3>
+
+  <p>
+    All of this needs each triangle's neighbours, and two triangles are neighbours when they use the same two
+    vertices. So compare indices. Do that with an exported level and it finds almost nothing. A glTF vertex has one
+    normal. At the corner of a wall, three faces meet with three normals, so the exporter writes the corner
+    <strong>three times</strong>. By index, a cube from Blender is six loose squares.
+  </p>
+
+  <p>
+    The courtyard has 14,169 vertices at only 6,364 distinct positions. By index, 9,919 of its edges have a triangle
+    on one side only. After merging the vertices that are in the same place, 251, of which 240 are simply the border
+    of the terrain. And the table in Figure&nbsp;7 has a row for what happens if you forget. The clamp is there, the
+    mesh was never welded, and the result is the same as having no clamp, <em>to the last digit</em>. That is the
+    worst kind of bug: a correct repair, compiled in, running, and doing nothing.
+  </p>
+
+  <p>
+    The merge is by exact value, with no tolerance. An exporter splits a vertex by <em>copying</em> it, and a copy is
+    equal to the last bit. A tolerance would be another number to choose, and would weld a thin railing shut.
+  </p>
+
+  <h2 id="sheet">10. What a sheet cannot do</h2>
+
+  <p>
+    A solid that a body has sunk into pushes it back out. A sheet can only do that for as long as the body is still
+    across it. 8.10 §6 worked out the odds of a fast body passing a wall of thickness <code>w</code> between two
+    steps. A mesh is that wall with <code>w&nbsp;=&nbsp;0</code>. A ball of radius <code>r</code> is caught if some
+    step finds its centre above the surface and the surface within <code>r</code>. It moves <code>v·h</code> a step,
+    the place it starts from is arbitrary, and so:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ P(\text{through}) \;=\; \max\!\left(0,\; 1 - \frac{r}{v\,h}\right) \]</span>
+    <span class="eq-plain">the chance of passing through is one minus the radius over the distance travelled in a step, or zero if a step is shorter than the radius</span>
+  </div>
+
+  <p class="worked">
+    <strong>With numbers.</strong> A ball of radius 0.25&nbsp;m at 30&nbsp;m/s and 60 steps a second moves half a
+    metre a step. <code>1&nbsp;−&nbsp;0.25/0.5&nbsp;=&nbsp;50%</code>. The harness throws 400 at each of six speeds,
+    evenly over the phases of the step, and gets 0, 0, 25, 50, 75 and 87.5 percent: the formula, every time
+    (Figure&nbsp;9, right).
+  </p>
+
+  @@FIG_SHEET@@
+
+  <p>
+    Fifteen metres a second is a safe speed for a football and not for a pebble. There is a cure in this lesson
+    already. Before a fast body moves, <code>shapecast</code> it along the motion it is about to make, and move it
+    only as far as that allows. In the harness that lets nothing through at any speed. Exercise 4 builds it. A
+    character never had the problem, because casting is all it ever does.
+  </p>
+
+  <p>
+    Three more things follow from a mesh having no inside, and they are easier to design around than to discover:
+  </p>
+
+  <ul>
+    <li><strong>An overlap query inside a wall finds nothing.</strong> Ask with a volume that reaches the
+        surface.</li>
+    <li><strong>A mesh cannot be a dynamic body.</strong> It has no volume, so no mass properties, and two meshes
+        would be compared triangle by triangle. Moving things are boxes, capsules and hulls.</li>
+    <li><strong>Holes matter.</strong> <code>mesh_report</code> counts the edges with one triangle on them. A closed
+        level has none, a terrain has its border, and any more than that is a place to fall through.</li>
+  </ul>
+
+  <h2 id="level">11. The level, and the bill</h2>
+
+  <p>
+    First, a control. Build 8.13's course twice: the curb, the stairs, the drop, the ramp, and a wall at an angle.
+    Once as ten boxes, once as the 120 triangles of the same ten boxes. Walk the same character over both for eight
+    seconds. The two are never more than <strong>0.82&nbsp;mm</strong> apart, are on the ground on the same frames
+    all 480 times, take the same five step-ups, and finish at the same coordinates to the millimetre. The character
+    cannot tell. A move costs 6.4&nbsp;µs on the boxes and 6.8 on the triangles.
+  </p>
+
+  <p>
+    Then the courtyard. Forty-eight characters are dropped into it from six metres up and wander at 4&nbsp;m/s for
+    twenty seconds each, over hills and rocks and the rim of the fountain. <strong>None falls out of the
+    world.</strong> They take 86 step-ups, and some of them land on the roof. A move averages
+    31&nbsp;µs and 11.5 casts, five times the price of the simple course. The worst single move of 57,600 takes
+    about half a millisecond and 136 casts, against the rim of the fountain, whose triangles are a few centimetres
+    across. Collision meshes should be simpler than the meshes people look at, and that is the number that says so.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>What a question costs in the courtyard, with 400 crates and balls in it</caption>
+    <thead>
+      <tr><th>the question</th><th>µs</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>a ray, 30 m, the first thing along it</td><td>0.86</td></tr>
+      <tr><td>…the mesh alone, and the bodies alone</td><td>0.49, 0.43</td></tr>
+      <tr><td>…testing the bodies first and the mesh second</td><td>0.91</td></tr>
+      <tr><td>line of sight, 30 m: is there anything at all?</td><td>0.70</td></tr>
+      <tr><td>a camera boom: a 0.2 m ball, 4 m</td><td>5.6</td></tr>
+      <tr><td>a blast: everything within 2 m (3.7 things on average)</td><td>5.3</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    One percent of a 60&nbsp;Hz frame buys 195 rays, or 30 camera booms. The meshes go first in every query, because
+    whatever they stop, the walk through the bodies is that much shorter; it is worth 6%, which is less than this
+    lesson expected and still free.
+  </p>
+
+  <p>
+    The demo's second scene spends a whole frame on it. It draws the courtyard with no rasterizer at all, one ray for
+    each pixel of a quarter-size picture: 32,400 rays in 16&nbsp;ms. The picture is the one Module 3's rasterizer
+    makes, because the two are the same problem read in opposite directions. The rasterizer takes each triangle and
+    asks which pixels. The ray takes each pixel and asks which triangle. That second question, asked many times per
+    pixel, is ray tracing, and you now have the core of a ray tracer.
+  </p>

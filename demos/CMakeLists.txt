@@ -544,7 +544,7 @@ engine_set_warnings(ragdoll)
 
 # ---- character: a capsule that obeys the design, not Newton ------------------
 #
-# Lesson 8.13, and the last demo of Module 8. Every physics demo before it
+# Lesson 8.13. Every physics demo before it
 # showed bodies the solver owns; this one shows the body a game must NOT let the
 # solver own. [1] is a course — a curb, stairs up, a drop, a ramp down, crates
 # light and heavy, a turntable, a 1 cm wall dashed into at 40 m/s — walked by a
@@ -562,3 +562,22 @@ engine_set_warnings(ragdoll)
 add_executable(character character/main.cpp)
 target_link_libraries(character PRIVATE engine::engine)
 engine_set_warnings(character)
+
+# ---- queries: a level made of triangles, and what a game asks it --------------
+#
+# Lesson 8.14, and the last demo of Module 8. The physics demos before it built
+# their worlds out of boxes; this one loads a courtyard Blender exported
+# (assets/courtyard.glb, authored by scratch/make_level.py), builds a
+# `mesh_collider` over it, and walks 8.13's character about on it. [1] is the
+# courtyard, with a camera boom, a sentry's line of sight, a fan of rays and a
+# cursor that shoves crates; [2] is the same view with no rasterizer, one raycast a
+# pixel; [3] is twelve crates on a flat floor of triangles, half of them tripping
+# over edges that are not there.
+#
+# It needs `engine_use_assets`, like `mannequin`, for the same reason: it loads
+# something. Still the software renderer, so a headless `--shot` is the same picture
+# on every machine.
+add_executable(queries queries/main.cpp)
+target_link_libraries(queries PRIVATE engine::engine)
+engine_set_warnings(queries)
+engine_use_assets(queries)

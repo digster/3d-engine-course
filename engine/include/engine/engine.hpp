@@ -148,6 +148,7 @@
 #include <engine/math/mat3.hpp>
 #include <engine/math/mat4.hpp>
 #include <engine/math/quat.hpp>
+#include <engine/math/ray.hpp>
 #include <engine/math/rotation.hpp>
 #include <engine/math/transform.hpp>
 #include <engine/math/vec2.hpp>
@@ -244,7 +245,11 @@
 // (`anim/skeleton.hpp`), which is fine here because this file includes both.
 //
 // Lesson 8.13 added `phys/cast.hpp` and `phys/character.hpp`, both in the same
-// edit, closing the module: fifteen headers, the longest block in this file.
+// edit: fifteen headers, the longest block in this file.
+//
+// Lesson 8.14 added four — `mesh_collider`, `query`, `raycast` and `triangle` —
+// and one to the maths block above (`ray.hpp`). That closes the module at
+// nineteen.
 #include <engine/phys/broadphase.hpp>
 #include <engine/phys/cast.hpp>
 #include <engine/phys/character.hpp>
@@ -255,11 +260,15 @@
 #include <engine/phys/gjk.hpp>
 #include <engine/phys/inertia.hpp>
 #include <engine/phys/manifold.hpp>
+#include <engine/phys/mesh_collider.hpp>
 #include <engine/phys/integrate.hpp>
+#include <engine/phys/query.hpp>
 #include <engine/phys/ragdoll.hpp>
+#include <engine/phys/raycast.hpp>
 #include <engine/phys/rigid_body.hpp>
 #include <engine/phys/shape.hpp>
 #include <engine/phys/solver.hpp>
+#include <engine/phys/triangle.hpp>
 
 // ---- Platform: how a program starts ---------------------------------------
 //

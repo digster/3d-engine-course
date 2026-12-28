@@ -4,6 +4,17 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (8.14 Scene Queries and a Static Mesh Collider. 100 of 115 published, ~809 h.)
+         New engine files: math/ray.hpp, phys/{raycast,triangle,mesh_collider,query}.{hpp,cpp}. Changed:
+         broadphase.* (three queries, make_pairs), character.* (sweep is a shapecast; meshes; a grid).
+         demos/queries; assets/courtyard.glb from Blender; 9 figures, 90 checks. Measured on x86-64
+         Linux, the first Module 8 lesson that was. REFUSED BY MEASUREMENT: a grid is hopeless for a
+         level (the tree wins by half on two of four meshes, loses on one teapot, wins 33x on twelve);
+         stopping the walk at the first hit is often wrong (1 in 200, by up to 2.65 m); a sharp-edge
+         flag is a reasonable half-measure (worse than nothing at 8.7 degrees); testing the level first
+         matters (6%). docs/_template/estimate-hours.py read git's output as strict UTF-8 and crashed on
+         a byte in a patch; it replaces bad bytes now.
+
 updated: 2026-12-28 (the December 2026 review and its fixes; NO LESSON. 99 of 115 published, ~805 h.)
          Eleven defects found by running on Linux, Vulkan and DXC, listed under decisions:
          found-by-linux. New: scratch/verify_review.cpp (16 checks), .github/scripts/ (3), CI jobs

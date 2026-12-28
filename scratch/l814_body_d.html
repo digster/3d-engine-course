@@ -1,0 +1,134 @@
+  <h2 id="implementation">12. Writing it</h2>
+
+  <p>
+    Five new pairs of files, and they stack. <code>math/ray.hpp</code> knows about boxes. <code>raycast</code> and
+    <code>triangle</code> know about shapes. <code>mesh_collider</code> is one shape made of many. Only
+    <code>query</code> sees a world with bodies in it, and nothing below it includes it. 8.8's grid gains three
+    questions, and 8.13's character loses a loop.
+  </p>
+
+  <h3>Step 1: a ray, and a box</h3>
+
+  <p>
+    The slab test of §3. The three divisions are done once per ray, in <code>slab_ray</code>, because one ray meets
+    many boxes. Read the two comparisons as "replace the bound only if the new one is provably tighter", and the NaN
+    looks after itself:
+  </p>
+
+  @@SNIP:box@@
+
+  <h3>Step 2: into a ball, in two dimensions or three</h3>
+
+  <p>
+    The sphere, and the capsule's side with its axis taken out, are the same question. The closest approach comes
+    first, so that the comparison with the radius is between two numbers of the same size:
+  </p>
+
+  @@SNIP:ball@@
+
+  <h3>Step 3: one pixel</h3>
+
+  <p>
+    <code>triangle_ray</code> picks the axes and the shear once per ray. The test is then 2.2, line for line. The
+    double-precision branch runs only when an edge function came out exactly zero, which is either a ray through the
+    edge or two products that rounded to the same float, and in double these products are exact:
+  </p>
+
+  @@SNIP:tri@@
+
+  <h3>Step 4: walking the grid</h3>
+
+  <p>
+    A template on the visitor, so that the caller's test is compiled into the loop. The visitor is given the current
+    <code>t_max</code> and returns the new one, which is how a hit shortens the walk. The two comments in capitals are
+    §5's two rules, and they are the only subtle lines in the function:
+  </p>
+
+  @@SNIP:walk@@
+
+  <p>
+    <code>sweep</code> is the same with the trip cut into pieces, and <code>for_each_in</code> is one piece. Both are in
+    the header, whole, in the listing.
+  </p>
+
+  <h3>Step 5: welding, and finding neighbours</h3>
+
+  <p>
+    Sort the vertices by position, and every run of equal ones takes the name of the first. Then write down every edge
+    of every triangle as a pair of names, smaller first, sort those, and neighbours are next to each other. Two
+    triangles that walk the edge in <em>opposite</em> directions agree about which side is the front, and they are
+    linked. Two that walk it the same way disagree, and so does a third triangle on the same edge: there is no wedge
+    between those, and they are counted as tangled and left open.
+  </p>
+
+  @@SNIP:link@@
+
+  <h3>Step 6: where to cut</h3>
+
+  <p>
+    The surface-area rule, for one axis. The bins are filled in one pass; the sweep from the right stores a cost for
+    every cut, and the sweep from the left completes it:
+  </p>
+
+  @@SNIP:sah@@
+
+  <h3>Step 7: down the tree</h3>
+
+  <p>
+    One traversal serves rays and shapes: <code>half</code> is zero for a ray and the mover's half extents for a cast.
+    The nearer child goes on top of the stack. A box that was pushed before something nearer turned up is thrown away
+    when it comes off:
+  </p>
+
+  @@SNIP:down@@
+
+  <h3>Step 8: back inside the wedge</h3>
+
+  <p>
+    §9 as code. First which edge, by asking which vertices are farthest along the answer. Then the two angles:
+  </p>
+
+  @@SNIP:clamp@@
+
+  <p>
+    <code>contact</code> wraps it: refuse a triangle the body is behind, ask 8.6 for the way out, clamp, and if the
+    clamp changed anything, measure the depth again along the new direction. <code>collide_mesh</code> calls that for
+    every triangle near the body and gives each contact its own 8.7 manifold, and <code>mesh_pair_key</code> names
+    the manifold by body <em>and</em> triangle, so that a crate lying across eight triangles warm-starts all eight.
+  </p>
+
+  <h3>Step 9: the world</h3>
+
+  <p>
+    <code>query.cpp</code> has no geometry in it at all, which is how you can tell the layering came out right. The
+    level first, then the bodies, up to whatever the level left:
+  </p>
+
+  @@SNIP:world@@
+
+  <p>
+    And the character's <code>sweep</code>, forty lines of loop in 8.13, is now a filter and a call:
+  </p>
+
+  @@SNIP:sweep@@
+
+  <p>
+    <code>recover</code> needed the level as well, and it is easy to forget. A cast that <em>starts</em> inside
+    something has no answer (8.13 §3), so a character that spawns a hair inside a floor would find nothing under it and
+    fall. With boxes the overlap was pushed out first. The mesh now has the same step, one-sided and clamped.
+  </p>
+
+  <h3>Step 10: loading a level</h3>
+
+  <p>
+    The demo reads one glTF file and uses it twice. The renderer gets each mesh with the normals the artist chose,
+    split vertices and all. The collider gets every triangle in one list, in world space:
+  </p>
+
+  @@SNIP:load@@
+
+  <p>
+    The level's body goes into the world first: a <code>make_fixed</code> with <code>no_shape()</code>. It is what the
+    solver pushes against and what a hit names. Its geometry is in the collider, and its entry in the array of shapes
+    is an empty sphere, whose box is empty, so the grid skips it.
+  </p>

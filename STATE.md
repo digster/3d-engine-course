@@ -10,11 +10,10 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (the December 2026 review, no lesson; 8.13 is still the newest page —
-         99 of 115 lessons published, ~805 h). The course ran on Linux, Vulkan and DXC for the
+updated: 2026-12-28 (8.14 Scene Queries and a Static Mesh Collider; MODULE 8 COMPLETE AGAIN —
+         100 of 115 lessons published, ~809 h). Before it, the December 2026 review: The course ran on Linux, Vulkan and DXC for the
          first time: eleven defects fixed, each in its own commit, test first; CI runs the
-         programs; every page has search; 6.19 and 9.5 planned. The last lesson written is
-         7.7b (2026-09-30). History: state/updated.md.)
+         programs; every page has search; 6.19 and 9.5 planned. History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -42,6 +41,9 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   ragdoll: *** EVERY BODY HAS EXACTLY ONE OWNER.
   cast: *** A CAST IS NEWTON'S METHOD ON A CONVEX DISTANCE, STEPPED FROM GJK'S LOWER BOUND.
   character: *** A CHARACTER IS A QUESTION, NOT A BODY.
+  ray: A RAY HAS AN END: t IS A FRACTION OF ITS DISPLACEMENT, AS IN cast; A FILTER ERRS TOWARD "MAYBE".
+  query: *** THE GRID IS BUILT AT THE END OF THE STEP, AND A QUERY IS const WITH NO SCRATCH.
+  mesh_collider: *** A MESH IS A STATIC ONE-SIDED SHEET, WELDED BEFORE IT IS LINKED, AND ITS NORMALS ARE CLAMPED TO THE WEDGE.
   integrator: *** SEMI-IMPLICIT (SYMPLECTIC) EULER IS THE DEFAULT, AND EXPLICIT EULER IS NEVER CORRECT.
   audio: *** ENERGY ADDS, AMPLITUDES DO NOT.
   skinning: A SKINNING MATRIX IS `model_from_model`, AND EVERYTHING FOLLOWS FROM THAT.
@@ -121,7 +123,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~805 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~809 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -234,14 +236,15 @@ completed:
   - 8.10 Sequential Impulses: Warm Starting, Islands, and Sleeping
   - 8.9  Impulse Response: Restitution and Friction
   - 8.13 A Character Controller
-  ===> MODULE 8 COMPLETE — 13 lessons, ~72 h. Physics built, none imported. <===
+  - 8.14 Scene Queries and a Static Mesh Collider   (written 2026-12-28, after 7.7b)
+  ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
-   completing Module 7 again. 8.14 is not written yet, so Module 8 reads "in progress" in
-   the index until it lands.)
+   completing Module 7 again; 8.14 landed 2026-12-28, completing Module 8 again.)
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 8.14 THE WORLD CAN BE ASKED — RAY, SWEPT SHAPE, OVERLAP — AND THE LEVEL CAN BE A TRIANGLE MESH.
   - 8.13 THE ENGINE HAS A CHARACTER CONTROLLER, AND A SHAPE CAST ANY GAMEPLAY CODE CAN USE.
   - 8.12 THE ENGINE HAS RAGDOLLS, AND HANDS A CHARACTER TO THE SOLVER AND BACK.
   - 8.11 THE ENGINE HAS JOINTS, IN THE SAME LOOP AS CONTACTS.
@@ -336,14 +339,14 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      PROMPT.md, README.md, STATE.md
   .github/scripts/: build-shadercross.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
-  assets/: cube.bin, cube.gltf, cube.obj, mannequin.glb, quirks.obj, shapes.glb, torus.obj,
-     twisted.obj, uv_grid.png
+  assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, mannequin.glb, quirks.obj, shapes.glb,
+     torus.obj, twisted.obj, uv_grid.png
   assets/fonts/: Karla-Regular.ttf, OFL.txt
   cmake/: EngineHelpers.cmake, Shaders.cmake
   demos/: CMakeLists.txt
   demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm,
      epa, gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
-     particles, plane, pong, ragdoll, rig, sandbox, spin, stack
+     particles, plane, pong, queries, ragdoll, rig, sandbox, spin, stack
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
   docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
@@ -384,7 +387,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-04-collision-primitives.html, 08-05-gjk.html, 08-06-epa.html,
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
-     08-13-character-controller.html
+     08-13-character-controller.html, 08-14-scene-queries.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -405,10 +408,12 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp, renderable.hpp, scene.hpp, shadow.hpp, soft_renderer.hpp,
      texture.hpp, viewport.hpp
   engine/include/engine/math/: axis_angle.hpp, bounds.hpp, complex.hpp, euler.hpp, mat2.hpp,
-     mat3.hpp, mat4.hpp, quat.hpp, rotation.hpp, transform.hpp, vec2.hpp, vec3.hpp, vec4.hpp
+     mat3.hpp, mat4.hpp, quat.hpp, ray.hpp, rotation.hpp, transform.hpp, vec2.hpp, vec3.hpp,
+     vec4.hpp
   engine/include/engine/phys/: broadphase.hpp, cast.hpp, character.hpp, collide.hpp,
      constraint.hpp, convex.hpp, epa.hpp, gjk.hpp, inertia.hpp, integrate.hpp, manifold.hpp,
-     ragdoll.hpp, rigid_body.hpp, shape.hpp, solver.hpp
+     mesh_collider.hpp, query.hpp, ragdoll.hpp, raycast.hpp, rigid_body.hpp, shape.hpp,
+     solver.hpp, triangle.hpp
   engine/include/engine/platform/: app.hpp, main.hpp, platform.hpp
   engine/include/engine/ui/: debug_ui.hpp
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
@@ -424,8 +429,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      obj.cpp, overlay.cpp, particles.cpp, raster.cpp,
      renderable.cpp, shadow.cpp, soft_renderer.cpp, texture.cpp
   engine/src/phys/: broadphase.cpp, cast.cpp, character.cpp, collide.cpp, constraint.cpp,
-     epa.cpp, gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, ragdoll.cpp, rigid_body.cpp,
-     shape.cpp, solver.cpp
+     epa.cpp, gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp,
+     ragdoll.cpp, raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
   engine/src/ui/: debug_ui.cpp
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
@@ -445,37 +450,26 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 8.14 — Scene Queries and a Static Mesh Collider
+next: 6.19 — The Rest of a Material: Metallic-Roughness, Occlusion, Emissive, and Textures Inside a .glb
 
-      THE LAST OF FOUR INSERTED LESSONS (post-Module 8 review, 2026-09-27); 6.17b landed
-      2026-09-28, 6.18b 2026-09-29 and 7.7b 2026-09-30, and Modules 6 and 7 are complete
-      again. 8.14 is the last lesson of Module 8 in course order, after 8.13, so it is
-      APPENDED rather than inserted: no later lesson in Modules 1-8 lists its files, and
-      the §17 carry has nothing to reach except Module 9, which is unwritten. It re-points
-      8.13's next (build_813.py + its Recap bridge) and owns Module 8's project tree:
-      8.13's tree moves to (or is repeated on) 8.14's Recap, with 8.14's files added.
-      Then 6.19 (The Rest of a Material), then Module 9 from 9.1 Hardening the Build. Modules 6
-      and 8 read "in progress" until 6.19 and 8.14 land. What 6.19 and 9.5 inherit:
-      state/roadmap.md, "PLANNED 2026-12-28".
+      An inserted lesson (authoring guide §17), the last of Module 6 in course order, after
+      6.18b. The carry: its hunks in gltf.*, engine.hpp and the CMake lists go forward into the
+      later pins that list those files whole — 7.7b (gltf.*, engine/CMakeLists.txt, engine.hpp,
+      demos/CMakeLists.txt) and Modules 7-8's lists, 8.14's included. It re-points 6.18b's
+      `next` and 7.1's `prev`, and takes Module 6's project tree from 6.18b's Recap. Module 6
+      then reads "complete" again. What it inherits, sampler slots included: state/roadmap.md,
+      "PLANNED 2026-12-28".
+      Then Module 9 from 9.1 Hardening the Build; what 9.1, 9.2 and 9.5 inherit is in the same place.
 
-      WHAT 8.14 INHERITS, AND MUST NOT RE-DERIVE:
-        - 8.8's uniform_grid broadphase (the scene query walks it; 8.13 ex. 5 already
-          named a region query on it as the fix for the controller's linear cull, 847 us
-          at 10,000 bodies — standing defect 9 below) and 8.13's shape cast (Newton on a
-          convex distance from GJK's lower bound; `cast` convention).
-        - 8.5-8.6's GJK/EPA, 8.4's shapes; a static triangle-mesh collider needs
-          per-triangle support functions and a BVH or the grid over triangles — measure
-          which, do not assert it.
-        - 7.7b's lesson for any importer: test on data the engine did not write. A level
-          mesh from Blender (scratch/make_mannequin.py shows the headless workflow) is the
-          honest fixture for a static mesh collider.
-        - Standing defect 10 (GJK's certified lower bound is loose by the obstacle's SIZE
-          times its angular error; a 60 m ramp as one box) is a scene-query problem too.
+      LEFT BY 8.14 (state/capabilities.md has the detail):
+        - Fast props still pass through a mesh at 1 - r/(v h); exercise 4 is the sweep that stops it.
+        - A crate on fine terrain gives the solver one manifold per triangle; exercise 5 merges them.
+        - No instanced meshes (exercise 3). No ray against a hull in query_world: shape_kind has none.
 
       FOUND BY 7.7b AND NOT FIXED (decisions: found-by-77b): verify_85 and verify_86 do
       not compile at HEAD (8.7 added `face_fn` to the convex struct; their aggregate
-      initialisers were never updated) — 8.14 lists nothing they need, but whoever next
-      runs the 41-harness additivity check should repair them first.
+      initialisers were never updated). They are on the author's machine only; 9.2 promotes
+      harnesses into a suite and meets them there.
 
       PENDING CODE CORRECTIONS (decisions: pending-code-corrections): frustum.cpp's
       near-plane comment waits for whichever lesson lists it whole.

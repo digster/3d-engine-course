@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>8.13 — A Character Controller · Build a Professional 3D Game Engine</title>
-<meta name="description" content="Twelve lessons built a simulation that is correct, and the player's character is the one body for which that is the problem. A rigid capsule on 8.10's solver hangs on a wall mid-jump above a stick speed of 27 cm/s, slides 2.91 m after the stick is released, climbs a 20 cm ledge only at 8 m/s, and passes through a 10 cm wall half the time at 42 m/s. So the character leaves the simulation: a capsule with no mass that asks one question - how far can I move before I touch something? - answered by a shape cast. A cast is Newton's method on a convex distance, and it is safe because each step stops at a separating plane, which is why it must step from GJK's certified lower bound: stepped from GJK's distance, 377 of 6,049 casts finished inside the skin. The rest is policy with a number: clip the original motion against every surface or walk back and forth in a corner at 58 cm/s; lay a step along walkable ground; a round bottom climbs a 90.8 mm curb for free and stands 219 mm past an edge; a step-up must carry the capsule up to 90.8 mm across to land, and climbs 0.39 m when told 0.30; carrying a rider by velocity spirals it off a turntable at e^(pi w h) a revolution. A kinematic proxy, steered and never teleported, lets the character push a crate at its own speed; teleported, it sinks 138 mm into the crate, or walks through it once it is asleep. The controller tunnels through nothing up to 10,000 m/s. Ships phys/cast.hpp and phys/character.hpp, a three-scene demo, and eleven measured sections with 90 checks. Module 8 is complete.">
+<meta name="description" content="Twelve lessons built a simulation that is correct, and the player's character is the one body for which that is the problem. A rigid capsule on 8.10's solver hangs on a wall mid-jump above a stick speed of 27 cm/s, slides 2.91 m after the stick is released, climbs a 20 cm ledge only at 8 m/s, and passes through a 10 cm wall half the time at 42 m/s. So the character leaves the simulation: a capsule with no mass that asks one question - how far can I move before I touch something? - answered by a shape cast. A cast is Newton's method on a convex distance, and it is safe because each step stops at a separating plane, which is why it must step from GJK's certified lower bound: stepped from GJK's distance, 377 of 6,049 casts finished inside the skin. The rest is policy with a number: clip the original motion against every surface or walk back and forth in a corner at 58 cm/s; lay a step along walkable ground; a round bottom climbs a 90.8 mm curb for free and stands 219 mm past an edge; a step-up must carry the capsule up to 90.8 mm across to land, and climbs 0.39 m when told 0.30; carrying a rider by velocity spirals it off a turntable at e^(pi w h) a revolution. A kinematic proxy, steered and never teleported, lets the character push a crate at its own speed; teleported, it sinks 138 mm into the crate, or walks through it once it is asleep. The controller tunnels through nothing up to 10,000 m/s. Ships phys/cast.hpp and phys/character.hpp, a three-scene demo, and eleven measured sections with 90 checks.">
 
 <!-- SHARED-CSS:BEGIN -->
 <!-- The shared course stylesheet, linked rather than inlined. Single source of
@@ -45,9 +45,9 @@
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="08-14-scene-queries.html">
       <span class="dir">Next →</span>
-      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider (not yet written)</span>
+      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider</span>
     </a>
   </nav>
 
@@ -74,8 +74,7 @@
       spirals off a turntable at <strong>e<sup>πωh</sup></strong> per revolution. A kinematic proxy,
       steered and never teleported, lets the character push a crate at its own speed. Teleported, the
       proxy sinks <strong>138&nbsp;mm</strong> into the crate, or walks straight through it once it is
-      asleep. The controller tunnels through nothing at any speed up to 10,000&nbsp;m/s. Module 8 ends
-      here.
+      asleep. The controller tunnels through nothing at any speed up to 10,000&nbsp;m/s.
     </p>
 
     <div class="meta">
@@ -109,7 +108,7 @@
         <dd>The engine has a <strong>character controller</strong>. It casts, slides, walks slopes, stands
             on edges, snaps down, steps up and rides moving platforms, and it pushes props through a
             steered proxy. Its one query is a <strong>shape cast</strong> any gameplay code can use.
-            <strong>Module 8 is complete</strong>, with eleven measured sections, <strong>85 checks</strong>,
+            Eleven measured sections, <strong>90 checks</strong>,
             and eight claims the measurements refused.</dd>
       </dl>
     </div>
@@ -155,7 +154,7 @@
       <li><a href="#build">Build &amp; run</a></li>
       <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
       <li><a href="#exercises">Exercises</a></li>
-      <li><a href="#recap">Recap &amp; next — and Module 8's project tree</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
       <li><a href="#reading">Further reading</a></li>
     </ol>
   </nav>
@@ -9661,7 +9660,7 @@ sh scratch/build_verify_813.sh --only=bc     # the cast and the corners
     </li>
   </ol>
 
-  <h2 id="recap">18. Recap &amp; next — and Module 8's project tree</h2>
+  <h2 id="recap">18. Recap &amp; next</h2>
 
   <p>
     The engine has a <strong>character controller</strong>, and underneath it a <strong>shape cast</strong>
@@ -9693,180 +9692,12 @@ sh scratch/build_verify_813.sh --only=bc     # the cast and the corners
     the claim, as it has been all module.
   </p>
 
-  <h3>Module 8, complete</h3>
-
-  <div class="tbl-scroll">
-  <table>
-    <caption class="visually-hidden">What each lesson of Module 8 added to the engine</caption>
-    <thead>
-      <tr><th>lesson</th><th>the engine gained</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><a href="08-01-integrators.html">8.1</a></td><td>semi-implicit Euler, and the determinant that says why the obvious rule explodes</td></tr>
-      <tr><td><a href="08-02-forces-and-bodies.html">8.2</a></td><td>bodies with mass, forces, gravity, and the <code>body_world</code></td></tr>
-      <tr><td><a href="08-03-angular-dynamics.html">8.3</a></td><td>torque, the inertia tensor and the parallel-axis theorem; bodies that spin correctly</td></tr>
-      <tr><td><a href="08-04-collision-primitives.html">8.4</a></td><td>shapes, and the Separating Axis Theorem's fifteen axes</td></tr>
-      <tr><td><a href="08-05-gjk.html">8.5</a></td><td>distance from a support function, for any convex pair</td></tr>
-      <tr><td><a href="08-06-epa.html">8.6</a></td><td>penetration depth, from the simplex GJK leaves behind</td></tr>
-      <tr><td><a href="08-07-contact-manifolds.html">8.7</a></td><td>contact manifolds with feature ids, persistent across frames</td></tr>
-      <tr><td><a href="08-08-broadphase.html">8.8</a></td><td>a uniform-grid broadphase</td></tr>
-      <tr><td><a href="08-09-impulse-response.html">8.9</a></td><td>impulses: restitution and Coulomb friction</td></tr>
-      <tr><td><a href="08-10-sequential-impulses.html">8.10</a></td><td>the sequential-impulse solver: warm starting, islands, sleeping</td></tr>
-      <tr><td><a href="08-11-constraints-and-joints.html">8.11</a></td><td>constraints as Jacobian rows: rods, ropes, sockets, hinges, limits, motors</td></tr>
-      <tr><td><a href="08-12-ragdolls.html">8.12</a></td><td>ragdolls: swing–twist limits, and a character handed to the solver and back</td></tr>
-      <tr><td>8.13</td><td>a shape cast, and a character controller that is not a body</td></tr>
-    </tbody>
-  </table>
-  </div>
-
   <p>
-    That is the physics the course set out to build, whole. There is a rigid-body engine with angular dynamics,
-    GJK/EPA convex collision, persistent contact manifolds, a warm-started sequential-impulse solver with
-    islands and sleeping, joints, ragdolls, and a character controller, all built here and none imported.
-    It has open defects, named in STATE and not fixed on purpose. Eight sweeps do not hold a tall stack
-    or a hanging load, and sub-stepping is the measured answer three times over. There are no speculative
-    contacts, so props still tunnel at 8.10's odds. The sleep thresholds are per-body speeds tuned on
-    crates. Module 9 prices sub-stepping with contacts in the loop.
-  </p>
-
-  <p>
-    The repository after Module 8. Every file is named: directories outside Module 8 are listed compactly
-    with the lesson that opened them, and <code>phys/</code> and <code>demos/</code> get a line and a lesson
-    each.
-  </p>
-
-  <div class="listing">
-    <figcaption><span class="path">the repository after Module 8</span>
-      <span class="lang" data-lang="text">tree</span></figcaption>
-<pre><code class="lang-text">3d-engine-course/
-├── CMakeLists.txt              top level: engine, demos, shaders (0.4, 5.1)
-├── cmake/                      EngineHelpers.cmake  Shaders.cmake
-├── shaders/                    HLSL, cross-compiled by SDL_shadercross (4.3) — 32 files
-├── assets/                     meshes, a texture and a font the demos load
-│   cube.bin  cube.gltf  cube.obj  fonts/Karla-Regular.ttf
-│   fonts/OFL.txt  mannequin.glb  quirks.obj  shapes.glb  torus.obj
-│   twisted.obj  uv_grid.png
-├── engine/                     the static library (5.1)
-│   ├── CMakeLists.txt          sources, warnings, the umbrella lint
-│   ├── include/engine/         the public API — the only thing demos may include
-│   │   ├── engine.hpp          the umbrella: every public header
-│   │   ├── anim/               7.6–7.7b: skeletons, clips, blending, glTF import  (4)
-│   │   │   clip.hpp  import.hpp  skeleton.hpp  skin.hpp
-│   │   ├── asset/              5.5: the asset system — images, OBJ, glTF, handles  (2)
-│   │   │   asset_store.hpp  search_path.hpp
-│   │   ├── audio/              7.8: devices, sounds, the mixer  (3)
-│   │   │   mixer.hpp  sound.hpp  spatial.hpp
-│   │   ├── core/               Modules 1 and 5: clock, input, log, assert, pools, actions  (10)
-│   │   │   actions.hpp  assert.hpp  bench.hpp  clock.hpp  fixed_step.hpp
-│   │   │   handle.hpp  input.hpp  log.hpp  pool.hpp  profile.hpp
-│   │   ├── ecs/                5.6–5.9: the archetype ECS and the transform hierarchy  (6)
-│   │   │   camera.hpp  entity.hpp  hierarchy.hpp  pool.hpp  registry.hpp
-│   │   │   view.hpp
-│   │   ├── gfx/                Modules 2–6: the rasterizer, then SDL_GPU and the renderer  (51)
-│   │   │   antialias.hpp  blend.hpp  bloom.hpp  cascade.hpp  clip.hpp  colour.hpp
-│   │   │   cubemap.hpp  cull.hpp  debug_draw.hpp  debug_lines.hpp
-│   │   │   depth_buffer.hpp  draw_order.hpp  font.hpp  frame_graph.hpp
-│   │   │   framebuffer.hpp  frustum.hpp  gltf.hpp  gpu_buffer.hpp
-│   │   │   gpu_compute.hpp  gpu_debug.hpp  gpu_device.hpp  gpu_mesh.hpp
-│   │   │   gpu_overlay.hpp  gpu_particles.hpp  gpu_pipeline.hpp  gpu_post.hpp
-│   │   │   gpu_present.hpp  gpu_scene.hpp  gpu_shader.hpp  gpu_shadow.hpp
-│   │   │   gpu_texture.hpp  gpu_uniform.hpp  hdr.hpp  image.hpp  instancing.hpp
-│   │   │   light.hpp  material.hpp  mesh.hpp  microfacet.hpp  mipmap.hpp  obj.hpp
-│   │   │   overlay.hpp  particles.hpp  projector.hpp  raster.hpp  renderable.hpp
-│   │   │   scene.hpp  shadow.hpp  soft_renderer.hpp  texture.hpp  viewport.hpp
-│   │   ├── math/               Modules 1–7: vectors, matrices, bounds, rotations — header-only  (13)
-│   │   │   axis_angle.hpp  bounds.hpp  complex.hpp  euler.hpp  mat2.hpp
-│   │   │   mat3.hpp  mat4.hpp  quat.hpp  rotation.hpp  transform.hpp
-│   │   │   vec2.hpp  vec3.hpp  vec4.hpp
-│   │   ├── phys/               Module 8: physics  (15)
-│   │   │   integrate.hpp       8.1   semi-implicit Euler, and why explicit Euler explodes
-│   │   │   rigid_body.hpp      8.2   bodies, forces, the body_world; 8.10 split the step in two
-│   │   │   inertia.hpp         8.3   the inertia tensor, the parallel-axis theorem
-│   │   │   shape.hpp           8.4   sphere, box, capsule, hull; support and support_face
-│   │   │   collide.hpp         8.4   the Separating Axis Theorem; 8.5 and 8.6 generalised it
-│   │   │   convex.hpp          8.5   a shape as its support function; 8.13 placed_shape
-│   │   │   gjk.hpp             8.5   distance, from a support function
-│   │   │   epa.hpp             8.6   penetration depth
-│   │   │   manifold.hpp        8.7   contact manifolds, feature ids, the persistence cache
-│   │   │   broadphase.hpp      8.8   the uniform grid
-│   │   │   solver.hpp          8.9   impulses; 8.10 sequential impulses, islands, sleep
-│   │   │   constraint.hpp      8.11  Jacobian rows and joints; 8.12 swing-twist
-│   │   │   ragdoll.hpp         8.12  a skeleton handed to the solver and back
-│   │   │   cast.hpp            8.13  a shape cast: conservative advancement
-│   │   │   character.hpp       8.13  the character controller
-│   │   ├── platform/           5.2: the app, the platform, ENGINE_MAIN  (3)
-│   │   │   app.hpp  main.hpp  platform.hpp
-│   │   └── ui/                 5.11: the ImGui debug UI and debug draw  (1)
-│   │       debug_ui.hpp
-│   └── src/                    the implementations, one directory per include/ one
-│       ├── anim/               (4)
-│       │   clip.cpp  import.cpp  skeleton.cpp  skin.cpp
-│       ├── asset/              (2)
-│       │   asset_store.cpp  search_path.cpp
-│       ├── audio/              (3)
-│       │   mixer.cpp  sound.cpp  spatial.cpp
-│       ├── core/               (6)
-│       │   actions.cpp  clock.cpp  fixed_step.cpp  input.cpp  log.cpp
-│       │   profile.cpp
-│       ├── gfx/                (43)
-│       │   antialias.cpp  blend.cpp  bloom.cpp  cascade.cpp  clip.cpp  colour.cpp
-│       │   cubemap.cpp  debug_draw.cpp  debug_lines.cpp  depth_buffer.cpp
-│       │   draw_order.cpp  font.cpp  frame_graph.cpp  framebuffer.cpp
-│       │   frustum.cpp  gltf.cpp  gpu_buffer.cpp  gpu_compute.cpp  gpu_debug.cpp
-│       │   gpu_device.cpp  gpu_mesh.cpp  gpu_overlay.cpp  gpu_particles.cpp
-│       │   gpu_pipeline.cpp  gpu_post.cpp  gpu_present.cpp  gpu_scene.cpp
-│       │   gpu_shader.cpp  gpu_shadow.cpp  gpu_texture.cpp  hdr.cpp  image.cpp
-│       │   instancing.cpp  mesh.cpp  mipmap.cpp  obj.cpp  overlay.cpp
-│       │   particles.cpp  raster.cpp  renderable.cpp  shadow.cpp
-│       │   soft_renderer.cpp  texture.cpp
-│       ├── phys/               (14)
-│       │   broadphase.cpp  cast.cpp  character.cpp  collide.cpp
-│       │   constraint.cpp  epa.cpp  gjk.cpp  inertia.cpp  integrate.cpp
-│       │   manifold.cpp  ragdoll.cpp  rigid_body.cpp  shape.cpp  solver.cpp
-│       ├── platform/           (2)
-│       │   app.cpp  platform.cpp
-│       └── ui/                 (1)
-│           debug_ui.cpp
-├── demos/                      executables: the public API only (5.1)
-│   ├── CMakeLists.txt
-│   ├── audio/                  7.8   a listener and three emitters
-│   ├── bodies/                 8.2   three masses, three ways to fall
-│   ├── broadphase/             8.8   the cheap question
-│   ├── character/              8.13  a capsule that obeys the design
-│   ├── collector/              5.12  the Module 5 checkpoint game
-│   ├── collide/                8.4   fifteen candidate axes
-│   ├── common/                 4.6   shared content (demo_scene, pong)
-│   ├── ecs_swarm/              5.8   a world built of components
-│   ├── epa/                    8.6   the balloon in the dark room
-│   ├── gimbal/                 7.1   three rings and a number
-│   ├── gjk/                    8.5   the Minkowski difference, searched
-│   ├── gltf_view/              6.6   the asset system's acceptance test
-│   ├── hello_cube/             5.1   the smallest program past the boundary
-│   ├── impulse/                8.9   one contact, resolved
-│   ├── integrate/              8.1   three rules on one spring
-│   ├── joints/                 8.11  rods, ropes, sockets, hinges
-│   ├── manifold/               8.7   one contact is not a contact
-│   ├── mannequin/              7.7b  a character Blender built, played
-│   ├── particles/              6.18b sparks the CPU never touches
-│   ├── plane/                  7.3   the complex plane
-│   ├── pong/                   1.8   the Module 1 checkpoint
-│   ├── ragdoll/                8.12  a skeleton handed to the solver
-│   ├── rig/                    7.6   one surface, six joints
-│   ├── sandbox/                2.1   every rasterizer demo, Modules 2–4
-│   ├── spin/                   8.3   a box that flips with nothing touching it
-│   └── stack/                  8.10  a pile of crates
-├── docs/                       this course: index, conventions, math toolbox, lessons (no build step)
-├── scratch/                    gitignored: harnesses, builders, figures, pins
-├── memory/                     a summary of each session's work
-└── ARCHITECTURE.md  README.md  STATE.md  LEARNINGS.md  PROMPT.md  CLAUDE.md  LICENSE</code></pre>
-  </div>
-  <p>
-    <strong>Next:</strong> <em>8.14 — Scene Queries and a Static Mesh Collider</em>, inserted after the
-    post-Module 8 review: the casts this lesson built for one character, asked of the whole world through
-    8.8's broadphase, and a triangle-mesh collider for level geometry. Then Module 9,
-    <em>Professional Polish &amp; Capstone</em>, which hardens the build first and reaches threads in 9.3.
-    Everything so far has run on one thread, and 8.10's islands, 8.8's broadphase and the character's
-    casts are already independent pieces of work waiting for a job system.
+    <strong>Next:</strong>
+    <a href="08-14-scene-queries.html">8.14 — Scene Queries and a Static Mesh Collider</a>, the last lesson of
+    Module 8. The cast this lesson built for one character is asked of the whole world, through 8.8's
+    broadphase, so that a guard, a camera and a bullet can use it too, and the character gets a level made of
+    triangles to walk on.
   </p>
 
   <h2 id="reading">19. Further reading</h2>
@@ -9926,9 +9757,9 @@ sh scratch/build_verify_813.sh --only=bc     # the cast and the corners
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="08-14-scene-queries.html">
       <span class="dir">Next →</span>
-      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider (not yet written)</span>
+      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider</span>
     </a>
   </nav>
 

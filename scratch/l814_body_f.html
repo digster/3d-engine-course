@@ -1,0 +1,254 @@
+  <h2 id="recap">17. Recap &amp; next — and Module 8's project tree</h2>
+
+  <p>
+    The engine can be <strong>asked</strong>, and it can be asked about a <strong>place</strong>. A ray, a swept shape
+    or a volume, against every body through 8.8's grid and every triangle through a tree, in under a microsecond for a
+    ray and a few for a shape. The character walks on what an artist built, and nothing in
+    <code>character.cpp</code> knows it.
+  </p>
+
+  <p>
+    Two ideas did most of the work, and neither was new. The first is that a <strong>filter may be wrong in one
+    direction only</strong>. It is 8.8's contract, and it decided how the slab test treats a NaN, why its exit is nudged
+    later, when the walk may stop, and why a stale grid is worse than no grid. The second is that <strong>two
+    neighbours must do the same arithmetic</strong>. It was 2.2's rule for painting shared edges without gaps, and it
+    closed the gaps that bullets go through.
+  </p>
+
+  <p>
+    The third idea was new. The narrow phase answers the question it is asked, and "how does this crate touch
+    <em>this triangle</em>" is not the question anybody has. The surface knows something its triangles do not. Putting
+    that knowledge back, as a wedge of directions at each edge, is the difference between a floor and a pile of plates.
+  </p>
+
+  <p>
+    And some things this lesson expected to print turned out not to be so. A grid is not hopeless for a level, only for
+    a level with detail in more than one place. One teapot in a stadium is no trouble at all. Stopping the walk early is
+    wrong one time in two hundred and not one in two. Marking sharp edges is worse than doing nothing when the edges are
+    gentle. A cast's <code>distance</code> is not a distance. Testing the level before the bodies saves 6%.
+  </p>
+
+  <h3>Module 8, complete</h3>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What each lesson of Module 8 added to the engine</caption>
+    <thead>
+      <tr><th>lesson</th><th>the engine gained</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><a href="08-01-integrators.html">8.1</a></td><td>semi-implicit Euler, and the determinant that says why the obvious rule explodes</td></tr>
+      <tr><td><a href="08-02-forces-and-bodies.html">8.2</a></td><td>bodies with mass, forces, gravity, and the <code>body_world</code></td></tr>
+      <tr><td><a href="08-03-angular-dynamics.html">8.3</a></td><td>torque, the inertia tensor and the parallel-axis theorem; bodies that spin correctly</td></tr>
+      <tr><td><a href="08-04-collision-primitives.html">8.4</a></td><td>shapes, and the Separating Axis Theorem's fifteen axes</td></tr>
+      <tr><td><a href="08-05-gjk.html">8.5</a></td><td>distance from a support function, for any convex pair</td></tr>
+      <tr><td><a href="08-06-epa.html">8.6</a></td><td>penetration depth, from the simplex GJK leaves behind</td></tr>
+      <tr><td><a href="08-07-contact-manifolds.html">8.7</a></td><td>contact manifolds with feature ids, persistent across frames</td></tr>
+      <tr><td><a href="08-08-broadphase.html">8.8</a></td><td>a uniform-grid broadphase</td></tr>
+      <tr><td><a href="08-09-impulse-response.html">8.9</a></td><td>impulses: restitution and Coulomb friction</td></tr>
+      <tr><td><a href="08-10-sequential-impulses.html">8.10</a></td><td>the sequential-impulse solver: warm starting, islands, sleeping</td></tr>
+      <tr><td><a href="08-11-constraints-and-joints.html">8.11</a></td><td>constraints as Jacobian rows: rods, ropes, sockets, hinges, limits, motors</td></tr>
+      <tr><td><a href="08-12-ragdolls.html">8.12</a></td><td>ragdolls: swing–twist limits, and a character handed to the solver and back</td></tr>
+      <tr><td><a href="08-13-character-controller.html">8.13</a></td><td>a shape cast, and a character controller that is not a body</td></tr>
+      <tr><td>8.14</td><td>questions asked of the whole world, and a level made of triangles</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    That is the physics the course set out to build, whole: angular dynamics, GJK and EPA, persistent contact
+    manifolds, a warm-started sequential-impulse solver with islands and sleeping, joints and ragdolls, a character
+    controller, scene queries, and a collider for the level. None of it is imported. It has open defects, written down
+    and not hidden. Eight sweeps do not hold a tall stack or a hanging load, and sub-stepping is the measured answer
+    three times over. There are no speculative contacts, so fast props still tunnel, at odds this module can compute.
+    The sleep thresholds are tuned on crates. Module 9 prices sub-stepping with contacts in the loop.
+  </p>
+
+  <p>
+    The repository after Module 8. Directories outside the module are listed compactly with the lesson that opened
+    them; <code>phys/</code> and <code>demos/</code> get a line and a lesson each.
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">the repository after Module 8</span>
+      <span class="lang" data-lang="text">tree</span></figcaption>
+<pre><code class="lang-text">3d-engine-course/
+├── CMakeLists.txt              top level: engine, demos, shaders (0.4, 5.1)
+├── cmake/                      EngineHelpers.cmake  Shaders.cmake
+├── shaders/                    HLSL, cross-compiled by SDL_shadercross (4.3) — 32 files
+├── assets/                     meshes, a texture and a font the demos load
+│   courtyard.glb  cube.bin  cube.gltf  cube.obj
+│   fonts/Karla-Regular.ttf  fonts/OFL.txt  mannequin.glb
+│   quirks.obj  shapes.glb  torus.obj  twisted.obj  uv_grid.png
+├── engine/                     the static library (5.1)
+│   ├── CMakeLists.txt          sources, warnings, the umbrella lint
+│   ├── include/engine/         the public API — the only thing demos may include
+│   │   ├── engine.hpp          the umbrella: every public header
+│   │   ├── anim/               7.6–7.7b: skeletons, clips, blending, glTF import  (4)
+│   │   │   clip.hpp  import.hpp  skeleton.hpp  skin.hpp
+│   │   ├── asset/              5.5: the asset system — images, OBJ, glTF, handles  (2)
+│   │   │   asset_store.hpp  search_path.hpp
+│   │   ├── audio/              7.8: devices, sounds, the mixer  (3)
+│   │   │   mixer.hpp  sound.hpp  spatial.hpp
+│   │   ├── core/               Modules 1 and 5: clock, input, log, assert, pools, actions  (10)
+│   │   │   actions.hpp  assert.hpp  bench.hpp  clock.hpp  fixed_step.hpp
+│   │   │   handle.hpp  input.hpp  log.hpp  pool.hpp  profile.hpp
+│   │   ├── ecs/                5.6–5.9: the archetype ECS and the transform hierarchy  (6)
+│   │   │   camera.hpp  entity.hpp  hierarchy.hpp  pool.hpp  registry.hpp
+│   │   │   view.hpp
+│   │   ├── gfx/                Modules 2–6: the rasterizer, then SDL_GPU and the renderer  (51)
+│   │   │   antialias.hpp  blend.hpp  bloom.hpp  cascade.hpp  clip.hpp
+│   │   │   colour.hpp  cubemap.hpp  cull.hpp  debug_draw.hpp
+│   │   │   debug_lines.hpp  depth_buffer.hpp  draw_order.hpp  font.hpp
+│   │   │   frame_graph.hpp  framebuffer.hpp  frustum.hpp  gltf.hpp
+│   │   │   gpu_buffer.hpp  gpu_compute.hpp  gpu_debug.hpp  gpu_device.hpp
+│   │   │   gpu_mesh.hpp  gpu_overlay.hpp  gpu_particles.hpp
+│   │   │   gpu_pipeline.hpp  gpu_post.hpp  gpu_present.hpp  gpu_scene.hpp
+│   │   │   gpu_shader.hpp  gpu_shadow.hpp  gpu_texture.hpp  gpu_uniform.hpp
+│   │   │   hdr.hpp  image.hpp  instancing.hpp  light.hpp  material.hpp
+│   │   │   mesh.hpp  microfacet.hpp  mipmap.hpp  obj.hpp  overlay.hpp
+│   │   │   particles.hpp  projector.hpp  raster.hpp  renderable.hpp
+│   │   │   scene.hpp  shadow.hpp  soft_renderer.hpp  texture.hpp
+│   │   │   viewport.hpp
+│   │   ├── math/               Modules 1–8: vectors, matrices, rotations, bounds, rays — header-only  (14)
+│   │   │   axis_angle.hpp  bounds.hpp  complex.hpp  euler.hpp  mat2.hpp
+│   │   │   mat3.hpp  mat4.hpp  quat.hpp  ray.hpp  rotation.hpp
+│   │   │   transform.hpp  vec2.hpp  vec3.hpp  vec4.hpp
+│   │   ├── phys/               Module 8: physics  (19)
+│   │   │   integrate.hpp       8.1   semi-implicit Euler, and why explicit Euler explodes
+│   │   │   rigid_body.hpp      8.2   bodies, forces, the body_world; 8.10 split the step in two
+│   │   │   inertia.hpp         8.3   the inertia tensor, the parallel-axis theorem
+│   │   │   shape.hpp           8.4   sphere, box, capsule, hull; support and support_face
+│   │   │   collide.hpp         8.4   the Separating Axis Theorem; 8.5 and 8.6 generalised it
+│   │   │   convex.hpp          8.5   a shape as its support function; 8.13 placed_shape
+│   │   │   gjk.hpp             8.5   distance, from a support function
+│   │   │   epa.hpp             8.6   penetration depth
+│   │   │   manifold.hpp        8.7   contact manifolds, feature ids, the persistence cache
+│   │   │   broadphase.hpp      8.8   the uniform grid; 8.14 asks it questions
+│   │   │   solver.hpp          8.9   impulses; 8.10 sequential impulses, islands, sleep
+│   │   │   constraint.hpp      8.11  Jacobian rows and joints; 8.12 swing-twist
+│   │   │   ragdoll.hpp         8.12  a skeleton handed to the solver and back
+│   │   │   cast.hpp            8.13  a shape cast: conservative advancement
+│   │   │   character.hpp       8.13  the character controller
+│   │   │   raycast.hpp         8.14  a ray against each shape, and against a triangle
+│   │   │   triangle.hpp        8.14  a triangle as a convex shape
+│   │   │   mesh_collider.hpp   8.14  a static level: weld, neighbours, tree, the clamp
+│   │   │   query.hpp           8.14  raycast, shapecast and overlap against the whole world
+│   │   ├── platform/           5.2: the app, the platform, ENGINE_MAIN  (3)
+│   │   │   app.hpp  main.hpp  platform.hpp
+│   │   └── ui/                 5.11: the ImGui debug UI and debug draw  (1)
+│   │       debug_ui.hpp
+│   └── src/                    the implementations, one directory per include/ one
+│       ├── anim/               (4)
+│       │   clip.cpp  import.cpp  skeleton.cpp  skin.cpp
+│       ├── asset/              (2)
+│       │   asset_store.cpp  search_path.cpp
+│       ├── audio/              (3)
+│       │   mixer.cpp  sound.cpp  spatial.cpp
+│       ├── core/               (6)
+│       │   actions.cpp  clock.cpp  fixed_step.cpp  input.cpp  log.cpp
+│       │   profile.cpp
+│       ├── gfx/                (43)
+│       │   antialias.cpp  blend.cpp  bloom.cpp  cascade.cpp  clip.cpp
+│       │   colour.cpp  cubemap.cpp  debug_draw.cpp  debug_lines.cpp
+│       │   depth_buffer.cpp  draw_order.cpp  font.cpp  frame_graph.cpp
+│       │   framebuffer.cpp  frustum.cpp  gltf.cpp  gpu_buffer.cpp
+│       │   gpu_compute.cpp  gpu_debug.cpp  gpu_device.cpp  gpu_mesh.cpp
+│       │   gpu_overlay.cpp  gpu_particles.cpp  gpu_pipeline.cpp
+│       │   gpu_post.cpp  gpu_present.cpp  gpu_scene.cpp  gpu_shader.cpp
+│       │   gpu_shadow.cpp  gpu_texture.cpp  hdr.cpp  image.cpp
+│       │   instancing.cpp  mesh.cpp  mipmap.cpp  obj.cpp  overlay.cpp
+│       │   particles.cpp  raster.cpp  renderable.cpp  shadow.cpp
+│       │   soft_renderer.cpp  texture.cpp
+│       ├── phys/               (18)
+│       │   broadphase.cpp  cast.cpp  character.cpp  collide.cpp
+│       │   constraint.cpp  epa.cpp  gjk.cpp  inertia.cpp  integrate.cpp
+│       │   manifold.cpp  mesh_collider.cpp  query.cpp  ragdoll.cpp
+│       │   raycast.cpp  rigid_body.cpp  shape.cpp  solver.cpp  triangle.cpp
+│       ├── platform/           (2)
+│       │   app.cpp  platform.cpp
+│       └── ui/                 (1)
+│           debug_ui.cpp
+├── demos/                      executables: the public API only (5.1)
+│   ├── CMakeLists.txt
+│   ├── audio/                  7.8   a listener and three emitters
+│   ├── bodies/                 8.2   three masses, three ways to fall
+│   ├── broadphase/             8.8   the cheap question
+│   ├── character/              8.13  a capsule that obeys the design
+│   ├── collector/              5.12  the Module 5 checkpoint game
+│   ├── collide/                8.4   fifteen candidate axes
+│   ├── common/                 4.6   shared content (demo_scene, pong)
+│   ├── ecs_swarm/              5.8   a world built of components
+│   ├── epa/                    8.6   the balloon in the dark room
+│   ├── gimbal/                 7.1   three rings and a number
+│   ├── gjk/                    8.5   the Minkowski difference, searched
+│   ├── gltf_view/              6.6   the asset system's acceptance test
+│   ├── hello_cube/             5.1   the smallest program past the boundary
+│   ├── impulse/                8.9   one contact, resolved
+│   ├── integrate/              8.1   three rules on one spring
+│   ├── joints/                 8.11  rods, ropes, sockets, hinges
+│   ├── manifold/               8.7   one contact is not a contact
+│   ├── mannequin/              7.7b  a character Blender built, played
+│   ├── particles/              6.18b sparks the CPU never touches
+│   ├── plane/                  7.3   the complex plane
+│   ├── pong/                   1.8   the Module 1 checkpoint
+│   ├── queries/                8.14  a level made of triangles, asked things
+│   ├── ragdoll/                8.12  a skeleton handed to the solver
+│   ├── rig/                    7.6   one surface, six joints
+│   ├── sandbox/                2.1   every rasterizer demo, Modules 2–4
+│   ├── spin/                   8.3   a box that flips with nothing touching it
+│   └── stack/                  8.10  a pile of crates
+├── docs/                       this course: index, conventions, math toolbox, lessons (no build step)
+├── scratch/                    gitignored: harnesses, builders, figures, pins
+├── memory/                     a summary of each session's work
+└── ARCHITECTURE.md  README.md  STATE.md  LEARNINGS.md  PROMPT.md  CLAUDE.md  LICENSE</code></pre>
+  </div>
+  <p>
+    <strong>Next:</strong> Module 9, <em>Professional Polish &amp; Capstone</em>, which begins with <em>9.1 — Hardening
+    the Build</em>. The style guide has said since the first page that the engine core uses no exceptions and no RTTI,
+    and nothing has ever enforced it. Everything so far has also run on one thread. The queries of this lesson are the
+    first system written to be called from several at once, <code>const</code> and with no scratch, and 9.3 will hold
+    them to it.
+  </p>
+
+  <h2 id="reading">18. Further reading</h2>
+
+  <ul class="reading">
+    <li>
+      <strong>Sven Woop, Carsten Benthin and Ingo Wald, “Watertight Ray/Triangle Intersection” (JCGT, 2013).</strong> §4's
+      test, with the argument for why it cannot leak, and the double-precision fallback.
+    </li>
+    <li>
+      <strong>Tomas Möller and Ben Trumbore, “Fast, Minimum Storage Ray/Triangle Intersection” (1997).</strong> The test
+      everybody writes first. Read it for the algebra, which is 2.3's barycentric coordinates by Cramer's rule.
+    </li>
+    <li>
+      <strong>Eric Haines, Johannes Günther and Tomas Akenine-Möller, “Precision Improvements for Ray/Sphere
+      Intersection” (<em>Ray Tracing Gems</em>, chapter 7, 2019).</strong> §3's distant ball, with more ways to lose it.
+    </li>
+    <li>
+      <strong>John Amanatides and Andrew Woo, “A Fast Voxel Traversal Algorithm for Ray Tracing” (1987).</strong> §5's
+      walk, and still how it is done.
+    </li>
+    <li>
+      <strong>Ingo Wald, “On Fast Construction of SAH-based Bounding Volume Hierarchies” (2007).</strong> The binned
+      surface-area builder of §7, and the case for sixteen bins.
+    </li>
+    <li>
+      <strong>Thiago Ize, “Robust BVH Ray Traversal” (JCGT, 2013).</strong> Where the nudge on the slab test's exit comes
+      from, with the error analysis that says how big it must be.
+    </li>
+    <li>
+      <strong>Christer Ericson, <em>Real-Time Collision Detection</em> (2005), chapters 5 to 7.</strong> Ray against
+      everything, grids, and bounding volume trees, by somebody who shipped them.
+    </li>
+    <li>
+      <strong>Jorrit Rouwé, Jolt Physics, <code>ActiveEdges.h</code>; and Erwin Coumans, Bullet,
+      <code>btInternalEdgeUtility</code>.</strong> Two production answers to §9. Jolt's is the on-or-off flag, with a check
+      on the direction of motion. Bullet's stores an angle per edge and clamps, as we do.
+    </li>
+    <li>
+      <strong>Tavian Barnes, “Fast, Branchless Ray/Bounding Box Intersections” (tavianator.com, parts 1 to 3).</strong>
+      The slab test's NaNs, followed all the way to the bottom.
+    </li>
+  </ul>

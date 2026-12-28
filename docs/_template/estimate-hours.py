@@ -99,7 +99,7 @@ def added_lines(sha: str) -> tuple[int, int]:
     typed file is counted as a move and priced at nothing. It also forgives the
     odd brace that happens to match, which is cheap to type anyway."""
     out = subprocess.run(["git", "diff", "-M", "-U0", "--no-color", f"{sha}^", sha],
-                         cwd=REPO, capture_output=True, text=True, check=True).stdout
+                         cwd=REPO, capture_output=True, text=True, errors="replace", check=True).stdout
     added: list[tuple[str, str]] = []
     deleted: dict[str, int] = {}
     old_path = new_path = None

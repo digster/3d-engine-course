@@ -3066,3 +3066,18 @@ could execute SPIR-V, compile DXIL and use the sanitizers, none of which had bee
 (The seven reported defects and four more found while fixing them, each in its own commit; two CI
 jobs that run the programs; headless runs at simulated time; search on every page; 6.19 and 9.5
 planned for the gaps no lesson covered. Logged in `memory/2026-12-28.md`.)
+
+> Open the pull request
+
+(Pull request 2, the review's eighteen commits, opened and later merged by the author.)
+
+> What do you mean by the next lesson is still 8.14?
+
+(Answered in chat: 99 of 115 written; what is left, in order.)
+
+> merged. Work on everything one after the other.
+
+(The sixteen lessons that are left, in order: 8.14, 6.19, then 9.1 to 9.14, each finished and pushed before the
+next. Logged in `memory/2026-12-28.md`.)
+
+Produced Lesson 8.14 — Scene Queries and a Static Mesh Collider (Module 8, complete again).

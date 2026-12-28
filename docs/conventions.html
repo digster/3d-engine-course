@@ -101,6 +101,7 @@
           <tr><td><strong><a href="#joints">Joints</a></strong></td><td>A Jacobian row and two bounds, <code>C ≥ 0</code> satisfied; joints before contacts in every sweep</td><td class="mono">8</td></tr>
           <tr><td><strong><a href="#ragdolls">Ragdolls</a></strong></td><td><code>q = swing · twist</code>, twist first, about the bone; every body has exactly one owner</td><td class="mono">8</td></tr>
           <tr><td><strong><a href="#character">Character</a></strong></td><td>Not a rigid body: a massless capsule, walkable where <code>normal.y ≥ cos(max_slope)</code>, moved after the physics step</td><td class="mono">8</td></tr>
+          <tr><td><strong><a href="#queries">Queries</a></strong></td><td>A ray has an end, <code>t ∈ [0, 1]</code>; the grid is built at the end of the step; a mesh is static, one-sided and welded</td><td class="mono">8</td></tr>
           <tr><td><strong>Axis colours</strong></td><td>x/y/z = red/green/blue, always</td><td class="mono">0</td></tr>
         </tbody>
       </table>
@@ -157,6 +158,7 @@
       <li><a href="#joints">Joints &mdash; a row, two bounds, and body-local anchors</a></li>
       <li><a href="#ragdolls">Ragdolls &mdash; swing, twist, and one owner</a></li>
       <li><a href="#character">The character controller &mdash; a question, not a body</a></li>
+      <li><a href="#queries">Queries and meshes &mdash; asking the world, and standing on it</a></li>
       <li><a href="#colour">Colour and diagram conventions</a></li>
       <li><a href="#code">Code organization &mdash; the boundary</a></li>
       <li><a href="#verified">The verified-facts table</a></li>
@@ -4265,7 +4267,7 @@
   <h2 id="character"><span class="num">9k</span>The character controller &mdash; a question, not a body</h2>
 
   <p>
-    Lesson 8.13, and the last decisions of Module 8.
+    Lesson 8.13.
   </p>
 
   <div class="tbl-scroll">
@@ -4323,6 +4325,53 @@
     </table>
   </div>
 
+
+  <h2 id="queries"><span class="num">9l</span>Queries and meshes &mdash; asking the world, and standing on it</h2>
+
+  <p>
+    Lesson 8.14. How gameplay asks the physics world something, and what a level made of triangles is.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>A ray has an end.</strong> <code>origin + t&middot;displacement</code> with <code>t</code> in
+              <code>[0, 1]</code>, the same <code>t</code> a cast returns.</td>
+          <td>A ray is a cast of a point, and a question with no range walks to the edge of the world to answer
+              nothing.</td>
+        </tr>
+        <tr>
+          <td><strong>Starting inside a solid is not a hit</strong>; it is reported as <code>started_inside</code>.
+              Leave the asker out with <code>query_filter::ignore</code>.</td>
+          <td>There is no surface in front to hit, and a camera and a bullet want different things there.</td>
+        </tr>
+        <tr>
+          <td><strong>The grid is built at the end of the step</strong>, after <code>integrate_positions</code>.</td>
+          <td>It is then current for every query, and it is the next step's broadphase for free. Built before the
+              step, one ray in six missed a ball it was aimed at, at 10&nbsp;m/s.</td>
+        </tr>
+        <tr>
+          <td><strong>A filter may only be wrong towards &ldquo;maybe&rdquo;.</strong> A NaN keeps the box, the slab
+              test's exit is nudged later, a stale grid is widened.</td>
+          <td>8.8's contract. A wrong yes costs a test; a wrong no loses the hit, silently.</td>
+        </tr>
+        <tr>
+          <td><strong>A mesh collider is static, in world space, and one-sided.</strong> The front is
+              counter-clockwise. A body whose centre is behind a triangle is not touching it.</td>
+          <td>A triangle has two ways out and the level's author meant one. Moving things are boxes, capsules and
+              hulls.</td>
+        </tr>
+        <tr>
+          <td><strong>Weld by position before looking for neighbours</strong>, and clamp every contact normal to the
+              wedge between a triangle's normal and its neighbour's.</td>
+          <td>An exporter splits vertices, so by index nothing is adjacent. Unclamped, 21 of 40 frictionless crates
+              were stopped by the seams of a flat floor.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
   <h2 id="colour"><span class="num">10</span>Colour and diagram conventions</h2>
 
@@ -4504,6 +4553,9 @@
         <tr><td>A capsule's round bottom</td><td>with <code>R = r + skin</code> and slope limit <code>&theta;</code>: a free curb of <code>R(1 &minus; cos&nbsp;&theta;)</code>, an overhang of <code>R&nbsp;sin&nbsp;&theta;</code>, and a least step-up forward of <code>R(1 &minus; sin&nbsp;&theta;)</code> &mdash; 90.8, 219.2 and 90.8&nbsp;mm at the defaults</td><td>Derived and bisected, 8.13 &sect;6&ndash;&sect;8</td></tr>
         <tr><td>Carrying by velocity</td><td>a rider carried by the point velocity under it moves along a tangent: <code>|r|&sup2; &larr; |r|&sup2;(1 + (&omega;h)&sup2;)</code>, about <code>e<sup>&pi;&omega;h</sup></code> a revolution</td><td>Predicted and measured to four figures, 8.13 &sect;10</td></tr>
         <tr><td>Tunnelling odds</td><td>a body of radius <code>r</code> meeting a wall of thickness <code>w</code> goes through with probability <code>max(0, 1 &minus; (w/2 + r)/(v&middot;h))</code></td><td>Derived and phase-sampled, 8.13 &sect;9</td></tr>
+        <tr><td>Watertight ray&ndash;triangle test</td><td>two triangles sharing an edge evaluate it from the same two sheared vertices, so their edge functions are exact negatives: no ray misses both</td><td>Woop, Benthin &amp; Wald 2013; 90,000 rays at a closed ball, 8.14 &sect;4</td></tr>
+        <tr><td>Surface-area rule</td><td>a random line through a box enters a box inside it with probability equal to the ratio of their surface areas</td><td>Wald 2007; used and measured, 8.14 &sect;7</td></tr>
+        <tr><td>Passing through a sheet</td><td>a body of radius <code>r</code> crosses a surface of no thickness unseen with probability <code>max(0, 1 &minus; r/(v&middot;h))</code></td><td>Derived and phase-sampled, 8.14 &sect;10</td></tr>
         <tr><td>Length-scale law</td><td>scale every length by <code>s</code> with <code>g</code> fixed &rarr; every duration scales by <strong>&radic;s</strong></td><td>Derived from <code>d = &frac12;gt&sup2;</code>, 8.2 &sect;8</td></tr>
         <tr><td>NDC extents</td><td>lower-left <code>(−1,−1)</code>, upper-right <code>(1,1)</code> → <strong>+Y up</strong></td><td>SDL3 wiki, CategoryGPU</td></tr>
         <tr><td>NDC depth</td><td><strong><code>z ∈ [0,1]</code></strong>, 0 = near</td><td>SDL3 wiki, CategoryGPU</td></tr>

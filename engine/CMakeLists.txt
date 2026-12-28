@@ -291,6 +291,16 @@ add_library(engine STATIC
     # thing it hands the solver is a proxy's velocity, which is a float3.
     src/phys/cast.cpp
     src/phys/character.cpp
+
+    # Lesson 8.14. The questions gameplay asks, and the level it asks them about.
+    # `raycast.cpp` and `triangle.cpp` are shapes and know nothing of a world.
+    # `mesh_collider.cpp` is one shape made of many, with a tree over it.
+    # `query.cpp` is the only one that sees bodies, and the character's sweep
+    # above is now a call into it.
+    src/phys/raycast.cpp
+    src/phys/triangle.cpp
+    src/phys/mesh_collider.cpp
+    src/phys/query.cpp
     # Lesson 5.2. Note what is NOT here: platform/main.hpp, which carries
     # ENGINE_MAIN. It is header-only and deliberately so — including it emits a
     # real `main`, and an entry point is not a library's to own. See the comment

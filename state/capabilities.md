@@ -5,6 +5,29 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 8.14 THE WORLD CAN BE ASKED — RAY, SWEPT SHAPE, OVERLAP — AND THE LEVEL CAN BE A
+    TRIANGLE MESH. MODULE 8 IS COMPLETE.
+    math/ray.hpp (new): ray {origin, displacement, at, length}; ray_between; ray_through (a pixel's
+    ray, 2.10 read backwards, no matrix inverse); slab_ray; ray_hits_box; k_slab_slack.
+    phys/raycast.hpp (new): ray_hit {status, t, normal}; raycast(ray, sphere | obb | capsule |
+    placed_shape | convex); triangle_ray, triangle_hit, raycast(triangle_ray, triangle) — Woop's
+    watertight test, two-sided, `front` says which.
+    phys/triangle.hpp (new): triangle; support_local, support_face, as_convex, bounds_of; and
+    bounds_of(const convex&), six support calls.
+    phys/mesh_collider.hpp (new): mesh_build_config {weld, split, max_leaf}; mesh_report; mesh_hit;
+    mesh_collider {build (32- and 16-bit), raycast, cast, for_each_in, contact, clamp_normal, face,
+    normal, source, neighbour, bounds}; collide_mesh; mesh_contact; mesh_pair_key.
+    phys/query.hpp (new): k_no_body (moved from character.hpp), no_shape, static_mesh, query_world
+    {bodies, shapes, meshes, grid, grid_slack}, query_filter {ignore, accept, meshes, any},
+    query_stats, query_hit; raycast, shapecast, overlap (sorted), visible, for_each_near.
+    phys/broadphase.hpp: uniform_grid::for_each_in, walk, sweep; broadphase_config::make_pairs;
+    grid_query_stats. phys/character.*: character_world gains meshes, grid, grid_slack, as_query();
+    character_hit gains triangle; sweep is a shapecast; recover handles meshes.
+    demos/queries: [1] a courtyard from Blender with a camera boom, a sentry, a fan of rays and a
+    shoving cursor; [2] the same view with one ray per pixel, [H] boxes per ray; [3] seams.
+    assets/courtyard.glb (429,292 bytes, scratch/make_level.py). scratch/verify_814.cpp: 90 checks.
+    NOT DONE: continuous bodies (ex. 4), merged manifolds (ex. 5), instanced meshes (ex. 3).
+
   - 8.13 THE ENGINE HAS A CHARACTER CONTROLLER, AND A SHAPE CAST ANY GAMEPLAY
     CODE CAN USE. MODULE 8 IS COMPLETE.
     phys/cast.hpp (new): cast_status {clear, hit, started_inside,

@@ -1,0 +1,103 @@
+<svg viewBox="0 0 980 382" role="img" aria-labelledby="i4-t i4-d">
+  <title id="i4-t">A ray walking a uniform grid, and why it may not stop at the first hit</title>
+  <desc id="i4-d">Left: a ten by five grid with a ray crossing ten cells, numbered in order; a long beam whose box covers most of the grid crosses the ray late, and a ball sits on the ray earlier. Right: a table of cell size against cells walked, entries read and nanoseconds per ray.</desc>
+  <defs>
+    <marker id="e-i-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-i4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<text x="26" y="28" class="sm" text-anchor="start">Cells in the order the ray meets them</text>
+<rect x="82" y="46" width="416" height="208" rx="0" fill="#e05c5c" stroke="#e05c5c" stroke-width="0.6" stroke-dasharray="4 4" fill-opacity="0.06"/>
+<rect x="31" y="255" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="39" y="300" class="xs mono" text-anchor="middle">1</text>
+<rect x="83" y="255" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="91" y="300" class="xs mono" text-anchor="middle">2</text>
+<rect x="83" y="203" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="91" y="248" class="xs mono" text-anchor="middle">3</text>
+<rect x="135" y="203" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="143" y="248" class="xs mono" text-anchor="middle">4</text>
+<rect x="187" y="203" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="195" y="248" class="xs mono" text-anchor="middle">5</text>
+<rect x="239" y="203" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="247" y="248" class="xs mono" text-anchor="middle">6</text>
+<rect x="239" y="151" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="247" y="196" class="xs mono" text-anchor="middle">7</text>
+<rect x="291" y="151" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="299" y="196" class="xs mono" text-anchor="middle">8</text>
+<rect x="343" y="151" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="351" y="196" class="xs mono" text-anchor="middle">9</text>
+<rect x="395" y="151" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="403" y="196" class="xs mono" text-anchor="middle">10</text>
+<rect x="395" y="99" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="403" y="144" class="xs mono" text-anchor="middle">11</text>
+<rect x="447" y="99" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="455" y="144" class="xs mono" text-anchor="middle">12</text>
+<rect x="499" y="99" width="50" height="50" rx="0" fill="#5ac878" stroke="#5ac878" stroke-width="0.5" fill-opacity="0.13"/>
+<text x="507" y="144" class="xs mono" text-anchor="middle">13</text>
+<line x1="30" y1="306" x2="30" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="82" y1="306" x2="82" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="134" y1="306" x2="134" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="186" y1="306" x2="186" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="238" y1="306" x2="238" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="290" y1="306" x2="290" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="342" y1="306" x2="342" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="394" y1="306" x2="394" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="446" y1="306" x2="446" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="498" y1="306" x2="498" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="550" y1="306" x2="550" y2="46" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="306" x2="550" y2="306" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="254" x2="550" y2="254" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="202" x2="550" y2="202" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="150" x2="550" y2="150" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="98" x2="550" y2="98" class="grid" stroke-width="0.8"/>
+<line x1="30" y1="46" x2="550" y2="46" class="grid" stroke-width="0.8"/>
+<path d="M 84.60,61.60 L 92.40,48.60 L 495.40,238.40 L 487.60,251.40 Z" fill="#e05c5c" fill-opacity="0.35" stroke="#e05c5c" stroke-width="1.3"/>
+<text x="88.24000000000001" y="112.56" class="xs" text-anchor="start">a beam</text>
+<circle cx="266.6" cy="196.8" r="15.6" fill="none" stroke="#f0961e" stroke-width="1.8"/>
+<line x1="50.80" y1="277.40" x2="529.20" y2="105.80" stroke="#5082e6" stroke-width="2.2" marker-end="url(#e-blue-i4)"/>
+<text x="264.6" y="226.8" class="xs" text-anchor="middle">the ball</text>
+<text x="30" y="330" class="xs muted" text-anchor="start">The beam's box is in cell 3, and a test over the whole ray finds the beam at once — far</text>
+<text x="30" y="345" class="xs muted" text-anchor="start">away, in cell 9. The ball is in cell 6 and has not been looked at. The walk may stop when</text>
+<text x="30" y="360" class="xs muted" text-anchor="start">the best hit so far is behind the wall it is about to cross, and not before.</text>
+<text x="612" y="28" class="sm" text-anchor="start">2,000 bodies in a 40 m cube</text>
+<text x="612" y="58" class="xs muted" text-anchor="start">mean of 24,000 rays; none of them wrong</text>
+<text x="612" y="78" class="xs muted" text-anchor="start">cell</text>
+<text x="766" y="78" class="xs muted" text-anchor="end">cells</text>
+<text x="846" y="78" class="xs muted" text-anchor="end">entries</text>
+<text x="936" y="78" class="xs muted" text-anchor="end">ns a ray</text>
+<line x1="612" y1="86.0" x2="942" y2="86.0" class="grid" stroke-width="1.0"/>
+<text x="612" y="103.0" class="xs" text-anchor="start">0.5 m</text>
+<text x="766" y="103.0" class="xs mono" text-anchor="end">52.7</text>
+<text x="846" y="103.0" class="xs mono" text-anchor="end">5.8</text>
+<text x="936" y="103.0" class="xs mono" text-anchor="end">1,589</text>
+<text x="612" y="120.0" class="xs" text-anchor="start">1 m</text>
+<text x="766" y="120.0" class="xs mono" text-anchor="end">26.7</text>
+<text x="846" y="120.0" class="xs mono" text-anchor="end">6.9</text>
+<text x="936" y="120.0" class="xs mono" text-anchor="end">1,026</text>
+<text x="612" y="137.0" class="xs" text-anchor="start">1.93 m *</text>
+<text x="766" y="137.0" class="xs mono" text-anchor="end">14.2</text>
+<text x="846" y="137.0" class="xs mono" text-anchor="end">11.4</text>
+<text x="936" y="137.0" class="xs mono" text-anchor="end">865</text>
+<text x="612" y="154.0" class="xs" text-anchor="start">2 m</text>
+<text x="766" y="154.0" class="xs mono" text-anchor="end">14.0</text>
+<text x="846" y="154.0" class="xs mono" text-anchor="end">11.5</text>
+<text x="936" y="154.0" class="xs mono" text-anchor="end">889</text>
+<text x="612" y="171.0" class="xs" text-anchor="start">4 m</text>
+<text x="766" y="171.0" class="xs mono" text-anchor="end">7.7</text>
+<text x="846" y="171.0" class="xs mono" text-anchor="end">27.7</text>
+<text x="936" y="171.0" class="xs mono" text-anchor="end">999</text>
+<text x="612" y="188.0" class="xs" text-anchor="start">8 m</text>
+<text x="766" y="188.0" class="xs mono" text-anchor="end">4.2</text>
+<text x="846" y="188.0" class="xs mono" text-anchor="end">73.7</text>
+<text x="936" y="188.0" class="xs mono" text-anchor="end">1,602</text>
+<text x="612" y="216.5" class="xs muted" text-anchor="start">* what auto_cell_size chose. Testing all 2,000 costs</text>
+<text x="612" y="231.5" class="xs muted" text-anchor="start">30,888 ns, 36 times as much. Small cells are many</text>
+<text x="612" y="246.5" class="xs muted" text-anchor="start">steps and large ones are crowded: 8.8 §6's curve, read</text>
+<text x="612" y="261.5" class="xs muted" text-anchor="start">off a query.</text>
+<text x="612" y="290.5" class="xs" text-anchor="start">Stopping at the first cell with a hit:</text>
+<text x="612" y="306.5" class="xs mono t-bad" text-anchor="start">14 of 3,000 hits are not the nearest, by up to 2.65 m</text>
+<text x="612" y="322.5" class="xs muted" text-anchor="start">One in two hundred: rare enough to ship.</text>
+</svg>

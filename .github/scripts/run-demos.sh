@@ -69,6 +69,9 @@ manifold --preset 2
 mannequin --time 0.5
 mannequin --clip 1 --time 1.0 --fade 0.5
 plane --t 1
+queries --auto --t 5
+queries --scene 2 --auto --t 5
+queries --scene 3 --t 3
 ragdoll --t 2
 ragdoll --scene 1 --t 2
 rig --time 0.5

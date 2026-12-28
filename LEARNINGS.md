@@ -369,7 +369,7 @@ sub-headings, which are not repeated here.
 - The same fact in three places, and one of them will be missed
 - Lesson 7.7b — a character from a file somebody else wrote (2026-09-30)
 
-### [`learnings/module-8.md`](learnings/module-8.md) — learnings from its lessons (62)
+### [`learnings/module-8.md`](learnings/module-8.md) — learnings from its lessons (67)
 
 - …and the fourth place is the one nobody can see
 - Order of accuracy is the `h → 0` question; a game asks the `t → ∞` one
@@ -433,6 +433,11 @@ sub-headings, which are not repeated here.
 - A measurement window can read an approach as jitter
 - A quaternion's angle wraps at a full turn
 - A zero-byte generated file is a silent regression
+- A repair that has nothing to work on looks exactly like no repair
+- Which statistic a chaotic system gives you
+- A bound is not a measurement, even when the field is called `distance`
+- A headless run that draws every frame is slow, and looks like a hang
+- The popular claim about a grid needs the popular scene
 
 ### [`learnings/tooling.md`](learnings/tooling.md) — the docs pipeline, builders, sweeps and repairs (23)
 

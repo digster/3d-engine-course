@@ -1239,6 +1239,10 @@ chore. What follows is on disk.
 │   │   │                   #   a camera boom needs it as much as a character.
 │   │   │                   #   surface_normal points obstacle -> mover, the
 │   │   │                   #   one named exception to 9e's a -> b.     [8.13]
+│   │   ├── raycast.hpp     # rays against each shape, and a triangle      [8.14]
+│   │   ├── triangle.hpp    # a triangle as a convex shape                 [8.14]
+│   │   ├── mesh_collider.hpp # a static level: weld, neighbours, tree     [8.14]
+│   │   ├── query.hpp       # raycast, shapecast, overlap on the world     [8.14]
 │   │   ├── character.hpp   # THE CHARACTER CONTROLLER: a capsule with a
 │   │   │                   #   position and no mass, moved by move_character
 │   │   │                   #   in five stages — carry (by the ground body's
@@ -1649,6 +1653,8 @@ chore. What follows is on disk.
 │   │                       #   clip drawn as itself — press [F] and the square
 │   │                       #   appears around the disc, and the extra area in
 │   │                       #   its corners IS the 43% of anisotropy.
+│   ├── queries/main.cpp    # A LEVEL MADE OF TRIANGLES, ASKED THINGS       [8.14]
+│   │                       #   loads assets/courtyard.glb, so engine_use_assets
 │   ├── character/main.cpp  # A CAPSULE THAT OBEYS THE DESIGN, NOT NEWTON   [8.13]
 │   │                       #   [1] a course (curb, stairs, a drop, a ramp,
 │   │                       #   crates pushed through a steered proxy, a
@@ -1946,6 +1952,8 @@ within the public API, since 5.2:
 `math` depends on nothing but the standard library — which is exactly why it is the first thing
 under test. `core` may not include `gfx`. Nothing in `engine/` may include from `demos/`. A
 cycle here is a design error, not an inconvenience to work around.
+
+**Lesson 8.14 put a world under the character, and a second kind of ground.** From the bottom: `math/ray.hpp` (a segment and the slab test; knows boxes only) ← `phys/raycast.hpp` and `phys/triangle.hpp` (shapes, no world) ← `phys/mesh_collider.hpp` (one static shape made of many, with a tree and each triangle's neighbours) ← `phys/query.hpp` (the only one that sees bodies: `query_world` is a bundle of views, plus an optional `uniform_grid`). `character.cpp`'s `sweep` is now `query.hpp`'s `shapecast` with a filter, so `character.hpp` includes `query.hpp`. Everything a query touches is `const` with no scratch: any number of threads may ask at once, and 9.3 relies on it. A mesh is in the simulation as a `make_fixed` body with `no_shape()`, so the solver and a hit both have an index to name. **The grid is built at the END of a step**, after `integrate_positions`: it is current for gameplay queries, and it is the next step's broadphase, because `integrate_velocities` moves nothing. (Demos before 8.14 build it at the start, and only the solver reads it there.)
 
 **Lesson 8.13 added a layer to `phys/` that sits BESIDE the solver, not above it:** `phys/cast.hpp` depends only on `convex.hpp` and `gjk.hpp`, and `phys/character.hpp` on `cast.hpp`, `rigid_body.hpp` and (in its .cpp) `collide.hpp` for EPA — never on `solver.hpp`. The controller reads bodies and never writes one; the only thing it hands the simulation is a proxy's velocity, set by `steer_proxy`. It runs AFTER the physics step each fixed step (steer the proxy, step the world, move the character), which is the frame order every demo and harness since uses.
 

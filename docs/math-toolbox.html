@@ -114,6 +114,7 @@
       <li><a href="#rows">Constraints as rows</a></li>
       <li><a href="#swing-twist">Swing and twist</a></li>
       <li><a href="#casting">Casting, and a character that is not a body</a></li>
+      <li><a href="#rays">Rays, trees, and the wedge at an edge</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4643,7 +4644,7 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
   <h2 id="casting"><span class="num">8l</span>Casting, and a character that is not a body</h2>
 
   <p>
-    Lesson 8.13, and the end of Module 8.
+    Lesson 8.13.
   </p>
 
   <div class="card">
@@ -4713,6 +4714,61 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
       8.10's arrival depth, uniform on <code>[0, v&middot;h]</code>, plus EPA's rule of pushing out the
       nearer side. Zero below <code>(w/2 + r)/h</code>, and a controller that casts has no such curve at
       all.
+    </p>
+  </div>
+
+  <h2 id="rays"><span class="num">8m</span>Rays, trees, and the wedge at an edge</h2>
+
+  <p>
+    Lesson 8.14, and the end of Module 8.
+  </p>
+
+  <div class="card">
+    <h3>The slab test <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ t_\text{in} = \max_i \min(t_i^{lo}, t_i^{hi}), \quad t_\text{out} = \min_i \max(t_i^{lo}, t_i^{hi}), \quad t_i^{\bullet} = \frac{b_i^{\bullet} - o_i}{d_i} \]
+      <span class="eq-plain">A ray is inside a box while it is between all three pairs of planes: enter at the latest entry, leave at the earliest exit, hit when the first is no later than the second.</span>
+    </div>
+    <p>
+      The box from (2, 1) to (5, 3) and <code>d = (8, 3.2)</code> from the origin: <code>x</code> gives 0.25 to 0.625,
+      <code>y</code> gives 0.3125 to 0.9375, so in at 0.3125 through the bottom. A plane the ray lies in gives
+      <code>0 &times; &infin;</code>; write the comparisons so that a NaN changes nothing.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>A ray against a sphere, far away <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ t_c = -\frac{m\cdot d}{d\cdot d}, \qquad \text{hit} \iff |m + t_c\,d| \le r, \qquad t = t_c - \sqrt{\frac{r^2 - |m + t_c d|^2}{d\cdot d}} \]
+      <span class="eq-plain">With m from the centre to the ray's origin: find the closest approach, compare its distance with the radius, and step back half a chord.</span>
+    </div>
+    <p>
+      The same quadratic as <code>b&sup2; &minus; 4ac</code>, without subtracting two numbers of the size of the
+      distance to the fourth. For a half-metre ball at 4&nbsp;km the textbook form is wrong half the time.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>The surface-area rule <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ \text{cost} = 1 + \frac{A_L N_L + A_R N_R}{A} \]
+      <span class="eq-plain">The expected tests for a ray that entered a box cut into two: one, plus each side's triangles times the chance of entering that side, which is the ratio of surface areas.</span>
+    </div>
+    <p>
+      Eight triangles in a 10&times;1&times;1 box, six at one end and two at the other: 2.14 through the gap, 5.23 at
+      the median, 8 uncut. Cut where the triangles are not.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>The wedge at an edge <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ 0 \;\le\; \operatorname{atan2}(N\cdot o,\; N\cdot n) \;\le\; \max\big(0,\; \operatorname{atan2}(n'\cdot o,\; n'\cdot n)\big) \]
+      <span class="eq-plain">Measured across an edge from the face's normal n toward its outward side o, a surface can push in any direction N up to the neighbour's normal n', and in no other.</span>
+    </div>
+    <p>
+      The set of outward normals at an edge is an arc between two faces' normals. Fold the faces level and the arc is a
+      point, which is why a seam in a flat floor is not an edge.
     </p>
   </div>
 
@@ -4805,7 +4861,8 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <strong>steering as an inverted integrator</strong> (§8k) · <strong>conservative
     advancement</strong> · <strong>a step laid along the ground</strong> · <strong>the round
     bottom's three numbers</strong> · <strong>a tangent leaving a circle</strong> ·
-    <strong>tunnelling odds</strong> (§8l).
+    <strong>tunnelling odds</strong> (§8l) · <strong>the slab test</strong> · <strong>the surface-area
+    rule</strong> · <strong>the wedge at an edge</strong> (§8m).
   </div>
 
   <div class="pending">

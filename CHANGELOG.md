@@ -127,6 +127,17 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**8.14 (written 2026-12-28).** The engine can be **asked**, and the level can be **triangles**. A ray, a
+swept shape or a volume, against every body through 8.8's grid and every triangle of a mesh through a tree:
+[8.14](docs/lessons/08-14-scene-queries.html) moves 8.13's sweep out of the character and gives it to
+everybody, and the character's cost stops depending on the size of the scene (1,355 µs a move past 10,000
+boxes, now 3.6). A ray–triangle test that shares its shear between neighbours lets nothing through a closed
+mesh; contact normals on a mesh are clamped to the wedge their neighbours allow, so crates no longer trip on
+the seams of a flat floor. `demos/queries` walks a courtyard modelled in Blender
+(`--scene 1 --auto`; [B] cuts the camera's boom, [L] a fan of rays, the mouse picks and shoves), draws it with
+one ray per pixel (`--scene 2`, [H] what each ray cost), and pushes twelve crates over seams
+(`--scene 3`). **Module 8 is complete.**
+
 **The December 2026 review (2026-12-28, no lesson).** The course ran on Linux, on Vulkan and through
 DXC for the first time, and eleven defects came out of it, each fixed in its own commit. The scene,
 tonemap and overlay shaders compile with DXC. `sandbox` and `particles` exit cleanly on Vulkan. The

@@ -1,0 +1,303 @@
+  <h2 id="listings">13. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table class="manifest">
+    <caption>File manifest</caption>
+    <thead>
+      <tr><th>Path</th><th>State</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/math/ray.hpp</code></td><td>new</td>
+          <td>A ray with an end, the slab test, and the ray through a pixel.</td></tr>
+      <tr><td><code>engine/include/engine/phys/raycast.hpp</code></td><td>new</td>
+          <td>Rays against each primitive, any convex shape, and a triangle.</td></tr>
+      <tr><td><code>engine/src/phys/raycast.cpp</code></td><td>new</td><td>The formulas.</td></tr>
+      <tr><td><code>engine/include/engine/phys/triangle.hpp</code></td><td>new</td>
+          <td>A triangle as a convex shape: support, face, bounds.</td></tr>
+      <tr><td><code>engine/src/phys/triangle.cpp</code></td><td>new</td><td>Its six lines, and the box around any convex.</td></tr>
+      <tr><td><code>engine/include/engine/phys/mesh_collider.hpp</code></td><td>new</td>
+          <td>The static mesh: build report, queries, contacts, the clamp.</td></tr>
+      <tr><td><code>engine/src/phys/mesh_collider.cpp</code></td><td>new</td><td>Weld, link, cut, and answer.</td></tr>
+      <tr><td><code>engine/include/engine/phys/query.hpp</code></td><td>new</td>
+          <td><code>query_world</code>, filters, <code>raycast</code>, <code>shapecast</code>, <code>overlap</code>,
+              <code>visible</code>.</td></tr>
+      <tr><td><code>engine/src/phys/query.cpp</code></td><td>new</td><td>Broadphase, narrow phase, keep the nearest.</td></tr>
+      <tr><td><code>engine/include/engine/phys/broadphase.hpp</code></td><td>modified</td>
+          <td><code>for_each_in</code>, <code>walk</code>, <code>sweep</code>, and <code>make_pairs</code>.</td></tr>
+      <tr><td><code>engine/src/phys/broadphase.cpp</code></td><td>modified</td>
+          <td>The box around the grid, and a build that can skip the pairs.</td></tr>
+      <tr><td><code>engine/include/engine/phys/character.hpp</code></td><td>modified</td>
+          <td><code>character_world</code> gains meshes and a grid; <code>k_no_body</code> moves to
+              <code>query.hpp</code>.</td></tr>
+      <tr><td><code>engine/src/phys/character.cpp</code></td><td>modified</td>
+          <td><code>sweep</code> is a <code>shapecast</code>; <code>recover</code> knows about meshes.</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code></td><td>modified</td><td>Five includes.</td></tr>
+      <tr><td><code>engine/CMakeLists.txt</code></td><td>modified</td><td>Four source files.</td></tr>
+      <tr><td><code>demos/queries/main.cpp</code></td><td>new</td>
+          <td>The courtyard, the picture made of rays, and the seams.</td></tr>
+      <tr><td><code>demos/CMakeLists.txt</code></td><td>modified</td><td>One executable.</td></tr>
+      <tr><td><code>assets/courtyard.glb</code></td><td>new (binary)</td><td>The level, 429,292 bytes, exported by Blender.</td></tr>
+      <tr><td><code>scratch/make_level.py</code></td><td>new</td><td>Its source.</td></tr>
+      <tr><td><code>scratch/verify_814.cpp</code></td><td>new</td><td>Nine measured sections, 90 checks, each with a control.</td></tr>
+      <tr><td><code>scratch/build_verify_814.sh</code></td><td>new</td><td>Compiles and runs it.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The level is binary and is not listed. <code>make_level.py</code> is its source, and it runs in Blender with no
+    window, or in the <code>bpy</code> package if you have no Blender; both commands are at the top of the file. You can
+    also copy <code>assets/courtyard.glb</code> from the course's repository, or, better, make a level of your own.
+  </p>
+
+  @@LISTING:engine/include/engine/math/ray.hpp@@
+
+  @@LISTING:engine/include/engine/phys/raycast.hpp@@
+
+  @@LISTING:engine/src/phys/raycast.cpp@@
+
+  @@LISTING:engine/include/engine/phys/triangle.hpp@@
+
+  @@LISTING:engine/src/phys/triangle.cpp@@
+
+  @@LISTING:engine/include/engine/phys/mesh_collider.hpp@@
+
+  @@LISTING:engine/src/phys/mesh_collider.cpp@@
+
+  @@LISTING:engine/include/engine/phys/query.hpp@@
+
+  @@LISTING:engine/src/phys/query.cpp@@
+
+  @@LISTING:engine/include/engine/phys/broadphase.hpp@@
+
+  @@LISTING:engine/src/phys/broadphase.cpp@@
+
+  @@LISTING:engine/include/engine/phys/character.hpp@@
+
+  @@LISTING:engine/src/phys/character.cpp@@
+
+  @@LISTING:engine/include/engine/engine.hpp@@
+
+  @@LISTING:engine/CMakeLists.txt@@
+
+  @@LISTING:demos/queries/main.cpp@@
+
+  @@LISTING:demos/CMakeLists.txt@@
+
+  @@LISTING:scratch/make_level.py@@
+
+  @@LISTING:scratch/verify_814.cpp@@
+
+  @@LISTING:scratch/build_verify_814.sh@@
+
+  <h2 id="build">14. Build &amp; run</h2>
+
+  <div class="listing shell">
+    <figcaption><span class="path">Linux / macOS</span>
+      <span class="lang" data-lang="bash">shell</span></figcaption>
+<pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target queries -j
+./build/demos/queries</code></pre>
+  </div>
+
+  <div class="listing shell">
+    <figcaption><span class="path">Windows (MSVC)</span>
+      <span class="lang" data-lang="bash">shell</span></figcaption>
+<pre><code class="lang-bash">cmake -S . -B build
+cmake --build build --config Release --target queries
+.\build\demos\Release\queries.exe</code></pre>
+  </div>
+
+  <p>
+    Release, because scene [2] casts a ray for every pixel and an unoptimised build shows you a slideshow. The harness,
+    and the pictures described below, from the repository root:
+  </p>
+
+  <div class="listing shell">
+    <figcaption><span class="path">the measurements</span>
+      <span class="lang" data-lang="bash">shell</span></figcaption>
+<pre><code class="lang-bash">cmake -S . -B build-rel -DCMAKE_BUILD_TYPE=Release
+cmake --build build-rel --target engine -j
+sh scratch/build_verify_814.sh
+sh scratch/build_verify_814.sh --only=g      # the seams
+./build/demos/queries --scene 2 --auto --t 5 --heat --shot heat.ppm</code></pre>
+  </div>
+
+  <h3>Expected result</h3>
+
+  <p>
+    A courtyard, seen from behind an orange capsule: a house with a doorway and two arched windows, a flight of steps
+    up to a landing, a ramp down from it, a colonnade, a stone ring lying on the paving, and rocks on the hills around.
+    Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> and turn with the arrows, or press <kbd>O</kbd> and it
+    walks itself: past the house, up the steps, down the ramp, and in at the door. Go into the house and watch the
+    camera come in close behind you instead of backing through the wall. Press <kbd>B</kbd> to cut its boom and it ends
+    up in the masonry. A line runs from a post on the roof to the character's head, green while the post can see it and
+    red, stopping short, when it cannot. <kbd>L</kbd> turns on a fan of 48 rays, each drawn to where it lands, with a
+    yellow normal. Point the mouse at a crate and it lights up; hold the button and it slides away from you. The panel
+    names the triangle under the cursor. <kbd>G</kbd> drops another crate.
+  </p>
+
+  <p>
+    Press <kbd>2</kbd>. The picture goes blocky, the smooth hills become faceted, and nothing else changes. It is being
+    drawn by rays. Press <kbd>H</kbd> to see what each one cost: the sky is black, the paving dark red at ten or twenty
+    boxes, and the hills and the ring yellow to white, where a hundred boxes crowd together.
+  </p>
+
+  <p>
+    Press <kbd>3</kbd>. Twelve crates set off across a flat floor. The green row crosses it in a straight line. The red
+    row is in disarray within a second: some spun round, some nearly stopped, one thrown back. There is nothing on
+    the floor.
+  </p>
+
+  <p>
+    The harness prints nine sections and ends with <code>PASS: 90 checks, 0 failures</code> in about ten seconds. The
+    counts will be close to this page's and, on another processor or compiler, not all identical: the leaks of §4 and
+    the crates of §9 live in the last bit of a float. The timings are from an x86-64 virtual machine, and not the
+    machine that timed the rest of Module 8. Compare them with each other.
+  </p>
+
+  <h2 id="pitfalls">15. Common pitfalls &amp; debugging</h2>
+
+  <dl class="pitfalls">
+    <dt>A crate catches on a floor that is flat.</dt>
+    <dd>
+      <strong>Symptom:</strong> sliding or rolling bodies trip, hop or spin on open ground, more often when they move
+      slowly.<br>
+      <strong>Cause:</strong> contact normals from the edges between triangles (§9: 21 crates of 40).<br>
+      <strong>Fix:</strong> clamp each normal to the wedge its neighbours allow.
+    </dd>
+
+    <dt>The clamp is in, and nothing changed.</dt>
+    <dd>
+      <strong>Symptom:</strong> the same trips, to the last digit.<br>
+      <strong>Cause:</strong> the mesh has no neighbours. The exporter split its vertices and nobody welded them.<br>
+      <strong>Fix:</strong> weld by position before linking edges, and print <code>mesh_report::open_edges</code>.
+    </dd>
+
+    <dt>A query misses something that is plainly there.</dt>
+    <dd>
+      <strong>Symptom:</strong> fast bodies cannot be shot or picked; slow ones can.<br>
+      <strong>Cause:</strong> the grid was built before the bodies moved (§6: 1,091 of 6,959 at 10&nbsp;m/s).<br>
+      <strong>Fix:</strong> build it at the end of the step, or set <code>grid_slack</code>. Rebuild after adding or
+      teleporting a body.
+    </dd>
+
+    <dt>The wrong thing is hit, now and then.</dt>
+    <dd>
+      <strong>Symptom:</strong> a ray passes through a small object and reports a large one behind it.<br>
+      <strong>Cause:</strong> the grid walk stops at the first cell with a hit in it.<br>
+      <strong>Fix:</strong> stop when the best hit is nearer than the wall about to be crossed (§5).
+    </dd>
+
+    <dt>A gun shoots its owner.</dt>
+    <dd>
+      <strong>Symptom:</strong> every ray from a character hits something at <code>t&nbsp;≈&nbsp;0</code>, or reports
+      <code>started_inside</code>.<br>
+      <strong>Cause:</strong> the ray starts inside the character's own proxy.<br>
+      <strong>Fix:</strong> <code>query_filter::ignore</code>. If a second body must be left out too, use
+      <code>accept</code>.
+    </dd>
+
+    <dt>The character falls straight through the level.</dt>
+    <dd>
+      <strong>Symptom:</strong> the floor holds up nothing, though it draws correctly.<br>
+      <strong>Cause:</strong> the triangles are wound clockwise, so the floor faces down. A mirrored object (a negative
+      scale) does this to a correct mesh.<br>
+      <strong>Fix:</strong> swap two indices of each triangle when the node's matrix has a negative determinant. The
+      back-face culling of 3.4 will have been hiding the same faces.
+    </dd>
+
+    <dt>Picking is right in one corner of the window and wrong in the other.</dt>
+    <dd>
+      <strong>Symptom:</strong> the pick drifts away from the cursor toward the bottom right.<br>
+      <strong>Cause:</strong> the mouse is in window coordinates and the picture has its own size. This demo's first
+      draft did it.<br>
+      <strong>Fix:</strong> scale by the ratio of the two before turning the pixel into a ray.
+    </dd>
+  </dl>
+
+  <h2 id="exercises">16. Exercises</h2>
+
+  <ol class="exercises">
+    <li>
+      <p>
+        <strong>Warm-up: a ray by hand.</strong> A ray starts at (1,&nbsp;4,&nbsp;2) with displacement
+        (2,&nbsp;−8,&nbsp;0). (a) Where does it enter the box from (0,&nbsp;0,&nbsp;0) to (3,&nbsp;2,&nbsp;3), through
+        which face, and where does it leave? (b) Does it hit a sphere of radius 1 at (2,&nbsp;−2,&nbsp;2)? Use the
+        closest approach.
+      </p>
+      <details><summary>Solution</summary>
+        <p>
+          (a) <code>x</code>: 0 at −0.5 and 3 at 1. <code>y</code>: 2 at 0.25 and 0 at 0.5. <code>z</code>: parallel,
+          and 2 is between 0 and 3, so from −∞ to +∞. Latest entry 0.25, earliest exit 0.5: in through the top at
+          (1.5,&nbsp;2,&nbsp;2), out at (2,&nbsp;0,&nbsp;2). (b) <code>m&nbsp;=&nbsp;(−1,&nbsp;6,&nbsp;0)</code>,
+          <code>d·d&nbsp;=&nbsp;68</code>, <code>−m·d&nbsp;=&nbsp;2&nbsp;+&nbsp;48&nbsp;=&nbsp;50</code>, so
+          <code>t&nbsp;=&nbsp;0.735</code>, and the closest point is
+          <code>m&nbsp;+&nbsp;0.735·d&nbsp;=&nbsp;(0.471,&nbsp;0.118,&nbsp;0)</code>, at a distance of 0.485. Inside
+          the radius: it hits, at
+          <code>0.735&nbsp;−&nbsp;√((1&nbsp;−&nbsp;0.235)/68)&nbsp;=&nbsp;0.629</code>.
+        </p>
+      </details>
+    </li>
+
+    <li>
+      <p>
+        <strong>What is this floor made of?</strong> Give the courtyard a surface per triangle: stone for the yard and
+        stairs, grass for the hills. Play a different footstep for each, with 7.8's mixer.
+      </p>
+      <details><summary>Hint</summary>
+        <p>
+          <code>character_hit::triangle</code> is an index into <em>your</em> index buffer, whatever order the tree
+          put things in. Fill an array of one byte per triangle while you load the file, from the node's name. The
+          collider never needs to know.
+        </p>
+      </details>
+    </li>
+
+    <li>
+      <p>
+        <strong>One tree, many houses.</strong> A street of fifty identical houses should not need fifty trees. Write
+        an <code>instanced_mesh</code>: a pointer to a <code>mesh_collider</code> and a pose. Raycast it without
+        copying a triangle.
+      </p>
+      <details><summary>Hint</summary>
+        <p>
+          Do not move the house to the ray. Move the ray to the house: rotate and translate its origin by the inverse
+          pose, rotate its displacement, ask the original tree, and turn the normal back. A rotation does not change
+          <code>t</code>. It is 8.2's change of frame, and it is the bottom level of what a GPU ray tracer calls a
+          two-level structure.
+        </p>
+      </details>
+    </li>
+
+    <li>
+      <p>
+        <strong>Engine challenge: bodies that cannot pass through.</strong> Give <code>rigid_body</code> a
+        <code>continuous</code> flag. For flagged bodies, sweep the shape along <code>velocity·h</code> before
+        <code>integrate_positions</code>, and move the body only to the first hit. Repeat §10's experiment.
+      </p>
+      <details><summary>Hint</summary>
+        <p>
+          Stop at the contact and leave the velocity alone: the next step finds an ordinary shallow contact, and the
+          solver removes the velocity as it always does. The time lost is a fraction of one step. Sweep only when the
+          motion is longer than, say, half the shape's smallest radius, so that resting bodies cost nothing. What does a
+          body do that is spinning as it goes? (8.13 §3 says what the cast does not promise.)
+        </p>
+      </details>
+    </li>
+
+    <li>
+      <p>
+        <strong>Engine challenge: fewer manifolds.</strong> A crate on fine terrain touches a dozen triangles and hands
+        the solver a dozen manifolds that nearly agree. Merge the ones whose normals are within a degree, and reduce the
+        points to four with 8.7's rule. Measure the solver's time and a stack's stability before and after.
+      </p>
+      <details><summary>Hint</summary>
+        <p>
+          The hard part is the cache key. A merged manifold needs a name that survives when the crate slides one
+          triangle along, or every step starts cold. Quantising the normal, or keeping the lowest triangle index in the
+          group, are both worth trying, and §C of 8.7's harness tells you how many points stayed warm.
+        </p>
+      </details>
+    </li>
+  </ol>
