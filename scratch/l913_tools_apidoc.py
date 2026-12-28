@@ -68,7 +68,7 @@ shared = _load("apply_shared", DOCS / "_template/apply-shared.py")
 
 def page_of(header):
     """core/handle.hpp -> core-handle.html"""
-    return str(header.relative_to(HEADERS))[:-4].replace("/", "-") + ".html"
+    return header.relative_to(HEADERS).as_posix()[:-4].replace("/", "-") + ".html"    # `str` has \\ in it on Windows
 
 
 def lessons():
@@ -84,7 +84,7 @@ class book:
     """All headers, and where each name is."""
 
     def __init__(self):
-        self.headers = [(p, read_header(p)) for p in sorted(HEADERS.rglob("*.hpp"))]
+        self.headers = [(p, read_header(p)) for p in sorted(HEADERS.rglob("*.hpp"), key=pathlib.Path.as_posix)]
         self.lessons = lessons()
         self.at = {}          # "engine::aabb" -> "math-bounds.html#aabb"
         self.short = {}       # "aabb" -> the same, or None if two things are called that
@@ -357,7 +357,7 @@ class book:
 
     def header_page(self, k):
         path, h = self.headers[k]
-        name = str(path.relative_to(HEADERS))
+        name = path.relative_to(HEADERS).as_posix()
         title, _, purpose = h.about.split("\n")[0].partition(" — ")
         about = "\n".join(h.about.split("\n")[1:]).strip("\n")
         contents = []
@@ -372,7 +372,7 @@ class book:
             if not 0 <= j < len(self.headers):
                 return ""
             p = self.headers[j][0]
-            return f'\n    <a class="{cls}" href="{page_of(p)}"><span class="dir">{word}</span><span class="ttl">{p.relative_to(HEADERS)}</span></a>'
+            return f'\n    <a class="{cls}" href="{page_of(p)}"><span class="dir">{word}</span><span class="ttl">{p.relative_to(HEADERS).as_posix()}</span></a>'
         main = (f'<p class="deck">{self.words(purpose.strip())}</p>\n<pre class="api-sig"><code>#include &lt;engine/{name}&gt;</code></pre>\n'
                 + (f'<details class="toc" open><summary>On this page</summary><ul class="api-toc">{"".join(contents)}</ul></details>\n' if contents else "")
                 + (f'<div class="api-about">{self.prose(about)}</div>\n' if about else "") + self.body(h))
@@ -446,7 +446,7 @@ class book:
                 yield i.name or owner, i.doc, i.line
                 yield from walk(i.inside, i.name)
         for path, h in self.headers:
-            where = path.relative_to(ROOT)
+            where = path.relative_to(ROOT).as_posix()
             if " — " not in h.about.split("\n")[0]:
                 yield f"{where}:1: the first line does not say what the header is for"
             for i in h.items:

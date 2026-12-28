@@ -434,7 +434,7 @@ struct texture_binding
   <h3>5.3 — A comment speaks of something that does not exist</h3>
 
   <p>
-    “See <code>batch_report::split_by</code>.” There is no such thing. There was once, for an hour, before it became <code>split_by_mesh</code> and four others. When one renames something the compiler finds every use, but not in comments. We can do that. We know all names, after all.
+    “See <code>batch_report::split_by</code>.” There is no such thing. The fields are called <code>split_by_mesh</code>, <code>split_by_texture</code> and so on. When one renames something the compiler finds every use, but not in comments. We can do that. We know all names, after all.
   </p>
 
   <p>
@@ -492,6 +492,11 @@ if called and called.group(1) not in self.names | code | NOT_OURS and not re.sea
   <h3>CI says that a page is old, and I have run the tool</h3>
   <p>
     <strong>Cause:</strong> you ran it, and changed one more word afterwards. Or the ends of lines: Git on Windows turns them into <code>\r\n</code>. <strong>Fix:</strong> the tool writes <code>\n</code> everywhere; set <code>core.autocrlf</code> to <code>input</code>.
+  </p>
+
+  <h3>On Windows not one page is there</h3>
+  <p>
+    <strong>Cause:</strong> <code>str(path)</code> is <code>ui\pick.hpp</code> there, and the page was looked for under the name <code>ui\pick.html</code>. That was mine, and CI said it within the hour. <strong>Fix:</strong> <code>path.as_posix()</code>, wherever a path becomes a <em>name</em>.
   </p>
 
   <h3>A half sentence stands in the list at the top</h3>
@@ -1040,7 +1045,7 @@ shared = _load(&quot;apply_shared&quot;, DOCS / &quot;_template/apply-shared.py&
 
 def page_of(header):
     &quot;&quot;&quot;core/handle.hpp -&gt; core-handle.html&quot;&quot;&quot;
-    return str(header.relative_to(HEADERS))[:-4].replace(&quot;/&quot;, &quot;-&quot;) + &quot;.html&quot;
+    return header.relative_to(HEADERS).as_posix()[:-4].replace(&quot;/&quot;, &quot;-&quot;) + &quot;.html&quot;    # `str` has \\ in it on Windows
 
 
 def lessons():
@@ -1056,7 +1061,7 @@ class book:
     &quot;&quot;&quot;All headers, and where each name is.&quot;&quot;&quot;
 
     def __init__(self):
-        self.headers = [(p, read_header(p)) for p in sorted(HEADERS.rglob(&quot;*.hpp&quot;))]
+        self.headers = [(p, read_header(p)) for p in sorted(HEADERS.rglob(&quot;*.hpp&quot;), key=pathlib.Path.as_posix)]
         self.lessons = lessons()
         self.at = {}          # &quot;engine::aabb&quot; -&gt; &quot;math-bounds.html#aabb&quot;
         self.short = {}       # &quot;aabb&quot; -&gt; the same, or None if two things are called that
@@ -1329,7 +1334,7 @@ class book:
 
     def header_page(self, k):
         path, h = self.headers[k]
-        name = str(path.relative_to(HEADERS))
+        name = path.relative_to(HEADERS).as_posix()
         title, _, purpose = h.about.split(&quot;\n&quot;)[0].partition(&quot; — &quot;)
         about = &quot;\n&quot;.join(h.about.split(&quot;\n&quot;)[1:]).strip(&quot;\n&quot;)
         contents = []
@@ -1344,7 +1349,7 @@ class book:
             if not 0 &lt;= j &lt; len(self.headers):
                 return &quot;&quot;
             p = self.headers[j][0]
-            return f&#x27;\n    &lt;a class=&quot;{cls}&quot; href=&quot;{page_of(p)}&quot;&gt;&lt;span class=&quot;dir&quot;&gt;{word}&lt;/span&gt;&lt;span class=&quot;ttl&quot;&gt;{p.relative_to(HEADERS)}&lt;/span&gt;&lt;/a&gt;&#x27;
+            return f&#x27;\n    &lt;a class=&quot;{cls}&quot; href=&quot;{page_of(p)}&quot;&gt;&lt;span class=&quot;dir&quot;&gt;{word}&lt;/span&gt;&lt;span class=&quot;ttl&quot;&gt;{p.relative_to(HEADERS).as_posix()}&lt;/span&gt;&lt;/a&gt;&#x27;
         main = (f&#x27;&lt;p class=&quot;deck&quot;&gt;{self.words(purpose.strip())}&lt;/p&gt;\n&lt;pre class=&quot;api-sig&quot;&gt;&lt;code&gt;#include &amp;lt;engine/{name}&amp;gt;&lt;/code&gt;&lt;/pre&gt;\n&#x27;
                 + (f&#x27;&lt;details class=&quot;toc&quot; open&gt;&lt;summary&gt;On this page&lt;/summary&gt;&lt;ul class=&quot;api-toc&quot;&gt;{&quot;&quot;.join(contents)}&lt;/ul&gt;&lt;/details&gt;\n&#x27; if contents else &quot;&quot;)
                 + (f&#x27;&lt;div class=&quot;api-about&quot;&gt;{self.prose(about)}&lt;/div&gt;\n&#x27; if about else &quot;&quot;) + self.body(h))
@@ -1418,7 +1423,7 @@ class book:
                 yield i.name or owner, i.doc, i.line
                 yield from walk(i.inside, i.name)
         for path, h in self.headers:
-            where = path.relative_to(ROOT)
+            where = path.relative_to(ROOT).as_posix()
             if &quot; — &quot; not in h.about.split(&quot;\n&quot;)[0]:
                 yield f&quot;{where}:1: the first line does not say what the header is for&quot;
             for i in h.items:

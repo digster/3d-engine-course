@@ -60,7 +60,7 @@ struct texture_binding
   <h3>5.3 — A comment speaks of something that does not exist</h3>
 
   <p>
-    “See <code>batch_report::split_by</code>.” There is no such thing. There was once, for an hour, before it became <code>split_by_mesh</code> and four others. When one renames something the compiler finds every use, but not in comments. We can do that. We know all names, after all.
+    “See <code>batch_report::split_by</code>.” There is no such thing. The fields are called <code>split_by_mesh</code>, <code>split_by_texture</code> and so on. When one renames something the compiler finds every use, but not in comments. We can do that. We know all names, after all.
   </p>
 
   <p>
@@ -109,6 +109,11 @@ struct texture_binding
   <h3>CI says that a page is old, and I have run the tool</h3>
   <p>
     <strong>Cause:</strong> you ran it, and changed one more word afterwards. Or the ends of lines: Git on Windows turns them into <code>\r\n</code>. <strong>Fix:</strong> the tool writes <code>\n</code> everywhere; set <code>core.autocrlf</code> to <code>input</code>.
+  </p>
+
+  <h3>On Windows not one page is there</h3>
+  <p>
+    <strong>Cause:</strong> <code>str(path)</code> is <code>ui\pick.hpp</code> there, and the page was looked for under the name <code>ui\pick.html</code>. That was mine, and CI said it within the hour. <strong>Fix:</strong> <code>path.as_posix()</code>, wherever a path becomes a <em>name</em>.
   </p>
 
   <h3>A half sentence stands in the list at the top</h3>
