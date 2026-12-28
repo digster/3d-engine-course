@@ -8645,6 +8645,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# AN EMPTY BUILD TYPE MEANS NO OPTIMISATION AT ALL. Makefiles and Ninja build one
+# configuration, chosen here, and with none chosen CMake passes no -O flag. That is
+# a fine way to step through a lesson and the wrong way to judge its speed: the
+# software renderer runs three to six times slower. Said out loud rather than
+# changed, because an optimised build also turns the assertions off (Lesson 5.3).
+# Visual Studio and Xcode choose at build time (--config) and leave this empty
+# legitimately, hence the second test.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    message(STATUS &quot;No CMAKE_BUILD_TYPE: building with no optimisation. &quot;
+                   &quot;For speed: -DCMAKE_BUILD_TYPE=RelWithDebInfo&quot;)
+endif()
+
 # ---- Dependencies ----------------------------------------------------------
 # FetchContent acquires SDL3 at configure time and adds it to our build. We pin
 # an exact release tag: a moving branch would mean a fresh clone could build

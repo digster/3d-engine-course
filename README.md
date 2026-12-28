@@ -92,9 +92,14 @@ you to write it.
 Once you are past Module 0, the build is the standard incantation everywhere:
 
 ```sh
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ```
+
+The build type matters. The lessons mostly leave it out, which on Linux and macOS means no
+optimisation: right for stepping through code, with the engine's assertions on, and three to six
+times slower to run. (Visual Studio ignores it and takes `--config RelWithDebInfo` on the second
+command instead.)
 
 The code is the engine as of the most recently published lesson ([STATE.md](STATE.md) says
 which). Since **Lesson 5.1** it is split in two: `engine/` is a static library whose public
