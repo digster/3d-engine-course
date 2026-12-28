@@ -298,7 +298,7 @@ jobs:
             "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" \
             "-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" -DSDL_SHARED=OFF -DSDL_STATIC=ON \
             -DFETCHCONTENT_SOURCE_DIR_SDL3="$PWD/build-asan/_deps/sdl3-src"
-          cmake --build build-tsan --parallel 4 --target engine_tests
+          cmake --build build-tsan --parallel 4 --target engine_tests --target game_tests
           ctest --test-dir build-tsan --output-on-failure -L unit
       - name: Upload logs and pictures
         if: always()

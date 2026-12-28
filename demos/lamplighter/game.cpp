@@ -216,7 +216,7 @@ void game::shine()
     }
     if (engine::local_light* const mine = world_.get<engine::local_light>(player_))
     {
-        // It does not get darker evenly. Half burnt down it is still four fifths as bright, and then it goes fast.
+        // It does not get darker evenly. Half burnt down it is still seven tenths as bright, and then it goes fast.
         const float left = phase_ == phase::won ? 1.0f : flame_;
         mine->intensity = my_intensity_ * std::sqrt(left) * (0.35f + 0.65f * std::fmin(left * 3.0f, 1.0f)) * flicker(time_, 0.0f);
     }
