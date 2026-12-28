@@ -497,6 +497,29 @@ std::string slurp(const char* path)
     return s.str();
 }
 
+/// How two pictures differ: in how many bytes, and by how much at most. scratch/shot_52.ppm was drawn on an Apple
+/// Silicon Mac, and another processor rounds a last bit differently here and there (9.2). On x86-64 that is two
+/// bytes of 1,382,416, each out by one. So a handful may be out by one, and none by more.
+struct picture_difference
+{
+    std::size_t bytes = 0;
+    int worst = 0;
+    [[nodiscard]] bool only_rounding() const { return bytes <= 16 && worst <= 1; }
+};
+
+picture_difference compare_pictures(const std::string& a, const std::string& b)
+{
+    if (a.empty() || a.size() != b.size()) { return {a.size() + b.size(), 255}; }
+    picture_difference d;
+    for (std::size_t i = 0; i < a.size(); ++i)
+    {
+        const int by = std::abs(static_cast<int>(static_cast<unsigned char>(a[i])) - static_cast<int>(static_cast<unsigned char>(b[i])));
+        d.bytes += by != 0 ? 1u : 0u;
+        d.worst = by > d.worst ? by : d.worst;
+    }
+    return d;
+}
+
 void section_d()
 {
     section("D  ONE BRDF, TWO KINDS OF LIGHT — and the golden, which cannot see this");
@@ -572,18 +595,13 @@ void section_d()
     const std::string golden = slurp("scratch/shot_52.ppm");
     if (golden.empty())
     {
-        std::printf("  [skip] no scratch/shot_52.ppm here. It is one machine's render and is not in\n"
-                    "         the repository, so there is nothing on this one to compare with.\n");
+        std::printf("  [skip] no scratch/shot_52.ppm here, so there is nothing to compare with.\n");
         return;
     }
-    std::size_t differing = (ours.size() == golden.size()) ? 0u : ours.size() + golden.size();
-    if (differing == 0)
-    {
-        for (std::size_t i = 0; i < ours.size(); ++i) { differing += (ours[i] != golden[i]) ? 1u : 0u; }
-    }
-    checkf(rc == 0 && !ours.empty() && differing == 0,
-           "the reference render is BYTE-IDENTICAL (%zu bytes, %zu differing) — golden E917C06C",
-           ours.size(), differing);
+    const picture_difference d = compare_pictures(ours, golden);
+    checkf(rc == 0 && d.only_rounding(),
+           "the reference render is the golden E917C06C (%zu bytes; %zu differ, by %d at most)",
+           ours.size(), d.bytes, d.worst);
     std::string flipped = golden;
     if (!flipped.empty()) { flipped[flipped.size() / 2] ^= 0x01; }
     std::size_t control = 0;
@@ -592,6 +610,8 @@ void section_d()
         control += (flipped[i] != golden[i]) ? 1u : 0u;
     }
     checkf(control == 1, "control: one flipped bit reports %zu differing byte", control);
+    if (!flipped.empty()) { flipped[flipped.size() / 2] ^= 0x40; }
+    checkf(!compare_pictures(flipped, golden).only_rounding(), "control: one byte that is out by more than one is no rounding");
 }
 
 // ===========================================================================
