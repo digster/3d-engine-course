@@ -112,3 +112,14 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Watch the mark at the end of a build**, not the hundred files that it writes.
 - **Work that is not urgent belongs in every frame, a little of it.**
 - **Tests that rename a shared file must have a directory of their own**: mutate.py copies the shaders now.
+
+## Lesson 9.10: tools for people
+
+- **Separate the head from the hands**, and people's work is protected by ordinary tests.
+- **Snapshots beat commands when a snapshot is cheap.** Measure it: 0.2 ms and 19 KB for a level.
+- **Show what was typed, not what follows from it**: three angles have more in them than the rotation.
+- **Defer whatever changes the shape of a list** until nobody stands on it.
+- **`shrink_to_fit` is a wish.** With `-fno-exceptions` libstdc++ does nothing. Copy the string instead.
+- **Test the tester.** Count what a random test has done, and fail if it was nothing.
+- **Do not compare `f() == g()` when one of them changes what the other reads**: the order is not defined.
+- **A feature is small if another one already exists.** Saving first, editor second.

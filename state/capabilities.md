@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
+    engine/ui/edit_session (begin, select, create, remove, duplicate, hang, add/remove_component, model_changed, copy, paste,
+    commit, undo, redo, play, stop, save, unsaved, problems, on_new_world), engine/ui/world_editor (draw(file), message),
+    debug_ui::start(window, device, format)/send/record. write_scene(…, only), read_scene(…, below), scene_report::order,
+    field_type::copy, asset_store::each_mesh/each_texture, remove_model_parts. demos/world: F1, --edit.
+    MEASURED: 8 component types, 52 fields, 14 widgets; a step 19 KB and 0.21 ms (3.2 MB and 23 ms for 20,000 things);
+    the panels 0.61 ms a frame with 20,000 things. scratch/verify_910.py: 9 checks in seven parts.
+    Tests: 138 unit (group `editor`, with a monkey of 120,000 frames), 25 GPU, 88 mutants and 18 for the card.
+
   - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
     engine/core/file_watcher (watch, update(now), 250 ms round, 100 ms rest), engine/core/build_tree (this_build),
     engine/scene/live_reload (start, watch, update -> live_news; runs `cmake --build --target shaders_of_X` as a process),

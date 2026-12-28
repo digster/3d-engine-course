@@ -127,8 +127,8 @@ table.lessons .more {
   <div class="stats">
     <div class="stat"><span class="n">115</span><span class="l">lessons</span></div>
     <div class="stat"><span class="n">10</span><span class="l">modules</span></div>
-    <div class="stat"><span class="n">~839</span><span class="l">hours</span></div>
-    <div class="stat"><span class="n">110</span><span class="l">published</span></div>
+    <div class="stat"><span class="n">~844</span><span class="l">hours</span></div>
+    <div class="stat"><span class="n">111</span><span class="l">published</span></div>
   </div>
 
   <p>
@@ -328,7 +328,7 @@ table.lessons .more {
   <h2 id="curriculum"><span class="num">4</span>The curriculum</h2>
 
   <p>
-    115 lessons, ~839 hours. Stage A lessons are marked
+    115 lessons, ~844 hours. Stage A lessons are marked
     <span class="stage-tag a">CPU</span> and Stage B <span class="stage-tag b">GPU</span>.
     Expand a module to see its lessons.
   </p>
@@ -649,7 +649,7 @@ table.lessons .more {
     <summary>
       <span class="m-num">Module 9</span>
       <span class="m-name">Professional Polish &amp; Capstone <span class="stage-tag b">GPU</span> <span class="badge new">in progress</span></span>
-      <span class="m-meta">14 lessons · ~103 h</span>
+      <span class="m-meta">14 lessons · ~108 h</span>
     </summary>
     <div class="m-body">
       <p class="m-intro">
@@ -668,7 +668,7 @@ table.lessons .more {
             <tr><td class="id">9.7</td><td><span class="t"><a href="lessons/09-07-allocators.html">Custom Allocators: Arena and Pool</a> <span class="badge done">published</span></span><span class="d">“<code>malloc</code> is slow, so real engines write their own allocator.” Counted: a frame of ours asks for memory <strong>not even once</strong>. Timed: 6.7 nanoseconds. So why does every engine have an arena? Because one small thing in a hundred lives on when a level is unloaded, and the heap then keeps <strong>all 47&nbsp;megabytes</strong>. An arena that sizes itself, a pool whose free list needs no memory, both watched by AddressSanitizer; four places to use them, and one where they were taken out again.</span></td><td class="hrs">6 h</td></tr>
             <tr><td class="id">9.8</td><td><span class="t"><a href="lessons/09-08-scene-format.html">Serialization and a Scene Format</a> <span class="badge done">published</span></span><span class="d">A level that must be compiled becomes a text file that people can read, change and compare, and the picture is the same <strong>to the last byte</strong>. A small language and a parser that no input can crash; why a float needs nine digits; numbers in Germany; pointers to members, and components <strong>described as data</strong>; names instead of handles; ten thousand damaged files; and a save that never leaves you without a good file, although <code>SDL_SaveFile</code> says “saved” on a full disk.</span></td><td class="hrs">12 h</td></tr>
             <tr><td class="id">9.9</td><td><span class="t"><a href="lessons/09-09-hot-reloading.html">Hot Reloading</a> <span class="badge done">published</span></span><span class="d">Save a level, a model, a picture or a shader, and <strong>a quarter of a second later</strong> the running program has it. How to notice that a file has changed, and why the first sign of life is the wrong moment to read it; new data behind old handles, and who holds a copy all the same; shaders that are swapped between two frames, or <strong>not at all if they do not work</strong>; starting the build from a running program without waiting for ever; and what cannot be reloaded.</span></td><td class="hrs">8 h</td></tr>
-            <tr><td class="id">9.10</td><td><span class="t">The Editor: Hierarchy and Inspector</span><span class="d">An ImGui editor over the ECS — where the handle system and the reflection-shaped hole meet.</span></td><td class="hrs">5 h</td></tr>
+            <tr><td class="id">9.10</td><td><span class="t"><a href="lessons/09-10-editor.html">The Editor: Hierarchy and Inspector</a> <span class="badge done">published</span></span><span class="d">Press F1, and the running game is an editor. A tree of everything in the level; an inspector with a widget for every field of every component, <strong>those of the game included</strong>, because it walks the descriptions of 9.8; undo as a row of texts; three angles that do not jump; hanging a thing on another so that it stays where it is; copy as text; play and stop; ImGui on the graphics card; and a monkey that tests the interface.</span></td><td class="hrs">10 h</td></tr>
             <tr><td class="id">9.11</td><td><span class="t">Transform Gizmos</span><span class="d">Dragging things in 3D: ray-picking, axis constraints, and the maths of a translate handle.</span></td><td class="hrs">4 h</td></tr>
             <tr><td class="id">9.12</td><td><span class="t">Packaging and Distribution</span><span class="d">Shipping a binary someone else can run, on all three platforms: bundling assets and shaders, and what each platform demands of a program it did not build.</span></td><td class="hrs">4 h</td></tr>
             <tr><td class="id">9.13</td><td><span class="t">Documentation: Public API Reference and a Docs Site</span><span class="d">The documentation pass: every public header's comments turned into reference pages, published beside this course's HTML — and the gaps that turns up in the comments themselves.</span></td><td class="hrs">4 h</td></tr>

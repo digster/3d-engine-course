@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.10 (written 2026-12-28).** The editor.
+[9.10](docs/lessons/09-10-editor.html) puts an editor into `demos/world` (F1, or `--edit`): a tree, an inspector for every
+described component, undo and redo, duplicate, copy and paste as text, play, stop, save. `engine/ui/edit_session.hpp` is the
+logic and `engine/ui/world_editor.hpp` the panels; any program with a registry can use them. `debug_ui` draws with SDL_GPU as
+well. `write_scene` can write one entity with everything below it.
+
 **9.9 (written 2026-12-28).** Change it while it runs.
 [9.9](docs/lessons/09-09-hot-reloading.html) adds `live_reload`: a program in its build tree notices when a scene, a model, a
 picture or a shader is saved, and has it a quarter of a second later (a shader: about a second, with the compiler). Mistakes

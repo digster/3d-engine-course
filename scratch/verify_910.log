@@ -1,0 +1,42 @@
+
+A. WHAT THE INSPECTOR HAS TO KNOW
+------------------------------------------------------------------------------
+  the engine's components: 8, with 52 fields. The inspector has widgets for 14 kinds of field, and knows no component
+  [PASS] so it is written once, and not once for each component
+
+B. A STEP OF UNDO
+------------------------------------------------------------------------------
+  courtyard      87 things,      19 KB a step:   0.21 ms to remember it,   0.11 ms to go back
+  [PASS] nobody will notice
+  crowd       20000 things,    3248 KB a step:  23.31 ms to remember it,  17.32 ms to go back
+  [PASS] that is one frame, when the hand lets go
+
+C. THREE ANGLES
+------------------------------------------------------------------------------
+  typed 40 30 10, worked out again from the rotation: 40.0 30.0 10.0
+  typed 90 30 10, worked out again from the rotation: 90.0 20.0 0.0
+  [PASS] at 90 degrees the numbers under the hand would change
+
+D. HANGING A THING ON ANOTHER
+------------------------------------------------------------------------------
+  the cup stands at (1.00, 2.00, 0.00). Hung on the lamp with its transform as it was, at (4.00, 2.50, 0.00)
+  hung on the lamp by the editor, at (1.00, 2.00, 0.00), and its transform says (-3.00, 0.50, 0.00) now
+  [PASS] it has not moved
+  [PASS] and it would have
+
+E. TWENTY THOUSAND THINGS IN A LIST
+------------------------------------------------------------------------------
+     100 things: 0.01 ms a frame, 584 vertices
+   20000 things: 0.59 ms a frame, 1578 vertices
+  [PASS] what is not on the screen costs next to nothing
+
+F. SAVING WHILE IT PLAYS
+------------------------------------------------------------------------------
+  [PASS] the rings have turned, and the file has the level as it was
+
+G. THE MONKEY
+------------------------------------------------------------------------------
+  8 tests of the editor, one of them 120,000 frames with a monkey at the mouse and the keyboard: 1.18 s
+  [PASS] whatever it leaves behind can be saved and read
+
+PASS: 9 checks, 0 failures

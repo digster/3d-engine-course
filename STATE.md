@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.9 Hot Reloading;
+updated: 2026-12-28 (9.10 The Editor: Hierarchy and Inspector;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         110 of 115 lessons published, ~839 h). History: state/updated.md.)
+         111 of 115 lessons published, ~844 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -58,6 +58,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   handles_stay: A RELOAD KEEPS HANDLES. WHOEVER COPIES DATA OUT OF AN ASSET OWES IT AN UPDATE.
   build_note: build_tree.txt BESIDE A PROGRAM MEANS "IN DEVELOPMENT": ORIGINALS FIRST, AND LIVE RELOAD WORKS. NEVER SHIP IT.
   shader_needs: A NEW SHADER MUST READ AS MANY TEXTURES AND BUFFERS AS THE FIRST ONE DID, OR IT IS REFUSED.
+  editor_halves: WHAT AN EDITOR DOES IS IN edit_session (NO ImGui, TESTED); WHAT IT SHOWS IS IN world_editor.
+  undo_is_text: A STEP OF UNDO IS THE LEVEL AS TEXT. CALL commit("what") WHEN SOMEBODY HAS LET GO; ONCE TOO OFTEN IS HARMLESS.
+  looking_is_no_change: WHAT IS COMPUTED EACH FRAME (A VIEW, AN ANIMATION) GOES INTO world_transform OR A GENERATED ENTITY, NEVER INTO A LEVEL COMPONENT.
+  imgui_on_card: ImGui WITH world_renderer: ui.begin_frame, PANELS, ui.send(), THEN draw(…, on_top = ui.record).
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -166,7 +170,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~839 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~844 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -290,6 +294,7 @@ completed:
   - 9.7 Custom Allocators: Arena and Pool
   - 9.8 Serialization and a Scene Format
   - 9.9 Hot Reloading
+  - 9.10 The Editor: Hierarchy and Inspector
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -297,6 +302,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
   - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
   - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
   - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
@@ -452,7 +458,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
-     09-08-scene-format.html, 09-09-hot-reloading.html
+     09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -484,7 +490,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      solver.hpp, triangle.hpp
   engine/include/engine/platform/: app.hpp, main.hpp, platform.hpp
   engine/include/engine/scene/: component_types.hpp, live_reload.hpp, scene_file.hpp
-  engine/include/engine/ui/: debug_ui.hpp
+  engine/include/engine/ui/: debug_ui.hpp, edit_session.hpp, world_editor.hpp
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
@@ -504,7 +510,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
   engine/src/scene/: live_reload.cpp, scene_file.cpp
-  engine/src/ui/: debug_ui.cpp
+  engine/src/ui/: debug_ui.cpp, edit_session.cpp, world_editor.cpp
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
      depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, matrix_probe.frag.hlsl,
      mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl, overlay.vert.hlsl, particle.frag.hlsl,
@@ -521,27 +527,32 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      glass.ppm, hello_cube.ppm, lamps.ppm, lantern.ppm, mannequin.ppm, ragdoll.ppm, run.cmake,
      sandbox.ppm, world.ppm
   tests/gpu/: renderer.cpp
-  tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
-     phys.cpp, raster.cpp, scene.cpp, threads.cpp
+  tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, editor.cpp, gfx.cpp,
+     main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2218 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2251 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.10 — The Editor: Hierarchy and Inspector
+next: 9.11 — Transform Gizmos
 
-      Appended, like 9.1 to 9.9: commit the code first, then the page; CODE_SINCE in estimate-hours.py. An editor in ImGui over
-      the running world: a tree of entities by name, an inspector that walks component_types (9.8) with a widget for each
-      field_kind, add and remove components, create, duplicate, delete, rename, reparent, save (save_scene to the ORIGINAL:
-      this_build().source). Needs imgui_impl_sdlgpu3 (the vendored ImGui has it; debug_ui is SDL_Renderer only, 5.11);
-      world_renderer::draw has `on_top` for it. Undo: text of an entity before and after (write_scene of a subtree) is
-      the simplest; write_entities is not made yet. Edit mode against play mode: 9.9 §7's data and state; `spin` writes
-      into the transform, so saving while it turns saves a turned ring: snapshot as text before playing. live_reload
-      must not reload what the editor itself has just saved. Ask before saving a scene that was read with problems (9.8).
-      Where: engine/editor/ or demos/? CLAUDE.md §8 says tools/ for programs that use the engine.
+      Appended, like 9.1 to 9.10: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Take hold of a thing in
+      the picture. Needs: LINES ON THE CARD (9.5 exercise 4: a line pipeline in world_renderer or beside it, drawn in the
+      last pass; debug_lines (5.11) collects them for the CPU: reuse it, and 7.1 asks for `ellipse(centre, u, v, colour)`
+      in it); a ray from the mouse (unproject, inverse of clip_from_world, or from fovy as in 6.15's sky); picking: ray
+      against bounds (math/bounds.hpp) and then triangles (phys has both); move along an axis (closest points of two lines,
+      8.5 has the arithmetic), in a plane, turn about an axis, scale; constant size on the screen; world or local axes;
+      snapping; Esc cancels. All of the arithmetic without a window and tested; begin/drag/end through edit_session
+      (commit at the end). Outline or box round what is selected. Mouse belongs to the gizmo first, then to panels? (panels
+      first: wants_mouse), then to the camera.
+
+      LEFT BY 9.10 (state/capabilities.md has the detail):
+        - One thing at a time can be selected: exercise 3. A step is the whole text: exercise 4. No prefabs: exercise 5.
+        - The editor does not show frame_settings (tone, bloom, shadows): they are no components.
+        - collector and gltf_view have no editor.
 
       LEFT BY 9.9 (state/capabilities.md has the detail):
         - Colliders made from a mesh are not told: exercise 3. State is lost with a level: exercise 4.

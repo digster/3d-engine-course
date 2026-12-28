@@ -4,6 +4,10 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.10 The Editor: Hierarchy and Inspector. )
+         REFUTED: that shrink_to_fit shrinks (libstdc++ ignores it without exceptions); that a monkey test that passes has
+         tested anything (it had thrown the windows off the screen); that world's camera was no part of the level.
+
 updated: 2026-12-28 (9.9 Hot Reloading. )
          REFUTED: that a pipeline notices a shader with other resources (it does not; we compare now); that the sparks'
          clock must be reset with their buffers (a mutant survived, the lines are gone).

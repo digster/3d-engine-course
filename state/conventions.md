@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  imgui_on_card: ImGui WITH world_renderer: ui.begin_frame, PANELS, ui.send(), THEN draw(…, on_top = ui.record).
+        (9.10 §9.) send uses a command buffer of its own, before the frame's.
+  looking_is_no_change: WHAT IS COMPUTED EACH FRAME (A VIEW, AN ANIMATION) GOES INTO world_transform OR A GENERATED ENTITY, NEVER INTO A LEVEL COMPONENT.
+        (9.10 §7.) Otherwise looking round makes the level "not saved". Systems that write level data run only while
+        session.playing().
+  undo_is_text: A STEP OF UNDO IS THE LEVEL AS TEXT. CALL commit("what") WHEN SOMEBODY HAS LET GO; ONCE TOO OFTEN IS HARMLESS.
+        (9.10 §5.) After undo, redo and stop the registry is a new one: entity handles are dead, and on_new_world puts back
+        what is `generated`. The selection is remembered by its place in the text.
+  editor_halves: WHAT AN EDITOR DOES IS IN edit_session (NO ImGui, TESTED); WHAT IT SHOWS IS IN world_editor.
+        (9.10.) A new action is a function of the session with a test, and then a button. Buttons that change the shape of the
+        world use `later`: nothing is removed while a loop stands on it.
   shader_needs: A NEW SHADER MUST READ AS MANY TEXTURES AND BUFFERS AS THE FIRST ONE DID, OR IT IS REFUSED.
         (9.9 §9.) What is bound is C++. world_renderer compares shader_resources. A new shader goes into k_shader_files.
   build_note: build_tree.txt BESIDE A PROGRAM MEANS "IN DEVELOPMENT": ORIGINALS FIRST, AND LIVE RELOAD WORKS. NEVER SHIP IT.
