@@ -58,9 +58,13 @@ void across(vec3 n, vec3& u, vec3& v)
 
 [[nodiscard]] float to_steps(float x, float step) { return std::round(x / step) * step; }
 
+/// The float nearest to `x` with so many decimals: 1.913, and not 1.9130001. By dividing, and in
+/// double: a power of ten is exact, and a thousandth is not, so `1913 * 0.001f` is another number.
+[[nodiscard]] float to_decimals(float x, double tens) { return static_cast<float>(std::round(static_cast<double>(x) * tens) / tens); }
+
 /// No number needs more digits than the hand has given it. One pixel is so many metres, so round to
-/// the power of ten below that: 1.23 and not 1.2312976.
-[[nodiscard]] float tidy(float x, float pixel) { return to_steps(x, std::pow(10.0f, std::floor(std::log10(pixel)))); }
+/// the power of ten below that.
+[[nodiscard]] float tidy(float x, float pixel) { return to_decimals(x, std::pow(10.0, -std::floor(std::log10(static_cast<double>(pixel))))); }
 
 [[nodiscard]] bool same(const transform& a, const transform& b)
 {
@@ -249,6 +253,7 @@ void gizmo::pull(const lens& view, const gizmo_mouse& mouse, const mat4& world_f
         else { (i == 0 ? t.scale.x : i == 1 ? t.scale.y
                                             : t.scale.z)
                *= k; }
+        t.scale = {to_decimals(t.scale.x, 1000.0), to_decimals(t.scale.y, 1000.0), to_decimals(t.scale.z, 1000.0)};
     }
 }
 

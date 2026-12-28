@@ -9,10 +9,13 @@
 #include <engine/ecs/name.hpp>
 #include <engine/gfx/lens.hpp>
 #include <engine/gfx/renderable.hpp>
+#include <engine/phys/raycast.hpp>
+#include <engine/phys/triangle.hpp>
 #include <engine/scene/scene_file.hpp>
 #include <engine/ui/gizmo.hpp>
 #include <engine/ui/pick.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -176,6 +179,9 @@ TEST(gizmo, a_plane_moves_two_ways_and_not_the_third)
     drag(g, view, pixel_of(view, grip), pixel_of(view, grip + vec3{1.0f, 0.0f, -2.0f}), mat4::identity(), t);
     CHECK_NEAR(t.position, (vec3{1.0f, 0.0f, -2.0f}), 0.02);
     CHECK_EQ(t.position.y, 0.0f);
+    // And as somebody would have typed it: the float that is nearest to three decimals.
+    const auto typed = [](float x) { return x == static_cast<float>(std::round(static_cast<double>(x) * 1000.0) / 1000.0); };
+    CHECK(typed(t.position.x) && typed(t.position.z));
     // With whole steps.
     t = {};
     drag(g, view, pixel_of(view, grip), pixel_of(view, grip + vec3{1.07f, 0.0f, -2.1f}), mat4::identity(), t, true);
@@ -306,7 +312,23 @@ TEST(gizmo, a_click_finds_what_is_drawn_there)
     CHECK(at({2.0f, 2.0f, -5.0f}).owner == ecs::find_named(world, "behind"));
     const pick_hit lantern = at({3.0f, 0.4f, 0.0f});
     CHECK(lantern.hit() && lantern.owner == ecs::find_named(world, "lantern") && lantern.e != lantern.owner);
-    CHECK(view.through(pixel_of(view, {3.0f, 0.4f, 0.0f})).at(lantern.t).z > 0.1f);   // its front, and not its back
+    // The nearest of all, against every triangle in the world, without boxes and without a hurry.
+    for_random(200, [&](rng& random) {
+        const ray look = view.through({random.range(500.0f, 1000.0f), random.range(250.0f, 420.0f)});
+        float first = 1.0f;
+        world.view<ecs::world_transform, renderable>().each([&](const ecs::world_transform& w, const renderable& what) {
+            const mesh_data& m = *store.mesh_at(what.mesh);
+            for (std::size_t i = 0; i + 2 < m.indices.size(); i += 3)
+            {
+                const auto corner = [&](std::size_t k) { return xyz(w.matrix * point(m.vertices[m.indices[i + k]])); };
+                const phys::triangle_hit h = phys::raycast(phys::triangle_ray(look), {corner(0), corner(1), corner(2)});
+                if (h.hit) { first = std::min(first, h.t); }
+            }
+        });
+        const pick_hit h = pick(world, store, look);
+        CHECK_EQ(h.hit(), first < 1.0f);
+        if (h.hit()) { CHECK_NEAR(h.t, first, 1.0e-5f); }
+    });
     CHECK(!at({-8.0f, 6.0f, 0.0f}).hit());
     CHECK(pick(world, store, {{3.0f, 0.4f, 9.0f}, {0.0f, 0.0f, 90.0f}}).hit() == false);   // away from everything
     const aabb round = bounds_in_world(world, store, ecs::find_named(world, "lantern"));
