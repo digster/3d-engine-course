@@ -194,7 +194,10 @@ public:
             return false;
         }
 
-        if (!load_shaders()) { return false; }
+        // Loaded here and dead at the closing brace: a pipeline keeps what it needs
+        // of its shaders, so once the last one is built these are scaffolding.
+        shader_set shaders;
+        if (!shaders.load(gpu_)) { return false; }
 
         const SDL_GPUTextureFormat wanted[] = {SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
                                                SDL_GPU_TEXTUREFORMAT_D24_UNORM,
@@ -202,11 +205,11 @@ public:
         depth_format_ = engine::supported_depth_format(gpu_, wanted, 3);
 
         // ---- The scene: 6.2's renderer, into 6.12's float target ------------
-        if (!renderer_.create(gpu_, scene_vs_.handle(), scene_fs_.handle(), depth_format_,
-                              engine::k_hdr_format)
-            || !post_.create(gpu_, fullscreen_vs_.handle(), tonemap_fs_.handle(),
-                             bright_fs_.handle(), down_fs_.handle(), up_fs_.handle(),
-                             display_format_)
+        if (!renderer_.create(gpu_, shaders.scene_vs.handle(), shaders.scene_fs.handle(),
+                              depth_format_, engine::k_hdr_format)
+            || !post_.create(gpu_, shaders.fullscreen_vs.handle(), shaders.tonemap_fs.handle(),
+                             shaders.bright_fs.handle(), shaders.down_fs.handle(),
+                             shaders.up_fs.handle(), display_format_)
             || !sampler_.create(gpu_, engine::filter::linear, engine::address_mode::repeat,
                                 "scene sampler"))
         {
@@ -219,8 +222,8 @@ public:
         // Tested against the scene's depth and added to its light: the particle
         // pipeline shares the scene's depth format and writes the HDR format,
         // and the graph below attaches both.
-        if (!particles_.create(gpu_, capacity_, particle_vs_.handle(), particle_fs_.handle(),
-                               engine::k_hdr_format, depth_format_))
+        if (!particles_.create(gpu_, capacity_, shaders.particle_vs.handle(),
+                               shaders.particle_fs.handle(), engine::k_hdr_format, depth_format_))
         {
             SDL_Log("particles: the particle system was not created");
             return false;
@@ -233,7 +236,7 @@ public:
         emitter_.rate = 0.3f * static_cast<float>(particles_.capacity());
 
         if (!build_scene()) { return false; }
-        build_hud();
+        build_hud(shaders);
 
         tone_.op = engine::tonemap::aces;
         tone_.exposure = engine::exposure_from_ev100(1.0f);
@@ -367,6 +370,13 @@ public:
         last_frame_ = frame_start;
     }
 
+    /// Everything the device made, then the device. It cannot be left to the
+    /// members' destructors: they run when the app is deleted, which is after the
+    /// window has gone, and a device must let go of its window first.
+    ///
+    /// So this list has to name every GPU member, and nothing checks that it does.
+    /// A name missing from it is released through a dead device: silent on Metal, a
+    /// hang on Vulkan. The fewer members there are to forget, the better.
     void on_stop() override
     {
         if (gpu_.valid()) { SDL_WaitForGPUIdle(gpu_.handle()); }
@@ -389,24 +399,32 @@ private:
                                   / static_cast<double>(SDL_GetPerformanceFrequency()));
     }
 
-    [[nodiscard]] bool load_shaders()
+    /// The eleven shaders this program's pipelines are built from.
+    struct shader_set
     {
-        using engine::shader_stage;
-        const bool ok =
-            scene_vs_.load(gpu_, "scene.vert", shader_stage::vertex)
-            && scene_fs_.load(gpu_, "scene.frag", shader_stage::fragment)
-            && particle_vs_.load(gpu_, "particle.vert", shader_stage::vertex)
-            && particle_fs_.load(gpu_, "particle.frag", shader_stage::fragment)
-            && fullscreen_vs_.load(gpu_, "fullscreen.vert", shader_stage::vertex)
-            && tonemap_fs_.load(gpu_, "tonemap.frag", shader_stage::fragment)
-            && bright_fs_.load(gpu_, "bloom_bright.frag", shader_stage::fragment)
-            && down_fs_.load(gpu_, "bloom_down.frag", shader_stage::fragment)
-            && up_fs_.load(gpu_, "bloom_up.frag", shader_stage::fragment)
-            && overlay_vs_.load(gpu_, "overlay.vert", shader_stage::vertex)
-            && overlay_fs_.load(gpu_, "overlay.frag", shader_stage::fragment);
-        if (!ok) { SDL_Log("particles: a shader did not load — did the build compile them?"); }
-        return ok;
-    }
+        engine::gpu_shader scene_vs, scene_fs, particle_vs, particle_fs;
+        engine::gpu_shader fullscreen_vs, tonemap_fs, bright_fs, down_fs, up_fs;
+        engine::gpu_shader overlay_vs, overlay_fs;
+
+        [[nodiscard]] bool load(const engine::gpu_device& gpu)
+        {
+            using engine::shader_stage;
+            const bool ok =
+                scene_vs.load(gpu, "scene.vert", shader_stage::vertex)
+                && scene_fs.load(gpu, "scene.frag", shader_stage::fragment)
+                && particle_vs.load(gpu, "particle.vert", shader_stage::vertex)
+                && particle_fs.load(gpu, "particle.frag", shader_stage::fragment)
+                && fullscreen_vs.load(gpu, "fullscreen.vert", shader_stage::vertex)
+                && tonemap_fs.load(gpu, "tonemap.frag", shader_stage::fragment)
+                && bright_fs.load(gpu, "bloom_bright.frag", shader_stage::fragment)
+                && down_fs.load(gpu, "bloom_down.frag", shader_stage::fragment)
+                && up_fs.load(gpu, "bloom_up.frag", shader_stage::fragment)
+                && overlay_vs.load(gpu, "overlay.vert", shader_stage::vertex)
+                && overlay_fs.load(gpu, "overlay.frag", shader_stage::fragment);
+            if (!ok) { SDL_Log("particles: a shader did not load — did the build compile them?"); }
+            return ok;
+        }
+    };
 
     [[nodiscard]] bool build_scene()
     {
@@ -446,7 +464,7 @@ private:
         return true;
     }
 
-    void build_hud()
+    void build_hud(const shader_set& shaders)
     {
         const std::string path =
             engine::search_path::beside_executable("assets").resolve("fonts/Karla-Regular.ttf").path;
@@ -458,7 +476,7 @@ private:
             return;
         }
         SDL_GPUCommandBuffer* cb = SDL_AcquireGPUCommandBuffer(gpu_.handle());
-        const bool ok = overlay_.create(gpu_, overlay_vs_.handle(), overlay_fs_.handle(),
+        const bool ok = overlay_.create(gpu_, shaders.overlay_vs.handle(), shaders.overlay_fs.handle(),
                                         display_format_, 1024)
                      && overlay_.set_font(gpu_, cb, font_);
         (void)SDL_SubmitGPUCommandBuffer(cb);
@@ -677,9 +695,6 @@ private:
     SDL_GPUTextureFormat display_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUTextureFormat depth_format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     engine::gpu_texture shot_target_;
-    engine::gpu_shader scene_vs_, scene_fs_, particle_vs_, particle_fs_;
-    engine::gpu_shader fullscreen_vs_, tonemap_fs_, bright_fs_, down_fs_, up_fs_;
-    engine::gpu_shader overlay_vs_, overlay_fs_;
     engine::gpu_scene_renderer renderer_;
     engine::gpu_post_stack post_;
     engine::gpu_sampler sampler_;

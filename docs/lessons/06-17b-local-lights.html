@@ -26152,25 +26152,29 @@ int main()
     section_e();
     section_f();
 
-    rig r;
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         std::printf(&quot;\n  ---- SDL_Init(VIDEO): %s\n&quot;, SDL_GetError());
     }
-    if (!build_rig(r))
     {
-        std::printf(&quot;\n  (no GPU device — §G to §M skipped)\n&quot;);
-    }
-    else
-    {
-        section_g(r);
-        section_h(r);
-        section_i(r);
-        section_j(r);
-        section_k(r);
-        section_l(r);
-        section_m(r);
-        r.image.destroy();
+        // A scope of its own, so the device is gone before SDL_Quit unloads the
+        // library it calls into. (Outliving it was a crash on Vulkan.)
+        rig r;
+        if (!build_rig(r))
+        {
+            std::printf(&quot;\n  (no GPU device — §G to §M skipped)\n&quot;);
+        }
+        else
+        {
+            section_g(r);
+            section_h(r);
+            section_i(r);
+            section_j(r);
+            section_k(r);
+            section_l(r);
+            section_m(r);
+            r.image.destroy();
+        }
     }
     SDL_Quit();
 

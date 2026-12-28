@@ -330,6 +330,15 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
     for the shot, as the demo does.
   </p>
 
+  <h3>The picture is written, or the window closes, and the program never exits</h3>
+  <p>
+    <strong>Symptom:</strong> on Vulkan only; a debugger shows the main thread waiting on a mutex under
+    <code>SDL_ReleaseGPU…</code>, called from a destructor.<br>
+    <strong>Cause:</strong> that object outlived the device it was made from.<br>
+    <strong>Fix:</strong> release it before <code>gpu_.destroy()</code>, or give it a shorter life than a
+    member's (§12.6).
+  </p>
+
   <h3>The frame graph refuses to compile the frame</h3>
   <p>
     <strong>Symptom:</strong> <code>compile</code> returns false and the log names a pass.<br>

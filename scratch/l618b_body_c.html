@@ -595,6 +595,20 @@ void record_draw   (cb, render_pass, const particle_draw_uniforms&amp;, SDL_GPUB
     the HUD reports what the CPU path costs.
   </p>
 
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      The demo first kept its eleven shaders as members, and <code>on_stop</code> destroyed the
+      device without them. Their destructors ran later, against a device that no longer existed:
+      nothing visible on Metal, and on Vulkan a program that wrote its picture and then hung for ever.
+      An <code>app</code> cannot leave this to member order the way a function can (6.8 §8.5),
+      because members outlive the window and the device must release the window first. So the
+      shaders are no longer members. A pipeline keeps what it needs of a shader, which makes the
+      shader scaffolding: <code>shader_set</code> is a local in <code>on_start</code>, gone at the
+      closing brace while the device is very much alive.
+    </p>
+  </div>
+
   <!-- =================================================================
        13 — INSTRUMENTS
        ================================================================= -->

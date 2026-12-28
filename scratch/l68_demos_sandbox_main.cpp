@@ -3034,8 +3034,6 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
     {
         SDL_Log("The GPU scene cannot start: scene.vert/scene.frag did not load.");
         SDL_Log("Build the shaders (see Lesson 4.3) or run with --software.");
-        present.destroy();
-        gpu.destroy();
         return 1;
     }
 
@@ -3052,10 +3050,6 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
     if (!renderer.create(gpu, scene_vs.handle(), scene_fs.handle(), depth_format))
     {
         SDL_Log("The GPU scene cannot start: the pipelines were not created.");
-        scene_vs.destroy();
-        scene_fs.destroy();
-        present.destroy();
-        gpu.destroy();
         return 1;
     }
     SDL_Log("  depth format    : %s (%d bits)", engine::name_of(depth_format),
@@ -3742,18 +3736,14 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
         }
     }
 
-    // Reverse of creation, and stated rather than left to the compiler for the
-    // reason Lesson 4.2 gave: a dependency that is visible is a dependency that
-    // survives the next edit.
-    meshes.destroy();
-    gpu_checker.destroy();
-    sampler_linear.destroy();
-    sampler_nearest.destroy();
-    renderer.destroy();
-    scene_vs.destroy();
-    scene_fs.destroy();
-    present.destroy();
-    gpu.destroy();
+    // NOTHING IS DESTROYED BY HAND HERE, AND THAT IS THE POINT. `gpu` is the first
+    // GPU object this function declares, so C++ destroys it last, after everything
+    // it made — on this path and on every early return above.
+    //
+    // There used to be a list of nine `destroy()` calls in this spot, ending with
+    // the device, on Lesson 4.2's argument that a visible order survives the next
+    // edit. It did not: this lesson added `shadow` and its two shaders, nobody added
+    // them to the list, and their destructors then ran against a freed device.
     return 0;
 }
 
