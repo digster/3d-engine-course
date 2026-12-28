@@ -15,6 +15,7 @@
 #include <engine/platform/app.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
 
 namespace engine {
 
@@ -130,6 +131,7 @@ SDL_AppResult app_runner::iterate(void* appstate)
     //     present       ->  blit_framebuffer() + on_overlay() + present()
     //
     // Nothing about the loop changed. What changed is who says `while`.
+    ENGINE_ZONE("frame");   // 9.6: from here to the end, and everything named below is inside it
     sys.begin_frame();
 
     // Lesson 5.10. Exactly here, and nowhere else: input has just been published
@@ -141,14 +143,21 @@ SDL_AppResult app_runner::iterate(void* appstate)
 
     while (sys.next_step())
     {
+        ENGINE_ZONE("on_fixed_step");
         self->on_fixed_step(sys.steps().h());
     }
 
-    self->on_frame(sys.steps().alpha());
+    {
+        ENGINE_ZONE("on_frame");
+        self->on_frame(sys.steps().alpha());
+    }
 
-    sys.blit_framebuffer();
-    self->on_overlay();
-    sys.present();
+    {
+        ENGINE_ZONE("present");
+        sys.blit_framebuffer();
+        self->on_overlay();
+        sys.present();
+    }
 
     // And checked again at the BOTTOM, which is the check that matters: a quit
     // requested DURING this frame still lets the frame finish. `--shot` depends

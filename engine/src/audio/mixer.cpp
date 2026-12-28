@@ -29,10 +29,12 @@
 #include <engine/audio/mixer.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/spsc_queue.hpp>
 #include <engine/core/thread_owner.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -831,6 +833,11 @@ void SDLCALL mixer::stream_callback(void* userdata, SDL_AudioStream* stream,
 {
     auto* self = static_cast<mixer*>(userdata);
     if (self == nullptr || self->st_ == nullptr || additional_amount <= 0) { return; }
+
+    // SDL's thread, and nobody has told it (9.6). A sound that fades ends in numbers too small for
+    // the processor to compute with quickly. Two instructions, so every time rather than once.
+    flush_denormals();
+    ENGINE_ZONE("mix");
 
     // Queue depth on entry, in bytes.
     //

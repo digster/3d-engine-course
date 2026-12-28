@@ -62,6 +62,7 @@
 #include <engine/core/assert.hpp>
 #include <engine/core/bench.hpp>
 #include <engine/core/clock.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/handle.hpp>
 #include <engine/core/input.hpp>
@@ -71,6 +72,7 @@
 #include <engine/core/profile.hpp>
 #include <engine/core/spsc_queue.hpp>
 #include <engine/core/thread_owner.hpp>
+#include <engine/core/timeline.hpp>
 
 // ---- Animation: skeletons, and the surfaces they bend ----------------------
 //

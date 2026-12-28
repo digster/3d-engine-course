@@ -9,6 +9,8 @@
 //     engine_tests --groups a b c     fail unless exactly these groups exist (for CMake)
 #include "check.hpp"
 
+#include <engine/core/denormals.hpp>
+
 #include <SDL3/SDL_assert.h>
 #include <SDL3/SDL_log.h>
 
@@ -116,6 +118,8 @@ int main(int argc, char** argv)
         for (std::size_t i = tests.size(); i > 1; --i) { std::swap(tests[i - 1], tests[r.bits() % i]); }
     }
 
+    // As every program of ours does (9.6), so that the tests see the arithmetic that programs see.
+    engine::flush_denormals();
     SDL_SetAssertionHandler(test::failed_assertion, nullptr);
     // SDL sets its log up when somebody first uses it, and two threads doing that at once is a
     // race inside SDL (9.3). So be first, while there is one thread.

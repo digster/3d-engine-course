@@ -3,6 +3,7 @@
 #include <engine/gfx/soft_renderer.hpp>
 
 #include <engine/core/jobs.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <engine/gfx/clip.hpp>
 #include <engine/gfx/colour.hpp>
@@ -27,6 +28,7 @@ void collect_triangles(std::vector<raster_triangle>& out, projection_scratch& sc
                        const lighting& lights, const render_options& opts,
                        collect_stats* stats_out)
 {
+    ENGINE_ZONE("collect triangles");
     // The policy, unpacked once. Aliases rather than `opts.` at ninety sites:
     // the body below is Modules 2 and 3, and it should read as it did.
     const trs_order order = opts.compose;
@@ -474,6 +476,7 @@ void draw_triangles(framebuffer& fb, depth_buffer* depth,
                     fill_style style, cull_stats* culled,
                     quad_stats* quads, job_system* jobs)
 {
+    ENGINE_ZONE("draw triangles");
     // The HUD's numbers, and a note on why they are gathered HERE rather than
     // returned by the rasterizer. `fill_triangle` culls internally — that is where
     // the hardware does it — so it could report back, but making every fill return

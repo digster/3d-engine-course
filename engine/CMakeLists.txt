@@ -71,11 +71,13 @@ add_library(engine STATIC
     # about input, which is most of them.
     src/core/actions.cpp
     src/core/clock.cpp
+    src/core/denormals.cpp    # Lesson 9.6
     src/core/fixed_step.cpp
     src/core/input.cpp
     src/core/jobs.cpp         # Lesson 9.4
     src/core/log.cpp          # Lesson 5.3
     src/core/profile.cpp
+    src/core/timeline.cpp        # Lesson 9.6
     # Lesson 6.11. Compositing, and the two enums that say what a surface's
     # alpha MEANS. Below `colour.cpp` in the list and above it in the dependency
     # graph: `blend.hpp` includes `colour.hpp` and nothing includes `blend.cpp`.

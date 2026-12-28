@@ -7,8 +7,10 @@
 #include <engine/core/jobs.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/spsc_queue.hpp>   // k_cache_line
+#include <engine/core/timeline.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -67,6 +69,7 @@ struct loop
     {
         const std::size_t i = next.fetch_add(1, std::memory_order_relaxed);
         if (i >= pieces) { return false; }
+        ENGINE_ZONE("piece");
         const std::size_t first = i * grain;
         call(body, first, std::min(first + grain, count));
         return true;
@@ -114,7 +117,10 @@ struct job_system::state
         const job j = std::move(*which);
         jobs.erase(which);
         hold.unlock();
-        j.work();
+        {
+            ENGINE_ZONE("job");
+            j.work();
+        }
         hold.lock();
         if (--j.group->left_ == 0) { done.notify_all(); }
     }
@@ -175,6 +181,10 @@ job_system::job_system(int threads)
             [](void* p) {
                 const std::unique_ptr<start> mine(static_cast<start*>(p));
                 t_thread = mine->index;
+                flush_denormals();
+                char lane[32];
+                SDL_snprintf(lane, sizeof lane, "worker %d", mine->index);
+                timeline::name_this_thread(lane);
                 mine->st->look_for_work();
                 return 0;
             },
@@ -251,6 +261,7 @@ void job_system::run_loop(std::size_t count, std::size_t grain, piece_function c
     // Every piece has been taken. Not every piece has been FINISHED, and somebody may still be
     // about to look at `l`, which is on our stack. So take it off the list, after which nobody
     // new can find it, and wait for those who had.
+    ENGINE_ZONE("wait for the others");
     std::unique_lock hold(st_->door);
     std::erase(st_->loops, &l);
     st_->done.wait(hold, [&] { return l.inside == 0; });

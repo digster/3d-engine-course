@@ -329,6 +329,7 @@ private:
     bool running_ = false;
     bool failed_ = false;
     bool vsync_ = false;
+    const char* timeline_path_ = nullptr;   ///< `--timeline FILE`, one of argv's own strings (9.6)
 
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;

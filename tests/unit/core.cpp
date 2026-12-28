@@ -6,14 +6,19 @@
 #include "check.hpp"
 
 #include <engine/core/actions.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/pool.hpp>
+#include <engine/core/timeline.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
 
+#include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 using namespace engine;
 using test::for_random;
@@ -248,4 +253,69 @@ TEST(core, a_press_is_one_frame_long)
         }
         CHECK_EQ(consumed, presses);   // a press is never lost and never counted twice (5.10)
     });
+}
+
+// ---- What happened when (Lesson 9.6) ------------------------------------------------------------
+
+TEST(core, a_timeline_knows_what_is_inside_what)
+{
+    const auto spin = [](Uint64 ns) {
+        const Uint64 until = SDL_GetTicksNS() + ns;
+        while (SDL_GetTicksNS() < until) {}
+    };
+    timeline::start();
+    {
+        ENGINE_ZONE("outer");
+        spin(300'000);
+        for (int i = 0; i < 3; ++i)
+        {
+            ENGINE_ZONE("inner");
+            spin(200'000);
+            ENGINE_ZONE("innermost");
+            spin(100'000);
+        }
+    }
+    {
+        ENGINE_ZONE("after");
+        spin(100'000);
+    }
+    timeline::stop();
+    {
+        ENGINE_ZONE("too late");
+    }
+
+    const auto all = timeline::totals();
+    CHECK_EQ(all.size(), std::size_t{4});
+    const auto find = [&](const char* name) { return *std::find_if(all.begin(), all.end(), [&](const auto& t) { return std::string(t.name) == name; }); };
+    const auto outer = find("outer");
+    const auto inner = find("inner");
+    CHECK_EQ(inner.count, 3);
+    CHECK(outer.whole >= 1'200'000 && inner.whole >= 900'000);
+    // Exactly, and not nearly: what an outer zone has for itself is what the inner ones leave.
+    CHECK_EQ(outer.self, outer.whole - inner.whole);
+    CHECK_EQ(inner.self, inner.whole - find("innermost").whole);
+    CHECK_EQ(find("after").self, find("after").whole);
+    CHECK(inner.longest >= 300'000 && inner.longest <= inner.whole);
+}
+
+TEST(core, a_timeline_that_is_full_says_so)
+{
+    timeline::start(10);
+    for (int i = 0; i < 25; ++i) { ENGINE_ZONE("many"); }
+    timeline::stop();
+    const auto lanes = timeline::lanes();
+    CHECK_EQ(lanes.size(), std::size_t{1});
+    CHECK_EQ(lanes[0].events.size(), std::size_t{10});
+    CHECK_EQ(lanes[0].lost, std::size_t{15});
+    timeline::start();   // and the next recording starts empty
+    timeline::stop();
+    CHECK(timeline::lanes().empty());
+}
+
+TEST(core, denormals_count_as_nothing)
+{
+    CHECK(denormals_are_flushed());   // the runner has asked for it, as platform::start does
+    std::vector<float> fading{1.0e-30f};
+    for (int i = 0; i < 40; ++i) { fading.push_back(fading.back() * 0.5f); }
+    CHECK_EQ(fading.back(), 0.0f);    // 9e-43 would still have been a number
 }

@@ -9,7 +9,9 @@
 #include <engine/platform/platform.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <cstddef>
 #include <cstring>
@@ -45,6 +47,10 @@ bool platform::start(const app_config& cfg)
 
     cfg_ = cfg;
 
+    // For this thread; the others that compute say it for themselves (9.6).
+    flush_denormals();
+    timeline::name_this_thread("main");
+
     // FIRST, before anything that could want to say something. A `--log` flag
     // that only took effect after start-up would be unable to explain a
     // start-up failure, which is the failure people most want explained.
@@ -52,6 +58,13 @@ bool platform::start(const app_config& cfg)
     {
         return false;
     }
+
+    // `--timeline FILE`, in every program: what happened when, from here to the end (Lesson 9.6).
+    for (int i = 1; i + 1 < cfg.argc && cfg.argv != nullptr; ++i)
+    {
+        if (SDL_strcmp(cfg.argv[i], "--timeline") == 0) { timeline_path_ = cfg.argv[i + 1]; }
+    }
+    if (timeline_path_ != nullptr) { timeline::start(); }
 
     // Metadata before SDL_Init, because that is when SDL reads it. It is what the
     // window manager, the taskbar, and (on some platforms) the audio mixer call
@@ -177,6 +190,14 @@ bool platform::start(const app_config& cfg)
 
 void platform::stop()
 {
+    if (timeline_path_ != nullptr)
+    {
+        timeline::stop();
+        if (timeline::save(timeline_path_)) { SDL_Log("timeline: wrote %s; open it at https://ui.perfetto.dev", timeline_path_); }
+        else { ENGINE_LOG_ERROR(engine::log_platform, "timeline: could not write %s: %s", timeline_path_, SDL_GetError()); }
+        timeline_path_ = nullptr;
+    }
+
     // Reverse order, and each guard matters: stop() is called from start()'s
     // error paths, where only some of this exists.
     if (screen_ != nullptr)   { SDL_DestroyTexture(screen_);   screen_ = nullptr; }

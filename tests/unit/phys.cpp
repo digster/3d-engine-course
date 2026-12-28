@@ -226,7 +226,7 @@ TEST(phys, five_crates_stand)
 {
     // FIVE, because that is what 8.10 measured and promised for eight sweeps. Six fall over
     // within eight seconds, and the lesson says so: a test pins the promise, not the hope.
-    // Lesson 9.6 has a way to raise the number, and when it does this one should follow.
+    // More sweeps raise the number. Cutting the step into smaller ones does not (9.6 §8).
     little_world w;
     w.add(make_fixed({0.0f, -0.5f, 0.0f}), box_shape({20.0f, 0.5f, 20.0f}));
     const vec3 half{0.25f, 0.25f, 0.25f};

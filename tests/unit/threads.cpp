@@ -8,10 +8,12 @@
 
 #include <engine/audio/mixer.hpp>
 #include <engine/audio/sound.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/jobs.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/spsc_queue.hpp>
 #include <engine/core/thread_owner.hpp>
+#include <engine/core/timeline.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/gfx/cubemap.hpp>
 #include <engine/gfx/gltf.hpp>
@@ -554,4 +556,34 @@ TEST(threads, an_environment_is_the_same_whoever_bakes_it)
     };
     CHECK(same(alone.irradiance, shared.irradiance, 0));
     for (int level = 0; level < 3; ++level) { CHECK(same(alone.prefiltered, shared.prefiltered, level)); }
+}
+
+TEST(threads, every_worker_writes_its_own_timeline)
+{
+    timeline::start();
+    std::atomic<int> flushed{0};
+    {
+        job_system jobs(4);
+        jobs.parallel_for(400, 1, [&](std::size_t, std::size_t) {
+            SDL_DelayNS(20'000);
+            flushed += denormals_are_flushed() ? 1 : 0;   // on whichever thread this is
+        });
+    }
+    timeline::stop();
+    CHECK_EQ(flushed.load(), 400);
+
+    std::size_t pieces = 0;
+    int workers = 0;
+    for (const timeline::lane& l : timeline::lanes())
+    {
+        for (const timeline::event& e : l.events)
+        {
+            CHECK(e.end >= e.begin);
+            pieces += std::string(e.name) == "piece" ? 1u : 0u;
+        }
+        workers += l.thread.starts_with("worker ") ? 1 : 0;
+        for (std::size_t i = 1; i < l.events.size(); ++i) { CHECK(l.events[i].end >= l.events[i - 1].end); }
+    }
+    CHECK_EQ(pieces, std::size_t{400});
+    CHECK(workers >= 1);
 }
