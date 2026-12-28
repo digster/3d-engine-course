@@ -8,11 +8,16 @@
 //     ./build/demos/world --passes           what each pass costs the card (Lesson 9.6)
 //     ./build/demos/world --many 20000       so many more things, to see what gets slow
 //     ./build/demos/world --shadow-size 1024 half of what it is, in each direction
+//     ./build/demos/world --scene mine.scene another level, from where the assets are (Lesson 9.8)
+//     ./build/demos/world --save out.scene   write the world down when it has been read
 //
 // Lesson 9.5. For six modules every technique has had a program of its own. This one has all of
 // them, and it is shorter than most: it fills a registry, and `world_renderer` draws it. There is
 // no command buffer in this file, no pipeline, no shader and no texture format. It includes the
 // engine's public headers and nothing else, like the game that 5.12 could not write.
+//
+// Since Lesson 9.8 it does not say what stands where, either. That is in assets/world.scene, and
+// here is only what a file cannot say: how things move, and who walks about.
 #include <engine/anim/clip.hpp>
 #include <engine/anim/import.hpp>
 #include <engine/anim/skin.hpp>
@@ -21,6 +26,7 @@
 #include <engine/core/jobs.hpp>
 #include <engine/ecs/camera.hpp>
 #include <engine/ecs/hierarchy.hpp>
+#include <engine/ecs/name.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/gfx/font.hpp>
 #include <engine/gfx/renderable.hpp>
@@ -28,6 +34,7 @@
 #include <engine/math/quat.hpp>
 #include <engine/platform/app.hpp>
 #include <engine/platform/main.hpp>
+#include <engine/scene/scene_file.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -37,13 +44,11 @@
 
 namespace {
 
-using engine::material;
 using engine::transform;
 using engine::vec3;
 
 constexpr int k_width = 1280;
 constexpr int k_height = 720;
-constexpr float k_pi = 3.14159265f;
 constexpr int k_shot_steps = 150;   // two and a half seconds of world before the picture
 
 /// This one turns, slowly.
@@ -52,15 +57,6 @@ struct spin
     vec3 axis{0.0f, 1.0f, 0.0f};
     float speed = 0.5f;   // radians a second
 };
-
-material paint(engine::linear_rgb colour, float roughness, float metallic = 0.0f)
-{
-    material m;
-    m.tint = engine::to_encoded(colour);
-    m.surface.roughness = roughness;
-    m.surface.metallic = metallic;
-    return m;
-}
 
 class world_app final : public engine::app
 {
@@ -78,10 +74,12 @@ public:
             else if (a == "--shot" && next != nullptr) { shot_ = argv[++i]; }
             else if (a == "--bench" && next != nullptr) { bench_ = std::max(1, SDL_atoi(argv[++i])); }
             else if (a == "--without" && next != nullptr) { without_ = argv[++i]; }
+            else if (a == "--scene" && next != nullptr) { scene_ = argv[++i]; }
+            else if (a == "--save" && next != nullptr) { save_ = argv[++i]; }
         }
         if (passes_ && bench_ == 0) { bench_ = 1; }
         const bool window = shot_ == nullptr && bench_ == 0;
-        return {.title = "The Renderer, Assembled - Lesson 9.5",
+        return {.title = "A World from a File - Lesson 9.8",
                 .window_width = k_width,
                 .window_height = k_height,
                 .draw_to = window ? engine::surface::gpu : engine::surface::headless};
@@ -93,17 +91,6 @@ public:
         const engine::world_renderer_config config{.samples = with("aa") ? 4 : 1, .shadow_resolution = shadow_size_, .sparks = with("sparks") ? 1u << 14 : 0u, .width = k_width, .height = k_height};
         if (!view_.create(window(), config)) { return false; }
 
-        engine::sky_settings dusk;
-        dusk.zenith = {0.02f, 0.05f, 0.16f};
-        dusk.horizon = {0.17f, 0.105f, 0.10f};
-        dusk.ground = {0.010f, 0.010f, 0.012f};
-        dusk.ground_horizon = {0.06f, 0.04f, 0.035f};
-        dusk.sun_direction = {-0.55f, 0.28f, -0.60f};
-        dusk.sun_radiance = {900.0f, 520.0f, 260.0f};
-        if (with("sky")) { (void)view_.set_sky(dusk, jobs_.get()); }
-        settings_.sun.key.direction = engine::normalised(-dusk.sun_direction);
-        settings_.sun.key.colour = {1.0f, 0.80f, 0.60f};
-        settings_.sun.key.irradiance = 1.9f;
         settings_.sun.ambient = {0.03f, 0.035f, 0.06f};
         settings_.tone.exposure = 1.1f;
         settings_.bloom = {.enabled = with("bloom"), .threshold = 1.2f, .intensity = 0.06f};
@@ -114,6 +101,10 @@ public:
 
         load_font();
         if (!furnish()) { return false; }
+        world_.view<engine::directional_light>().each([&](const engine::directional_light& sun) { settings_.sun.key = sun; });
+        world_.view<engine::sky_settings>().each([&](const engine::sky_settings& sky) {
+            if (with("sky")) { (void)view_.set_sky(sky, jobs_.get()); }
+        });
         if (shot_ != nullptr || bench_ > 0)
         {
             for (int i = 0; i < k_shot_steps; ++i)
@@ -185,88 +176,34 @@ public:
 private:
     [[nodiscard]] bool with(std::string_view what) const { return without_.find(what) == std::string_view::npos; }
 
-    engine::ecs::entity place(const transform& at)
-    {
-        const engine::ecs::entity e = world_.create();
-        engine::ecs::add_hierarchy_components(world_, e, at);
-        return e;
-    }
-
-    engine::ecs::entity put(engine::mesh_handle mesh, const material& m, const transform& at, bool closed = true)
-    {
-        const engine::ecs::entity e = place(at);
-        world_.add(e, engine::renderable{.mesh = mesh, .mat = m, .closed = closed});
-        return e;
-    }
-
-    /// Fill the world. This is the whole of what a level is: entities, and what they have.
+    /// Fill the world: read the level, and add what no file can hold.
     [[nodiscard]] bool furnish()
     {
+        // Shapes that are calculated and not loaded. The level refers to them by name.
         const engine::mesh_handle cube = assets_.insert_mesh("cube", engine::with_normals(engine::cube_mesh(), engine::normal_style::flat));
-        const engine::mesh_handle torus = assets_.insert_mesh("torus", engine::make_torus(64, 32, 0.55f, 0.16f));
-        const engine::mesh_handle pane = assets_.insert_mesh("pane", engine::with_normals(engine::quad_mesh(), engine::normal_style::flat));
+        (void)assets_.insert_mesh("torus", engine::make_torus(64, 32, 0.55f, 0.16f));
+        (void)assets_.insert_mesh("pane", engine::with_normals(engine::quad_mesh(), engine::normal_style::flat));
 
-        // A floor, and a hundred and twenty-one posts round it: one mesh and three materials.
-        put(cube, paint({0.17f, 0.18f, 0.20f}, 0.5f), {.position = {0.0f, -0.1f, 0.0f}, .scale = {26.0f, 0.2f, 26.0f}});
-        const material stone[] = {paint({0.40f, 0.40f, 0.42f}, 0.85f), paint({0.24f, 0.27f, 0.33f}, 0.8f), paint({0.36f, 0.24f, 0.18f}, 0.9f)};
-        int n = 0;
-        for (int z = -5; z <= 5; ++z)
+        // What a level may contain: the engine's components, and one of ours.
+        engine::component_types types;
+        engine::add_engine_components(types);
+        types.add<spin>("spin", {engine::field<&spin::axis>("axis"), engine::field<&spin::speed>("speed")});
+        if (engine::load_scene(scene_, world_, assets_, types).entities == 0) { return false; }
+        if (save_ != nullptr && !engine::save_scene(save_, world_, assets_, types)) { return false; }
+
+        if (!with("lamps")) { world_.storage<engine::local_light>().clear(); }
+        if (!with("glass"))
         {
-            for (int x = -5; x <= 5; ++x)
-            {
-                if (std::max(std::abs(x), std::abs(z)) < 3 || (z > 0 && std::abs(x) < 4)) { continue; }   // room to stand, and to look in
-                const float height = 0.6f + 0.9f * static_cast<float>((x * 7 + z * 13) & 3);
-                put(cube, stone[++n % 3], {.position = {2.2f * static_cast<float>(x), 0.5f * height, 2.2f * static_cast<float>(z)}, .scale = {0.55f, height, 0.55f}});
-            }
+            std::vector<engine::ecs::entity> panes;
+            world_.view<engine::renderable>().each([&](engine::ecs::entity e, const engine::renderable& r) {
+                if (r.mat.mode == engine::alpha_mode::blend) { panes.push_back(e); }
+            });
+            for (const engine::ecs::entity e : panes) { (void)world_.destroy(e); }
         }
 
-        // The lantern of 6.19 on a plinth, and a lamp inside it. The lamp hangs on the lantern.
-        put(cube, stone[0], {.position = {-2.7f, 0.3f, 0.9f}, .scale = {0.8f, 0.6f, 0.8f}});
-        put(cube, stone[1], {.position = {1.5f, 0.3f, 1.2f}, .scale = {1.0f, 0.6f, 1.0f}});
-        const engine::model_load lantern = assets_.load_model("lantern.glb");
-        if (!lantern.ok()) { return false; }
-        const engine::ecs::entity light = engine::spawn_model(world_, assets_, lantern, {.position = {1.5f, 0.6f, 1.2f}, .scale = {0.8f, 0.8f, 0.8f}});
-        if (with("lamps"))
-        {
-            world_.add(light, engine::local_light{.position = {0.0f, 0.85f, 0.0f}, .colour = {1.0f, 0.62f, 0.25f}, .intensity = 7.0f, .range = 9.0f, .casts_shadow = true, .clear = 0.45f});
-            // A spot that goes round, high up.
-            const engine::ecs::entity mast = place({.position = {0.0f, 5.5f, -1.0f}});
-            world_.add(mast, engine::local_light{.kind = engine::local_light_kind::spot, .direction = engine::normalised(vec3{0.45f, -1.0f, 0.15f}), .colour = {0.45f, 0.65f, 1.0f}, .intensity = 70.0f, .range = 14.0f, .inner_angle = 0.22f, .outer_angle = 0.34f, .casts_shadow = true});
-            world_.add(mast, spin{.speed = 0.6f});
-        }
-
-        // Metal, in three finishes, each turning about its own axis.
-        for (int i = 0; i < 3; ++i)
-        {
-            const float at = static_cast<float>(i - 1);
-            const engine::ecs::entity ring = put(torus, paint({0.95f, 0.72f, 0.38f}, 0.08f + 0.22f * static_cast<float>(i), 1.0f), {.position = {1.5f * at - 0.4f, 0.72f, -1.6f}, .rotation = engine::quat_from_axis_angle({1.0f, 0.0f, 0.0f}, 0.5f * k_pi)});
-            world_.add(ring, spin{.speed = 0.7f + 0.3f * at});
-        }
-
-        // Three panes of glass, one behind the other, so that their order matters.
-        if (with("glass"))
-        {
-            const engine::linear_rgb colours[] = {{0.9f, 0.15f, 0.10f}, {0.15f, 0.7f, 0.25f}, {0.10f, 0.25f, 0.9f}};
-            for (int i = 0; i < 3; ++i)
-            {
-                material glass = paint(colours[i], 0.08f);
-                glass.mode = engine::alpha_mode::blend;
-                glass.alpha = 0.42f;
-                put(pane, glass, {.position = {2.7f + 0.4f * static_cast<float>(i), 0.92f, 0.2f - 0.55f * static_cast<float>(i)}, .rotation = engine::quat_from_axis_angle({0.0f, 1.0f, 0.0f}, 0.35f), .scale = {1.5f, 1.8f, 1.0f}}, false);
-            }
-        }
-
-        const engine::resolved_path body = engine::search_path::standard().resolve("mannequin.glb");
-        engine::gltf_scene_data file;
-        if (!body.ok() || !engine::load_gltf(body.path.c_str(), file).ok() || !engine::anim::import_rig(file, 0, {}, rig_).ok()) { return false; }
-        const engine::ecs::entity walker = place({.position = {-0.5f, 0.0f, 1.6f}, .rotation = engine::quat_from_axis_angle({0.0f, 1.0f, 0.0f}, 0.5f)});
-        for (std::size_t m = 0; m < rig_.meshes.size(); ++m)
-        {
-            skin_.push_back(assets_.insert_mesh("walker " + std::to_string(m), rig_.meshes[m].bind));
-            const int from = rig_.mesh_material[m];
-            const engine::gltf_material_desc desc = from >= 0 ? file.materials[static_cast<std::size_t>(from)] : engine::gltf_default_material();
-            (void)engine::ecs::set_parent(world_, put(skin_.back(), {.tint = engine::to_encoded(desc.base_colour), .surface = desc.surface}, {}), walker);
-        }
+        // Somebody walks here, if the level has a place for them. Their skin is new in every frame,
+        // so it is no part of a level.
+        if (const engine::ecs::entity walker = engine::ecs::find_named(world_, "walker"); walker.valid() && !dress(walker)) { return false; }
 
         // A crowd of pebbles on the floor, small enough not to change the picture much and many
         // enough to change the time (9.6).
@@ -274,12 +211,40 @@ private:
         {
             const float a = 2.39996f * static_cast<float>(i);   // the golden angle: no two in a line
             const float r = 12.0f * std::sqrt((static_cast<float>(i) + 0.5f) / static_cast<float>(many_));
-            put(cube, stone[i % 3], {.position = {r * std::cos(a), 0.02f, r * std::sin(a)}, .scale = {0.04f, 0.04f, 0.04f}});
+            engine::material stone;
+            stone.tint = engine::to_encoded(i % 3 == 0 ? engine::linear_rgb{0.24f, 0.27f, 0.33f} : i % 3 == 1 ? engine::linear_rgb{0.36f, 0.24f, 0.18f}
+                                                                                                              : engine::linear_rgb{0.40f, 0.40f, 0.42f});
+            stone.surface.roughness = 0.85f;
+            put(cube, stone, {.position = {r * std::cos(a), 0.02f, r * std::sin(a)}, .scale = {0.04f, 0.04f, 0.04f}});
         }
 
-        eye_ = place({});
-        world_.add(eye_, engine::ecs::camera{.fovy = 40.0f * k_pi / 180.0f, .near_plane = 0.1f, .far_plane = 80.0f});
-        (void)engine::ecs::set_active_camera(world_, eye_);
+        eye_ = engine::ecs::find_active_camera(world_);
+        if (!eye_.valid()) { SDL_Log("world: there is no active camera in %s", scene_); }
+        return eye_.valid();
+    }
+
+    engine::ecs::entity put(engine::mesh_handle mesh, const engine::material& m, const transform& at)
+    {
+        const engine::ecs::entity e = world_.create();
+        engine::ecs::add_hierarchy_components(world_, e, at);
+        world_.add(e, engine::renderable{.mesh = mesh, .mat = m});
+        world_.add(e, engine::generated{});
+        return e;
+    }
+
+    /// Hang the meshes of the character on an entity.
+    [[nodiscard]] bool dress(engine::ecs::entity walker)
+    {
+        const engine::resolved_path body = engine::search_path::standard().resolve("mannequin.glb");
+        engine::gltf_scene_data file;
+        if (!body.ok() || !engine::load_gltf(body.path.c_str(), file).ok() || !engine::anim::import_rig(file, 0, {}, rig_).ok()) { return false; }
+        for (std::size_t m = 0; m < rig_.meshes.size(); ++m)
+        {
+            skin_.push_back(assets_.insert_mesh("walker " + std::to_string(m), rig_.meshes[m].bind));
+            const int from = rig_.mesh_material[m];
+            const engine::gltf_material_desc desc = from >= 0 ? file.materials[static_cast<std::size_t>(from)] : engine::gltf_default_material();
+            (void)engine::ecs::set_parent(world_, put(skin_.back(), {.tint = engine::to_encoded(desc.base_colour), .surface = desc.surface}, {}), walker);
+        }
         return true;
     }
 
@@ -384,6 +349,8 @@ private:
 
     const char* shot_ = nullptr;
     std::string_view without_;
+    const char* scene_ = "world.scene";
+    const char* save_ = nullptr;
     bool log_graph_ = false;
     int bench_ = 0;
     bool passes_ = false;
