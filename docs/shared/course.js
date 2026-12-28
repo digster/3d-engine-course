@@ -16,6 +16,27 @@
 (function () {
   "use strict";
 
+  /* ---- What every page needs and no page's markup carries --------------------
+     Added here rather than in a hundred hand-copied mastheads, for the reason
+     the "Expand all" button gives below. */
+
+  // Where docs/ is, seen from this page: this script always lives in docs/shared/.
+  var BASE = document.currentScript.src.replace(/shared\/course\.js.*$/, "");
+  window.COURSE_BASE = BASE;
+
+  // The tab icon. An SVG, so one file is sharp at every size.
+  if (!document.querySelector('link[rel="icon"]')) {
+    var icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/svg+xml";
+    icon.href = BASE + "shared/favicon.svg";
+    document.head.appendChild(icon);
+  }
+
+  // A landmark, so a screen reader can jump over the masthead to the lesson.
+  var content = document.querySelector(".wrap");
+  if (content && !document.querySelector("main")) { content.setAttribute("role", "main"); }
+
   /* ---- Theme toggle: OS default, with a manual override in localStorage ---- */
   var root = document.documentElement;
   var KEY = "engine-course-theme";
@@ -296,6 +317,45 @@
     setAll(wantOpen, false);
   }
 
+  /* ---- Search ----------------------------------------------------------------
+     The button and two shortcuts: "/", as on most documentation sites, and
+     Ctrl/Cmd-K. The search itself and its 1.3 MB index are fetched the first
+     time somebody opens it. As <script> tags, because `fetch` is refused on a
+     file:// page and this course is read by double-clicking index.html. */
+  function loadScript(name, then) {
+    var tag = document.createElement("script");
+    tag.src = BASE + "shared/" + name;
+    // A missing index is reported by the dialog, so go on either way.
+    tag.onload = tag.onerror = then;
+    document.head.appendChild(tag);
+  }
+
+  var searchAsked = false;
+  function openSearch() {
+    if (window.COURSE_OPEN_SEARCH) { window.COURSE_OPEN_SEARCH(); return; }
+    if (searchAsked) { return; }
+    searchAsked = true;
+    loadScript("search-index.js", function () { loadScript("search.js", function () {}); });
+  }
+
+  if (btn && btn.parentNode && window.HTMLDialogElement) {
+    var searchBtn = document.createElement("button");
+    searchBtn.type = "button";
+    searchBtn.className = "theme-toggle search-open";
+    searchBtn.textContent = "Search";
+    searchBtn.title = "Search the course ( / )";
+    searchBtn.addEventListener("click", openSearch);
+    btn.parentNode.insertBefore(searchBtn, btn.parentNode.querySelector(".listings-toggle") || btn);
+
+    document.addEventListener("keydown", function (e) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.nodeName) || e.target.isContentEditable) { return; }
+      if (document.querySelector(".fig-zoom")) { return; }
+      var slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
+      var chord = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k";
+      if (slash || chord) { e.preventDefault(); openSearch(); }
+    });
+  }
+
   /* ---- Cross-references: "8.10 §6" becomes a link ---------------------------
      About 220 sentences send the reader to another lesson's section ("8.4
      §3.2's argument"), and until 2026-09-27 every one was plain text. Two
@@ -485,7 +545,9 @@
   window.addEventListener("load", function () {
     if (/^#sec-/.test(location.hash)) {
       var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      if (target) { target.scrollIntoView(); }
+      // Instant, not smooth: the target can be eighty screens down, and arriving
+      // from another page is not a place to watch them go by.
+      if (target) { target.scrollIntoView({ behavior: "instant" }); }
     }
   });
 

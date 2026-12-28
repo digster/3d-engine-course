@@ -308,6 +308,62 @@ blockquote {
 }
 .theme-toggle:hover { border-color: var(--rule-strong); color: var(--text); }
 
+/* ---- Search (shared/search.js builds this dialog on first use) ------------ */
+.search {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: min(40rem, calc(100vh - 6rem));
+  margin: 3rem auto auto;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+}
+/* Only while open: a display value here would show a closed <dialog>. */
+.search[open] { display: flex; flex-direction: column; }
+.search::backdrop { background: rgb(0 0 0 / 0.45); }
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+.search-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;         /* 18px: below 16px, iOS zooms the page on focus */
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--rule-strong);
+  border-radius: 5px;
+  padding: 0.45rem 0.6rem;
+}
+.search-bar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search-status { margin: 0; padding: 0.5rem 0.9rem 0; color: var(--text-muted); }
+.search-status:empty { display: none; }
+.search-results { list-style: none; margin: 0; padding: 0.4rem; overflow-y: auto; }
+.search-results a {
+  display: block;
+  padding: 0.5rem 0.6rem;
+  border-radius: 5px;
+  color: var(--text);
+  text-decoration: none;
+}
+.search-results a:hover, .search-results a:focus-visible { background: var(--accent-soft); outline: none; }
+.search-title { display: block; font-weight: 600; }
+.search-where { display: block; color: var(--text-muted); font-size: 0.78rem; }
+
 /* ---- Lesson nav (top & bottom) ------------------------------------------- */
 .lesson-nav {
   display: flex;
@@ -1113,7 +1169,7 @@ td code { font-size: 0.82em; }
 
 /* ---- Print --------------------------------------------------------------- */
 @media print {
-  .masthead, .lesson-nav, .theme-toggle { display: none; }
+  .masthead, .lesson-nav, .theme-toggle, .search { display: none; }
   body { background: #fff; color: #000; font-size: 11pt; }
   .listing { break-inside: avoid; }
   /* A printed lesson that lost its code would be a far worse regression than a

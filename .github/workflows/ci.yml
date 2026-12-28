@@ -207,6 +207,8 @@ jobs:
         run: python3 -m unittest discover docs/_template/tests
       - name: Curriculum (index, totals, badges, nav, links, STATE)
         run: python3 docs/_template/check-curriculum.py
+      - name: Search index (matches the pages)
+        run: python3 docs/_template/build-search-index.py --check
       - name: Builders (every page rebuilds byte-identically from tracked files)
         run: python3 docs/_template/check-builders.py
       - name: Continuity (the pages reproduce the engine)

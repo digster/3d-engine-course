@@ -386,6 +386,9 @@ Run silently before emitting any lesson (master prompt §11):
       lesson's commit changed is listed *whole* on its page, and a student who
       copies every listing in course order ends with HEAD (§16)? Run it after
       committing the lesson; it reads the lesson's own commit.
+- [ ] **`python3 docs/_template/build-search-index.py` run** after the last edit to any
+      page's prose, and `docs/shared/search-index.js` committed with it (§14)? CI runs
+      `--check` and fails on a stale one.
 - [ ] New pins, fragments and figures **`git add -f`ed**? `scratch/` is ignored,
       and `check-builders.py` builds from tracked files only (§15).
 
@@ -456,8 +459,18 @@ Two files style and drive every page:
 
 ```
 docs/shared/course.css     the stylesheet — design tokens, layout, diagram classes
-docs/shared/course.js      theme toggle, TOC scrollspy, syntax highlighter
+docs/shared/course.js      theme toggle, syntax highlighter, listing folds, cross-reference
+                           links, and what every page needs without its markup carrying it:
+                           the tab icon, the main landmark, the Search button
+docs/shared/search.js      the search dialog ─┐ both loaded by course.js the first time a
+docs/shared/search-index.js   its index      ─┘ reader opens it, and by nothing else
+docs/shared/favicon.svg
 ```
+
+`search-index.js` is the one generated file in `docs/`. `build-search-index.py` writes it from the
+pages, split at their headings by the same numbering rule the cross-reference links use, and its
+docstring gives the format and the reasons. It is a script rather than JSON because a page opened
+from a folder may not `fetch` anything.
 
 **Edit these directly.** There is one copy of each and every page links it, so a change is live
 across the whole course the moment you save. Nothing to propagate, nothing to re-stamp.
