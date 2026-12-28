@@ -581,3 +581,6 @@ add_executable(queries queries/main.cpp)
 target_link_libraries(queries PRIVATE engine::engine)
 engine_set_warnings(queries)
 engine_use_assets(queries)
+
+# Last, because it looks at every program made above. Windows only (Lesson 9.2).
+engine_copy_dlls()

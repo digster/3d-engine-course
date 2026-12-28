@@ -120,3 +120,5 @@ engine_golden(bodies     bodies     "--t 2")                                    
 engine_golden(ragdoll    ragdoll    "--t 2")                                         # 8.10 to 8.12
 engine_golden(character  character  "--auto --t 6")                                  # 8.13
 engine_golden(courtyard  queries    "--auto --t 5")                                  # 8.14
+
+engine_copy_dlls()   # last: it looks at every program made above

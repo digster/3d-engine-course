@@ -75,6 +75,37 @@ function(engine_system_headers)
     endforeach()
 endfunction()
 
+# ---- engine_copy_dlls -------------------------------------------------------
+#
+# Lesson 9.2. Call it at the END of a CMakeLists.txt that makes programs: every executable
+# made in that directory gets the DLLs it needs copied next to it. Windows looks for a DLL in
+# the program's own folder and on PATH, and nowhere near where SDL was built. (Linux and
+# macOS write the library's address into the program, so there it does nothing.)
+#
+# Until 9.2 the course built on Windows and did not run there: "SDL3.dll was not found". CI
+# compiled every commit with Visual Studio and never started anything, so nobody knew. The
+# first program it ran was the first test.
+function(engine_copy_dlls)
+    if(NOT WIN32)
+        return()
+    endif()
+    get_property(targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+        get_target_property(type ${target} TYPE)
+        if(type STREQUAL "EXECUTABLE")
+            # TARGET_RUNTIME_DLLS is every DLL the program is linked with. It may be empty,
+            # and copying nothing is an error, so then it is `cmake -E true` instead.
+            set(dlls "$<TARGET_RUNTIME_DLLS:${target}>")
+            set(any "$<BOOL:${dlls}>")
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E
+                        "$<IF:${any},copy_if_different;${dlls};$<TARGET_FILE_DIR:${target}>,true>"
+                COMMAND_EXPAND_LISTS
+                VERBATIM)
+        endif()
+    endforeach()
+endfunction()
+
 # ---- engine_use_assets ------------------------------------------------------
 #
 # Put assets/ next to the executable. Lesson 3.5's rule is that the program finds
