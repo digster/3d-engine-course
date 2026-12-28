@@ -10,8 +10,10 @@
 //     ./build/demos/world --shadow-size 1024 half of what it is, in each direction
 //     ./build/demos/world --scene mine.scene another level, from where the assets are (Lesson 9.8)
 //     ./build/demos/world --save out.scene   write the world down when it has been read
+//     ./build/demos/world --edit             begin in the editor (Lesson 9.10)
 //
 // While it runs, change assets/world.scene, a model, a picture or a shader, and look (Lesson 9.9).
+// Or press F1 and change it where you see it (Lesson 9.10).
 //
 // Lesson 9.5. For six modules every technique has had a program of its own. This one has all of
 // them, and it is shorter than most: it fills a registry, and `world_renderer` draws it. There is
@@ -31,6 +33,7 @@
 #include <engine/ecs/name.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/gfx/font.hpp>
+#include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/renderable.hpp>
 #include <engine/gfx/world_renderer.hpp>
 #include <engine/math/quat.hpp>
@@ -38,6 +41,9 @@
 #include <engine/platform/main.hpp>
 #include <engine/scene/live_reload.hpp>
 #include <engine/scene/scene_file.hpp>
+#include <engine/ui/debug_ui.hpp>
+#include <engine/ui/edit_session.hpp>
+#include <engine/ui/world_editor.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -83,10 +89,11 @@ public:
             else if (a == "--without" && next != nullptr) { without_ = argv[++i]; }
             else if (a == "--scene" && next != nullptr) { scene_ = argv[++i]; }
             else if (a == "--save" && next != nullptr) { save_ = argv[++i]; }
+            else if (a == "--edit") { edit_ = true; }
         }
         if (passes_ && bench_ == 0) { bench_ = 1; }
         const bool window = shot_ == nullptr && bench_ == 0;
-        return {.title = "Change It While It Runs - Lesson 9.9",
+        return {.title = "The Editor - Lesson 9.10 (F1)",
                 .window_width = k_width,
                 .window_height = k_height,
                 .draw_to = window ? engine::surface::gpu : engine::surface::headless};
@@ -115,9 +122,12 @@ public:
         engine::add_engine_components(types_);
         types_.add<spin>("spin", {engine::field<&spin::axis>("axis"), engine::field<&spin::speed>("speed")});
 
+        session_.on_new_world = [this] { (void)settle(); };
         if (!load_level()) { return false; }
         if (save_ != nullptr && !engine::save_scene(save_, world_, assets_, types_)) { return false; }
         if (shot_ == nullptr && bench_ == 0 && live_.start()) { live_.watch(scene_, assets_); }
+        if (window() != nullptr) { (void)ui_.start(window(), view_.device().handle(), view_.display_format()); }
+        edit(edit_);
         if (shot_ != nullptr || bench_ > 0)
         {
             for (int i = 0; i < k_shot_steps; ++i)
@@ -133,6 +143,13 @@ public:
 
     void on_event(const SDL_Event& e) override
     {
+        (void)ui_.handle_event(e);
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && !ui_.wants_text())
+        {
+            if (e.key.scancode == SDL_SCANCODE_F1) { edit(!edit_); }
+            if (e.key.scancode == SDL_SCANCODE_ESCAPE) { request_quit(); }
+        }
+        if (ui_.wants_mouse()) { return; }   // a hand on a panel does not turn the world
         if (e.type == SDL_EVENT_MOUSE_MOTION && (e.motion.state & SDL_BUTTON_LMASK) != 0)
         {
             yaw_ -= 0.005f * e.motion.xrel;
@@ -140,12 +157,13 @@ public:
             looking_ = true;
         }
         if (e.type == SDL_EVENT_MOUSE_WHEEL) { distance_ = std::clamp(distance_ * (1.0f - 0.08f * e.wheel.y), 3.0f, 40.0f); }
-        if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE) { request_quit(); }
     }
+
+    void on_input() override { ui_.begin_frame(); }
 
     void on_fixed_step(float h) override
     {
-        if (ready_) { return; }   // the picture is of one moment
+        if (ready_ || !session_.playing()) { return; }   // the picture is of one moment, and who edits wants it to stand still
         time_ += h;
         if (!looking_) { yaw_ += 0.05f * h; }
         world_.view<transform, spin>().each([&](transform& t, const spin& s) {
@@ -170,12 +188,14 @@ public:
     {
         (void)alpha;
         look_for_changes();
+        if (edit_ && ui_.running()) { editor_.draw(assets_.paths().resolve(scene_).path); }   // the world may be another one after this
         walk();
-        *world_.get<transform>(eye_) = engine::ecs::look_along(focus_ + vec3{std::cos(yaw_) * std::cos(pitch_), std::sin(pitch_), std::sin(yaw_) * std::cos(pitch_)} * distance_, focus_, {0.0f, 1.0f, 0.0f});
         (void)tree_.rebuild_and_resolve(world_);
+        look_from_here();
 
         write_hud();
-        report_ = view_.draw(world_, assets_, settings_, &hud_);
+        ui_.send();
+        report_ = view_.draw(world_, assets_, settings_, &hud_, [this](SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) { ui_.record(cb, pass); });
         if (!ready_) { return; }
 
         if (shot_ != nullptr)
@@ -195,16 +215,19 @@ private:
     [[nodiscard]] bool load_level()
     {
         engine::ecs::registry fresh;
-        if (engine::load_scene(scene_, fresh, assets_, types_).entities == 0) { return false; }
-        if (!engine::ecs::find_active_camera(fresh).valid())
-        {
-            SDL_Log("world: there is no active camera in %s", scene_);
-            return false;
-        }
+        const engine::scene_report report = engine::load_scene(scene_, fresh, assets_, types_);
+        if (report.entities == 0) { return false; }
+        const bool playing = session_.playing();
         world_ = std::move(fresh);
-        eye_ = engine::ecs::find_active_camera(world_);
-        if (!furnish()) { return false; }
+        session_.begin(report.problems);
+        if (playing) { session_.play(); }
+        return settle();
+    }
 
+    /// The world is new: read from the file, or as it was some steps ago. Add what is not in it.
+    [[nodiscard]] bool settle()
+    {
+        if (!furnish()) { return false; }
         world_.view<engine::directional_light>().each([&](const engine::directional_light& sun) { settings_.sun.key = sun; });
         world_.view<engine::sky_settings>().each([&](const engine::sky_settings& sky) {
             // Baking the light of a sky takes longer than everything else here (6.15).
@@ -213,6 +236,32 @@ private:
             (void)view_.set_sky(sky, jobs_.get());
         });
         return true;
+    }
+
+    /// The editor, or the world by itself.
+    void edit(bool on)
+    {
+        edit_ = on && ui_.running();
+        if (edit_) { session_.stop(); }
+        else { session_.play(); }
+    }
+
+    /// Turn the active camera to where the mouse has turned it. Its place in the world, and not
+    /// its `transform`: that is the level's, and would be saved.
+    void look_from_here()
+    {
+        engine::ecs::entity eye = engine::ecs::find_active_camera(world_);
+        if (!eye.valid() || !world_.has<engine::ecs::world_transform>(eye))
+        {
+            // Somebody has removed it in the editor. We still want to see what we are doing.
+            eye = world_.create();
+            world_.add(eye, engine::generated{});
+            engine::ecs::add_hierarchy_components(world_, eye, {});
+            world_.add(eye, engine::ecs::camera{});
+            (void)engine::ecs::set_active_camera(world_, eye);
+        }
+        const vec3 out{std::cos(yaw_) * std::cos(pitch_), std::sin(pitch_), std::sin(yaw_) * std::cos(pitch_)};
+        world_.get<engine::ecs::world_transform>(eye)->matrix = engine::parent_from_local(engine::ecs::look_along(focus_ + out * distance_, focus_, {0.0f, 1.0f, 0.0f}));
     }
 
     /// Take out what the command line does not want, and add what no file can hold.
@@ -283,14 +332,26 @@ private:
         message_ = news.trouble;
         for (const std::string& name : news.assets) { message_ += name + " "; }
         if (news.shaders) { message_ += "shaders "; }
-        if (!news.others.empty()) { message_ += load_level() ? scene_ : "the level cannot be read; see the log"; }
+        if (!news.others.empty()) { message_ += level_changed(); }
         message_until_ = SDL_GetTicks() + (news.trouble.empty() ? 2000u : 8000u);
+    }
+
+    /// The file of the level is another one. It may have been us.
+    std::string level_changed()
+    {
+        std::size_t size = 0;
+        void* const data = SDL_LoadFile(assets_.paths().resolve(scene_).path.c_str(), &size);
+        const bool ours = data != nullptr && session_.is_saved({static_cast<const char*>(data), size});
+        SDL_free(data);
+        if (ours) { return {}; }
+        if (session_.unsaved()) { return "the file has changed, and so has the world here: save, or undo everything"; }
+        return load_level() ? scene_ : "the level cannot be read; see the log";
     }
 
     /// Pose the character (7.6) and tell the renderer that its meshes are new.
     void walk()
     {
-        if (rig_.clips.empty()) { return; }
+        if (rig_.clips.empty() || !engine::ecs::find_named(world_, "walker").valid()) { return; }
         engine::anim::sample_at(rig_.clips[0], rig_.sk, engine::anim::wrap_time(rig_.clips[0], time_), pose_);
         engine::anim::skinning_palette(rig_.sk, pose_, posed_, palette_);
         for (std::size_t m = 0; m < skin_.size(); ++m)
@@ -380,7 +441,11 @@ private:
     std::optional<engine::sky_settings> sky_;
     engine::mesh_handle cube_{};
 
-    engine::ecs::entity eye_{};
+    engine::debug_ui ui_;
+    engine::edit_session session_{world_, assets_, types_};
+    engine::world_editor editor_{world_, assets_, types_, session_};
+    bool edit_ = false;
+
     vec3 focus_{0.2f, 0.9f, 0.0f};
     float yaw_ = 1.32f;
     float pitch_ = 0.20f;
