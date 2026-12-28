@@ -1,4 +1,4 @@
-# cmake/EngineHelpers.cmake — the three things every target in this project needs
+# cmake/EngineHelpers.cmake — the things every target in this project needs
 # to say, said once.
 #
 # Lesson 5.1. Before the split there was one target, so "set the warning flags"
@@ -15,12 +15,61 @@
 # SDL or stb. Third-party code is compiled with its own flags; holding somebody
 # else's library to /W4 produces noise we cannot act on and would eventually
 # train us to ignore the ones we can.
+#
+# Lesson 9.1: `STRICT` is for the engine, whose headers everybody includes and whose
+# arithmetic everybody trusts. The demos get the first line. What each flag is for, and
+# the two we tried and turned down, is that lesson's §5.
+#
+#   -Wshadow             a name declared inside hides the one outside
+#   -Wconversion         an int put in a float, or a double in a float, unasked
+#   -Wsign-conversion    a -1 put in an unsigned
+#   -Wdouble-promotion   arithmetic quietly done in double
+#   -Wold-style-cast     (T)x, which is whichever of four casts happens to compile
+#   -Wnon-virtual-dtor   deleting through a base that cannot find the derived destructor
+#   -Woverloaded-virtual a function that looks like an override and is a new function
+#   -Wcast-qual, -Wcast-align, -Wundef
+#
+# WARNINGS ARE ERRORS WHERE NOBODY IS THINKING, AND NOT WHERE SOMEBODY IS.
+# ENGINE_WERROR is off by default, so a new compiler with a new warning does not stop
+# your evening's work; CI turns it on, so nothing reaches the main branch with one.
 function(engine_set_warnings target)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "STRICT" "" "")
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /Zc:__cplusplus)
     else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wshadow)
+        if(arg_STRICT)
+            target_compile_options(${target} PRIVATE
+                -Wconversion -Wsign-conversion -Wdouble-promotion -Wold-style-cast
+                -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-qual -Wcast-align -Wundef)
+        endif()
     endif()
+    set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ${ENGINE_WERROR})
+endfunction()
+
+# ---- engine_system_headers ----------------------------------------------------
+#
+# Say that a library's headers are not ours, so that a warning inside one is not our
+# warning. The style guide said we did this from the first lesson; the build did not,
+# and it only started to matter when the flags above arrived (Lesson 9.1).
+#
+# A target remembers its include directories, and separately which of those are SYSTEM.
+# CMake 3.25 has a keyword that sets the second when a dependency is fetched. Our floor
+# is 3.24, so we copy the one list into the other.
+function(engine_system_headers)
+    foreach(target IN LISTS ARGN)
+        if(NOT TARGET ${target})
+            continue()
+        endif()
+        get_target_property(real ${target} ALIASED_TARGET)   # SDL3::SDL3 is a nickname
+        if(NOT real)
+            set(real ${target})
+        endif()
+        get_target_property(dirs ${real} INTERFACE_INCLUDE_DIRECTORIES)
+        if(dirs)
+            set_property(TARGET ${real} APPEND PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${dirs}")
+        endif()
+    endforeach()
 endfunction()
 
 # ---- engine_use_assets ------------------------------------------------------

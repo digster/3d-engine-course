@@ -361,14 +361,14 @@ target_link_libraries(engine PUBLIC SDL3::SDL3)
 # `engine::image` instead. So the dependency stops at the boundary — a demo can
 # neither see stb nor accidentally start depending on it. That is what a good
 # wrapper buys, and this line is the proof it worked.
-target_include_directories(engine PRIVATE ${stb_SOURCE_DIR})
+target_include_directories(engine SYSTEM PRIVATE ${stb_SOURCE_DIR})   # SYSTEM: 9.1
 
 # cgltf, PRIVATE for the identical reason and with the identical receipt: exactly
 # one translation unit (src/gfx/gltf.cpp) includes <cgltf.h>, and `gltf.hpp`
 # exposes our own `gltf_scene_data` instead. A demo can neither see cgltf nor
 # start depending on it — which is what makes "swap the glTF library" a
 # one-file change rather than a project-wide one.
-target_include_directories(engine PRIVATE ${cgltf_SOURCE_DIR})
+target_include_directories(engine SYSTEM PRIVATE ${cgltf_SOURCE_DIR})
 
 # Dear ImGui, PUBLIC — the opposite call from stb above, argued at length in
 # engine/include/engine/ui/debug_ui.hpp. The short version: with stb we wrapped a
@@ -442,4 +442,4 @@ math(EXPR engine_umbrella_listed "${engine_public_header_count} - 1")
 message(STATUS "engine: umbrella lists ${engine_umbrella_listed} of "
                "${engine_public_header_count} public headers (1 documented exception)")
 
-engine_set_warnings(engine)
+engine_set_warnings(engine STRICT)   # Lesson 9.1

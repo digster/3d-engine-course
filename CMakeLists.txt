@@ -40,6 +40,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
                    "For speed: -DCMAKE_BUILD_TYPE=RelWithDebInfo")
 endif()
 
+# Lesson 9.1. CI configures with -DENGINE_WERROR=ON; see engine_set_warnings for why you
+# probably should not.
+option(ENGINE_WERROR "Treat a warning in our own code as an error" OFF)
+
 # ---- Dependencies ----------------------------------------------------------
 # FetchContent acquires SDL3 at configure time and adds it to our build. We pin
 # an exact release tag: a moving branch would mean a fresh clone could build
@@ -208,12 +212,15 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(cgltf)
 
 # ---- Shared build rules ----------------------------------------------------
-# Two modules, both of ours. EngineHelpers defines the three functions every
-# target calls; Shaders defines the HLSL toolchain and probes it once, here, at
-# configure time.
+# Three modules, all of ours. EngineHelpers defines the functions every target
+# calls; Shaders defines the HLSL toolchain and probes it once, here, at
+# configure time; BuildRules (Lesson 9.1) switches exceptions and RTTI off for
+# everything created after it, which is why it is here and not at the top.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(EngineHelpers)
 include(Shaders)
+engine_system_headers(SDL3::SDL3 SDL3::Headers imgui)
+include(BuildRules)
 
 # ---- Shaders ---------------------------------------------------------------
 # Lesson 4.3. One HLSL source per stage, compiled to every format this machine's
@@ -295,3 +302,7 @@ add_hlsl_shader(particle.frag fragment)
 # and is the cheapest such enforcement you will ever get.
 add_subdirectory(engine)
 add_subdirectory(demos)
+
+# Lesson 9.1: `ctest --test-dir build`. Nothing in tests/ is part of the ordinary build.
+enable_testing()
+add_subdirectory(tests)
