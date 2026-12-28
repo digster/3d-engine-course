@@ -119,6 +119,7 @@
       <li><a href="#sampling">How far to trust a sample</a></li>
       <li><a href="#alignment">The next multiple of a power of two</a></li>
       <li><a href="#nine-digits">How many digits a float needs</a></li>
+      <li><a href="#nearest-lines">Where two lines are nearest</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4870,6 +4871,34 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <p>
       Many need fewer. 0.1f is 0.100000001490116&hellip;, and <code>0.1</code> is closer to it than to any other float. Try 6, 7, 8 and 9
       digits, and stop when the number read back is the same.
+    </p>
+  </div>
+
+  <h2 id="nearest-lines"><span class="num">8r</span>Where two lines are nearest</h2>
+
+  <div class="card">
+    <h3>The piece between them is at right angles to both <span class="from">Lesson 9.11</span></h3>
+    <p>
+      One line is O + s D, the other A + t U. With W = O &minus; A, the piece between two of their points is
+      W + s D &minus; t U. The shortest one has a dot product of zero with D and with U. That is two equations, and with
+      a = D&middot;D, b = D&middot;U, c = U&middot;U, d = D&middot;W, e = U&middot;W:
+    </p>
+    <div class="eq">
+      <span class="katex-src">\[ s = \frac{b\,e - c\,d}{a\,c - b^2} \qquad t = \frac{a\,e - b\,d}{a\,c - b^2} \]</span>
+      <span class="eq-plain">s = (b e &minus; c d) / (a c &minus; b&sup2;), and t = (a e &minus; b d) / (a c &minus; b&sup2;)</span>
+    </div>
+    <p>
+      a c &minus; b&sup2; is the square of the area between D and U: zero if they are parallel, and then no place is nearer than
+      another. <strong>Example:</strong> O = (0, 2, 4), D = (1, &minus;1, &minus;1), A = 0, U = (1, 0, 0): a = 3, b = 1, c = 1,
+      d = &minus;6, e = 0, so s = 6 / 2 = 3 and t = 6 / 2 = 3.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>How large is a pixel over there? <span class="from">Lesson 9.11</span></h3>
+    <p>
+      At depth z the eye sees 2 z tan(&phi; / 2) metres from bottom to top. Divide by the height of the picture in pixels. At 10 m, with
+      40&deg; and 720 pixels, that is 7.28 / 720 = 1.01 cm. Multiply by 95, and an arrow of that length is 95 pixels long wherever it is.
     </p>
   </div>
 

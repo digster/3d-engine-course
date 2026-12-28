@@ -123,3 +123,14 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Test the tester.** Count what a random test has done, and fail if it was nothing.
 - **Do not compare `f() == g()` when one of them changes what the other reads**: the order is not defined.
 - **A feature is small if another one already exists.** Saving first, editor second.
+
+## Lesson 9.11: hands
+
+- **If an answer is not reliable, take away the question.** An arrow that points at you is neither drawn nor caught.
+- **Test what you promise, not the formula**: is the grip still under the mouse?
+- **Work a drag out from its beginning.** Steps, cancel and "nothing changed" are free then.
+- **Divide by a power of ten; do not multiply by a tenth, hundredth, thousandth.**
+- **Carry the ray into the mesh, not the mesh into the world**, and keep the length of the ray: `t` stays comparable.
+- **A good tool that one has is not a reason to use it**: no tree for one click a second.
+- **`float a; float3 b;` in a constant buffer**: b is at 16. It runs, and only the validation layer says so.
+- **A mutant that survives a picking test** (the last triangle and not the first) means: compare with brute force.

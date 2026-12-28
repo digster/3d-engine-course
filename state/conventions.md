@@ -5,6 +5,16 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  typed_numbers: NUMBERS THAT A HAND HAS MADE ARE ROUNDED TO BELOW ONE PIXEL, BY DIVIDING BY A POWER OF TEN IN double.
+        (9.11 §5.2.) 1913 * 0.001f is not the float nearest to 1.913.
+  mouse_order: THE MOUSE BELONGS TO PANELS FIRST, THEN TO A HANDLE, THEN TO THE CAMERA; A CLICK IS A PRESS AND A RELEASE AT ONE PLACE.
+        (9.11 §9.) ui.wants_mouse(), world_hands::update's return value, and then orbit.
+  drag_from_start: A DRAG IS WORKED OUT FROM WHERE IT BEGAN, NOT FROM THE LAST FRAME.
+        (9.11 §5.) Rounding each frame's little piece rounds it to nothing. Cancel is one assignment. A ring's angle is the
+        exception: it is added up, unrounded, to go round more than once.
+  gizmo_no_window: PICKING AND HANDLES GET A lens AND THE MOUSE IN PIXELS, AND KNOW NO WINDOW.
+        (9.11.) gfx/lens.hpp is the only place that turns a pixel into a ray and back. SDL's mouse is in window units:
+        multiply by SDL_GetWindowPixelDensity.
   imgui_on_card: ImGui WITH world_renderer: ui.begin_frame, PANELS, ui.send(), THEN draw(…, on_top = ui.record).
         (9.10 §9.) send uses a command buffer of its own, before the frame's.
   looking_is_no_change: WHAT IS COMPUTED EACH FRAME (A VIEW, AN ANIMATION) GOES INTO world_transform OR A GENERATED ENTITY, NEVER INTO A LEVEL COMPONENT.

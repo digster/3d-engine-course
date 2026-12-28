@@ -485,7 +485,8 @@
     "9.7": "09-07-allocators.html",
     "9.8": "09-08-scene-format.html",
     "9.9": "09-09-hot-reloading.html",
-    "9.10": "09-10-editor.html"
+    "9.10": "09-10-editor.html",
+    "9.11": "09-11-gizmos.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

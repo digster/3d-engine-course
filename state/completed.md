@@ -539,4 +539,6 @@ completed:
         (2026-12-28. Code committed before the page.)
   - 9.10 The Editor: Hierarchy and Inspector
         (2026-12-28. Code committed before the page.)
+  - 9.11 Transform Gizmos
+        (2026-12-28. Code committed before the page.)
 ```

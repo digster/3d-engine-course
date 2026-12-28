@@ -1,0 +1,142 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-10-editor.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.10 — The Editor: Hierarchy and Inspector</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.12 — Packaging and Distribution (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.11</div>
+    <h1>Transform Gizmos</h1>
+    <p class="deck">
+      Click on the lantern in the picture and pull it by its arrow. It looks like the most natural thing in the world, and it is impossible: a mouse has two numbers, and a place has three. The
+      solution is not to answer the question but to <strong>ask a smaller one</strong>. Along this arrow, how far? Round this ring, by how much? Each handle is one such question, and the answer is a few lines of geometry that you have known since Module 2.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="02-10-perspective.html">2.10 — Perspective</a>,
+          <a href="07-01-euler-angles.html">7.1 — Euler Angles</a>,
+          <a href="08-14-scene-queries.html">8.14 — Scene Queries</a>,
+          <a href="09-10-editor.html">9.10 — The Editor</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/ui/gizmo</code>, <code>ui/pick</code>, <code>ui/world_hands</code>, <code>gfx/lens.hpp</code>, <code>gfx/gpu_lines</code>,
+            <code>shaders/lines.*</code> <em>(new)</em>, <code>debug_lines</code>, <code>world_renderer</code>, <code>world_editor</code>, <code>transform.hpp</code>, <code>demos/world</code>, the tests,
+            <code>scratch/verify_911.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>You take the lantern by its red arrow, pull it half a metre to the left, and the file says <code>position 1 0.6 1.2</code>.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…turn a pixel into a ray and find what is drawn there.</li>
+      <li>…derive the nearest points of two lines in space, and say when there are none.</li>
+      <li>…write handles that move, turn and scale, and that are the same size for the hand wherever they are.</li>
+      <li>…work out a drag from its beginning, and explain what goes wrong if one does it from frame to frame.</li>
+      <li>…draw lines of any width with a graphics card that can only draw thin ones.</li>
+      <li>…test all of this without a mouse.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: two numbers for three</a></li>
+      <li><a href="#pick">What is under the mouse?</a></li>
+      <li><a href="#handles">Handles</a></li>
+      <li><a href="#arrow">An arrow: the nearest point on a line</a></li>
+      <li><a href="#drag">Pulling</a></li>
+      <li><a href="#others">Planes, rings, and boxes</a></li>
+      <li><a href="#lines">Lines on the card</a></li>
+      <li><a href="#hands">A hand played by a computer</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: two numbers for three</h2>
+
+  <p>
+    In 9.10 you move the lantern by dragging a number in a panel. Which of the three was “left”, the first or the last? And if you have turned the camera since? You look at the lantern, and think about axes.
+  </p>
+
+  <p>
+    You want to point at it and say “there”. Let us take that seriously, and think it through. You press the button on the lantern, move the mouse 80 pixels to the right and let go. Where is the lantern now? Eighty pixels further to the right, certainly. But is it half a metre further right, or ten metres further right and very far away? Both are on the same pixel. <strong>A
+    pixel is not a place. It is a whole line of places</strong>, and the mouse will never tell us which.
+  </p>
+
+@@FIG_HANDLES@@
+
+  <h3>1.1 — Building intuition: tracks</h3>
+
+  <p>
+    A tram driver has no steering wheel and gets to the right place. The track has already answered all questions but one: how far? That is what the handles do. Take hold of the red arrow, and the lantern is on a track along x. The mouse has two numbers, and only one is asked for. It has even one to spare, and you may be a little careless with your hand.
+  </p>
+
+  <h2 id="pick">2. What is under the mouse?</h2>
+
+  <p>
+    Before you can pull at something you must have selected it. In 2.10 a place went into a pixel by similar triangles. We go back the same way, and come to a ray. 8.14 has already written that, <code>ray_through</code>, for shots.
+  </p>
+
+@@FIG_RAY@@
+
+  <p>
+    Now that ray against everything that is drawn. There is a trick that makes this cheap. The lantern has 3,848 triangles, and its corners are given in the lantern's own space. One could carry all of them into the world. Or one could carry <strong>the ray into the lantern</strong>, with the inverse matrix: two vectors instead of thousands.
+  </p>
+
+@@SNIP:pick@@
+
+  <p>
+    A straight line stays a straight line under such a matrix, and <code>t</code>, the place along the ray, stays the same number. So the <code>t</code> of the lantern can be compared with the <code>t</code> of the floor, although each was found in a space of its own. That is why <code>displacement</code> must <em>not</em> be made a unit vector again in between.
+  </p>
+
+  <p>
+    First the box round the mesh, then the triangles, and nothing that is further away than what we have. The courtyard has 17,030 triangles, and a click takes 0.012&nbsp;ms, at the worst 0.1. We have written a tree for such questions (8.14), and we do not need it: somebody clicks once a second. It is tempting to use a good tool because one has it.
+  </p>
+
+  <p>
+    A small thing to end with. You click on the glass of the lantern, and what is hit is a <em>part</em> of the model, with the tag <code>generated</code> (9.8). Nobody can move that. So we go up until we meet somebody who is in the file. And between the legs of the person who is walking about you select the floor, because the test is exact, triangle by triangle.
+  </p>
+
+  <h2 id="handles">3. Handles</h2>
+
+  <p>
+    An arrow of one metre would be 494 pixels long at a distance of two metres, and 20 at fifty. But a hand needs the same thing everywhere. So we ask how large one <em>pixel</em> is, there, in metres, and multiply:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \text{pixel}(z) = \frac{2\, z\, \tan(\tfrac{\varphi}{2})}{H} \qquad\quad \text{arrow} = 95 \cdot \text{pixel}(z) \]</span>
+    <span class="eq-plain">pixel(z) = 2 z tan(φ / 2) / H, and the arrow is 95 of those</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> At a distance of z&nbsp;=&nbsp;10&nbsp;m, with a field of view of 40° and a picture of H&nbsp;=&nbsp;720 pixels, we see 2&nbsp;·&nbsp;10&nbsp;·&nbsp;0.364 = 7.28&nbsp;m from the bottom to the top. Divided by 720 that is 1.01&nbsp;cm for a pixel, and 95 of them are <strong>0.96&nbsp;m</strong>.
+  </p>
+
+  <p>
+    And when is the mouse “on” an arrow? Not in the world but on the screen. We project both ends of the arrow, and measure the distance from the mouse to that piece of a line, in pixels. Nine or less, and the arrow turns yellow. A hand that must hit one pixel gets tired.
+  </p>

@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
+    engine/ui/pick (pick, bounds_in_world), engine/ui/gizmo (nearest, meets_plane, gizmo: update, finished, turned, draw; modes, own
+    axes, steps), engine/ui/world_hands (both with an edit_session), engine/gfx/lens.hpp (lens_of, through, project, pixel_at),
+    engine/gfx/gpu_lines + shaders/lines.* (world_renderer::draw(..., lines)), debug_lines::ellipse and pen, inverse_affine.
+    demos/world: click, W E R X, Ctrl, Esc; what was not saved goes to <level>.unsaved when the window closes.
+    MEASURED: a click against 17,030 triangles 0.012 ms (0.1 at the worst); a gizmo is 39 lines, not visible in the time of the
+    pass; 7,000 lines 4 ms on lavapipe. scratch/verify_911.py: 7 checks in seven parts.
+    Tests: 148 unit (group `gizmo`), 26 GPU, 94 mutants and 19 for the card.
+
   - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
     engine/ui/edit_session (begin, select, create, remove, duplicate, hang, add/remove_component, model_changed, copy, paste,
     commit, undo, redo, play, stop, save, unsaved, problems, on_new_world), engine/ui/world_editor (draw(file), message),

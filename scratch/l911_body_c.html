@@ -1,0 +1,76 @@
+  <h2 id="listings">11. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.11</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/gfx/lens.hpp</code></td><td>new</td><td>a pixel to a ray, a place to a pixel, and how large a pixel is</td></tr>
+      <tr><td><code>engine/include/engine/ui/gizmo.hpp</code>, <code>engine/src/ui/gizmo.cpp</code></td><td>new</td><td>the handles: which one, how far, and what they look like</td></tr>
+      <tr><td><code>engine/include/engine/ui/pick.hpp</code>, <code>engine/src/ui/pick.cpp</code></td><td>new</td><td>what is drawn at a pixel</td></tr>
+      <tr><td><code>engine/include/engine/ui/world_hands.hpp</code>, <code>engine/src/ui/world_hands.cpp</code></td><td>new</td><td>both of them with the editor of 9.10</td></tr>
+      <tr><td><code>shaders/lines.vert.hlsl</code>, <code>lines.frag.hlsl</code></td><td>new</td><td>a line as a rectangle, with soft edges</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_lines.hpp</code>, <code>engine/src/gfx/gpu_lines.cpp</code></td><td>new</td><td><code>debug_lines</code> on the card</td></tr>
+      <tr><td><code>engine/include/engine/gfx/debug_lines.hpp</code>, <code>engine/src/gfx/debug_lines.cpp</code></td><td>modified</td><td>ellipses, and a pen</td></tr>
+      <tr><td><code>engine/include/engine/gfx/world_renderer.hpp</code>, <code>engine/src/gfx/world_renderer.cpp</code></td><td>modified</td><td>draws them</td></tr>
+      <tr><td><code>engine/include/engine/math/transform.hpp</code></td><td>modified</td><td><code>inverse_affine</code></td></tr>
+      <tr><td><code>engine/include/engine/ui/world_editor.hpp</code>, <code>engine/src/ui/world_editor.cpp</code>, <code>edit_session.cpp</code></td><td>modified</td><td>buttons and keys for the handles</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code>, <code>CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>the mouse in the picture</td></tr>
+      <tr><td><code>tests/unit/gizmo.cpp</code></td><td>new</td><td>ten tests, with a hand</td></tr>
+      <tr><td><code>tests/gpu/renderer.cpp</code>, <code>tests/CMakeLists.txt</code>, <code>tests/mutate.py</code></td><td>modified</td><td>a test for the lines, a new group, seven more bugs</td></tr>
+      <tr><td><code>scratch/verify_911.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in seven parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">12. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/world --edit</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\world.exe --edit</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    Click on the lantern: a yellow box round it, and three arrows. Pull at the red one. Hold Ctrl, and it goes in steps. Press Esc while you pull, and it is back. Press E for rings and R for boxes; X changes between the axes of the world and its own. Every pull is one step for Ctrl+Z. Drag anywhere else, and the view turns.
+  </p>
+
+  <p>
+    There are two new shaders, so you need <code>shadercross</code> (4.3). The tests are 148 now, and 26 with a graphics card. The harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">13. Recap &amp; next</h2>
+
+  <p>
+    A mouse cannot point into space, so we never ask it to. We ask for one number on a line, or for two in a plane, and everything else was decided when somebody took hold of a handle. The arithmetic was two dot products that must be zero. What made it good to use was something else: no question where the answer is wild, the same size for the hand everywhere, everything from the beginning of the pull, and no digit
+    that nobody has asked for.
+  </p>
+
+  <p>
+    With this the editor is complete enough to build the levels of our game with it.
+  </p>
+
+  <p>
+    <strong>Next: 9.12 — Packaging and Distribution.</strong> All of this runs in your build directory, with your compiler and your SDL beside it. In the next lesson it goes to somebody who has none of these. What must be in the box, what must not, and how do you find out before they do?
+  </p>
+
+  <h2 id="reading">14. Further reading</h2>
+
+  <ul class="reading">
+    <li>Christer Ericson, <em>Real-Time Collision Detection</em>, §5.1.8 “Closest Points of Two Lines” and §5.1.9: our derivation, and what changes when lines have ends.</li>
+    <li>Matt DesLauriers, <a href="https://mattdesl.svbtle.com/drawing-lines-is-hard">Drawing Lines is Hard</a>, 2015: what else can be done, with corners and joints.</li>
+    <li>Freya Holmér, <a href="https://acegikmo.com/shapes">Shapes</a>: what lines on a card can look like if somebody cares.</li>
+    <li>Cédric Guillemet, <a href="https://github.com/CedricGuillemet/ImGuizmo">ImGuizmo</a>: a gizmo for ImGui that many use. After this lesson you can read it.</li>
+    <li>Paul Fitts, “The Information Capacity of the Human Motor System in Controlling the Amplitude of Movement”, 1954: how long a hand needs to hit a target of a given size. The reason for our nine pixels.</li>
+  </ul>

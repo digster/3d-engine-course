@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.10 The Editor: Hierarchy and Inspector;
+updated: 2026-12-28 (9.11 Transform Gizmos;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         111 of 115 lessons published, ~844 h). History: state/updated.md.)
+         112 of 115 lessons published, ~849 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -62,6 +62,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   undo_is_text: A STEP OF UNDO IS THE LEVEL AS TEXT. CALL commit("what") WHEN SOMEBODY HAS LET GO; ONCE TOO OFTEN IS HARMLESS.
   looking_is_no_change: WHAT IS COMPUTED EACH FRAME (A VIEW, AN ANIMATION) GOES INTO world_transform OR A GENERATED ENTITY, NEVER INTO A LEVEL COMPONENT.
   imgui_on_card: ImGui WITH world_renderer: ui.begin_frame, PANELS, ui.send(), THEN draw(…, on_top = ui.record).
+  gizmo_no_window: PICKING AND HANDLES GET A lens AND THE MOUSE IN PIXELS, AND KNOW NO WINDOW.
+  drag_from_start: A DRAG IS WORKED OUT FROM WHERE IT BEGAN, NOT FROM THE LAST FRAME.
+  mouse_order: THE MOUSE BELONGS TO PANELS FIRST, THEN TO A HANDLE, THEN TO THE CAMERA; A CLICK IS A PRESS AND A RELEASE AT ONE PLACE.
+  typed_numbers: NUMBERS THAT A HAND HAS MADE ARE ROUNDED TO BELOW ONE PIXEL, BY DIVIDING BY A POWER OF TEN IN double.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -170,7 +174,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~844 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~849 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -295,6 +299,7 @@ completed:
   - 9.8 Serialization and a Scene Format
   - 9.9 Hot Reloading
   - 9.10 The Editor: Hierarchy and Inspector
+  - 9.11 Transform Gizmos
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -302,6 +307,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
   - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
   - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
   - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
@@ -458,7 +464,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
-     09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html
+     09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html, 09-11-gizmos.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -474,13 +480,13 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
      colour.hpp, cubemap.hpp, cull.hpp, debug_draw.hpp, debug_lines.hpp, depth_buffer.hpp,
      draw_order.hpp, font.hpp, frame_graph.hpp, framebuffer.hpp, frustum.hpp, gltf.hpp,
-     gpu_assets.hpp, gpu_buffer.hpp, gpu_compute.hpp, gpu_debug.hpp, gpu_device.hpp, gpu_mesh.hpp,
-     gpu_overlay.hpp, gpu_particles.hpp, gpu_pipeline.hpp, gpu_post.hpp, gpu_present.hpp,
-     gpu_scene.hpp, gpu_shader.hpp, gpu_shadow.hpp, gpu_skybox.hpp, gpu_texture.hpp,
-     gpu_uniform.hpp, hdr.hpp, image.hpp, instancing.hpp, light.hpp, material.hpp, mesh.hpp,
-     microfacet.hpp, mipmap.hpp, obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp,
-     renderable.hpp, scene.hpp, shadow.hpp, soft_renderer.hpp, texture.hpp, viewport.hpp,
-     world_renderer.hpp
+     gpu_assets.hpp, gpu_buffer.hpp, gpu_compute.hpp, gpu_debug.hpp, gpu_device.hpp,
+     gpu_lines.hpp, gpu_mesh.hpp, gpu_overlay.hpp, gpu_particles.hpp, gpu_pipeline.hpp,
+     gpu_post.hpp, gpu_present.hpp, gpu_scene.hpp, gpu_shader.hpp, gpu_shadow.hpp, gpu_skybox.hpp,
+     gpu_texture.hpp, gpu_uniform.hpp, hdr.hpp, image.hpp, instancing.hpp, lens.hpp, light.hpp,
+     material.hpp, mesh.hpp, microfacet.hpp, mipmap.hpp, obj.hpp, overlay.hpp, particles.hpp,
+     projector.hpp, raster.hpp, renderable.hpp, scene.hpp, shadow.hpp, soft_renderer.hpp,
+     texture.hpp, viewport.hpp, world_renderer.hpp
   engine/include/engine/math/: axis_angle.hpp, bounds.hpp, complex.hpp, euler.hpp, mat2.hpp,
      mat3.hpp, mat4.hpp, quat.hpp, ray.hpp, rotation.hpp, transform.hpp, vec2.hpp, vec3.hpp,
      vec4.hpp
@@ -490,7 +496,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      solver.hpp, triangle.hpp
   engine/include/engine/platform/: app.hpp, main.hpp, platform.hpp
   engine/include/engine/scene/: component_types.hpp, live_reload.hpp, scene_file.hpp
-  engine/include/engine/ui/: debug_ui.hpp, edit_session.hpp, world_editor.hpp
+  engine/include/engine/ui/: debug_ui.hpp, edit_session.hpp, gizmo.hpp, pick.hpp,
+     world_editor.hpp, world_hands.hpp
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
@@ -500,7 +507,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
-     gpu_compute.cpp, gpu_debug.cpp, gpu_device.cpp, gpu_mesh.cpp, gpu_overlay.cpp,
+     gpu_compute.cpp, gpu_debug.cpp, gpu_device.cpp, gpu_lines.cpp, gpu_mesh.cpp, gpu_overlay.cpp,
      gpu_particles.cpp, gpu_pipeline.cpp, gpu_post.cpp, gpu_present.cpp, gpu_scene.cpp,
      gpu_shader.cpp, gpu_shadow.cpp, gpu_skybox.cpp, gpu_texture.cpp, hdr.cpp, image.cpp,
      instancing.cpp, mesh.cpp, mipmap.cpp, obj.cpp, overlay.cpp, particles.cpp, raster.cpp,
@@ -510,16 +517,17 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
   engine/src/scene/: live_reload.cpp, scene_file.cpp
-  engine/src/ui/: debug_ui.cpp, edit_session.cpp, world_editor.cpp
+  engine/src/ui/: debug_ui.cpp, edit_session.cpp, gizmo.cpp, pick.cpp, world_editor.cpp,
+     world_hands.cpp
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
-     depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, matrix_probe.frag.hlsl,
-     mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl, overlay.vert.hlsl, particle.frag.hlsl,
-     particle.vert.hlsl, particles_clear.comp.hlsl, particles_compact.comp.hlsl,
-     particles_probe.comp.hlsl, particles_step.comp.hlsl, scene.frag.hlsl, scene.vert.hlsl,
-     scene_instanced.vert.hlsl, shadow.frag.hlsl, shadow.vert.hlsl, skybox.frag.hlsl,
-     skybox.vert.hlsl, texture_probe.frag.hlsl, textured.frag.hlsl, textured.vert.hlsl,
-     tonemap.frag.hlsl, triangle.frag.hlsl, triangle.vert.hlsl, uniform_probe.frag.hlsl,
-     uniform_probe.vert.hlsl
+     depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, lines.frag.hlsl,
+     lines.vert.hlsl, matrix_probe.frag.hlsl, mesh.frag.hlsl, mesh.vert.hlsl, overlay.frag.hlsl,
+     overlay.vert.hlsl, particle.frag.hlsl, particle.vert.hlsl, particles_clear.comp.hlsl,
+     particles_compact.comp.hlsl, particles_probe.comp.hlsl, particles_step.comp.hlsl,
+     scene.frag.hlsl, scene.vert.hlsl, scene_instanced.vert.hlsl, shadow.frag.hlsl,
+     shadow.vert.hlsl, skybox.frag.hlsl, skybox.vert.hlsl, texture_probe.frag.hlsl,
+     textured.frag.hlsl, textured.vert.hlsl, tonemap.frag.hlsl, triangle.frag.hlsl,
+     triangle.vert.hlsl, uniform_probe.frag.hlsl, uniform_probe.vert.hlsl
   tests/: CMakeLists.txt, mutate.py, teardown.cpp
   tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
      shadows.cpp, throws.cpp
@@ -528,26 +536,32 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      sandbox.ppm, world.ppm
   tests/gpu/: renderer.cpp
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, editor.cpp, gfx.cpp,
-     main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
+     gizmo.cpp, main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2251 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2292 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.11 — Transform Gizmos
+next: 9.12 — Packaging and Distribution
 
-      Appended, like 9.1 to 9.10: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Take hold of a thing in
-      the picture. Needs: LINES ON THE CARD (9.5 exercise 4: a line pipeline in world_renderer or beside it, drawn in the
-      last pass; debug_lines (5.11) collects them for the CPU: reuse it, and 7.1 asks for `ellipse(centre, u, v, colour)`
-      in it); a ray from the mouse (unproject, inverse of clip_from_world, or from fovy as in 6.15's sky); picking: ray
-      against bounds (math/bounds.hpp) and then triangles (phys has both); move along an axis (closest points of two lines,
-      8.5 has the arithmetic), in a plane, turn about an axis, scale; constant size on the screen; world or local axes;
-      snapping; Esc cancels. All of the arithmetic without a window and tested; begin/drag/end through edit_session
-      (commit at the end). Outline or box round what is selected. Mouse belongs to the gizmo first, then to panels? (panels
-      first: wants_mouse), then to the camera.
+      Appended, like 9.1 to 9.11: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Give a program to somebody
+      who has no compiler, on all three systems. To decide and to try out: `cmake --install` and CPack; what goes in the box (program, assets,
+      shaders of the formats that this system needs, SDL3 as a library beside it or linked in, licences) and what must not (build_tree.txt
+      (9.9), sources, .json reflections?, debug symbols: keep them, separately); rpath $ORIGIN / @executable_path; a .app with Info.plist;
+      /SUBSYSTEM:WINDOWS and the MSVC runtime; glibc version; `search_path::standard()` for an installed program, and for one in a
+      read-only place: user data in SDL_GetPrefPath, not beside the program (world's .unsaved, saves, particle caches); a program that is
+      started from another directory; a clean room to test it (a container without SDL and compiler; an empty HOME). Release flags:
+      NDEBUG, LTO, size. The engine as a library for others: install(EXPORT), a Config.cmake, and what a user built without
+      -fno-rtti must know (typeinfo).
+
+      LEFT BY 9.11 (state/capabilities.md has the detail):
+        - One thing at a time (9.10 exercise 3), so no handles for a group.
+        - Lines are not hidden by what is before them: exercise 3.
+        - No handles for lamps (range, angle) and colliders.
+        - collector and gltf_view still draw no lines on the card.
 
       LEFT BY 9.10 (state/capabilities.md has the detail):
         - One thing at a time can be selected: exercise 3. A step is the whole text: exercise 4. No prefabs: exercise 5.

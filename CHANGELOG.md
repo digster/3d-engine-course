@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.11 (written 2026-12-28).** Handles.
+[9.11](docs/lessons/09-11-gizmos.html) lets you click on things in the picture and pull at them. `engine/ui/gizmo.hpp` and
+`pick.hpp` know no window; `world_hands.hpp` joins them with the editor. `world_renderer::draw` takes a `debug_lines` and draws
+it on the card, as wide as you like, with the new `shaders/lines.*`: run the build with shadercross, or take the shaders from it.
+`debug_lines` has `ellipse` and `pen`.
+
 **9.10 (written 2026-12-28).** The editor.
 [9.10](docs/lessons/09-10-editor.html) puts an editor into `demos/world` (F1, or `--edit`): a tree, an inspector for every
 described component, undo and redo, duplicate, copy and paste as text, play, stop, save. `engine/ui/edit_session.hpp` is the

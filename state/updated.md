@@ -4,6 +4,10 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.11 Transform Gizmos. )
+         REFUTED: that rounding errors add up when a drag is worked out from frame to frame (0.1 pixel after ten seconds; the steps
+         are what fails); that x rounded with round(x / 0.001f) * 0.001f prints as three decimals.
+
 updated: 2026-12-28 (9.10 The Editor: Hierarchy and Inspector. )
          REFUTED: that shrink_to_fit shrinks (libstdc++ ignores it without exceptions); that a monkey test that passes has
          tested anything (it had thrown the windows off the screen); that world's camera was no part of the level.
