@@ -600,5 +600,12 @@ engine_use_assets(world)
 engine_use_shaders(world)
 engine_package(world NAME "World" VERSION 1.0.0 IDENTIFIER org.engine-course.world)   # Lesson 9.12
 
+# Lesson 9.13. The program of docs/guide.html, for somebody who has not read the course.
+add_executable(first_game first_game/main.cpp)
+target_link_libraries(first_game PRIVATE engine::engine)
+engine_set_warnings(first_game)
+engine_use_assets(first_game)
+engine_use_shaders(first_game)
+
 # Last, because it looks at every program made above. Windows only (Lesson 9.2).
 engine_copy_dlls()

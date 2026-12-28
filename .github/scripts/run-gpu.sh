@@ -69,6 +69,7 @@ demo world         ./world --shot "$out/world.ppm"
 demo sandbox-trace ./sandbox --trace
 demo_for 5 sandbox-probe ./sandbox --probe
 demo_for 5 sandbox-live  ./sandbox
+demo_for 5 first-game    ./first_game
 
 # The renderer's tests and its golden (Lesson 9.5). Where there is no card ctest says
 # "Skipped", which is not red. Here there is one, so that word is a failure. -V, so that
