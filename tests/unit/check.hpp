@@ -14,7 +14,7 @@
 //
 // WHY NOT A LIBRARY. Catch2 and doctest are good and are what I would use at work. The
 // question this course asks of a library is whether the hard part is the subject, and here
-// the subject is what to test: the framework is a hundred lines, and reading them removes
+// the subject is what to test: the framework is two hundred lines, and reading them removes
 // the last thing about a test that could look like magic.
 //
 // A FAILED CHECK DOES NOT STOP THE TEST, because the second failure is often the one that

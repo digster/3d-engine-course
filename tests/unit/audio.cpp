@@ -103,7 +103,9 @@ TEST(audio, a_distant_sound_is_never_heard_close)
     for (int i = 0; i < 1500; ++i)
     {
         const voice_id id = mx.play_spatial(s, ear, e);
-        std::this_thread::sleep_for(std::chrono::microseconds(20));
+        // Not sleep_for: on Windows the shortest sleep is a tick of the clock, 15 ms.
+        const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(20);
+        while (std::chrono::steady_clock::now() < until) {}
         mx.stop(id);
         mx.update();
     }

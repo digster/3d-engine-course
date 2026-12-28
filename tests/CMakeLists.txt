@@ -94,6 +94,10 @@ endif()
 #     cmake --build build --target bless      the pictures as they are now become the goldens
 #
 # Blessing is a decision, so look first: the new goldens show up in `git diff`.
+#
+# Every one must be the same on every machine, and physics is the hard case: at --t 2 the
+# ragdoll has landed, and which way an arm falls depends on the last bit of somebody's sinf.
+# `python3 scratch/verify_92.py --elsewhere` tries them all against a slightly wrong one.
 add_executable(golden_compare golden/compare.cpp)
 engine_set_warnings(golden_compare STRICT)
 add_custom_target(bless)
@@ -117,7 +121,7 @@ engine_golden(lamps      gltf_view  "--shadow 1024 --cascades 3 --lights --pcf 2
 engine_golden(bumps      gltf_view  "--bumps 6")                                     # 6.7
 engine_golden(mannequin  mannequin  "--clip 1 --time 1.0 --fade 0.5")                # 7.6, 7.7, 7.7b
 engine_golden(bodies     bodies     "--t 2")                                         # 8.2
-engine_golden(ragdoll    ragdoll    "--t 2")                                         # 8.10 to 8.12
+engine_golden(ragdoll    ragdoll    "--t 1")                                         # 8.10 to 8.12
 engine_golden(character  character  "--auto --t 6")                                  # 8.13
 engine_golden(courtyard  queries    "--auto --t 5")                                  # 8.14
 
