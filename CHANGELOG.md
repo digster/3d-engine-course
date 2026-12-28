@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.9 (written 2026-12-28).** Change it while it runs.
+[9.9](docs/lessons/09-09-hot-reloading.html) adds `live_reload`: a program in its build tree notices when a scene, a model, a
+picture or a shader is saved, and has it a quarter of a second later (a shader: about a second, with the compiler). Mistakes
+are written on the screen and the old version stays. `asset_store::reload` keeps handles; `world_renderer::reload_shaders`
+swaps all shaders or none. Programs in a build tree now read `assets/` from the source and not from the copy.
+
 **9.8 (written 2026-12-28).** Worlds in files.
 [9.8](docs/lessons/09-08-scene-format.html) adds `write_scene`, `read_scene`, `save_scene` and `load_scene`: a registry as a
 text file, `assets/world.scene`, that people can edit and git can compare. Components are described once as data

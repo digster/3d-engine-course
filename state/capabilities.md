@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
+    engine/core/file_watcher (watch, update(now), 250 ms round, 100 ms rest), engine/core/build_tree (this_build),
+    engine/scene/live_reload (start, watch, update -> live_news; runs `cmake --build --target shaders_of_X` as a process),
+    asset_store::files/reload/edit_texture, refresh_model, world_renderer::reload_shaders. demos/world is live.
+    MEASURED: a question 0.31 us, the watcher 1.1 us a frame; reading at the first sign gets half a file 120 times of 180,
+    after a rest never; from saving to the world 243 ms (356 at the worst), of which reading 0.3 to 17; a shader
+    about 0.9 s: build 92 ms, nine passes made again 294 (lavapipe). scratch/verify_99.py: 9 checks in six parts.
+    Tests: 130 unit, 25 GPU, 83 mutants and 18 for the card.
+
   - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
     engine/core/text_tree (parse_text into an arena, text_writer, read_number), engine/core/save_file, engine/ecs/name
     (name, find_named), engine/scene/component_types (field, angle_field, choice_field, map_field, component_types::add/skip),

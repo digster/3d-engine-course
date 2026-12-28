@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.8 Serialization and a Scene Format;
+updated: 2026-12-28 (9.9 Hot Reloading;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         109 of 115 lessons published, ~836 h). History: state/updated.md.)
+         110 of 115 lessons published, ~839 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -54,6 +54,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   save_file: FILES ARE REPLACED WITH engine::save_file, NOT WITH SDL_SaveFile.
   numbers_as_text: A NUMBER GOES INTO A FILE WITH text_writer::number AND COMES OUT WITH read_number.
   warnings_are_seen: THE ENGINE SHOWS ITS WARNINGS BY DEFAULT (configure_logging BEGINS AT warn).
+  new_before_old: WHAT IS REPLACED WHILE RUNNING IS COMPLETE BEFORE THE OLD ONE GOES: FILES, ASSETS, SHADERS, LEVELS.
+  handles_stay: A RELOAD KEEPS HANDLES. WHOEVER COPIES DATA OUT OF AN ASSET OWES IT AN UPDATE.
+  build_note: build_tree.txt BESIDE A PROGRAM MEANS "IN DEVELOPMENT": ORIGINALS FIRST, AND LIVE RELOAD WORKS. NEVER SHIP IT.
+  shader_needs: A NEW SHADER MUST READ AS MANY TEXTURES AND BUFFERS AS THE FIRST ONE DID, OR IT IS REFUSED.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -162,7 +166,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~836 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~839 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -285,6 +289,7 @@ completed:
   - 9.6 CPU and GPU Profiling: Case Studies
   - 9.7 Custom Allocators: Arena and Pool
   - 9.8 Serialization and a Scene Format
+  - 9.9 Hot Reloading
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -292,6 +297,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
   - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
   - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
   - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
@@ -446,7 +452,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
-     09-08-scene-format.html
+     09-08-scene-format.html, 09-09-hot-reloading.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -454,9 +460,9 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/asset/: asset_store.hpp, search_path.hpp
   engine/include/engine/audio/: mixer.hpp, sound.hpp, spatial.hpp
   engine/include/engine/core/: actions.hpp, arena.hpp, assert.hpp, bench.hpp, block_pool.hpp,
-     clock.hpp, denormals.hpp, fixed_step.hpp, handle.hpp, input.hpp, jobs.hpp, log.hpp,
-     poison.hpp, pool.hpp, profile.hpp, save_file.hpp, spsc_queue.hpp, text_tree.hpp,
-     thread_owner.hpp, timeline.hpp
+     build_tree.hpp, clock.hpp, denormals.hpp, file_watcher.hpp, fixed_step.hpp, handle.hpp,
+     input.hpp, jobs.hpp, log.hpp, poison.hpp, pool.hpp, profile.hpp, save_file.hpp,
+     spsc_queue.hpp, text_tree.hpp, thread_owner.hpp, timeline.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, name.hpp, pool.hpp,
      registry.hpp, view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -477,13 +483,14 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      mesh_collider.hpp, query.hpp, ragdoll.hpp, raycast.hpp, rigid_body.hpp, shape.hpp,
      solver.hpp, triangle.hpp
   engine/include/engine/platform/: app.hpp, main.hpp, platform.hpp
-  engine/include/engine/scene/: component_types.hpp, scene_file.hpp
+  engine/include/engine/scene/: component_types.hpp, live_reload.hpp, scene_file.hpp
   engine/include/engine/ui/: debug_ui.hpp
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
-  engine/src/core/: actions.cpp, arena.cpp, clock.cpp, denormals.cpp, fixed_step.cpp, input.cpp,
-     jobs.cpp, log.cpp, profile.cpp, save_file.cpp, text_tree.cpp, timeline.cpp
+  engine/src/core/: actions.cpp, arena.cpp, build_tree.cpp, clock.cpp, denormals.cpp,
+     file_watcher.cpp, fixed_step.cpp, input.cpp, jobs.cpp, log.cpp, profile.cpp, save_file.cpp,
+     text_tree.cpp, timeline.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
@@ -496,7 +503,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp, ragdoll.cpp,
      raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
   engine/src/platform/: app.cpp, platform.cpp
-  engine/src/scene/: scene_file.cpp
+  engine/src/scene/: live_reload.cpp, scene_file.cpp
   engine/src/ui/: debug_ui.cpp
   shaders/: bloom_bright.frag.hlsl, bloom_down.frag.hlsl, bloom_up.frag.hlsl,
      depth_probe.frag.hlsl, depth_probe.vert.hlsl, fullscreen.vert.hlsl, matrix_probe.frag.hlsl,
@@ -517,25 +524,30 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
      phys.cpp, raster.cpp, scene.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2183 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2218 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.9 — Hot Reloading
+next: 9.10 — The Editor: Hierarchy and Inspector
 
-      Appended, like 9.1 to 9.8: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The program watches
-      its files, and shaders, textures, meshes and scenes change while it runs. To decide and to measure: polling
-      SDL_GetPathInfo's modify_time (portable; how long for how many files?) or the system's notification (inotify,
-      ReadDirectoryChangesW, FSEvents). WHICH files: the programs read a COPY of assets/ (cmake/EngineHelpers.cmake), so
-      in development the source directory should be a root of the search path before the copy (search_path::prepend_root).
-      A file that is half written: an editor truncates first, so wait until it has been still, and keep the old version if
-      the new one cannot be read. Handles stay the same: asset_store must replace the DATA of a mesh or a texture under
-      its handle, and world_renderer::changed(handle) uploads it. Shaders: the compiler is a build step (dxc); reload the
-      .spv/.msl/.dxil, rebuild pipelines, and wait until the card no longer uses the old ones. Scenes: read the new one
-      beside the old, then swap; what the program itself made is `generated`. A test must replace files while running.
+      Appended, like 9.1 to 9.9: commit the code first, then the page; CODE_SINCE in estimate-hours.py. An editor in ImGui over
+      the running world: a tree of entities by name, an inspector that walks component_types (9.8) with a widget for each
+      field_kind, add and remove components, create, duplicate, delete, rename, reparent, save (save_scene to the ORIGINAL:
+      this_build().source). Needs imgui_impl_sdlgpu3 (the vendored ImGui has it; debug_ui is SDL_Renderer only, 5.11);
+      world_renderer::draw has `on_top` for it. Undo: text of an entity before and after (write_scene of a subtree) is
+      the simplest; write_entities is not made yet. Edit mode against play mode: 9.9 §7's data and state; `spin` writes
+      into the transform, so saving while it turns saves a turned ring: snapshot as text before playing. live_reload
+      must not reload what the editor itself has just saved. Ask before saving a scene that was read with problems (9.8).
+      Where: engine/editor/ or demos/? CLAUDE.md §8 says tools/ for programs that use the engine.
+
+      LEFT BY 9.9 (state/capabilities.md has the detail):
+        - Colliders made from a mesh are not told: exercise 3. State is lost with a level: exercise 4.
+        - A .gltf with a .bin: only the .gltf is watched.
+        - reload_shaders stalls for 0.3 s on lavapipe; it could make the new passes on a job.
+        - collector and gltf_view are not live.
 
       LEFT BY 9.8 (state/capabilities.md has the detail):
         - Fields that cannot be read are reported and lost at the next save; 9.10 should ask first.

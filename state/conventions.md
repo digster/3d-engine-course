@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  shader_needs: A NEW SHADER MUST READ AS MANY TEXTURES AND BUFFERS AS THE FIRST ONE DID, OR IT IS REFUSED.
+        (9.9 §9.) What is bound is C++. world_renderer compares shader_resources. A new shader goes into k_shader_files.
+  build_note: build_tree.txt BESIDE A PROGRAM MEANS "IN DEVELOPMENT": ORIGINALS FIRST, AND LIVE RELOAD WORKS. NEVER SHIP IT.
+        (9.9 §6.) Written by engine_use_assets; read by engine::this_build(). search_path::standard() puts <source>/assets
+        first. 9.12 must leave it out. The shaders' finished mark is shaders_of_<dir>_<config>.stamp.
+  handles_stay: A RELOAD KEEPS HANDLES. WHOEVER COPIES DATA OUT OF AN ASSET OWES IT AN UPDATE.
+        (9.9 §4.) The card: world_renderer::changed. Parts of a model: refresh_model. Derived meshes: unloaded. ENTITY handles
+        do not survive a level that is read again: look them up afterwards.
+  new_before_old: WHAT IS REPLACED WHILE RUNNING IS COMPLETE BEFORE THE OLD ONE GOES: FILES, ASSETS, SHADERS, LEVELS.
+        (9.9.) asset_store::reload reads into a store of its own and adopts it by name; reload_shaders makes all of
+        shader_programs again and swaps a pointer; world reads a level into a fresh registry and moves. Do it between frames.
   warnings_are_seen: THE ENGINE SHOWS ITS WARNINGS BY DEFAULT (configure_logging BEGINS AT warn).
         (9.8, correcting 5.3.) So a warning must be worth reading: no program of ours prints one when nothing is wrong.
   numbers_as_text: A NUMBER GOES INTO A FILE WITH text_writer::number AND COMES OUT WITH read_number.

@@ -483,7 +483,8 @@
     "9.5": "09-05-renderer-assembled.html",
     "9.6": "09-06-profiling.html",
     "9.7": "09-07-allocators.html",
-    "9.8": "09-08-scene-format.html"
+    "9.8": "09-08-scene-format.html",
+    "9.9": "09-09-hot-reloading.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

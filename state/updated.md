@@ -4,6 +4,10 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.9 Hot Reloading. )
+         REFUTED: that a pipeline notices a shader with other resources (it does not; we compare now); that the sparks'
+         clock must be reset with their buffers (a mutant survived, the lines are gone).
+
 updated: 2026-12-28 (9.8 Serialization and a Scene Format. )
          REFUTED: that SDL_SaveFile's answer can be trusted; that "quiet by default" (5.3) was a gift; that six digits
          are enough because the picture looks the same.

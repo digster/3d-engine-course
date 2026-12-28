@@ -3099,3 +3099,5 @@ Produced Lesson 9.6 — CPU and GPU Profiling: Case Studies.
 Produced Lesson 9.7 — Custom Allocators: Arena and Pool.
 
 Produced Lesson 9.8 — Serialization and a Scene Format.
+
+Produced Lesson 9.9 — Hot Reloading.

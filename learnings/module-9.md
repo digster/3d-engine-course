@@ -101,3 +101,14 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **A test can find members nobody described**: cover the bytes, and look at what is left.
 - **A warning that nobody sees is not a warning.** Look at what a program prints, not at what it calls.
 - **Build "no work to do" after editing an asset** means that the dependency is missing.
+
+## Lesson 9.9: changing things that are in use
+
+- **Rest, not the first sign of life.** A program that saves is caught in the middle two times out of three.
+- **Compare with `!=`, not `>`.** An old file moved over a new one has an older time.
+- **Two stores give out the same handles by accident**, so a test with one asset in each cannot see a mix-up. Shift one.
+- **Test the sentence before you write it.** "The renderer notices" was false until it was tried.
+- **Read a child process while you wait for it**, or a full pipe stops both.
+- **Watch the mark at the end of a build**, not the hundred files that it writes.
+- **Work that is not urgent belongs in every frame, a little of it.**
+- **Tests that rename a shared file must have a directory of their own**: mutate.py copies the shaders now.

@@ -1,0 +1,314 @@
+  <h2 id="noticing">3. Noticing</h2>
+
+  <h3>3.1 — Ask, or be told?</h3>
+
+  <p>
+    Operating systems can tell a program when a file changes. Linux has <code>inotify</code>, Windows <code>ReadDirectoryChangesW</code>, and macOS <code>FSEvents</code>. These are three interfaces that have nothing in common, and each has its own
+    surprises. So first the simple way: ask. SDL gives us the time of the last change and the size, on every system. What does it cost?
+  </p>
+
+  <pre><code class="lang-text">46 files; the time and the size of one: 0.31 us
+the watcher, in a frame: 3.1 questions, 1.1 us, and 21 at the worst</code></pre>
+
+  <p>
+    A frame has 16,667 microseconds, so this is 0.01&nbsp;% of one. For the hundred files of a program that somebody is working on, asking is good enough. (On Windows a question is dearer. I have read of tens of microseconds and have not measured it. For three of them that is still nothing.
+    For the two hundred thousand files of a large game it would not be, and there one has to be told.)
+  </p>
+
+  <p>
+    Three in a frame, and not all 46 four times a second. It is the same number of questions. But the second way puts them all into one frame out of fifteen, and that frame is longer than its neighbours. That is a thing
+    to look for in general: <strong>work that is not urgent belongs in every frame, a little of it.</strong>
+  </p>
+
+@@SNIP:spread@@
+
+  <p>
+    <code>owed_</code> is the accumulator of 1.4 once more. It counts how many questions are due, and what is left over is not lost. The <code>min</code> is there for the same reason as in 1.4: after a pause it must not
+    catch up on an hour.
+  </p>
+
+  <h3>3.2 — Half a file</h3>
+
+  <p>
+    A program that saves does not do it in one moment. It empties the file and then writes, piece by piece. (You know a better way since 9.8. Many programs do not.) I let one save our level sixty times, in five steps with four
+    milliseconds between them, while another program read the level as soon as its time had changed:
+  </p>
+
+@@FIG_WAIT@@
+
+  <p>
+    180 readings, <strong>120 of them of half a level.</strong> And the worst kind of half a file is one that can be read. The level is there, with thirty posts instead of 71.
+  </p>
+
+  <p>
+    There is no way to ask whether somebody is <em>finished</em>. But somebody who is writing changes the file, again and again. So we wait until nothing has happened for 100 milliseconds. Of the sixty levels, the patient reader has read each one once, and whole.
+  </p>
+
+  <h3>3.3 — Different, and not later</h3>
+
+@@SNIP:look@@
+
+  <p>
+    One small thing in there took others an afternoon. It says <code>s != f.last</code>, and not <code>s.modified &gt; f.last.modified</code>. Copy an <em>old</em> version of a file over the new one, and its time goes <em>back</em>. “Is it newer?” is a question for a build system. Ours
+    is “is it another one?”. The size is in there as well, because some disks count time in steps, and an old USB stick has steps of two seconds.
+  </p>
+
+  <h2 id="handles">4. New data behind an old handle</h2>
+
+  <p>
+    Somebody has made the cube nicer. In our courtyard 74 things draw it. Who has to be told?
+  </p>
+
+@@FIG_HANDLE@@
+
+  <p>
+    <strong>None of them.</strong> Each has a handle, “place 0, first generation”, and that is where the new mesh goes. In 5.4 the reason for handles was that a pointer can be left behind. This here is the second reason, and it is a present: a level of indirection is a
+    place where something can be exchanged.
+  </p>
+
+  <h3>4.1 — All or nothing</h3>
+
+  <p>
+    The store can already read files. It must not do it a second time, slightly differently, in a function called <code>reload</code>. And if a model has a mistake in its third picture, the first two must not have been exchanged already. Both are solved by one idea:
+  </p>
+
+@@SNIP:reload@@
+
+  <p>
+    A store of its own, with the same functions, empty, somewhere else. Whatever goes wrong there has not happened here. When everything is there, <code>adopt</code> goes through it, name by name, and moves the data over, under the old handles. Two things in it are worth a look.
+  </p>
+
+  <ul>
+    <li><strong>A material has handles in it.</strong> They came from the other store, and there “place 2” is another picture than here. So while the pictures move over, it notes which one each has become, and then corrects the materials. My first test did not see it when I left that out: both stores
+        had given out the same numbers, by accident. A <em>mutant</em> (9.2) survived, and that is how I found out that the test was no good.</li>
+    <li><strong>A model may have other parts now.</strong> There were four meshes, and now there are three. The fourth is unloaded, and its handle says so.</li>
+  </ul>
+
+  <h3>4.2 — Every copy is a debt</h3>
+
+  <p>
+    If everybody had only handles, this would be all. But somebody always has a copy:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Who holds data, and not a handle</caption>
+    <thead><tr><th></th><th>why</th><th>so</th></tr></thead>
+    <tbody>
+      <tr><td>the graphics card</td><td>it cannot read our memory</td><td><code>world_renderer::changed(h)</code>, since 9.5</td></tr>
+      <tr><td>a mesh made from another (5.5)</td><td>tangents, normals</td><td>unloaded with it; whoever wants it makes it again</td></tr>
+      <tr><td>a <code>renderable</code></td><td>its material is a value (6.5)</td><td><code>refresh_model</code>: every instance of the model gets new parts</td></tr>
+      <tr><td>a collider (8.14)</td><td>made from a mesh at the start</td><td>nobody tells it. Exercise 3</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    This table is the true cost of hot reloading. It does not show in the code that reloads. It shows in every place that has ever said “I'll just keep my own”. If you ever wonder whether to copy something or refer to it, ask what happens when the original changes.
+  </p>
+
+  <h2 id="shaders">5. Shaders</h2>
+
+  <p>
+    A shader that you edit is not what the card runs. In between is a compiler, and our build knows how to use it (4.3), with its three formats. So the program does not learn that. It starts the build:
+  </p>
+
+@@FIG_SHADER@@
+
+  <h3>5.1 — Starting another program</h3>
+
+@@SNIP:compiler@@
+
+  <p>
+    <code>SDL_CreateProcess</code> has worked on all systems since SDL 3. The program goes on drawing while the build runs, and asks in every frame whether it is done. There is a trap here that has been catching people for fifty years. The build <em>says</em> things, and we get to
+    read them through a <strong>pipe</strong>. A pipe holds a few pages, 64&nbsp;KB on Linux. If we say “I'll read it when you have finished” and it says more than that, then it stops, in the middle of a word, until somebody reads. And we wait for it to finish. Both wait,
+    for ever. So we listen in every frame:
+  </p>
+
+@@SNIP:listen@@
+
+  <h3>5.2 — The new ones first</h3>
+
+@@SNIP:swap@@
+
+  <p>
+    Everything in the renderer that comes from a shader stands in one <code>struct</code> now: nine passes with their pipelines. We make the whole of it a second time. If that works, one pointer changes. If one of them does not work, we have made something and thrown it away, and the picture
+    has never been in danger.
+  </p>
+
+  <p>
+    But is the card not still drawing the last frame, with the old ones? It is. In OpenGL or bare Vulkan you would have to wait for it. <code>SDL_ReleaseGPUGraphicsPipeline</code> has a promise in its documentation: it lets go of the thing <em>as soon as it is safe to do so</em>. “Release” means
+    that we shall not use it again, and SDL counts the frames. The test does it eight times, each right after a frame, and CI has the validation layers look on.
+  </p>
+
+  <h3>5.3 — When it does not compile</h3>
+
+  <pre><code class="lang-text">skybox.frag.hlsl:72:1: error: expected unqualified-id</code></pre>
+
+  <p>
+    That stands on the screen, over the running picture, in orange. It is what makes people try things: a mistake costs one glance and no restart. (The compiler calls every shader <code>hlsl.hlsl</code>, because it gets them through a pipe as well. We put the name back.)
+  </p>
+
+  <h2 id="which">6. Which files?</h2>
+
+  <p>
+    A program looks for its data beside itself, and there the build has put a <em>copy</em> (3.5). You edit the original. If the program watched its copy, you would have to build for every change after all.
+  </p>
+
+  <p>
+    So the build leaves a note beside the programs:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">build/demos/build_tree.txt</span>
+      <span class="lang" data-lang="text">text</span></figcaption>
+<pre><code class="lang-text">// Written by CMake. A program that finds this beside it reads the originals and not the copies.
+// Do not send it to anybody.
+source "/home/you/3d-engine-course"
+build "/home/you/3d-engine-course/build"
+cmake "/usr/bin/cmake"
+config "RelWithDebInfo"
+shaders shaders_of_demos
+shaders_done "/home/you/3d-engine-course/build/demos/shaders_of_demos_RelWithDebInfo.stamp"</code></pre>
+  </div>
+
+  <p>
+    If it is there, <code>search_path::standard</code> looks at the originals first, and <code>live_reload</code> knows whom to ask for shaders. If it is not, this is a program that has been sent to somebody. Then all of this lesson is
+    switched off, by nobody, with no <code>#ifdef</code>. In 9.12 we pack a program, and will take care that the note stays at home. The language is that of 9.8, and the reader of it is nine lines long.
+  </p>
+
+  <p>
+    <code>shaders_done</code> is an old trick of build systems. When all shaders are compiled <em>and</em> copied, the build touches an empty file. We watch that one, and not the hundred others. So we see a finished set and never half of one, and it makes no difference who has compiled: we, your
+    editor, or you in a terminal.
+  </p>
+
+  <h2 id="level">7. A level</h2>
+
+  <p>
+    A scene could be compared with the world, change by change. There is a much simpler way, and it is the theatre once more:
+  </p>
+
+@@SNIP:level@@
+
+  <p>
+    Read it into a world of its own. If there is nothing in it, stay. Otherwise move in. <code>registry</code> can be moved, and the old one goes with everything it has. Then the program adds what it adds at the start: the person who walks, the
+    pebbles.
+  </p>
+
+  <p>
+    But something is lost: the rings have turned for a minute, and stand at their beginning again. Is that wrong? Here you meet a distinction that no engine gets around. <strong>Data</strong> is what somebody has made: where the lantern hangs. <strong>State</strong> is what
+    has happened since: how far the ring has turned. Reloading replaces data, and should leave state alone. Our <code>spin</code> has both in one place, since it writes into the very <code>rotation</code> that came from the file. The camera does not. Its angles are in the program, and so it stays exactly
+    where you were looking. That is worth more than the rings, and exercise 4 gets you the rings.
+  </p>
+
+  <p>
+    One thing is not done again: the light of the sky, which takes longer to bake than everything else together (6.15). Only if the sky in the file is another one.
+  </p>
+
+  <h2 id="time">8. How long it takes</h2>
+
+@@FIG_TIME@@
+
+  <p class="worked">
+    <strong>Worked.</strong> Each file is looked at every 250&nbsp;ms. You save at some moment in between, so on average it takes 125 until somebody looks. Then 100 of rest, and one frame of 16. That is <strong>241&nbsp;ms</strong>, and I have measured 243. At the worst it is 250&nbsp;+&nbsp;100&nbsp;+&nbsp;16 = 366, and
+    measured 356.
+  </p>
+
+  <p>
+    So for a level it is all waiting: the reading takes 0.3&nbsp;ms. It would be easy to look more often. I left it, because a quarter of a second is about the time you need to look up from your editor.
+  </p>
+
+  <p>
+    A shader needs 0.9 seconds, and the longest piece of that is not the compiler. It is making nine passes anew, 294&nbsp;ms, most of it in the driver (here a processor plays the graphics card, and must compile everything once more). During that time the picture stands still. For
+    somebody who is working on a shader, that is fine.
+  </p>
+
+  <h2 id="cold">9. What stays cold</h2>
+
+  <p>
+    <strong>Code.</strong> One can put the game into a library (a <code>.dll</code> or <code>.so</code>), unload it and load a new one. Some engines do that, and it is impressive in a video. But then every function pointer and every <code>vtable</code> points into something that is gone. And if a <code>struct</code> has
+    a new member, then everything in memory still has the old shape: the problem of 9.8 §1 again, now in a program that is running. We have <code>std::function</code>, <code>unique_ptr</code> and virtual pools everywhere. For us the answer is to have less in code and more in
+    data. That is what 9.8 was for, and what a scripting language is for.
+  </p>
+
+  <p>
+    <strong>What a pass expects.</strong> A shader may change what it computes. If it wants another texture or another constant buffer, then C++ has to give it that, and that is code. I had written here “the renderer notices, and keeps the old one”, and then I tried it. It noticed nothing. The shader compiled,
+    the pipeline was made, and the sky would have been painted with whatever happened to be bound. The compiler tells us how many textures and buffers a shader reads (4.3), so now the renderer remembers that from its first shaders, and compares:
+  </p>
+
+  <pre><code class="lang-text">skybox.frag reads 11 textures and 4 buffers now, and the program
+gives it 1 and 1. That needs a change in C++, and a new start</code></pre>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>Nothing happens when I save</h3>
+  <p>
+    <strong>Cause:</strong> most often you are editing the copy in <code>build/demos/assets</code>. <strong>Fix:</strong> edit the original. Or there is no <code>build_tree.txt</code> beside the program: run CMake again. To see what it does, start it with <code>--log asset=info</code>.
+  </p>
+
+  <h3>It reloads twice</h3>
+  <p>
+    <strong>Cause:</strong> your editor saves in two steps with more than 100 milliseconds in between, or changes the time of the file again afterwards. <strong>Fix:</strong> give <code>file_watcher</code> a longer rest. Twice is harmless.
+  </p>
+
+  <h3>A model is new, and still has its old colours</h3>
+  <p>
+    <strong>Cause:</strong> somebody holds a copy of the material: a <code>renderable</code> that you made yourself and not with <code>spawn_model</code>. <strong>Fix:</strong> <code>model_instance</code>, or ask the store again when <code>news.assets</code> names the model.
+  </p>
+
+  <h3>My <code>.gltf</code> changes and its <code>.bin</code> does not</h3>
+  <p>
+    <strong>Cause:</strong> we watch the file that was asked for, and the pictures it names, but not its buffers. <strong>Fix:</strong> export a <code>.glb</code>, which is one file.
+  </p>
+
+  <h3>The program hangs when a shader has many mistakes</h3>
+  <p>
+    <strong>Cause:</strong> the pipe of §5.1, in a version of your own. <strong>Fix:</strong> read while you wait.
+  </p>
+
+  <h3>Handles that I kept in a <code>static</code> are dead after a reload</h3>
+  <p>
+    <strong>Cause:</strong> the level is another world now, and its entities are others. <strong>Fix:</strong> look them up again after each load, as <code>world</code> does with its <code>eye_</code>. Handles of <em>assets</em> stay good.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — How long may it take? (guided)</h3>
+  <p>
+    You want a level to arrive within 100&nbsp;ms, and at the worst within 150. How would you set the two numbers of <code>file_watcher</code>? What does it cost with 1,000 files at 0.31&nbsp;µs each?
+  </p>
+  <p>
+    <em>Hint:</em> §8. <em>Solution:</em> with a rest of 40&nbsp;ms and a look every 80, it is 80&nbsp;/&nbsp;2&nbsp;+&nbsp;40&nbsp;+&nbsp;16 = 96 on average, and 80&nbsp;+&nbsp;40&nbsp;+&nbsp;16 = 136 at the worst. 1,000 files every 80&nbsp;ms are 208 in a frame, or 65&nbsp;µs. The rest is the risky half: 40&nbsp;ms are short for a program that writes slowly.
+  </p>
+
+  <h3>2 — A font (guided)</h3>
+  <p>
+    <code>world</code> has a font that it reads by itself. Make it live.
+  </p>
+  <p>
+    <em>Hint:</em> <code>live_.watch</code> and <code>news.others</code>. <em>Solution sketch:</em> <code>live_.watch("fonts/Karla-Regular.ttf", assets_)</code>, and in <code>look_for_changes</code> call <code>load_font()</code> if that is the name. <code>others</code> has several names now, so look for each instead of loading the
+    level for any.
+  </p>
+
+  <h3>3 — A collider that notices (engine challenge)</h3>
+  <p>
+    <code>queries</code> (8.14) builds a <code>mesh_collider</code> from its courtyard at the start. Let it follow when the model changes.
+  </p>
+  <p>
+    <em>Hint:</em> the last line of the table in §4.2. <em>Solution sketch:</em> keep, for each collider, the handle of the mesh it was made from. When <code>news.assets</code> names the model, build it again from <code>mesh_at(h)</code>, <em>beside</em> the old one. And think about who is standing on the ground at that moment: a
+    character may be inside the new one.
+  </p>
+
+  <h3>4 — The rings go on turning (engine challenge)</h3>
+  <p>
+    Keep the state of whatever still exists after a reload.
+  </p>
+  <p>
+    <em>Hint:</em> separate them first. <em>Solution sketch:</em> give <code>spin</code> a <code>float turned</code> that is not described (or skipped: it is state), and let the system compute the rotation from the one in the file and <code>turned</code>. After a reload, copy <code>turned</code> from the old world to the new for all entities with the same
+    name. Try to do it in general, with the descriptions of 9.8, and you will see why engines mark each field as data or as state.
+  </p>
+
+  <h3>5 — Be told (open)</h3>
+  <p>
+    Write a second <code>file_watcher</code> that is told by your operating system, behind the same three functions. Compare: what do you hear when an editor saves with a rename? How many messages for one saved file? Do you still need the rest?
+  </p>

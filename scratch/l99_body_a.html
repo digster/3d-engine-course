@@ -1,0 +1,119 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-08-scene-format.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.8 — Serialization and a Scene Format</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.10 — The Editor: Hierarchy and Inspector (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.9</div>
+    <h1>Hot Reloading</h1>
+    <p class="deck">
+      You save a file, and a quarter of a second later the running program has it. A level, a model, a picture, a shader. The program does not stop, the camera
+      stays where you put it, and if you have made a mistake, the picture stays as well and the message is written over it. None of the four pieces that does this is large. What makes it
+      work is a decision from Module 5: whoever wanted a mesh got a <strong>handle</strong>, and not a mesh.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="04-03-shader-toolchain.html">4.3 — The Shader Toolchain</a>,
+          <a href="05-04-handles.html">5.4 — Handles</a>,
+          <a href="05-05-asset-system.html">5.5 — The Asset System v1</a>,
+          <a href="09-05-renderer-assembled.html">9.5 — The Renderer, Assembled</a>,
+          <a href="09-08-scene-format.html">9.8 — A Scene Format</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/core/file_watcher</code>, <code>core/build_tree</code>, <code>scene/live_reload</code> <em>(new)</em>,
+            <code>asset_store</code>, <code>search_path</code>, <code>renderable</code>, <code>world_renderer</code>, <code>demos/world</code>,
+            <code>cmake/EngineHelpers.cmake</code>, the tests, <code>scratch/verify_99.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd><code>world</code> is running. You change a colour in <code>world.scene</code> and a line in <code>skybox.frag.hlsl</code>, and watch both arrive.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…notice that a file has changed, on every system, for less than a thousandth of a frame.</li>
+      <li>…explain why the first sign of life is the wrong moment to read a file, and which moment is right.</li>
+      <li>…replace a mesh that seventy-four things are using without telling any of them, and say who does have to be told.</li>
+      <li>…swap shaders in a running renderer, and keep the old ones if the new ones do not work.</li>
+      <li>…start another program from yours, listen to it, and avoid the trap in which both wait for ever.</li>
+      <li>…say what can be reloaded and what cannot, and why code belongs to the second kind.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: twenty times the same walk</a></li>
+      <li><a href="#intuition">Building intuition: changing the set during the play</a></li>
+      <li><a href="#noticing">Noticing</a></li>
+      <li><a href="#handles">New data behind an old handle</a></li>
+      <li><a href="#shaders">Shaders</a></li>
+      <li><a href="#which">Which files?</a></li>
+      <li><a href="#level">A level</a></li>
+      <li><a href="#time">How long it takes</a></li>
+      <li><a href="#cold">What stays cold</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: twenty times the same walk</h2>
+
+  <p>
+    You want the lantern to be a little warmer. Change three numbers. Build, stop the program, start it, walk to the lantern. Too warm. Change, build, stop, start, walk.
+  </p>
+
+  <p>
+    Our courtyard is on the screen after half a second, and that is quick, because it is small. In a real game this takes a minute. But the time is not the worst of it.
+    When you are back at the lantern, you <strong>no longer know what it looked like before</strong>. You compare a picture with a memory. People who work like that make
+    three attempts and leave it at “good enough”.
+  </p>
+
+  <p>
+    With 9.8 we need no compiler to change a level. Now we get rid of the rest.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: changing the set during the play</h2>
+
+  <p>
+    In a theatre, somebody changes a piece of the set while the play goes on. Three things have to be right.
+  </p>
+
+  <p>
+    <strong>The new piece is ready before the old one goes.</strong> Nobody carries the old wall out and then begins to paint. If the paint is not dry, the old one stays.
+  </p>
+
+  <p>
+    <strong>It is done between two scenes.</strong> Not while somebody is leaning on it.
+  </p>
+
+  <p>
+    <strong>The actors do not notice.</strong> Their marks are on the floor: “go to the window”. They have never been told <em>which</em> window. If you put a new one there, they go to the new one.
+  </p>
+
+  <p>
+    The marks are our handles. The time between two scenes is the time between two frames. And the first rule you know from the end of 9.8: complete, and then in one step.
+  </p>
