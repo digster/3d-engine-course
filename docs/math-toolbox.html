@@ -118,6 +118,7 @@
       <li><a href="#amdahl">What another processor is worth</a></li>
       <li><a href="#sampling">How far to trust a sample</a></li>
       <li><a href="#alignment">The next multiple of a power of two</a></li>
+      <li><a href="#nine-digits">How many digits a float needs</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4853,6 +4854,22 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <p>
       <code>align_up(13, 8)</code>: 13 + 7 = 20 = 10100, and without the last three bits 10000 = 16. It works because the
       multiples of 2<sup>k</sup> are exactly the numbers that end in k zeros.
+    </p>
+  </div>
+
+  <h2 id="nine-digits"><span class="num">8q</span>How many digits a float needs</h2>
+
+  <div class="card">
+    <h3>Nine, and usually fewer <span class="from">Lesson 9.8</span></h3>
+    <p>
+      A float has 24 bits for its digits, so between 2<sup>e</sup> and 2<sup>e+1</sup> neighbours are
+      2<sup>e&minus;23</sup> apart. To give each a decimal number of its own, decimal numbers of <em>d</em> digits must lie closer
+      together. Between 8 and 16: floats are 0.00000095 apart; eight digits are 0.000001 apart, a little too far; nine are
+      0.0000001 apart. So <strong>9 digits always bring a float back</strong>, and 17 a double.
+    </p>
+    <p>
+      Many need fewer. 0.1f is 0.100000001490116&hellip;, and <code>0.1</code> is closer to it than to any other float. Try 6, 7, 8 and 9
+      digits, and stop when the number read back is the same.
     </p>
   </div>
 

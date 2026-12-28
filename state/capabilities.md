@@ -5,6 +5,18 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
+    engine/core/text_tree (parse_text into an arena, text_writer, read_number), engine/core/save_file, engine/ecs/name
+    (name, find_named), engine/scene/component_types (field, angle_field, choice_field, map_field, component_types::add/skip),
+    engine/scene/scene_file (write_scene, read_scene, save_scene, load_scene, unread_components). registry::each_pool,
+    pool_base::type_name. model_instance, generated, add_model_parts. assets/world.scene; world --scene, --save.
+    FIXED: load_model gave a cached model without places and materials; the engine's warnings were invisible; assets were
+    copied only when a program was linked; save_obj trusted SDL_SaveFile.
+    MEASURED: 6 digits keep 4.8 % of floats, 7 48.4, 8 99.9, 9 all; one ulp of fovy changes 499 bytes of the picture; the
+    courtyard is 989 lines, 19,436 bytes, read in 0.11 ms; 20,000 things written in 53 ms and read in 27; one wrong
+    character in 10,000 files: 941 refused, 8,434 reported, 119 harmless, 506 unnoticed. scratch/verify_98.py: 12 checks.
+    Tests: 126 unit, 77 mutants.
+
   - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
     engine/core/arena.{hpp,cpp}: allocate, make, make_array, reset, here/back_to, arena_scope, arena_allocator,
     arena_vector, most_used. block_pool.hpp: create, destroy, living. poison.hpp. job_system::submit takes any

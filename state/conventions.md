@@ -5,6 +5,23 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  warnings_are_seen: THE ENGINE SHOWS ITS WARNINGS BY DEFAULT (configure_logging BEGINS AT warn).
+        (9.8, correcting 5.3.) So a warning must be worth reading: no program of ours prints one when nothing is wrong.
+  numbers_as_text: A NUMBER GOES INTO A FILE WITH text_writer::number AND COMES OUT WITH read_number.
+        (9.8.) The shortest digits that come back the same; no country's comma. strtod and printf follow setlocale.
+  save_file: FILES ARE REPLACED WITH engine::save_file, NOT WITH SDL_SaveFile.
+        (9.8.) Beside the old one, flushed, closed, renamed. SDL_SaveFile (3.4.12) returns true on a full disk.
+  generated: WHAT THE PROGRAM MAKES AND WILL MAKE AGAIN GETS THE TAG generated, AND IS NOT SAVED, NOR WHAT HANGS ON IT.
+        (9.8.) Parts of a model, the skin of a character, crowds. spawn_model does it.
+  describe_components: A COMPONENT THAT IS SAVED IS DESCRIBED ONCE: types.add<T>("name", {field<&T::member>("member")}). ANY OTHER IS types.skip<T>().
+        (9.8.) Neither is a problem when saving. Engine types: add_engine_components in scene_file.cpp. Give a component
+        another member and scene.no_member_is_forgotten fails until it is described. 9.10's inspector walks the same table.
+  scene_format: A WORLD IS SAVED AS TEXT, ONE FACT A LINE: engine/scene/scene_file.hpp. THE SAME WORLD GIVES THE SAME BYTES.
+        (9.8.) Children stand in their parent's braces; other references are names; meshes and textures by their name in the
+        store; a model as "model { file x.glb }". Defaults and everything derived are left out, so a DEFAULT IS PART OF THE
+        FORMAT. Angles in degrees, rotations four numbers with w first (three = degrees about x y z, for typing). Problems
+        are reported with their line, unknown components are kept, unknown fields only reported. Version 1; it goes up
+        only when a MEANING changes (renames: field(...).formerly("old")).
   job_closures: A JOB HOLDS WHAT IT CAPTURED, 64 BYTES AT MOST. MORE: CAPTURE A POINTER.
         (9.7.) submit is a template with a static_assert; jobs come from a block_pool under the system's lock. Asking the
         heap here and giving back on a worker costs 170 ns, 25 times a malloc and free on one thread.

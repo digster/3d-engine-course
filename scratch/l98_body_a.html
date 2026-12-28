@@ -1,0 +1,137 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-07-allocators.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.7 — Custom Allocators: Arena and Pool</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.9 — Hot Reloading (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.8</div>
+    <h1>Serialization and a Scene Format</h1>
+    <p class="deck">
+      The courtyard of 9.5 is C++. To move a lantern by 20 centimetres you need a compiler. In this lesson a world becomes a text file that you
+      can read, change and compare, and the picture it gives is the same <strong>to the last byte</strong>. You write a small language and its
+      parser, teach C++ to remember what a component consists of, and find out why a float needs nine digits, why a German computer
+      cannot read <code>1.5</code>, and why a program that says “saved” may have destroyed your level.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-05-asset-system.html">5.5 — The Asset System v1</a>,
+          <a href="05-08-ecs-runtime.html">5.8 — The ECS Runtime</a>,
+          <a href="05-09-transform-hierarchy.html">5.9 — Transform Hierarchy</a>,
+          <a href="09-05-renderer-assembled.html">9.5 — The Renderer, Assembled</a>,
+          <a href="09-07-allocators.html">9.7 — Custom Allocators</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/core/text_tree</code>, <code>core/save_file</code>, <code>ecs/name.hpp</code>, <code>scene/component_types.hpp</code>,
+            <code>scene/scene_file</code> <em>(new)</em>, <code>assets/world.scene</code> <em>(new)</em>, <code>demos/world</code>,
+            <code>asset_store</code>, <code>renderable</code>, <code>registry.hpp</code>, <code>log</code>, the tests, <code>scratch/verify_98.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>You change one line of <code>assets/world.scene</code>, build without compiling anything, and the lantern stands somewhere else.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…say why the bytes of a world in memory are not a file format.</li>
+      <li>…write a parser for a small language that no input can crash, and that says which line is wrong.</li>
+      <li>…write every float so that it comes back the same, in as few digits as possible, in every country.</li>
+      <li>…describe a C++ type as data, with pointers to members, so that code can walk over types it has never seen.</li>
+      <li>…plan for change: fields that are added, renamed or removed, and programs that are older than the file.</li>
+      <li>…replace a file so that there is a good one at every moment.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a level that must be compiled</a></li>
+      <li><a href="#intuition">Building intuition: a letter to a stranger</a></li>
+      <li><a href="#text">A small language</a></li>
+      <li><a href="#numbers">Numbers that come back</a></li>
+      <li><a href="#types">What a component consists of</a></li>
+      <li><a href="#names">Names instead of numbers</a></li>
+      <li><a href="#wrong">When the file is wrong, or the program is old</a></li>
+      <li><a href="#saving">Saving without losing</a></li>
+      <li><a href="#world">The courtyard, from its file</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: a level that must be compiled</h2>
+
+  <p>
+    This is how the lantern got into the courtyard:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">demos/world/main.cpp, until today</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">const engine::model_load lantern = assets_.load_model("lantern.glb");
+const engine::ecs::entity light = engine::spawn_model(world_, assets_, lantern,
+    {.position = {1.5f, 0.6f, 1.2f}, .scale = {0.8f, 0.8f, 0.8f}});
+world_.add(light, engine::local_light{.position = {0.0f, 0.85f, 0.0f}, …</code></pre>
+  </div>
+
+  <p>
+    A level is <em>data</em>, and here it is a program. Nobody without a compiler can change it. No editor can save it. A game with thirty
+    levels would be thirty functions.
+  </p>
+
+  <p>
+    So let us write the world to a file. The quickest way takes three lines: a component is a block of bytes, so write the bytes. It is tempting, and
+    it even works, until somebody changes the order of two lines in a program that has nothing to do with the file:
+  </p>
+
+  <pre><code class="lang-text">a renderable is 116 bytes, and the four of its mesh are the number 1048576, which means 'cube'
+read by a program that makes its torus first, the same number means 'torus'</code></pre>
+
+  <p>
+    Every box in the level has become a ring. A handle (5.4) is a place in a table, and the table is another one after every start. It is the same with
+    entities, with component ids (9.3) and with every pointer. And add one member to <code>renderable</code>, and it is 120 bytes. Every file you
+    have is then read four bytes off. <strong>What lies in memory means something only to the program that put it there, while it runs.</strong>
+  </p>
+
+  <h2 id="intuition">2. Building intuition: a letter to a stranger</h2>
+
+  <p>
+    Suppose you write to somebody who will redecorate your room next year. You would not write “the thing two steps left of where I am standing”. You
+    would write <em>the lamp</em>. You would not mention that the room has a floor. And you would write so that it can still be understood if they
+    have bought other furniture by then.
+  </p>
+
+  <p>
+    A file is a letter to a program that does not exist yet. That program is newer than ours, or older. It has other tables, more
+    components, and different bugs. Three rules follow from that:
+  </p>
+
+  <ul>
+    <li><strong>Say what things are called</strong>, not where they are just now.</li>
+    <li><strong>Leave out what follows from the rest</strong>, and what is as usual.</li>
+    <li><strong>Lose nothing in silence.</strong> If something cannot be written or cannot be understood, somebody must hear of it.</li>
+  </ul>
+
+@@FIG_WHAT@@

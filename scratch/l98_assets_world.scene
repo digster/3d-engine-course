@@ -1,0 +1,989 @@
+scene 1
+
+entity sun {
+    sun {
+        direction 0.6389736 -0.32529563 0.6970621
+        colour 1 0.8 0.6
+        irradiance 1.9
+    }
+    sky {
+        zenith 0.02 0.05 0.16
+        horizon 0.17 0.105 0.1
+        ground 0.01 0.01 0.012
+        ground_horizon 0.06 0.04 0.035
+        sun_direction -0.55 0.28 -0.6
+        sun_radiance 900 520 260
+    }
+}
+
+entity floor {
+    transform {
+        position 0 -0.1 0
+        scale 26 0.2 26
+    }
+    renderable {
+        mesh cube
+        tint #73767c
+    }
+}
+
+entity posts {
+    transform
+    entity {
+        transform {
+            position -11 0.3 -11
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 1.6499999 -11
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 1.2 -11
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -4.4 0.75 -11
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -2.2 0.3 -11
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 0 1.6499999 -11
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 2.2 1.2 -11
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 4.4 0.75 -11
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 0.3 -11
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 8.8 1.6499999 -11
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 11 1.2 -11
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -11 0.75 -8.8
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.3 -8.8
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 1.6499999 -8.8
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -4.4 1.2 -8.8
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -2.2 0.75 -8.8
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 0 0.3 -8.8
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 2.2 1.6499999 -8.8
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 4.4 1.2 -8.8
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 0.75 -8.8
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.3 -8.8
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 11 1.6499999 -8.8
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -11 1.2 -6.6000004
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.75 -6.6000004
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 0.3 -6.6000004
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -4.4 1.6499999 -6.6000004
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -2.2 1.2 -6.6000004
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 0 0.75 -6.6000004
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 2.2 0.3 -6.6000004
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 4.4 1.6499999 -6.6000004
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 1.2 -6.6000004
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.75 -6.6000004
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 11 0.3 -6.6000004
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -11 1.6499999 -4.4
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 1.2 -4.4
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 0.75 -4.4
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 1.6499999 -4.4
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 8.8 1.2 -4.4
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 11 0.75 -4.4
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -11 0.3 -2.2
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 1.6499999 -2.2
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 1.2 -2.2
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 0.3 -2.2
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 8.8 1.6499999 -2.2
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 11 1.2 -2.2
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -11 0.75 0
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.3 0
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -6.6000004 1.6499999 0
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 6.6000004 0.75 0
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.3 0
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 11 1.6499999 0
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -11 1.2 2.2
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.75 2.2
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.75 2.2
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 11 0.3 2.2
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -11 1.6499999 4.4
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -8.8 1.2 4.4
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 8.8 1.2 4.4
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 11 0.75 4.4
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -11 0.3 6.6000004
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -8.8 1.6499999 6.6000004
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 8.8 1.6499999 6.6000004
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 11 1.2 6.6000004
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position -11 0.75 8.8
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.3 8.8
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.3 8.8
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 11 1.6499999 8.8
+            scale 0.55 3.2999997 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position -11 1.2 11
+            scale 0.55 2.4 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+    entity {
+        transform {
+            position -8.8 0.75 11
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #aaaaad
+            roughness 0.85
+        }
+    }
+    entity {
+        transform {
+            position 8.8 0.75 11
+            scale 0.55 1.5 0.55
+        }
+        renderable {
+            mesh cube
+            tint #868e9b
+            roughness 0.8
+        }
+    }
+    entity {
+        transform {
+            position 11 0.3 11
+            scale 0.55 0.6 0.55
+        }
+        renderable {
+            mesh cube
+            tint #a28676
+            roughness 0.9
+        }
+    }
+}
+
+entity hearth {
+    transform {
+        position -2.7 0.3 0.9
+        scale 0.8 0.6 0.8
+    }
+    renderable {
+        mesh cube
+        tint #aaaaad
+        roughness 0.85
+    }
+}
+
+entity plinth {
+    transform {
+        position 1.5 0.3 1.2
+        scale 1 0.6 1
+    }
+    renderable {
+        mesh cube
+        tint #868e9b
+        roughness 0.8
+    }
+}
+
+entity lantern {
+    transform {
+        position 1.5 0.6 1.2
+        scale 0.8 0.8 0.8
+    }
+    model {
+        file lantern.glb
+    }
+    lamp {
+        position 0 0.85 0
+        colour 1 0.62 0.25
+        intensity 7
+        range 9
+        casts_shadow yes
+        clear 0.45
+    }
+}
+
+entity mast {
+    transform {
+        position 0 5.5 -1
+    }
+    lamp {
+        kind spot
+        direction 0.40657854 -0.9035079 0.13552618
+        colour 0.45 0.65 1
+        intensity 70
+        range 14
+        inner_angle 12.605071
+        outer_angle 19.480565
+        casts_shadow yes
+    }
+    spin {
+        speed 0.6
+    }
+}
+
+entity "polished ring" {
+    transform {
+        position -1.9 0.72 -1.6
+        rotation 0.70710677 0.70710677 0 0
+    }
+    renderable {
+        mesh torus
+        tint #f9dda6
+        roughness 0.08
+        metallic 1
+    }
+    spin {
+        speed 0.39999998
+    }
+}
+
+entity "brushed ring" {
+    transform {
+        position -0.4 0.72 -1.6
+        rotation 0.70710677 0.70710677 0 0
+    }
+    renderable {
+        mesh torus
+        tint #f9dda6
+        roughness 0.3
+        metallic 1
+    }
+    spin {
+        speed 0.7
+    }
+}
+
+entity "dull ring" {
+    transform {
+        position 1.1 0.72 -1.6
+        rotation 0.70710677 0.70710677 0 0
+    }
+    renderable {
+        mesh torus
+        tint #f9dda6
+        roughness 0.52
+        metallic 1
+    }
+    spin {
+        speed 1
+    }
+}
+
+entity "red glass" {
+    transform {
+        position 2.7 0.92 0.2
+        rotation 0.98472655 0 0.17410813 0
+        scale 1.5 1.8 1
+    }
+    renderable {
+        mesh pane
+        closed no
+        tint #f36c59
+        roughness 0.08
+        mode blend
+        alpha 0.42
+    }
+}
+
+entity "green glass" {
+    transform {
+        position 3.1000001 0.92 -0.35000002
+        rotation 0.98472655 0 0.17410813 0
+        scale 1.5 1.8 1
+    }
+    renderable {
+        mesh pane
+        closed no
+        tint #6cda89
+        roughness 0.08
+        mode blend
+        alpha 0.42
+    }
+}
+
+entity "blue glass" {
+    transform {
+        position 3.5 0.92 -0.90000004
+        rotation 0.98472655 0 0.17410813 0
+        scale 1.5 1.8 1
+    }
+    renderable {
+        mesh pane
+        closed no
+        tint #5989f3
+        roughness 0.08
+        mode blend
+        alpha 0.42
+    }
+}
+
+entity walker {
+    transform {
+        position -0.5 0 1.6
+        rotation 0.9689124 0 0.24740396 0
+    }
+}
+
+entity eye {
+    transform {
+        position 2 2.7 8.5
+        rotation 0.98937804 -0.101408266 0.10360883 0.010619594
+    }
+    camera {
+        fovy 40.000002
+        far_plane 80
+    }
+    active_camera
+}

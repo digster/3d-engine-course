@@ -3097,3 +3097,5 @@ Produced Lesson 9.5 — The Renderer, Assembled.
 Produced Lesson 9.6 — CPU and GPU Profiling: Case Studies.
 
 Produced Lesson 9.7 — Custom Allocators: Arena and Pool.
+
+Produced Lesson 9.8 — Serialization and a Scene Format.

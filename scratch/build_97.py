@@ -194,9 +194,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-08-scene-format.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.8 — Serialization and a Scene Format (not yet written)</span>
+      <span class="ttl">9.8 — Serialization and a Scene Format</span>
     </a>
   </nav>
 

@@ -89,3 +89,15 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **A measurement can be optimised away** (0.2 ns for a pool). If a number is too good, look at what was timed.
 - **"Best of" hides what usually happens** when two threads meet. Take the middle there.
 - **Taking an optimisation out again is a result.** Write down why.
+
+## Lesson 9.8: files that must survive
+
+- **Saving asks every part of an engine for everything.** Four of the five bugs found were not in the new code.
+- **Test the failure of a save.** `ulimit -f` is a full disk, and `SDL_SaveFile` said "saved".
+- **`SDL_FlushIO` before the rename**, or a power cut can leave the new name on an empty file.
+- **The old code is the best test of the new.** Let it write the first file, and compare the pictures.
+- **A golden picture sees one unit in the last place** of a camera angle. "Nearly the same number" is another number.
+- **Type a file by hand before you decide the grammar.** I wrote two fields on one line at once; hence the `;`.
+- **A test can find members nobody described**: cover the bytes, and look at what is left.
+- **A warning that nobody sees is not a warning.** Look at what a program prints, not at what it calls.
+- **Build "no work to do" after editing an asset** means that the dependency is missing.

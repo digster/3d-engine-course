@@ -127,6 +127,13 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.8 (written 2026-12-28).** Worlds in files.
+[9.8](docs/lessons/09-08-scene-format.html) adds `write_scene`, `read_scene`, `save_scene` and `load_scene`: a registry as a
+text file, `assets/world.scene`, that people can edit and git can compare. Components are described once as data
+(`component_types`), a game's own as well. `demos/world` reads its courtyard from the file (`--scene`, `--save`). Fixed:
+asking the asset store for a model a second time lost its places and materials; the engine's warnings were never shown;
+an edited asset was not copied by the build; a full disk went unnoticed when saving.
+
 **9.7 (written 2026-12-28).** Memory of our own.
 [9.7](docs/lessons/09-07-allocators.html) adds `engine/core/arena.hpp` (memory that is given back all at once, with scopes and
 an allocator for the standard containers) and `block_pool.hpp` (many things of one kind). `job_system::submit` takes any lambda

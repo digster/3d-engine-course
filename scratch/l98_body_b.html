@@ -1,0 +1,421 @@
+  <h2 id="text">3. A small language</h2>
+
+  <h3>3.1 — Text, and which</h3>
+
+  <p>
+    A format can be bytes or text. Bytes are smaller and quicker to read. Text can be opened when something is wrong. You can search
+    it, and above all, version control can <em>compare</em> it. Two people work on one level, and git puts it together. A level
+    is small (ours has 19&nbsp;KB, and is read in a tenth of a millisecond), so for levels, text wins. For pictures and meshes, which nobody edits
+    by hand, bytes win.
+  </p>
+
+  <p>
+    JSON would be the usual choice, and a good one. I chose a language of our own for three reasons, and none of them is that JSON is bad. It has no comments. Its commas
+    make the line <em>before</em> the new one change too. And a parser is something you should have written once. Here is the whole language:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">assets/world.scene, the lantern</span>
+      <span class="lang" data-lang="text">text</span></figcaption>
+<pre><code class="lang-text">entity lantern {
+    transform {
+        position 1.5 0.6 1.2
+        scale 0.8 0.8 0.8
+    }
+    model {
+        file lantern.glb
+    }
+    lamp {
+        position 0 0.85 0
+        colour 1 0.62 0.25
+        intensity 7
+        range 9
+        casts_shadow yes
+        clear 0.45
+    }
+}</code></pre>
+  </div>
+
+  <p>
+    A line is a name and some values. Braces hold what belongs to it. A word with a space in it stands in quotes, and <code>//</code> begins a comment.
+    There are no types. <code>yes</code> is a word and <code>0.6</code> is a word, and only the reader who asks for a number finds out whether it is one.
+    <strong>One fact, one line.</strong> Move the lantern, and version control shows you two lines, the old one and the new.
+  </p>
+
+  <h3>3.2 — From lines to a tree</h3>
+
+@@FIG_TREE@@
+
+  <p>
+    Each line becomes a node. It knows the first line inside its braces, the next one beside it, and the number of its own line, for complaints. All nodes and all
+    words live in an arena (9.7). They are made together and forgotten together, so nobody has to own them.
+  </p>
+
+  <p>
+    The textbook way to parse nested things is a function that calls itself for each brace. It is short, and there is a trap in it. A file with a hundred
+    thousand opening braces makes a hundred thousand calls, and the program is out of stack. So we do not recurse. We ask one question: <em>where does the
+    next node get hung?</em> At the beginning that is the tree itself. After a node, it is that node's <code>next</code>. After a brace, it is the
+    node's <code>first</code>. That is one pointer to a pointer, and a list of those we must come back to:
+  </p>
+
+@@SNIP:parse@@
+
+  <p>
+    You see <code>*link = n; link = &amp;n-&gt;next;</code>. That is a whole linked list, with no special case for its first
+    element. If you ever wrote <code>if (head == nullptr)</code>, remember it. The rest is reading words, and there is nothing clever in it.
+  </p>
+
+  <h2 id="numbers">4. Numbers that come back</h2>
+
+  <h3>4.1 — How many digits?</h3>
+
+  <p>
+    Write a float with <code>printf("%g")</code> and you get six digits. It looks fine. Read it back, and <strong>19 of 20</strong> numbers are not the one you had. Does that
+    matter? I took the courtyard and made the angle of its camera smaller by the smallest step a float can make, from 40.000002 to 40 degrees. In the picture
+    499 bytes changed, one of them by 162 of 255. An edge fell on the other side of a pixel's centre.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Random positions between −10 and 10, written and read again</caption>
+    <thead><tr><th>digits</th><th>come back the same</th></tr></thead>
+    <tbody>
+      <tr><td>6</td><td>4.8 %</td></tr>
+      <tr><td>7</td><td>48.4 %</td></tr>
+      <tr><td>8</td><td>99.9 %</td></tr>
+      <tr><td>9</td><td>100 %, always</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Why nine? Between two neighbouring floats there must be room for a decimal number that is closer to the one than to the other. So the decimal numbers must lie closer together
+    than the floats.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A float has 24 bits for its digits. Between 8 and 16 the floats are 8&nbsp;/&nbsp;2<sup>23</sup> =
+    0.00000095 apart. With seven digits, numbers there look like 12.34567 and are 0.00001 apart: ten floats share each of them. With eight they are 0.000001 apart, which is
+    still a little too far. With nine digits it is 0.0000001. Now nine of them fit between two floats, so each float has one of its own.
+  </p>
+
+  <p>
+    But nine digits always means that 0.1 is written as <code>0.100000001</code>, which is the truth, and no pleasure to read. The shortest text that comes back as the same number is
+    <code>0.1</code>. We find it by trying:
+  </p>
+
+@@SNIP:number@@
+
+  <p>
+    Six digits, read it back, compare, one digit more. <code>%g</code> leaves out the zeros at the end, so 0.1 needs one round. The loop
+    has another advantage: it does not care <em>why</em> a number might come back wrong. In memory our angles are radians, and people want degrees.
+    A multiplication is in between, and it rounds. The loop looks at what comes out at the end, and the file says <code>40</code>, or
+    <code>40.000002</code> when that is what it takes.
+  </p>
+
+  <h3>4.2 — In Germany</h3>
+
+  <p>
+    There, 1.5 is written 1,5. The C library knows that. If any part of a program calls <code>setlocale</code> (a file dialog may, or a plugin), then
+    <code>printf</code> writes a comma, and <code>strtod</code> reads <code>1.5</code> as 1 and stops. Your level works on your computer and is
+    in ruins at your friend's in Berlin. (Our OBJ loader fails there, too. Lesson 3.5 says so in a comment. I tried it, and it refuses the torus.)
+  </p>
+
+  <p>
+    <code>std::to_chars</code> and <code>std::from_chars</code> know no country, and they find the shortest number by themselves. Use them if you can. We build with three compilers' libraries, and not all of
+    them have both for <code>float</code>. So we ask the C library which character it uses, and exchange it, going out and coming in. That is two lines, and one test that
+    pretends to be in Germany.
+  </p>
+
+  <h2 id="types">5. What a component consists of</h2>
+
+  <p>
+    We can write words. Now, what are the words for a <code>transform</code>? The compiler knew that it has a member called <code>position</code>. When it is
+    done, the name is gone. Many languages can ask an object for its members (it is called <em>reflection</em>). C++20 cannot. Then somebody has to tell the program, once for each type:
+  </p>
+
+@@SNIP:describe@@
+
+  <h3>5.1 — In C++: a pointer to a member</h3>
+
+  <p>
+    <code>&amp;transform::position</code> looks like an address and is not one, because there is no transform here. It says “the member called position, in
+    any transform you give me”. You use it with <code>.*</code> or <code>-&gt;*</code>:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">a pointer to a member</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">vec3 transform::* const which = &amp;transform::position;   // a vec3 in a transform
+transform t;
+t.*which = {1.5f, 0.6f, 1.2f};                          // t.position</code></pre>
+  </div>
+
+  <p>
+    Its type has both halves, <code>vec3</code> and <code>transform</code>. A template can take it apart. Since C++17 a template parameter may be <code>auto</code>, a <em>value</em>
+    of whatever type, and so the member itself can be the argument: <code>field&lt;&amp;transform::position&gt;("position")</code>. The compiler finds out that it is a
+    <code>vec3</code>, that it is twelve bytes long, and makes a little function that finds it in a component it is given as a <code>void*</code>:
+  </p>
+
+@@SNIP:field@@
+
+  <p>
+    With several members it goes deeper. <code>field&lt;&amp;renderable::mat, &amp;material::surface, &amp;microsurface::roughness&gt;("roughness")</code> is
+    <code>r.mat.surface.roughness</code>. And because the type of the owner is known, nobody can describe a lamp with the members of a camera. That would not compile.
+  </p>
+
+@@FIG_TYPES@@
+
+  <p>
+    What comes out is a table, plain data. The writer goes through it and writes a line for each member that is not as a fresh component has it. The reader
+    looks a name up in it. <em>Neither of them has ever heard of a transform.</em> In 9.10 an editor will walk over the same table and make a slider for each row. And a game adds
+    its own. This is all it takes for the courtyard's <code>spin</code>:
+  </p>
+
+@@SNIP:spin@@
+
+  <h3>5.2 — The member that somebody forgets</h3>
+
+  <p>
+    There is an obvious weakness. Add a member to <code>local_light</code> in half a year, forget the description, and it is never saved. No error, just a value that is
+    back to normal after every start. We cannot make the compiler complain, but a test can. A description knows where each member lies and how long it is. So
+    paint all those bytes, and look at what is left over:
+  </p>
+
+@@SNIP:painted@@
+
+  <p>
+    There may be gaps, because a <code>bool</code> in front of a <code>float</code> leaves three bytes (9.7). They are listed, and there are three lines of them. Everything else must be covered.
+    When I ran this test for the first time, it said <code>sky 4</code>. I had overlooked <code>sun_angular_radius_deg</code>, in a type I had described
+    ten minutes earlier.
+  </p>
+
+  <h2 id="names">6. Names instead of numbers</h2>
+
+  <h3>6.1 — Entities</h3>
+
+  <p>
+    A child stands inside the braces of its parent. That is all there is to it. It shows what hangs on what, and nobody can write a circle that way. (In memory you can. <code>set_parent</code>
+    refuses, but <code>add</code> does not. The writer counts whom it has written, and complains if somebody is missing.)
+  </p>
+
+  <p>
+    Other references, <em>this switch opens that door</em>, need a way to say <em>that</em>. Numbering the entities is what comes to mind first. Put something new at the beginning of the courtyard, and
+    with numbers <strong>172</strong> lines change; with names, 4. Try to merge that with what a colleague did. So we refer by name: <code>target "front door"</code>. A name must
+    be unique only if somebody uses it, and if it is not, the writer gives that one another in the file.
+  </p>
+
+  <h3>6.2 — Meshes, and whole models</h3>
+
+  <p>
+    A mesh has a name in the <code>asset_store</code>, so the file has <code>mesh cube</code>, and <code>find_mesh</code> gives today's handle. For the lantern we go one step further. It is
+    an entity with parts below it, and those have a mesh, a material and four textures out of <code>lantern.glb</code>. If all of that were written, then the scene would have a copy of the lantern, and when the artist
+    makes it nicer, the courtyard keeps the old one. So the file says only <code>model { file lantern.glb }</code>. The parts are made when the scene is read, and have a tag, <code>generated</code>,
+    which means: not in the file, somebody will make me again.
+  </p>
+
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, from Lesson 6.6</span>
+    <p>
+      Put two lanterns into a scene, and the program reads past the end of an array. <code>load_model</code> remembers what it has loaded. The second time it returned the meshes and
+      <em>neither their places nor their materials</em>. In three modules nobody had asked for the same model twice. It keeps the whole answer now, and there is a test that asks twice.
+    </p>
+  </div>
+
+  <h3>6.3 — The same world, the same bytes</h3>
+
+  <p>
+    Save a level that you have not changed, and the file should not change either. Otherwise every save looks like work, and version control is useless. So the writer must
+    not depend on anything accidental. A hash table gives you its things in some order, and component ids are given out in the order in which a program happens to use the types. Ours
+    writes entities by their number and components in the order of the description. A world that was just read from a file gave its numbers out in the order of the file. So it comes out
+    as it went in, and the tests demand that of sixty random worlds, and of the courtyard.
+  </p>
+
+  <h2 id="wrong">7. When the file is wrong, or the program is old</h2>
+
+  <h3>7.1 — People make mistakes</h3>
+
+  <p>
+    Somebody types <code>intensty 7</code>. The program could stop. Then they correct it, and it stops at the next mistake. Better to read everything that makes sense, and then say
+    everything that does not:
+  </p>
+
+  <pre><code class="lang-text">WARNING: bad.scene:850: 'lamp' has no field 'intensty', did you mean 'intensity'?
+WARNING: bad.scene:852: lamp.casts_shadow: 'yes' or 'no', and not 'maybe'</code></pre>
+
+  <p>
+    File, colon, line, colon: many terminals and editors make a link of that. The suggestion is the name with the smallest <em>edit distance</em>, the number of letters to change, add or
+    remove. It is ten lines in <code>scene_file.cpp</code>, and a kindness.
+  </p>
+
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, from Lesson 5.3</span>
+    <p>
+      The first time I tried this, <em>nothing</em> was printed. SDL shows only errors for log categories it does not know, and all of the engine's are such. Lesson 5.3 praised that as “quiet by default”.
+      It means that the 22 warnings in our engine have never been seen by anybody who did not ask for them. They are now on by default. No program of ours prints one when nothing is wrong; I ran them all.
+    </p>
+  </div>
+
+  <h3>7.2 — Ten thousand damaged files</h3>
+
+  <p>
+    A reader of files is where the world gets at your program. How do you test it against files that nobody has thought of? You let the computer damage a good one. Change a character, cut something out, copy
+    something to the wrong place, three thousand times, and demand one thing only: whatever comes out is a world, and can be written and read again. That is called <em>fuzzing</em>, and with
+    AddressSanitizer watching it finds what you would not. Here is what the reader makes of the courtyard with one wrong character in it:
+  </p>
+
+@@FIG_DAMAGE@@
+
+  <p>
+    Be honest about the red part. If 1.5 becomes 1.6, no reader in the world can know. That is what version control is for.
+  </p>
+
+  <h3>7.3 — And formats change</h3>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>What happens when the program and the file are not of the same age</caption>
+    <thead><tr><th>You…</th><th>and an old file</th><th>and an old program, with a new file</th></tr></thead>
+    <tbody>
+      <tr><td>add a component or a field</td><td>does not have it; it gets the usual value</td><td>keeps the component, complains about the field</td></tr>
+      <tr><td>rename a field</td><td>is read, if you say <code>.formerly("velocity")</code></td><td>complains</td></tr>
+      <tr><td>remove one</td><td>complains, once</td><td>uses the usual value</td></tr>
+      <tr><td>change what it <em>means</em></td><td colspan="2"><strong>nobody notices.</strong> Now you need a new version number</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Because fields have names, most changes need no version at all. The number in <code>scene 1</code> is for the last row: metres become centimetres, and every file is still perfectly
+    readable, and wrong. Then the number goes up, and the reader changes old trees before it looks at them (exercise 3). A number that is higher than ours is refused.
+  </p>
+
+  <p>
+    “Keeps the component” deserves a word. A designer has a level with <code>spin</code> in it. A colleague opens it in a tool that has never heard of <code>spin</code>, moves a box, and saves. In many programs every
+    spinning thing now stands still, and that is noticed on Friday. Ours stores the lines that it does not understand as text, on the entity, and writes them out again.
+    A <em>field</em> that it does not understand is only reported. It is gone after the next save, so an editor should ask first.
+  </p>
+
+  <h2 id="saving">8. Saving without losing</h2>
+
+  <p>
+    You have worked on a level all day. The disk is full, and you do not know it. You press Save.
+  </p>
+
+@@FIG_SAVE@@
+
+  <p>
+    To open a file for writing is to <em>empty</em> it. From that moment until the last byte is written, there is no good copy. If anything happens in between, and a full disk is the harmless case, then
+    the old level is gone, and the new one is not there. So write beside it, and when everything is on the disk, rename. The operating system does that in one step: there is always either the old file or the new one.
+  </p>
+
+@@SNIP:savefile@@
+
+  <div class="callout pitfall">
+    <span class="label">“Saved”, said the library</span>
+    <p>
+      My first version had this right and used <code>SDL_SaveFile</code>. The harness gave it a disk with room for 8&nbsp;KB. The level has 19. <code>SDL_SaveFile</code> returned <strong>true</strong>, and
+      half a level was moved over the good one. In SDL&nbsp;3.4.12 it does not look at what happens when the last buffer is emptied, and that is where a full disk shows itself. So: write, flush, close, and
+      believe it when all three have gone well. <code>save_obj</code> had the same trust, and uses <code>save_file</code> now as well. <strong>“It cannot fail” is something you test, too.</strong>
+    </p>
+  </div>
+
+  <h2 id="world">9. The courtyard, from its file</h2>
+
+  <p>
+    The function <code>furnish</code> that built the courtyard piece by piece now reads <code>world.scene</code>. To make the file, I let the old program write it, and that is worth copying. The old code is the best test there is
+    for the new one:
+  </p>
+
+  <pre><code class="lang-text">picture identical to the C++ level
+read and written again, 19436 bytes are the same</code></pre>
+
+  <p>
+    What stays in the program is what a file cannot say: shapes that are calculated, how <code>spin</code> spins, and who walks about. For that person the level has an entity called <code>walker</code>, and
+    the program looks for it with <code>find_named</code>. If a level has none, nobody walks there. A name is a contract between a level and its program.
+  </p>
+
+  <p>
+    And is it quick enough? The courtyard is read in 0.11 milliseconds. For twenty thousand things, made as entities by C++ in 1.7&nbsp;ms, it is 27, and 53 to write them. Half of the reading is the text, and
+    half is looking up names and making entities. I looked for no optimisation. The lantern's texture alone takes longer.
+  </p>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>I changed the file and nothing happened</h3>
+  <p>
+    <strong>Cause:</strong> the program reads the copy beside it, in <code>build/demos/assets</code>. <strong>Fix:</strong> build. Until this lesson that did not help either: assets were copied after
+    <em>linking</em>, and a changed level links nothing. <code>engine_use_assets</code> now depends on the files. In 9.9 the program will notice by itself.
+  </p>
+
+  <h3>Every file changes when I change a default</h3>
+  <p>
+    <strong>Cause:</strong> what is as usual is not written. If the usual range of a lamp becomes 12 and was 10, then every lamp that said nothing has 12. Sometimes that is what you want. <strong>Fix:</strong> if it is
+    not, read the old levels with the old program, or raise the version. A default is part of the format.
+  </p>
+
+  <h3>My comments are gone</h3>
+  <p>
+    <strong>Cause:</strong> comments are not in the tree, so a program that reads and writes a scene drops them. <strong>Fix:</strong> none. Decide for each file who writes it, people or the program.
+  </p>
+
+  <h3>'12 of 'game::door', which nobody has described: not written'</h3>
+  <p>
+    <strong>Cause:</strong> the world has components that no description mentions. <strong>Fix:</strong> <code>types.add</code>, or <code>types.skip</code> if they are meant to be forgotten. The writer looks through all
+    pools of the registry, so it knows about types that you did not think of. That is on purpose.
+  </p>
+
+  <h3>'there is no mesh 'cub'', but there is one</h3>
+  <p>
+    <strong>Cause:</strong> it was put into the store after the scene was read. <strong>Fix:</strong> first the shapes that the program calculates, then the level. Meshes out of files are loaded when they are named.
+  </p>
+
+  <h3>The rotation I typed is not the one I get</h3>
+  <p>
+    <strong>Cause:</strong> four numbers are a quaternion, with <code>w</code> first, as in 7.4. <strong>Fix:</strong> type three. <code>rotation 0 90 0</code> are degrees about x, y and z. The program will write four, because
+    angles do not come back exactly (7.2).
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — A lamp of your own (guided)</h3>
+  <p>
+    Open <code>assets/world.scene</code>. Add a red point light with a range of 5&nbsp;m, two metres over the hearth, that turns with nothing. Then hang it on the entity <code>hearth</code> and say what has to change.
+  </p>
+  <p>
+    <em>Hint:</em> a <code>lamp</code> needs a <code>transform</code>. <em>Solution:</em> as an entity of its own, <code>position -2.7 2.6 0.9</code>, <code>lamp { colour 1 0.1 0.05; range 5 }</code>. Inside the braces of
+    <code>hearth</code> the position is relative, and the hearth has a <em>scale</em> of 0.8&nbsp;0.6&nbsp;0.8. So two metres up are 2&nbsp;/&nbsp;0.6 = 3.33. That is why things are usually hung on something without a scale.
+  </p>
+
+  <h3>2 — Describe a type (guided)</h3>
+  <p>
+    <code>collector</code> has a component <code>bobber</code>. Describe it, and write the game's world to a file. Which of its other components should be skipped, and why?
+  </p>
+  <p>
+    <em>Hint:</em> the writer tells you what is missing. <em>Solution sketch:</em> <code>field</code> for each of its numbers. Skip whatever is worked out in each step. A tag such as <code>collectible</code> has no fields and is
+    described like <code>active_camera</code>.
+  </p>
+
+  <h3>3 — Version 2 (engine challenge)</h3>
+  <p>
+    Let us say that lamps are from now on measured in lumens, and <code>intensity</code> has to be multiplied by 4π. Read files of version 1 correctly.
+  </p>
+  <p>
+    <em>Hint:</em> the tree is yours to change, before anybody reads it. <em>Solution sketch:</em> a list of functions, the one at place <em>n</em> turns a tree of version <em>n</em> into one of <em>n</em>&nbsp;+&nbsp;1. This one
+    looks for every <code>lamp</code>, and if it has an <code>intensity</code> replaces the word by a new one from the arena. And do not forget those that <em>have none</em>: the default has to be multiplied as well. Keep one old file as a test, for ever.
+  </p>
+
+  <h3>4 — Materials of their own (engine challenge)</h3>
+  <p>
+    The 71 posts of the courtyard have three materials between them, and each post repeats its own. Give the file lines like <code>material stone { … }</code>, and a <code>renderable</code> a way to use them.
+  </p>
+  <p>
+    <em>Hint:</em> <code>asset_store::insert_material</code> has existed since 6.6. <em>Solution sketch:</em> a <code>renderable</code> holds its material by value, so somebody has to decide whether <code>stone</code> is copied into it (then it
+    is lost when saving) or referred to (then the renderer needs a lookup). The second is what engines do. Describe <code>material</code> as a type of its own and move those fields there.
+  </p>
+
+  <h3>5 — Bytes after all (open)</h3>
+  <p>
+    A shipped game does not need to be read by people. Write a second pair of functions that store the <em>tree</em>, not the world, as bytes: each different word once, and nodes as numbers. How much
+    smaller is it, and how much quicker? Why the tree?
+  </p>
