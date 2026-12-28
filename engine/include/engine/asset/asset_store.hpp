@@ -424,6 +424,12 @@ public:
     /// The pools, for whoever has to turn handles back into data — the renderer,
     /// mostly. Const: only the store may add to or remove from them.
     [[nodiscard]] const mesh_pool& meshes() const { return meshes_; }
+
+    /// The mesh itself, to write to: for one that a program makes anew every frame, such as a
+    /// character skinned on the CPU (7.6). Lesson 9.5. Whoever has a copy must be told, and the
+    /// graphics card has one: `world_renderer::changed`.
+    [[nodiscard]] mesh_data* edit_mesh(mesh_handle h) { return meshes_.get(h); }
+
     [[nodiscard]] const image_pool& images() const { return images_; }
 
     [[nodiscard]] const texture_pool& textures() const { return textures_; }

@@ -195,8 +195,10 @@
 #include <engine/gfx/soft_renderer.hpp>
 #include <engine/gfx/texture.hpp>
 #include <engine/gfx/viewport.hpp>
+#include <engine/gfx/world_renderer.hpp>
 
 // ---- Graphics: the GPU side -----------------------------------------------
+#include <engine/gfx/gpu_assets.hpp>
 #include <engine/gfx/gpu_buffer.hpp>
 #include <engine/gfx/gpu_compute.hpp>
 #include <engine/gfx/gpu_debug.hpp>
@@ -210,6 +212,7 @@
 #include <engine/gfx/gpu_scene.hpp>
 #include <engine/gfx/gpu_shader.hpp>
 #include <engine/gfx/gpu_shadow.hpp>
+#include <engine/gfx/gpu_skybox.hpp>
 #include <engine/gfx/gpu_texture.hpp>
 #include <engine/gfx/gpu_uniform.hpp>
 

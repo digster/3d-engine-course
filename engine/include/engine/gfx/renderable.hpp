@@ -81,10 +81,12 @@
 
 #pragma once
 
+#include <engine/ecs/entity.hpp>
 #include <engine/gfx/light.hpp>
 #include <engine/gfx/material.hpp>   // 6.5
 #include <engine/gfx/mesh.hpp>
 #include <engine/gfx/scene.hpp>
+#include <engine/math/transform.hpp>
 
 #include <SDL3/SDL_stdinc.h>
 
@@ -94,6 +96,10 @@
 // Named, not included — see the note above. `collect_renderables` takes a
 // reference, and a reference to an incomplete type is legal C++.
 namespace engine::ecs { class registry; }
+namespace engine {
+class asset_store;
+struct model_load;
+}
 
 namespace engine {
 
@@ -241,5 +247,13 @@ struct renderable_report
 [[nodiscard]] renderable_report collect_renderables(ecs::registry& world,
                                                     const mesh_pool& meshes,
                                                     std::vector<scene_object>& out);
+
+/// Put a loaded model into the world: an entity for the whole of it at `at`, and one below it
+/// for each of its meshes, where the file says it goes (6.6). Lesson 9.5.
+///
+/// Returns the one for the whole. Move that and the rest follows; `ecs::destroy_subtree` removes
+/// it all. The meshes and materials stay in the store, however many copies there are.
+ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const model_load& model,
+                        const transform& at = {});
 
 }   // namespace engine

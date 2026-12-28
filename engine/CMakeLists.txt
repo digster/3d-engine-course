@@ -136,6 +136,7 @@ add_library(engine STATIC
     src/gfx/font.cpp
     src/gfx/overlay.cpp
     src/gfx/gpu_overlay.cpp
+    src/gfx/gpu_assets.cpp    # Lesson 9.5
     src/gfx/gpu_buffer.cpp
     # Lesson 6.18b. The GPU as a processor rather than a rasterizer: a compute
     # pipeline (`gpu_compute.cpp`, which is `gpu_shader.cpp`'s loader with the
@@ -166,6 +167,7 @@ add_library(engine STATIC
     # Lesson 6.8. The GPU half of the shadow map: a second render pass, a
     # pipeline with no colour target, and a depth texture that can be sampled.
     src/gfx/gpu_shadow.cpp
+    src/gfx/gpu_skybox.cpp    # Lesson 9.5
     src/gfx/gpu_texture.cpp
     # Lesson 6.12. Exposure, the tonemap curves and the CPU resolve. A translation
     # unit rather than a header because `resolve` is a full-screen loop and
@@ -191,6 +193,7 @@ add_library(engine STATIC
     src/gfx/shadow.cpp
     src/gfx/soft_renderer.cpp
     src/gfx/texture.cpp
+    src/gfx/world_renderer.cpp   # Lesson 9.5
     # Lesson 8.1. The FIFTH new directory since the refactor, and the second
     # (after audio/) whose contents never touch a pixel. It is also the smallest
     # a subsystem has ever started: one translation unit, holding the parts of an
