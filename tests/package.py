@@ -116,10 +116,12 @@ def main():
     args = ap.parse_args()
 
     system = "windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux"
-    found = [p for p in pathlib.Path(args.build, "packages").glob("*-*-" + system + "-*") if p.suffix in (".zip", ".gz") and "-symbols." not in p.name]
+    found = [p for p in pathlib.Path(args.build, "packages").glob("*-*-" + system + "-*") if p.suffix in (".zip", ".gz") and "-symbols." not in p.name
+             and p.name.split("-")[0].lower() == args.program]
     if len(found) != 1:
-        sys.exit(f"package: expected one archive in {args.build}/packages, and found {[p.name for p in found]}")
+        sys.exit(f"package: expected one archive of {args.program} in {args.build}/packages, and found {[p.name for p in found]}")
     archive = found[0].resolve()
+    title = archive.name.split("-")[0]                # "World", and that is also its directory for what it writes
     print(f"{archive.name}: {archive.stat().st_size / 1e6:.1f} MB")
 
     room = pathlib.Path(tempfile.mkdtemp(prefix="package_")).resolve()
@@ -190,9 +192,9 @@ def main():
     home.mkdir()
     keep = {k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATH", "VK_ICD_FILENAMES", "DISPLAY", "SDL_VIDEODRIVER")}
     env = {**keep, "HOME": str(home), "XDG_DATA_HOME": str(home), "SDL_AUDIODRIVER": "dummy"}
-    writes = home / "World"
+    writes = home / title
     if system != "linux":   # these ask the system who they run for, and not the environment
-        writes = pathlib.Path(os.environ["APPDATA"], "World") if system == "windows" else pathlib.Path.home() / "Library/Application Support/World"
+        writes = pathlib.Path(os.environ["APPDATA"], title) if system == "windows" else pathlib.Path.home() / "Library/Application Support" / title
         env = {**os.environ, "SDL_AUDIODRIVER": "dummy"}
         (writes / "log.txt").unlink(missing_ok=True)
     for p in [box, *box.rglob("*")]:
@@ -209,9 +211,9 @@ def main():
     if args.keep:
         keep_in = pathlib.Path(args.keep)
         keep_in.mkdir(parents=True, exist_ok=True)
-        (keep_in / f"{system}.log.txt").write_text(log, encoding="utf-8")
+        (keep_in / f"{args.program}-{system}.log.txt").write_text(log, encoding="utf-8")
         if made:
-            shutil.copy(picture, keep_in / f"{system}.ppm")
+            shutil.copy(picture, keep_in / f"{args.program}-{system}.ppm")
 
     for p in [box, *box.rglob("*")]:
         p.chmod(p.stat().st_mode | stat.S_IWUSR)

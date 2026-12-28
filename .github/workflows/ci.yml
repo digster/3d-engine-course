@@ -235,12 +235,13 @@ jobs:
         run: |
           cmake -S . -B build-ship -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_SHIP=ON -DENGINE_WERROR=ON \
             -DENGINE_PREBUILT_SHADERS="$PWD/shaders-built"
-          cmake --build build-ship --config RelWithDebInfo --parallel 4 --target package_world
+          cmake --build build-ship --config RelWithDebInfo --parallel 4 --target package_world --target package_lamplighter
       - name: Unpack it somewhere else, and try
         shell: bash
         run: |
           python=$(command -v python3 || command -v python)
           "$python" tests/package.py build-ship world --keep package-out ${{ matrix.check }}
+          "$python" tests/package.py build-ship lamplighter --keep package-out ${{ matrix.check }}
       - name: Upload the program
         if: always()
         uses: actions/upload-artifact@v4

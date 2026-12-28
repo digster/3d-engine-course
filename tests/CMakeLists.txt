@@ -58,7 +58,7 @@ endif()
 #     ctest --test-dir build -L unit             these
 #     build/tests/engine_tests raster            one group, by hand
 #     python3 tests/mutate.py                    would they notice a bug?
-set(engine_test_groups anim assets audio core editor gfx gizmo math phys raster scene threads)
+set(engine_test_groups anim assets audio core editor gfx gizmo math phys play raster scene threads)
 
 file(GLOB engine_test_sources CONFIGURE_DEPENDS unit/*.cpp)
 add_executable(engine_tests ${engine_test_sources})
@@ -75,6 +75,13 @@ endforeach()
 # run, and nothing about a test that does not run is red.
 add_test(NAME unit.every_group_is_listed COMMAND engine_tests --groups ${engine_test_groups})
 set_tests_properties(unit.every_group_is_listed PROPERTIES LABELS unit)
+
+# The capstone, played from the beginning to the end (Lesson 9.14). A program of its own: the engine's tests know no game.
+add_executable(game_tests unit/main.cpp game/lamplighter.cpp)
+target_link_libraries(game_tests PRIVATE lamplighter_game)
+engine_set_warnings(game_tests STRICT)
+add_test(NAME game.lamplighter COMMAND game_tests WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(game.lamplighter PROPERTIES LABELS unit)
 
 # How a program ends, which is a test no test program can make of itself (Lesson 9.4).
 add_executable(teardown teardown.cpp)
@@ -177,6 +184,7 @@ else()
     set(video -DVIDEO=)   # whatever the system has: there is a screen, or there is no card either
 endif()
 engine_golden(world world "" ${video} -DALLOW=3)
-set_tests_properties(golden.world PROPERTIES LABELS gpu SKIP_REGULAR_EXPRESSION "SKIPPED")
+engine_golden(lamplighter lamplighter "--at 3.5" ${video} -DALLOW=3)                 # 9.14: a game, played
+set_tests_properties(golden.world golden.lamplighter PROPERTIES LABELS gpu SKIP_REGULAR_EXPRESSION "SKIPPED")
 
 engine_copy_dlls()   # last: it looks at every program made above

@@ -607,5 +607,18 @@ engine_set_warnings(first_game)
 engine_use_assets(first_game)
 engine_use_shaders(first_game)
 
+# Lesson 9.14: the capstone. Its rules are a library of their own, so that a test can play it.
+add_library(lamplighter_game STATIC lamplighter/game.cpp)
+target_include_directories(lamplighter_game PUBLIC lamplighter)
+target_link_libraries(lamplighter_game PUBLIC engine::engine)
+engine_set_warnings(lamplighter_game)
+
+add_executable(lamplighter lamplighter/main.cpp)
+target_link_libraries(lamplighter PRIVATE lamplighter_game)
+engine_set_warnings(lamplighter)
+engine_use_assets(lamplighter)
+engine_use_shaders(lamplighter)
+engine_package(lamplighter NAME "Lamplighter" VERSION 1.0.0 IDENTIFIER org.engine-course.lamplighter)
+
 # Last, because it looks at every program made above. Windows only (Lesson 9.2).
 engine_copy_dlls()
