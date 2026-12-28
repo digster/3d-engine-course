@@ -305,6 +305,31 @@ TEST(assets, the_models_we_ship_load_whole)
     }
 }
 
+TEST(assets, asking_for_a_model_again_gives_all_of_it_again)
+{
+    // Lesson 9.8, December 2026: the second time there were meshes, and neither places for them
+    // nor materials. `spawn_model` then read past the end of both lists.
+    asset_store store{search_path{}};
+    store.paths().add_root("assets");
+    const model_load first = store.load_model("lantern.glb");
+    const model_load second = store.load_model("lantern.glb");
+    CHECK(!first.cached && second.cached);
+    CHECK(second.meshes == first.meshes);
+    CHECK(second.materials == first.materials);
+    CHECK(second.mesh_material == first.mesh_material);
+    CHECK_EQ(second.placements.size(), first.meshes.size());
+    CHECK_EQ(second.report.triangles, first.report.triangles);
+    CHECK_EQ(store.counters().files_read, 1);
+
+    // A model that has lost a piece is not that model any more.
+    const model_load shapes = store.load_model("shapes.glb");
+    (void)store.unload_mesh(shapes.meshes.back());
+    const model_load third = store.load_model("shapes.glb");
+    CHECK(third.ok() && !third.cached);
+    CHECK_EQ(third.meshes.size(), shapes.meshes.size());
+    for (const mesh_handle h : third.meshes) { CHECK(store.mesh_at(h) != nullptr); }
+}
+
 TEST(assets, only_the_shader_formats_on_disk_are_offered)
 {
     // December 2026: SDL picks the GPU backend from the formats it is offered. Offer DXIL that

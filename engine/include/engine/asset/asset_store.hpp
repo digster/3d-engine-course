@@ -182,6 +182,7 @@ struct texture_load
 /// `meshes[i]`, which IS a parallel array and is documented as one.
 struct model_load
 {
+    std::string name;                      ///< what `load_model` was asked for (9.8)
     std::vector<mesh_handle> meshes;
     std::vector<mat4> placements;          ///< one per mesh, same index
     std::vector<material_handle> materials;
@@ -450,6 +451,10 @@ public:
     [[nodiscard]] std::string_view name_of(mesh_handle h) const;
     [[nodiscard]] std::string_view name_of(image_handle h) const;
 
+    /// The name to ask `load_texture` for. Not the space: whoever has the handle knows what it
+    /// uses the picture for (Lesson 9.8).
+    [[nodiscard]] std::string_view name_of(texture_handle h) const;
+
     // ---- The search path ---------------------------------------------------
 
     [[nodiscard]] search_path& paths() { return paths_; }
@@ -503,6 +508,7 @@ private:
     std::unordered_map<std::string, image_handle> image_by_key_;
     std::unordered_map<std::string, texture_handle> texture_by_key_;
     std::unordered_map<std::string, material_handle> material_by_key_;
+    std::unordered_map<std::string, model_load> model_by_key_;   ///< 9.8: what each model consists of
 
     /// Every source -> derived edge. A flat vector rather than a multimap because
     /// it is walked whole on unload and is expected to hold tens of entries; if it

@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace engine {
@@ -217,28 +218,27 @@ model_load asset_store::load_model(std::string_view name)
 {
     model_load out;
     const std::string key(name);
+    out.name = key;
 
-    // ---- The cache, and what it is keyed on --------------------------------
+    // ---- The cache ---------------------------------------------------------
     //
-    // A model is not stored as one asset — it becomes n meshes and m materials,
-    // each under its own derived name — so there is no `model_by_key_` map and
-    // there should not be. The cache test is instead whether THE FIRST PRIMITIVE
-    // is resident, which works because the names are deterministic and because
-    // a partial model is not a state this function can leave behind: it inserts
-    // everything or it fails before inserting anything.
-    if (find_mesh(key + "#0").valid())
+    // A model is meshes and materials under names of their own, and until Lesson 9.8 that was
+    // the cache as well: if "<name>#0" was there, the meshes were gathered by name. Nobody
+    // noticed that the places and the materials were missing from the answer, because nobody
+    // had asked for a model twice. So we keep the answer, and give it again while every piece
+    // of it is still alive.
+    if (const auto it = model_by_key_.find(key); it != model_by_key_.end())
     {
-        out.cached = true;
-        ++counters_.cache_hits;
-        for (int i = 0; ; ++i)
+        const model_load& known = it->second;
+        if (std::all_of(known.meshes.begin(), known.meshes.end(), [&](mesh_handle h) { return meshes_.contains(h); })
+            && std::all_of(known.materials.begin(), known.materials.end(), [&](material_handle h) { return materials_.contains(h); }))
         {
-            const mesh_handle h = find_mesh(key + "#" + std::to_string(i));
-            if (!h.valid()) { break; }
-            out.meshes.push_back(h);
+            ++counters_.cache_hits;
+            out = known;
+            out.cached = true;
+            return out;
         }
-        out.report.status = gltf_status::ok;
-        out.report.primitives = static_cast<int>(out.meshes.size());
-        return out;
+        model_by_key_.erase(it);   // somebody unloaded a part of it: read it again
     }
 
     const resolved_path found = paths_.resolve(name);
@@ -392,6 +392,7 @@ model_load asset_store::load_model(std::string_view name)
     }
 
     ++counters_.models_loaded;
+    model_by_key_[key] = out;
 
     ENGINE_LOG_INFO(log_asset, "loaded model  %-24s %d prim  %d vert  %d tri  "
                                "%zu mat  %d normal map(s)  %s  root %d",
@@ -823,6 +824,7 @@ int asset_store::unload_all()
     image_by_key_.clear();
     texture_by_key_.clear();
     material_by_key_.clear();
+    model_by_key_.clear();
     mesh_derivations_.clear();
     texture_derivations_.clear();
 
@@ -837,6 +839,15 @@ std::string_view asset_store::name_of(mesh_handle h) const
     for (const auto& [key, handle] : mesh_by_key_)
     {
         if (handle == h) { return key; }
+    }
+    return {};
+}
+
+std::string_view asset_store::name_of(texture_handle h) const
+{
+    for (const auto& [key, handle] : texture_by_key_)
+    {
+        if (handle == h) { return std::string_view(key).substr(0, key.rfind("|linear")); }
     }
     return {};
 }
