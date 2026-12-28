@@ -347,7 +347,7 @@ void mixer::close()
     st_ = nullptr;
 }
 
-voice_id mixer::play(const sound& s, const voice_params& p)
+voice_id mixer::start(const sound& s, const voice_params& p, stereo_gain g)
 {
     if (st_ == nullptr) { return voice_id{}; }
     if (s.empty() || s.channels <= 0 || s.freq <= 0) { return voice_id{}; }
@@ -359,17 +359,6 @@ voice_id mixer::play(const sound& s, const voice_params& p)
              * static_cast<double>(s.freq) / static_cast<double>(cfg_.freq);
     v.loops = p.loops;
 
-    stereo_gain g{p.gain, p.gain};
-    if (s.mono())
-    {
-        const stereo_gain pan = pan_constant_power(p.pan);
-        g = {p.gain * pan.left, p.gain * pan.right};
-    }
-    else if (p.pan != 0.0f)
-    {
-        st_->stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
-    }
-
     // A voice STARTS at its target gain rather than ramping up from zero. That
     // looks like it contradicts §6 and does not: the ramp exists to get from one
     // known gain to another without a step, and a voice that has never played has
@@ -380,6 +369,11 @@ voice_id mixer::play(const sound& s, const voice_params& p)
     v.tgt_left = g.left;
     v.tgt_right = g.right;
 
+    // THE VOICE IS COMPLETE BEFORE THIS LOCK IS TAKEN. The moment it is released
+    // the audio thread may mix a buffer from whatever is in the table, so anything
+    // "fixed up afterwards" under a second lock is something a listener can hear
+    // unfixed. Locking every access is not enough; the invariant has to hold at
+    // every unlock.
     lock_guard guard(st_->lock);
 
     if (static_cast<int>(st_->voices.size()) >= cfg_.max_voices)
@@ -393,6 +387,25 @@ voice_id mixer::play(const sound& s, const voice_params& p)
     return id;
 }
 
+voice_id mixer::play(const sound& s, const voice_params& p)
+{
+    if (st_ == nullptr) { return voice_id{}; }
+    if (s.empty() || s.channels <= 0 || s.freq <= 0) { return voice_id{}; }
+
+    stereo_gain g{p.gain, p.gain};
+    if (s.mono())
+    {
+        const stereo_gain pan = pan_constant_power(p.pan);
+        g = {p.gain * pan.left, p.gain * pan.right};
+    }
+    else if (p.pan != 0.0f)
+    {
+        st_->stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    return start(s, p, g);
+}
+
 voice_id mixer::play_spatial(const sound& s, const listener& l, const emitter& e,
                              const voice_params& p)
 {
@@ -401,26 +414,11 @@ voice_id mixer::play_spatial(const sound& s, const listener& l, const emitter& e
         st_->stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
     }
 
-    voice_params flat = p;
-    flat.gain = 1.0f;   // the spatial result carries the gain; do not apply it twice
-    flat.pan = 0.0f;
-
-    const voice_id id = play(s, flat);
-    if (!id.valid()) { return id; }
-
-    const spatial_result r = spatialise(l, e);
-    // Assign rather than ramp: the voice has not produced a sample yet, so there
-    // is nothing to ramp FROM. Going through set_gain here would start it at
-    // centre and sweep, which is audible on a sound that begins loudly.
-    lock_guard guard(st_->lock);
-    if (voice* v = st_->voices.get(id))
-    {
-        v->cur_left = r.gain.left * p.gain;
-        v->cur_right = r.gain.right * p.gain;
-        v->tgt_left = v->cur_left;
-        v->tgt_right = v->cur_right;
-    }
-    return id;
+    // Listener and emitter decide BOTH gains, so `p.pan` has no say here; `p.gain`
+    // scales the result. Computed before the voice exists rather than written into
+    // it afterwards, for the reason `start` gives.
+    const stereo_gain at = spatialise(l, e).gain;
+    return start(s, p, stereo_gain{at.left * p.gain, at.right * p.gain});
 }
 
 bool mixer::set_gain(voice_id id, stereo_gain g)

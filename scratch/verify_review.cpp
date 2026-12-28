@@ -14,12 +14,22 @@
 // Lesson 9.2 turns harnesses like this one into a test suite; until then CI runs
 // this file as it is.
 
+#include <engine/audio/mixer.hpp>
+#include <engine/audio/sound.hpp>
+#include <engine/audio/spatial.hpp>
 #include <engine/gfx/gpu_device.hpp>
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -86,6 +96,76 @@ void section_a()
           "a directory that is not there offers nothing, and does not fail");
 }
 
+// ===========================================================================
+//  §B — a spatial voice is never heard at the wrong gain, not even once
+// ===========================================================================
+//
+// `mixer::play_spatial` used to insert the voice at gain 1 and write the spatial
+// gain under a SECOND lock. A buffer mixed between the two came out centred and
+// at full volume, however far away the emitter was. Both accesses were locked, so
+// this is a race condition with no data race: ThreadSanitizer has nothing to say.
+//
+// The audio thread is a spinning `mix_into`, so that the gap between the locks is
+// nearly always hit. In a game the callback runs a hundred times a second and the
+// same bug is one click in a very long while, which is why it survived.
+
+void section_b()
+{
+    section("B. play_spatial never lets a buffer out at the wrong gain");
+
+    using namespace engine::audio;
+
+    mixer mx;
+    mixer_config cfg;
+    cfg.freq = 48000;
+    cfg.buffer_frames = 64;
+    cfg.max_voices = 8;
+    if (!mx.open_offline(cfg)) { check(false, "open_offline"); return; }
+
+    // DC at 1.0, so the peak of a buffer IS the gain it was mixed at.
+    sound s;
+    s.freq = 48000;
+    s.channels = 1;
+    s.samples.assign(4096, 1.0f);
+
+    const listener l;
+    emitter e;
+    e.position = {3.0f, 0.0f, -20.0f};   // twenty metres off, a little to the right
+    const engine::audio::stereo_gain right_gain = spatialise(l, e).gain;
+    const float loudest_allowed = std::max(right_gain.left, right_gain.right) + 1e-5f;
+
+    std::atomic<bool> run{true};
+    std::atomic<int> loud{0};
+    std::atomic<int> heard{0};
+    std::thread audio([&] {
+        std::vector<float> out(128);
+        while (run.load())
+        {
+            mx.mix_into(out.data(), 64);
+            float peak = 0.0f;
+            for (float v : out) { peak = std::max(peak, std::abs(v)); }
+            if (peak > 0.0f) { ++heard; }
+            if (peak > loudest_allowed) { ++loud; }
+        }
+    });
+
+    for (int i = 0; i < 4000; ++i)
+    {
+        const voice_id id = mx.play_spatial(s, l, e);
+        std::this_thread::sleep_for(std::chrono::microseconds(20));
+        mx.stop(id);
+        mx.update();
+    }
+    run = false;
+    audio.join();
+
+    std::printf("  the right gain is %.4f; %d buffers held sound, %d were louder than that\n",
+                static_cast<double>(std::max(right_gain.left, right_gain.right)),
+                heard.load(), loud.load());
+    check(heard.load() > 0, "the mixer thread heard the voices (or this test proves nothing)");
+    check(loud.load() == 0, "and never one of them louder than its distance allows");
+}
+
 }   // namespace
 
 int main()
@@ -98,6 +178,7 @@ int main()
     SDL_CreateDirectory(g_tmp.c_str());
 
     section_a();
+    section_b();
 
     std::printf("\n%d checks, %d failure(s)\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
