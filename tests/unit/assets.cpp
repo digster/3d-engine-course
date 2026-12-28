@@ -27,7 +27,7 @@ struct scratch_directory
 {
     std::filesystem::path path;
     explicit scratch_directory(const char* name)
-        : path(std::filesystem::temp_directory_path() / "engine_tests" / name)
+        : path(std::filesystem::temp_directory_path() / test::only_ours("engine_tests") / name)
     {
         std::filesystem::create_directories(path);
     }
@@ -35,6 +35,7 @@ struct scratch_directory
     {
         std::error_code ignored;   // a failure to tidy up is not a failure of the test
         std::filesystem::remove_all(path, ignored);
+        std::filesystem::remove(path.parent_path(), ignored);   // if it was the last in there
     }
     scratch_directory(const scratch_directory&) = delete;
     scratch_directory& operator=(const scratch_directory&) = delete;

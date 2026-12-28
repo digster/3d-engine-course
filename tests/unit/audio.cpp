@@ -100,7 +100,7 @@ TEST(audio, a_distant_sound_is_never_heard_close)
             loud += peak > allowed ? 1 : 0;
         }
     });
-    for (int i = 0; i < 1500; ++i)
+    for (int i = 0; i < 1500 || heard.load() < 100; ++i)   // or this proves nothing
     {
         const voice_id id = mx.play_spatial(s, ear, e);
         // Not sleep_for: on Windows the shortest sleep is a tick of the clock, 15 ms.
@@ -111,7 +111,6 @@ TEST(audio, a_distant_sound_is_never_heard_close)
     }
     run = false;
     callback.join();
-    CHECK(heard.load() > 100);   // or this proves nothing
     CHECK_EQ(loud.load(), 0);
 }
 

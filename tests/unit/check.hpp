@@ -20,6 +20,10 @@
 // A FAILED CHECK DOES NOT STOP THE TEST, because the second failure is often the one that
 // explains the first. In a random test it does stop the repetitions: one counterexample is
 // worth reading and a thousand are not.
+//
+// CHECK BELONGS TO THE TEST'S OWN THREAD (Lesson 9.3). Other threads count what went wrong, and
+// the test checks the count after joining them. Only a failed assertion in the engine may be
+// reported from anywhere, and `report` has a lock for it.
 #ifndef TESTS_CHECK_HPP
 #define TESTS_CHECK_HPP
 
@@ -27,10 +31,12 @@
 #include <engine/math/quat.hpp>
 #include <engine/math/vec3.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -125,6 +131,14 @@ void for_random(int count, Body&& body)
         if (failures_in_this_test() != before) { break; }
     }
     current_seed() = 0;
+}
+
+/// `name`, made different in every run of this program. For anything on disk: two copies of the
+/// tests may be running, and files are as easy to race over as memory (Lesson 9.3).
+inline std::string only_ours(const char* name)
+{
+    static const auto when = std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::string(name) + "_" + std::to_string(when);
 }
 
 // ---- What the macros call --------------------------------------------------------

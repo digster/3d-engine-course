@@ -58,7 +58,7 @@ endif()
 #     ctest --test-dir build -L unit             these
 #     build/tests/engine_tests raster            one group, by hand
 #     python3 tests/mutate.py                    would they notice a bug?
-set(engine_test_groups anim assets audio core gfx math phys raster)
+set(engine_test_groups anim assets audio core gfx math phys raster threads)
 
 file(GLOB engine_test_sources CONFIGURE_DEPENDS unit/*.cpp)
 add_executable(engine_tests ${engine_test_sources})

@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <set>
 #include <string>
 
@@ -45,6 +46,8 @@ std::uint32_t only_seed() { return g_only_seed; }
 
 bool report(bool ok, const char* what, const char* file, int line, const char* detail)
 {
+    static std::mutex one_at_a_time;
+    const std::scoped_lock hold(one_at_a_time);
     ++g_checks;
     if (ok) { return true; }
     ++g_failures;

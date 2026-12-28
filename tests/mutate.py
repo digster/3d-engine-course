@@ -79,6 +79,10 @@ MUTANTS = [
     (SRC + "audio/spatial.cpp", "return {std::cos(theta), std::sin(theta)};", "return {std::sin(theta), std::cos(theta)};", "left and right exchanged", ""),
     (SRC + "audio/spatial.cpp", "return std::max(0.0f, (g - g_max) / span);", "return std::max(0.0f, g - g_max);", "a sound at arm's length is quieter than it should be", ""),
     (SRC + "audio/mixer.cpp", "return start(s, p, stereo_gain{at.left * p.gain, at.right * p.gain});", "return start(s, p, stereo_gain{at.left, at.right});", "a spatial voice ignores the gain it was given", ""),
+    # ---- two threads (9.3)
+    (SRC + "audio/mixer.cpp", "while (mixes.load(std::memory_order_acquire) == now) { std::this_thread::yield(); }", "", "stop_sound returns while somebody is reading", ""),
+    (SRC + "audio/mixer.cpp", "ended[slot].store(ch.generation, std::memory_order_release);", "", "a voice that has ended keeps its slot", ""),
+    (INC + "core/spsc_queue.hpp", "if (tail - head_seen_ == ring_.size()) { return false; }", "", "a full queue takes one more", ""),
     # ---- the picture's last steps, and what decides what is in it
     (SRC + "gfx/frustum.cpp", "signed_distance(pl, positive_vertex(box, pl.normal)) < 0.0f", "signed_distance(pl, negative_vertex(box, pl.normal)) < 0.0f", "a box half off the screen is culled", ""),
     (SRC + "gfx/frustum.cpp", "f.planes[frustum::k_near_z] = {vec3{r2.x, r2.y, r2.z}, r2.w};", "f.planes[frustum::k_near_z] = combine(r3, r2, 1.0f);", "OpenGL's near plane", ""),
