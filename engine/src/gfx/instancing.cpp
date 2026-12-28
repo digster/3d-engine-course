@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <numeric>
 
 namespace engine {
 
@@ -144,17 +145,16 @@ void batch_instances(std::span<const gpu_draw_item> items,
 
     // ---- Gather the candidate indices --------------------------------------
     //
-    // An empty `visible` means "all of them", which keeps the un-culled path a
-    // default argument rather than a second function.
+    // Exactly the ones asked for. (6.16 let an empty list mean "all", to save a second
+    // function. "Nothing was visible" and "nobody looked" are different answers, and a list
+    // cannot tell them apart: see the header.)
     static thread_local std::vector<int> opaque;
     static thread_local std::vector<int> blended;
     opaque.clear();
     blended.clear();
 
-    const std::size_t n = visible.empty() ? items.size() : visible.size();
-    for (std::size_t k = 0; k < n; ++k)
+    for (const int idx : visible)
     {
-        const int idx = visible.empty() ? static_cast<int>(k) : visible[k];
         if (idx < 0 || static_cast<std::size_t>(idx) >= items.size()) { continue; }
         const gpu_draw_item& item = items[static_cast<std::size_t>(idx)];
 
@@ -246,6 +246,17 @@ void batch_instances(std::span<const gpu_draw_item> items,
     }
 
     if (report != nullptr) { *report = local; }
+}
+
+void batch_instances(std::span<const gpu_draw_item> items,
+                     std::vector<gpu_instance>& out_instances,
+                     std::vector<instance_batch>& out_batches,
+                     batch_report* report)
+{
+    static thread_local std::vector<int> everything;   // kept, so that a frame allocates nothing
+    everything.resize(items.size());
+    std::iota(everything.begin(), everything.end(), 0);
+    batch_instances(items, everything, out_instances, out_batches, report);
 }
 
 } // namespace engine

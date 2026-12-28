@@ -651,7 +651,7 @@ int main()
         std::vector<engine::gpu_instance> inst;
         std::vector<engine::instance_batch> batches;
         engine::batch_report rep;
-        engine::batch_instances(items, {}, inst, batches, &rep);
+        engine::batch_instances(items, inst, batches, &rep);
         printf("    hand-built scene: %d items -> %d batches (%.2f per draw), largest %d\n",
                rep.items, rep.batches, double(rep.instances_per_draw()), rep.largest);
         printf("      split by: mesh=%d texture=%d style=%d material=%d\n",
@@ -667,7 +667,7 @@ int main()
             it.world_from_model = engine::translation(vec3{float(i) * 0.5f, 0.0f, 0.0f});
             items.push_back(it);
         }
-        engine::batch_instances(items, {}, inst, batches, &rep);
+        engine::batch_instances(items, inst, batches, &rep);
         printf("    forest scene:     %d items -> %d batches (%.2f per draw), largest %d\n",
                rep.items, rep.batches, double(rep.instances_per_draw()), rep.largest);
         check(rep.batches == 1, "400 copies of one mesh batch into ONE draw");
@@ -697,7 +697,7 @@ int main()
             it.world_from_model = engine::translation(vec3{0.0f, 0.0f, float(-i)});
             items.push_back(it);
         }
-        engine::batch_instances(items, {}, inst, batches, &rep);
+        engine::batch_instances(items, inst, batches, &rep);
         printf("    six blended:      %d items -> %d batches (blended=%d)\n",
                rep.items, rep.batches, rep.blended);
         check(rep.batches == 6, "identical blended draws are NOT merged — order is load-bearing");
@@ -896,7 +896,7 @@ int main()
                 std::vector<engine::gpu_instance> inst;
                 std::vector<engine::instance_batch> batches;
                 engine::batch_report brep;
-                engine::batch_instances(items, {}, inst, batches, &brep);
+                engine::batch_instances(items, inst, batches, &brep);
                 check(brep.batches == 1 && brep.largest == k_objects,
                       "sixteen identical cubes become ONE batch");
 

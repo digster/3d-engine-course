@@ -202,7 +202,7 @@ struct batch_report
     }
 };
 
-/// Group `items` (optionally restricted to `visible`) into instanced batches.
+/// Group the `visible` ones of `items` into instanced batches.
 ///
 /// **Sorts by key first, because batching a run requires the run to exist.** An
 /// unsorted list of A B A B A B batches into six; sorted, it batches into two.
@@ -211,8 +211,10 @@ struct batch_report
 ///
 /// @param items    the frame's draw list, exactly as `gpu_scene_renderer::render`
 ///                 would take it
-/// @param visible  indices into `items` to consider, from `cull_visible`; pass an
-///                 empty span to mean "all of them"
+/// @param visible  indices into `items` to consider, from `cull_visible`. **Empty means
+///                 none.** Until Lesson 9.2 it meant "all of them", so a camera turned to
+///                 the sky, with everything culled, drew the whole world; the overload
+///                 below is how to ask for everything.
 /// @param out_instances  filled with one `gpu_instance` per batched item, in
 ///                 batch order. Cleared first; reused across frames by the caller
 ///                 so a steady-state frame allocates nothing (3.10's bargain).
@@ -233,6 +235,12 @@ struct batch_report
 /// in `blend.hpp`, and it is not built.
 void batch_instances(std::span<const gpu_draw_item> items,
                      std::span<const int> visible,
+                     std::vector<gpu_instance>& out_instances,
+                     std::vector<instance_batch>& out_batches,
+                     batch_report* report = nullptr);
+
+/// Group all of `items`, for a caller that does not cull. Lesson 9.2.
+void batch_instances(std::span<const gpu_draw_item> items,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
                      batch_report* report = nullptr);
