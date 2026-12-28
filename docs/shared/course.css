@@ -373,7 +373,7 @@ blockquote {
   font-size: 0.82rem;
   margin: 1.5rem auto;
 }
-.lesson-nav a, .lesson-nav span {
+.lesson-nav > a, .lesson-nav > span {
   flex: 1;
   padding: 0.55rem 0.8rem;
   border: 1px solid var(--rule);
@@ -387,7 +387,7 @@ blockquote {
   min-width: 0;
 }
 .lesson-nav a:hover { border-color: var(--accent); }
-.lesson-nav span { opacity: 0.45; }        /* disabled edge (no prev / no next) */
+.lesson-nav > span { opacity: 0.45; }      /* disabled edge (no prev / no next), and not the words inside a link */
 .lesson-nav .dir {
   font-size: 0.68rem;
   text-transform: uppercase;

@@ -165,11 +165,11 @@
   <pre><code class="lang-text">world: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found (required by world)</code></pre>
 
   <p>
-    The C library is the lowest layer, below everything. Each function in it has a small label with the version in which it came, or in which its behaviour changed. When you link, the <em>newest</em> version that your system has is written into the program. So a program demands a C library that is at least as new as what it uses of yours. It is a door that opens to one side: old programs run on new systems, and new ones not on old systems.
+    The C library is the lowest layer, below everything. Each function in it has a small label with the version in which it came, or in which its behaviour changed. When you link, the <em>newest</em> version of that function that your system has is written into the program. So a program demands a C library that is at least as new as what it uses of yours. It is a door that opens to one side: old programs run on new systems, and new ones not on old systems.
   </p>
 
   <p class="worked">
-    <strong>Worked.</strong> <code>objdump -T world | grep GLIBC</code> lists what we use, with labels: <code>memcpy</code> 2.14, <code>pthread_create</code> 2.34, <code>hypotf</code> 2.35, and five with 2.38. What it needs is the largest one, max(2.14, 2.34, 2.35, 2.38) = <strong>2.38</strong>. Ubuntu 22.04 has 2.35, and 2.35&nbsp;&lt;&nbsp;2.38. The loader compares nothing else, and it
+    <strong>Worked.</strong> <code>objdump -T world | grep GLIBC</code> lists what we use, with labels: <code>memcpy</code> 2.14, <code>pthread_once</code> 2.34, <code>hypotf</code> 2.35, and five with 2.38. What it needs is the largest one, max(2.14, 2.34, 2.35, 2.38) = <strong>2.38</strong>. Ubuntu 22.04 has 2.35, and 2.35&nbsp;&lt;&nbsp;2.38. The loader compares nothing else, and it
     does not matter whether we ever call these five. One of them is <code>strtol</code>, which C has had since 1989: C23 has taught it binary numbers, and a new header gives it a new name, <code>__isoc23_strtol</code>.
   </p>
 
