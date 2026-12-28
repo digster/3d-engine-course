@@ -23,9 +23,6 @@
 //
 // Since Lesson 9.8 it does not say what stands where, either. That is in assets/world.scene, and
 // here is only what a file cannot say: how things move, and who walks about.
-#include <engine/anim/clip.hpp>
-#include <engine/anim/import.hpp>
-#include <engine/anim/skin.hpp>
 #include <engine/asset/asset_store.hpp>
 #include <engine/asset/search_path.hpp>
 #include <engine/core/jobs.hpp>
@@ -41,7 +38,9 @@
 #include <engine/math/quat.hpp>
 #include <engine/platform/app.hpp>
 #include <engine/platform/main.hpp>
+#include <engine/scene/figure.hpp>
 #include <engine/scene/live_reload.hpp>
+#include <engine/scene/physics_scene.hpp>
 #include <engine/scene/scene_file.hpp>
 #include <engine/ui/debug_ui.hpp>
 #include <engine/ui/edit_session.hpp>
@@ -123,6 +122,7 @@ public:
         (void)assets_.insert_mesh("pane", engine::with_normals(engine::quad_mesh(), engine::normal_style::flat));
         // What a level may contain: the engine's components, and one of ours.
         engine::add_engine_components(types_);
+        engine::add_physics_components(types_);   // nothing falls here, but one can build a level for a game in which it does (9.14)
         types_.add<spin>("spin", {engine::field<&spin::axis>("axis"), engine::field<&spin::speed>("speed")});
 
         session_.on_new_world = [this] { (void)settle(); };
@@ -330,7 +330,7 @@ private:
 
         // Somebody walks here, if the level has a place for them. Their skin is new in every frame,
         // so it is no part of a level.
-        if (const engine::ecs::entity walker = engine::ecs::find_named(world_, "walker"); walker.valid() && !dress(walker)) { return false; }
+        if (const engine::ecs::entity walker = engine::ecs::find_named(world_, "walker"); walker.valid() && !walker_.dress(world_, assets_, walker, "mannequin.glb")) { return false; }
 
         // A crowd of pebbles on the floor, small enough not to change the picture much and many
         // enough to change the time (9.6).
@@ -355,23 +355,6 @@ private:
         world_.add(e, engine::renderable{.mesh = mesh, .mat = m});
         world_.add(e, engine::generated{});
         return e;
-    }
-
-    /// Hang the meshes of the character on an entity.
-    [[nodiscard]] bool dress(engine::ecs::entity walker)
-    {
-        const engine::resolved_path body = engine::search_path::standard().resolve("mannequin.glb");
-        engine::gltf_scene_data file;
-        if (!body.ok() || !engine::load_gltf(body.path.c_str(), file).ok() || !engine::anim::import_rig(file, 0, {}, rig_).ok()) { return false; }
-        skin_.clear();
-        for (std::size_t m = 0; m < rig_.meshes.size(); ++m)
-        {
-            skin_.push_back(assets_.insert_mesh("walker " + std::to_string(m), rig_.meshes[m].bind));
-            const int from = rig_.mesh_material[m];
-            const engine::gltf_material_desc desc = from >= 0 ? file.materials[static_cast<std::size_t>(from)] : engine::gltf_default_material();
-            (void)engine::ecs::set_parent(world_, put(skin_.back(), {.tint = engine::to_encoded(desc.base_colour), .surface = desc.surface}, {}), walker);
-        }
-        return true;
     }
 
     /// Whatever somebody has saved since the last frame. The world is whole here: nobody is in the
@@ -402,14 +385,9 @@ private:
     /// Pose the character (7.6) and tell the renderer that its meshes are new.
     void walk()
     {
-        if (rig_.clips.empty() || !engine::ecs::find_named(world_, "walker").valid()) { return; }
-        engine::anim::sample_at(rig_.clips[0], rig_.sk, engine::anim::wrap_time(rig_.clips[0], time_), pose_);
-        engine::anim::skinning_palette(rig_.sk, pose_, posed_, palette_);
-        for (std::size_t m = 0; m < skin_.size(); ++m)
-        {
-            engine::anim::skin_into(rig_.meshes[m], palette_, *assets_.edit_mesh(skin_[m]));
-            view_.changed(skin_[m]);
-        }
+        if (!walker_.dressed() || !engine::ecs::find_named(world_, "walker").valid()) { return; }
+        walker_.pose(0, time_);
+        walker_.show(assets_, &view_);
     }
 
     void load_font()
@@ -513,11 +491,7 @@ private:
     bool looking_ = false;
     float time_ = 0.0f;
 
-    engine::anim::imported_rig rig_;
-    std::vector<engine::mesh_handle> skin_;
-    std::vector<transform> pose_;
-    std::vector<engine::mat4> posed_;
-    std::vector<engine::mat4> palette_;
+    engine::figure walker_;
 
     const char* shot_ = nullptr;
     std::string_view without_;
