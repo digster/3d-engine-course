@@ -582,5 +582,13 @@ target_link_libraries(queries PRIVATE engine::engine)
 engine_set_warnings(queries)
 engine_use_assets(queries)
 
+# ---- races: what two threads do to each other (Lesson 9.3) ------------------------
+#
+# A laboratory and not a demo of the engine: it links the engine for SDL and the build
+# rules, and uses none of it. Prints tables; there is nothing to draw.
+add_executable(races races/main.cpp)
+target_link_libraries(races PRIVATE engine::engine)
+engine_set_warnings(races)
+
 # Last, because it looks at every program made above. Windows only (Lesson 9.2).
 engine_copy_dlls()

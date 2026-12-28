@@ -26,6 +26,9 @@
 # Lesson 9.2 gave `ctest` something to run: the unit tests, on all four toolchains and under
 # the sanitizers, and twelve pictures. The December review's checks are among them now.
 #
+# Lesson 9.3 added ThreadSanitizer, and has each machine say what its processor does to two
+# threads: the ARM one does things the others do not.
+#
 # `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
 # Linux machine can run exactly what CI runs.
 
@@ -96,6 +99,12 @@ jobs:
         shell: bash
         run: ctest --test-dir build -C RelWithDebInfo -L golden -V | grep -E "Test command.*DEMO|furthest|has changed" | sed -E 's/.*GOLDEN=[^"]*golden.([a-z_]+).ppm.*/\1/' || true
 
+      # Not a check either: what two threads can do to each other on this processor (9.3).
+      - name: Races, on this machine
+        if: always()
+        shell: bash
+        run: build/demos/races --quick || build/demos/RelWithDebInfo/races --quick || true
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -150,7 +159,7 @@ jobs:
           path: gpu-out
 
   sanitize:
-    name: sanitize (asan, ubsan)
+    name: sanitize (asan, ubsan, tsan)
     runs-on: ubuntu-24.04
     env:
       # Beyond the defaults: a float division by zero and a float that does not fit
@@ -180,6 +189,21 @@ jobs:
         run: ctest --test-dir build-asan --output-on-failure -L unit
       - name: Every software demo's deterministic frame
         run: bash .github/scripts/run-demos.sh build-asan demos-out
+      # A build of its own: ThreadSanitizer and AddressSanitizer both want to be the one that
+      # watches memory. Only our C++ is watched, and SDL's locks and threads are understood
+      # because they are the system's. The sysctl is for a runtime that is surprised by how
+      # randomly newer kernels place things.
+      - name: Tests, under ThreadSanitizer
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          sudo sysctl vm.mmap_rnd_bits=28
+          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="$PWD/build-asan/_deps/sdl3-src"
+          cmake --build build-tsan --parallel 4 --target engine_tests
+          ctest --test-dir build-tsan --output-on-failure -L unit
       - name: Upload logs and pictures
         if: always()
         uses: actions/upload-artifact@v4
