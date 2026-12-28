@@ -5,6 +5,26 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  skipped_is_not_passed: A TEST THAT CANNOT RUN SAYS SKIPPED (EXIT 77), AND ONE PLACE TREATS THAT AS A FAILURE.
+        (9.5.) tests/gpu, label gpu: test::why_not in check.hpp, SKIP_RETURN_CODE and SKIP_REGULAR_EXPRESSION in
+        CMake; run-gpu.sh fails on the word. SDL_VIDEODRIVER=offscreen has a card and no display; dummy has neither.
+        No test compares with another machine's picture except golden.world, which may be out by 3 steps.
+  no_pointer_into_vector: WHAT HANDS OUT POINTERS TO ITS ELEMENTS MAY NOT BE A VECTOR.
+        (9.5.) gpu_assets keeps deques: they grow at the end without moving anything.
+  recorded_uploads: AN UPLOAD IS RECORDED, NOT RUN: WRITE NO PART OF A STAGING BUFFER TWICE IN ONE COMMAND BUFFER.
+        (9.5.) create_cube mapped one face-sized buffer six times and every face became the last. Give each upload its
+        own offset in one buffer, or map with cycle = true. 6.15 has a note.
+  scene_pass_order: SOLIDS TOGETHER, SOLIDS ONE BY ONE, SKY, GLASS FROM THE BACK, SPARKS. ONE PASS.
+        (9.5.) Only the solids write depth. The sky's triangle is at depth 1 exactly: LESS_OR_EQUAL, and cull none.
+        Glass is sorted by depth along the view, by the middle of its box, with a stable sort. Culling and
+        instancing may change the work and never the picture; shadow casters are culled by the LIGHT's frustum.
+  world_renderer: A PROGRAM DRAWS ON THE CARD THROUGH world_renderer, WHICH READS COMPONENTS AND WRITES NONE.
+        (9.5.) It looks for world_transform with renderable, local_light, camera (+ active_camera). No add_light,
+        no per-entity call. Meshes and textures go up when first drawn; tell it `changed(handle)` when you write to
+        one (asset_store::edit_mesh) and `forget_unloaded` when something is unloaded. set_sky(sky_settings) shows
+        the sun and does not light with it: the sun is frame_settings::sun. Anything more goes through `on_top`,
+        called at the end of the last pass. Limits: one sampler for all surfaces, 64 lamps, 4 spot and 2 point
+        shadows by default, 21 shadow passes at most (create refuses more), glass casts no shadow.
   raster_bands: THE RASTERIZER IS SHARED OUT BY ROWS: fill_style::first_row, last_row.
         (9.4.) Every band draws all the triangles; k_band_rows = 16, even because of 2x2 quads (6.10). Binning is
         exercise 3.
@@ -93,6 +113,8 @@ conventions:
         the gpu_device first and write no destroy() calls. In an `app`, members outlive the window and
         the device must release the window first, so on_stop() has to name every GPU member and then the
         device; nothing checks that list, so keep it short (shaders are locals: 6.18b shader_set).
+        CHANGED IN 9.4: an app's members now go BEFORE its window, so scope is enough in an app too, and
+        world_renderer (9.5) relies on it. sandbox and particles still have their lists, which do no harm.
         6.8 §8.5, 6.18b §12.6. The gpu CI job fails a program that does not exit.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
         (2026-12-28.) DXC compiles HLSL 2021, where a vector condition in ?: is an error; glslc 14 takes

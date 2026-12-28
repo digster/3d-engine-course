@@ -7,11 +7,12 @@ There is no engine to download here and no framework doing the interesting parts
 write the math library, the rasterizer, the ECS, the renderer, the physics, and the editor. By
 the end you have a real engine and a game built on its public API.
 
-**Status:** 105 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
+**Status:** 106 of 115 lessons published. **Modules 0 to 8 are complete** — orientation and
 toolchain, the loop and the pixel, two modules of software rasterizer, SDL_GPU, the refactor into an
 engine with an ECS, advanced rendering, rotation, animation and audio, and physics. **Module 9 — Professional
-Polish & Capstone** is being written: the build's own rules (9.1), a test suite (9.2), the rules for threads (9.3) and a job
-system (9.4) are done, and ten lessons are left. The [course index](docs/index.html) has the module
+Polish & Capstone** is being written: the build's own rules (9.1), a test suite (9.2), the rules for threads (9.3), a job
+system (9.4) and a renderer that draws a whole world on the graphics card (9.5) are done, and nine
+lessons are left. The [course index](docs/index.html) has the module
 map, every lesson and its hours; what each lesson added to the engine, and the keys and flags
 that show it, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -142,7 +143,7 @@ display; that is how the course's characterization tests run them.
 | `hello_cube` | 5.1, 6.18 | The public-API acceptance test: a lit cube drawn from outside the library, with a text overlay |
 | `ecs_swarm` | 5.8–5.11 | The ECS, the transform hierarchy, input actions, debug drawing and ImGui panels |
 | `collector` | 5.12 | The checkpoint game, written only against the public headers |
-| `gltf_view` | 6.6–6.15 | Module 6's renderer: glTF, normal maps, shadows, mipmaps, transparency, HDR, bloom, AA, IBL — one flag each |
+| `gltf_view` | 6.6–6.19, 9.4 | Module 6's renderer on the CPU: glTF, normal maps, shadows, mipmaps, transparency, HDR, bloom, AA, IBL — one flag each |
 | `particles` | 6.18b | A fountain of sparks created, stepped, counted and drawn on the GPU; <kbd>C</kbd> runs the same fountain on the CPU and shows what that costs |
 | `gimbal` | 7.1–7.5 | Euler angles, axis-angle, quaternions and slerp on one aircraft |
 | `plane` | 7.3 | Complex numbers rotating the plane |
@@ -162,6 +163,9 @@ display; that is how the course's characterization tests run them.
 | `joints` | 8.11 | Rods, ropes, sockets and hinges in the contact loop |
 | `ragdoll` | 8.12 | A skeleton handed to the solver and back |
 | `character` | 8.13 | A capsule character controller: grounding, slopes, steps |
+| `queries` | 8.14 | Rays and swept shapes against a courtyard made of triangles |
+| `races` | 9.3 | What two threads do to one number, and what the hardware does to a store |
+| `world` | 9.5 | Module 6 in one frame, through `world_renderer`; `--without` takes any part of it away |
 
 Each lesson's page has the exact commands and what you should see; [CHANGELOG.md](CHANGELOG.md)
 collects every key and flag in one place.
@@ -199,10 +203,10 @@ and the compositing are ours, because those three *are* the subject), Dear ImGui
 ## Repository layout
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full tree and the reasoning behind it. The short
-version, as of **Lesson 8.13**:
+version, as of **Lesson 9.5**:
 
 ```
-engine/include/engine/   the public API — 105 headers, and the only path a demo can name
+engine/include/engine/   the public API — 120 headers, and the only path a demo can name
   core/                  clock, input, fixed_step, profile, log, assert, handle, pool, bench, actions
   math/                  vec2–4, mat2–4, transform, euler, axis_angle, complex, quat, rotation, bounds
   gfx/                   both renderers: the software rasterizer and the SDL_GPU scene, materials,
@@ -218,7 +222,7 @@ engine/include/engine/   the public API — 105 headers, and the only path a dem
 engine/src/              private implementation; stb_image, stb_truetype, cgltf
                          and <imgui.h> stop here — one translation unit each
 shaders/                 HLSL, compiled by SDL_shadercross at build time
-demos/                   23 programs on the public API (table above); common/ is shared content
+demos/                   29 programs on the public API (table above); common/ is shared content
 docs/                    the course: index.html, lessons/, conventions, math toolbox, style guide
 docs/_template/          the lesson template, authoring guide and the checkers
 scratch/                 the pages' authoring sources: builders, fragments, figures, pins

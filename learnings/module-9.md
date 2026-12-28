@@ -53,3 +53,16 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **`SDL_clamp`, `SDL_min` and `SDL_max` are macros.** Never give them `argv[++i]`.
 - **A sum in the order threads finish is not a race and is still wrong.** ThreadSanitizer cannot say so.
 - **Let C++ end the program.** Members of the derived class go before members of the base, so what a program owns can still use what the engine owns. Shutting SDL down by hand, "because the order matters", is what broke the order: `SDL_WaitThread` after `SDL_Quit` returns without waiting (9.4).
+
+## Lesson 9.5: putting tested parts together
+
+- **When a test that must fail passes, find out why before you improve it.** That is how the six equal sides of the sky were found.
+- **A copy pass records.** The staging buffer is read after the submit, so what you wrote last is what every copy sees.
+- **Parts tested on the CPU have not been tested on the card.** Loading a shader is not using it.
+- **A sky contains the sun, and so does the list of lights.** Bake the light from a sky without it.
+- **A pointer into a vector is good until the next push.** Hand out pointers from a deque, or hand out handles.
+- **Shadow casters are culled by the light, not by the camera.** The bug shows only when you turn your back to the sun.
+- **A lamp inside its lantern lights nothing.** To a shadow map glass is a wall: give the lamp a clear radius.
+- **Without a swapchain nothing makes you wait.** Keep a fence for each frame.
+- **Check a sentence about an old bug by putting the bug back.** Two of mine were wrong.
+- **A mutant that is a race may escape once.** Run it three times before it is a survivor.

@@ -1,0 +1,200 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-04-job-system.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.4 — A Job System</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="../index.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.6 — Profiling (not yet written)</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.5</div>
+    <h1>The Renderer, Assembled</h1>
+    <p class="deck">
+      Module 6 taught twenty techniques, and on the graphics card they have never met. In this lesson they do: cascaded
+      shadows, lamps, a sky that lights things, glass, sparks, bloom, all in one frame, drawn by one object. You give it a
+      world and it draws it. The program that uses it is 300 lines long and does not contain the word
+      <code>SDL_GPU</code> once. Putting tested parts together is also how you find out which of them were wrong. Ours
+      had lit every surface from the wrong side for twenty lessons, and the picture looked <strong>lovely</strong>.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-12-checkpoint-game.html">5.12 — Checkpoint Game</a>,
+          <a href="06-15-skybox-ibl.html">6.15 — Skybox and Image-Based Lighting</a>,
+          <a href="06-17-frame-graph.html">6.17 — The Frame Graph</a>,
+          <a href="06-17b-local-lights.html">6.17b — Local Lights and Their Shadows</a>,
+          <a href="09-02-testing-strategy.html">9.2 — A Testing Strategy</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>world_renderer</code>, <code>gpu_assets</code>, <code>gpu_skybox</code> <em>(new, headers and sources in
+            engine/…/gfx)</em>, <code>demos/world/main.cpp</code>, <code>tests/gpu/renderer.cpp</code>,
+            <code>scratch/verify_95.py</code> <em>(new)</em>, and changes to <code>cascade</code>, <code>gpu_shadow</code>,
+            <code>gpu_texture</code>, <code>gpu_particles</code>, <code>light</code>, <code>shadow</code>,
+            <code>renderable</code>, <code>asset_store.hpp</code>, the tests and CI (§12 has the list)</dd>
+
+        <dt>Milestone</dt>
+        <dd><code>world</code>: a courtyard at dusk, with everything Module 6 taught, in a window you can turn round in.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…design one object that owns a renderer, and say what it must know about the world and what it must not.</li>
+      <li>…keep track of what is on the graphics card, with handles, so that an unloaded mesh is never drawn as another.</li>
+      <li>…put solid things, sky, glass and particles into one pass in the only order that works.</li>
+      <li>…explain why a buffer you have filled six times may reach the card as six copies of the last one.</li>
+      <li>…test a renderer on a machine without a screen, and know when a green tick means that nothing was tested.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: twenty techniques and no frame</a></li>
+      <li><a href="#intuition">Building intuition: you order, the kitchen cooks</a></li>
+      <li><a href="#card">What is on the card</a></li>
+      <li><a href="#choose">What to draw, and in which order</a></li>
+      <li><a href="#frame">The frame, written down</a></li>
+      <li><a href="#owner">Who dies first</a></li>
+      <li><a href="#sky">The sky that was wrong for twenty lessons</a></li>
+      <li><a href="#eyes">Eyes that do not get tired</a></li>
+      <li><a href="#implementation">Using it, and its limits</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: twenty techniques and no frame</h2>
+
+  <p>
+    In Lesson 5.12 you wrote a game against the engine's public API, and its §8.4 had to admit something awkward. The engine
+    could light a scene with physically based materials on the graphics card. The game could not. There was no way from an
+    <em>entity</em> to the <em>card</em>. So the game drew on the CPU, and it still does.
+  </p>
+
+  <p>
+    Module 6 did not close that gap. It made it wider. Every technique arrived with a demonstration or a measuring program of
+    its own, and image-based light, local lights, multisampling and instancing on the card appear in <em>no</em> demo at all.
+    The one demo that puts something on the card, <code>particles</code>, loads eleven shaders by hand and uses 37 different
+    names from SDL's GPU interface. To write a game with it you would copy 550 lines, and the next game would copy them again.
+  </p>
+
+  <p>
+    This is what we want instead:
+  </p>
+
+@@FIG_FRAME@@
+
+  <div class="listing">
+    <figcaption><span class="path">what we want to write</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">engine::world_renderer view;
+if (!view.create(window())) { return false; }
+view.set_sky(dusk);
+
+// and once a frame:
+view.draw(world, assets, settings);</code></pre>
+  </div>
+
+  <h2 id="intuition">2. Building intuition: you order, the kitchen cooks</h2>
+
+  <p>
+    In a restaurant you say <em>what</em> you want. You do not say in which pan. The kitchen knows that the sauce must be
+    started before the meat, that two tables have ordered the same soup and it is one pot, and that the plate which was used a
+    minute ago has to be washed first. If you had to give those orders you would never eat.
+  </p>
+
+  <p>
+    A <strong>facade</strong> is the wall between the dining room and the kitchen, with a hatch in it. On our side of the
+    hatch there are only things a game talks about: entities, meshes, materials, lamps, a camera, a sky. On the other side
+    are command buffers, pipelines, load operations and sample counts. The hatch is one class, <code>world_renderer</code>,
+    and most of the work of this lesson is deciding what goes through it.
+  </p>
+
+@@FIG_FLOW@@
+
+  <p>
+    Two rules decide it.
+  </p>
+
+  <p>
+    <strong>It reads the world and never writes to it.</strong> A renderer that stores a “is on screen” flag in your
+    component is a renderer that your saved games depend on. It keeps its own notes, in its own memory.
+  </p>
+
+  <p>
+    <strong>It asks for components and not for calls.</strong> There is no <code>add_light()</code>. If an entity has a
+    <code>local_light</code> and a place in the world, it shines. If you destroy the entity, it stops. Nobody has to remember
+    to tell the renderer, so nobody can forget. That is what 5.6 to 5.9 were for.
+  </p>
+
+  <h2 id="card">3. What is on the card</h2>
+
+  <p>
+    A mesh lives in our memory, in the asset store (5.5). The card draws from memory of its own. Somebody must copy it
+    there, once, and remember that it is there. That somebody is <code>gpu_assets</code>, and its whole interface is a
+    question: <em>here is a handle; what do you have for it?</em>
+  </p>
+
+@@SNIP:ask@@
+
+  <p>
+    The first time, it uploads. After that it answers. Look at what it compares. A handle is a slot number and a
+    <strong>generation</strong> (5.4), and the slot number alone would be a trap:
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> The crate is in slot 5, generation 3, and we upload it. The level ends, the crate is unloaded, and
+    slot 5 is given to a tree: generation 4. The tree's handle is (5,&nbsp;4). We look into slot 5 of our list and find something
+    there, uploaded, ready to draw. It says generation 3. Three is not four, so it is not the tree. Without that comparison
+    the forest would be full of crates.
+  </p>
+
+  <p>
+    One thing it cannot find out for itself: that you have <em>written</em> to a mesh. A character that is skinned on the
+    CPU (7.6) changes every frame, and comparing thousands of vertices to see whether they moved would cost more than sending
+    them. So you say so, with <code>view.changed(handle)</code>. If you forget, the character stands still. The answer
+    <code>report.uploads</code> is there so that you can see it: two in every frame of the picture above, which are the two
+    parts of the walking figure, and zero for everything else.
+  </p>
+
+  <h3>3.1 — The pointer that moved</h3>
+
+  <p>
+    My first version kept its list in a <code>std::vector</code>, and crashed on the first frame.
+  </p>
+
+@@FIG_POINTER@@
+
+  <p>
+    <code>mesh()</code> returns a pointer to what is on the card, and the draw item keeps it until the frame is drawn. Then
+    the next entity has a mesh that is new. The vector needs one more place, has none, allocates a larger block and
+    <em>moves</em> everything into it. All the pointers we have handed out point to where the meshes used to be. Every
+    line of this was correct when it ran.
+  </p>
+
+  <p>
+    A <code>std::deque</code> grows at its end by adding a block and leaves the old ones where they are, so a pointer stays
+    good. That is one word changed. The rule behind it is worth more: <strong>if you hand out a pointer into a container,
+    the container may not move what it holds</strong>, and the declaration is the place to say so. There is a test with 300
+    new meshes in one frame. With the vector it does not fail; it crashes, which is also an answer.
+  </p>

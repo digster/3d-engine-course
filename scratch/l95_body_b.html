@@ -1,0 +1,445 @@
+  <h2 id="choose">4. What to draw, and in which order</h2>
+
+  <p>
+    <strong>Gathering</strong> is one loop over everything that is <code>renderable</code> and one over every
+    <code>local_light</code>. Two details are easy to get wrong.
+  </p>
+
+  <p>
+    The mesh's matrix goes to the card <em>as it is</em>. The software path takes it apart into a position, a rotation and a
+    scale, and can lose something on the way (5.12 §8.2). The card never asked for the parts.
+  </p>
+
+  <p>
+    A lamp hangs in its entity's own space. Its position goes through the matrix like any point, and so must its direction,
+    or a spotlight on a turning mast lights the same spot of ground for ever:
+  </p>
+
+@@SNIP:lamp@@
+
+  <p>
+    Then we <strong>choose</strong>. Is its box inside what the camera sees (6.16)? If so, there are three ways to draw it.
+    Solid things that share a mesh and a material go together, in one call (4.6). Solid things that cannot be batched go one by
+    one: a sheet of paper, which has no inside and must not be culled from behind, or a mirrored thing, whose triangles all
+    turn the other way round. And glass goes last, from the back.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>What choosing is worth, in the picture of Figure 1</caption>
+    <thead><tr><th></th><th>things drawn</th><th>draw calls</th><th>shadow draws</th><th>pixels that change</th></tr></thead>
+    <tbody>
+      <tr><td>both</td><td>49 of 83</td><td>13</td><td>219</td><td></td></tr>
+      <tr><td>without culling</td><td>83</td><td>13</td><td>800</td><td>0</td></tr>
+      <tr><td>without instancing</td><td>49</td><td>49</td><td>219</td><td>3 of 870,400</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The last column is the point. These two are allowed to change the <em>work</em>, never the picture. The three pixels
+    are places where two surfaces lie at exactly the same depth and the first one drawn wins. And see which column culling
+    helps most: not our 49 things, but the shadow maps. Ten of them are drawn, and each would draw everything again.
+  </p>
+
+  <h3>4.1 — One pass, five steps</h3>
+
+@@FIG_ORDER@@
+
+  <p>
+    All five go into one render pass, because they share its depth and its samples. The order is not a matter of taste. The
+    sky goes <em>after</em> the solid things, so that it is only computed where nothing hides it. Its triangle lies exactly on the
+    far plane, at depth 1, and so does an empty depth buffer. Test it with “less than” and there is no sky; the test must be
+    “less or equal”. Glass comes after the sky, because it lets some of the sky through and can only do that if the sky is there.
+    It does not write depth, or the pane behind would vanish. Sparks only add light (6.18b), and adding does not care about
+    order, so they are last.
+  </p>
+
+@@SNIP:sort@@
+
+  <p class="worked">
+    <strong>Worked.</strong> The camera of Figure 1 is at (1.31, 2.69, 8.75) and looks along (−0.123, −0.199, −0.972). The middle
+    of the red pane is at (2.70, 0.92, 0.20). Its depth is how far that is <em>along the view</em>: the difference
+    (1.39, −1.77, −8.55) dotted with the direction, −0.171&nbsp;+&nbsp;0.351&nbsp;+&nbsp;8.314 = 8.49&nbsp;m. Green is at 8.98
+    and blue at 9.47. So: blue, green, red. Each pane covers 42&nbsp;% of what is behind it. Looking through all three you
+    get 42&nbsp;% red, 42&nbsp;% of the remaining 58, which is 24&nbsp;% green, and 14&nbsp;% blue. Draw them the other way round and
+    it is blue that has 42&nbsp;%, although it is the furthest away. Figure 8 has that picture. Would you have noticed?
+  </p>
+
+  <h2 id="frame">5. The frame, written down</h2>
+
+  <p>
+    Lesson 6.17 built a frame graph: you say what each pass reads and writes, and it works out the loads, the stores and what
+    may share memory. Until now it has scheduled one technique at a time. Here is what it was for.
+  </p>
+
+@@FIG_GRAPH@@
+
+  <p class="worked">
+    <strong>Worked.</strong> Count them. Three cascades for the sun (6.9). Six sides of a cube for the lantern's lamp, because it
+    shines all round, and one map for the spotlight (6.17b). Six steps of simulation for the sparks, one pass to reset their counter
+    and one to list the living (6.18b). The scene. Six levels of bloom, down, and five up (6.13). And the end: tone curve, text.
+    3&nbsp;+&nbsp;6&nbsp;+&nbsp;1&nbsp;+&nbsp;8&nbsp;+&nbsp;1&nbsp;+&nbsp;11&nbsp;+&nbsp;1 = <strong>31</strong>, and that is what
+    <code>world --graph</code> prints.
+  </p>
+
+  <p>
+    The part I had expected to be hard is this:
+  </p>
+
+@@SNIP:resolve@@
+
+  <p>
+    With four samples for each pixel the scene is drawn into a texture that nothing may read, and is resolved into one that
+    bloom can. With one sample it is drawn there directly. Everything after these lines says <code>scene_colour</code> and does
+    not know which it was. Forgetting the resolve is a mistake that has come up in lesson after lesson (6.14 §3.2). Here you
+    cannot make it, because then there is no handle to pass on.
+  </p>
+
+  <h3>5.1 — Shadows from outside the picture</h3>
+
+  <p>
+    The CPU's cascaded shadow map worked out where its cameras stand <em>while it was drawing</em>. A renderer that draws the maps
+    on the card wants the first half without the second, so that half is a function now, <code>fit_cascades</code>, and both
+    use it.
+  </p>
+
+  <p>
+    What does each shadow map have to contain? Not what the <em>camera</em> sees. A tower behind you throws its shadow in front
+    of you:
+  </p>
+
+@@SNIP:casters@@
+
+  <p>
+    The frustum in that line is the light's. Use the camera's and nearly every picture is right, until you turn your back to the sun.
+    It is one of the fourteen bugs that the tests of §8 have to catch, and there is one test for it: a wall, the sun, and a cube
+    <em>behind</em> the camera.
+  </p>
+
+  <h3>5.2 — Is it all there?</h3>
+
+  <p>
+    A frame with ten techniques in it can lose one and look fine. So every part can be taken out, one at a time:
+  </p>
+
+@@FIG_WITHOUT@@
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>The same frame without one thing. The last column is Lesson 9.2's measure: how far the furthest of 64 × 36
+      averages moves, in steps of 255.</caption>
+    <thead><tr><th><code>--without</code></th><th>pixels that change</th><th>passes</th><th>furthest average</th></tr></thead>
+    <tbody>
+      <tr><td>sky</td><td>99.3 %</td><td>31</td><td>100</td></tr>
+      <tr><td>shadows of the sun</td><td>24.6 %</td><td>28</td><td>205</td></tr>
+      <tr><td>lamps</td><td>53.6 %</td><td>24</td><td>137</td></tr>
+      <tr><td>glass</td><td>5.1 %</td><td>31</td><td>139</td></tr>
+      <tr><td>sparks</td><td>14.5 %</td><td>23</td><td>191</td></tr>
+      <tr><td>bloom</td><td>36.4 %</td><td>20</td><td>102</td></tr>
+      <tr><td>antialiasing</td><td>9.2 %</td><td>31</td><td>37</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    And what does it cost? This machine has no graphics card. A program called lavapipe pretends to be one, on the processor,
+    and takes about 90&nbsp;ms for the frame at 1280&nbsp;×&nbsp;720, 40 of them for shadows and lamps. Everything else is
+    lost in the noise. On your card it is a few milliseconds and the shares are different, and I am not going to guess them:
+    measuring a card needs tools we do not have yet, and they are the next lesson.
+  </p>
+
+  <h2 id="owner">6. Who dies first</h2>
+
+  <p>
+    In Lesson 6.18b two programs hung when you closed them. They released a texture after the device it came from.
+    The renderer has about thirty things made with a device, and that is a good reason for <em>one</em> object: then the
+    question “in which order do these go?” has one answer, in one place. My first answer was a list. <code>graph.destroy()</code>,
+    <code>bloom.destroy()</code>, eighteen lines of it, and the device at the end. It worked, and the first person to add a nineteenth
+    thing and forget the list would have found out on somebody else's graphics driver.
+  </p>
+
+  <p>
+    C++ keeps such a list for us. Members are destroyed from the last to the first. So this is all there is:
+  </p>
+
+@@SNIP:first@@
+
+@@SNIP:end@@
+
+  <p>
+    What was made first goes last: the pipelines, the textures, then the device, then SDL's video. The destructor has one job that
+    the language cannot do, which is to <strong>wait</strong>, because the card may still be drawing the last frame with all of this.
+    Lesson 9.4 removed a line for the same reason, and because it did, <code>world</code> has no <code>on_stop</code> at all: it holds
+    a renderer in a member, and that goes before the window does.
+  </p>
+
+  <p>
+    There is another wait, and it is easy to overlook. A window's swapchain has two or three pictures. When all
+    are in use, asking for the next one makes us wait, and nothing else keeps a program from queueing frames faster than the card can draw
+    them. Without a window there is no swapchain. Draw 120 frames that way and each has its own copy of every buffer that
+    <code>cycle</code> renews (4.6); the program takes twice the memory and then crashes inside the driver. So without a window the
+    renderer keeps a fence for each frame and waits for it before the next.
+  </p>
+
+  <h2 id="sky">7. The sky that was wrong for twenty lessons</h2>
+
+  <p>
+    With all of that done, the picture was the one in Figure&nbsp;8a, below. I liked it. I tuned the colours of the dusk by it. Then I wrote a
+    test for something else: that the sun does not shine twice (§8.1). To be sure the test could fail I put the bug back in, and
+    the test passed. The sun was in the sky's baked light, straight behind the camera, and the white cube in
+    front of me did not get brighter.
+  </p>
+
+  <p>
+    When a test that must fail does not, do not improve the test. Find out why. So I put the sun in each of six directions
+    in turn and looked at the front of the cube. It was dark with the sun in front of it. With the sun
+    <em>behind</em> it, it was bright.
+  </p>
+
+  <p>
+    A cube map has six sides, and Lesson 6.15 uploads them in a loop. Write a side into a staging buffer; record a copy
+    from the buffer to the texture; next side. Read that again with 4.4 in mind. What does <em>record</em> mean?
+  </p>
+
+@@FIG_RECORDED@@
+
+  <p>
+    A command buffer is a letter and not a telephone call. The copies run when the card reads the letter, after we have
+    submitted it. By then the staging buffer has been written six times, and holds the last thing that was put there. Six copies
+    of −z. The comment beside the code argued that this was safe, “because each upload is ordered after the map that filled
+    it”. It is. It is also ordered after all the <em>others</em>.
+  </p>
+
+  <p>
+    So there is one buffer for all of it now, every face of every level has a place of its own in it, and each copy says where its
+    place begins:
+  </p>
+
+@@SNIP:staging@@
+
+  <p>
+    Nobody saw it, because 6.15 had checked its maps on the CPU, where they were right, and had only <em>loaded</em> the
+    shaders on the card. No program had ever drawn a sky there. Lesson 6.15 says so now. The bug was not hard. It was
+    in the one place where two tested halves had never been put together, and that is what this lesson is.
+  </p>
+
+  <h2 id="eyes">8. Eyes that do not get tired</h2>
+
+  <p>
+    Here are four pictures. Which one is right?
+  </p>
+
+@@FIG_WRONG@@
+
+  <p>
+    None of them. (a) is the sky of §7: the shadows should be blue, since what lights them is the sky overhead. In (b) the sun shines
+    twice. In (c) the lantern shines on nothing, because to a shadow map its glass is a wall. In (d) the glass is
+    drawn from the front. I had versions of (a), (b) and (c) on my screen on the day I wrote this. The blotches in (b) I saw at
+    once. I looked at (a) for an hour.
+  </p>
+
+  <h3>8.1 — The sun, twice</h3>
+
+  <p>
+    That one deserves a closer look, because every engine that has both a sun and a sky has to deal with it. The sun is a
+    light with a direction, and casts a shadow. It is also a disc in the picture of the sky, and 6.15 turns that picture into light.
+  </p>
+
+  <p>
+    A disc whose edge is an angle <em>a</em> from its middle covers a <em>solid angle</em> of
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \Omega = 2\pi\,(1-\cos a) \]</span>
+    <span class="eq-plain">Ω = 2π (1 − cos a)</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> Our sun is 1° from middle to edge: 2π&nbsp;×&nbsp;(1&nbsp;−&nbsp;0.99985) = 0.000957 steradians. Its radiance in
+    the sky is 900, in red. So it brings 900&nbsp;×&nbsp;0.000957 = <strong>0.86</strong> units of light to whatever faces it. The
+    directional light, which is the same sun, brings 1.9. Counted twice that is 45&nbsp;% too much, and the extra part casts no shadow.
+    It also comes in blotches: a map baked with 64 samples for each texel hits so small a disc now and then.
+  </p>
+
+  <p>
+    So <code>set_sky</code> makes two skies. The one you see has its sun. The one that lights the world does not. You cannot
+    get it wrong, because you are not asked.
+  </p>
+
+  <h3>8.2 — Asking a picture a question</h3>
+
+  <p>
+    You cannot write a unit test for “it looks right”. But you can put two things into an empty world and ask one question about
+    one pixel:
+  </p>
+
+@@SNIP:glasstest@@
+
+  <p>
+    There are nineteen of these, and each draws a picture of 64&nbsp;×&nbsp;64 pixels. None compares with a picture from
+    another machine. They compare two pictures drawn a moment apart, or a pixel with a number we have worked out by hand. The test
+    that finds the bug of §7 paints a sky in which every texel's colour <em>is</em> its direction, looks in all six
+    directions, and checks that the colour it sees is the way it is looking.
+  </p>
+
+  <p>
+    Then there is one golden (9.2) of the whole frame. A card may round as it likes and place the samples of a pixel where it
+    likes, so this golden may be out by three steps and not by 0.75. The table in §5.2 says why three is safe: take away
+    anything at all, and it is out by at least 37.
+  </p>
+
+  <h3>8.3 — Skipped is not passed</h3>
+
+  <p>
+    A test that needs a graphics card has a problem no other test has: what should it say where there is none? If it fails,
+    nobody can build the engine on a server. If it passes, it lies. There is a third answer. The program exits with 77, CTest is told
+    that 77 means <em>skipped</em>, and prints that word.
+  </p>
+
+  <p>
+    But the summary still says <code>100% tests passed</code>, and one day the driver on the build machine breaks and
+    everything is green because nothing is tested. So the script that runs in CI's graphics job, where a card is promised, looks
+    for the word <code>Skipped</code> and fails on it. The two rules together: <strong>say when you did not look, and have one
+    place where not looking is an error</strong>.
+  </p>
+
+  <p>
+    CI's machine has no screen either. SDL has a video driver for that, called <code>offscreen</code>: a card and no
+    display. It is what <code>world --shot</code> needs on such a machine, and the tests ask for it themselves.
+  </p>
+
+  <h2 id="implementation">9. Using it, and its limits</h2>
+
+  <p>
+    This is how the walking figure gets into the frame. It is all there is:
+  </p>
+
+@@SNIP:walk@@
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>What a program has to know to draw on the card</caption>
+    <thead><tr><th></th><th>lines of code</th><th>names from SDL's GPU interface</th></tr></thead>
+    <tbody>
+      <tr><td><code>demos/particles</code> (6.18b): sparks, bloom</td><td>552</td><td>37</td></tr>
+      <tr><td><code>demos/world</code>: everything in Figure 1</td><td>300</td><td>0</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The work has not disappeared. <code>world_renderer.cpp</code> is 700 lines long. But it is written once, and it is tested. To load a
+    whole model there is <code>spawn_model</code>, which makes an entity for it and one below for each of its parts, so
+    that you move one thing and all of it moves.
+  </p>
+
+  <p>
+    A facade also decides what you <em>cannot</em> say, and you should know the list. Every surface is read with the same sampler, so a
+    material's own <code>samp</code> is ignored. Glass casts no shadow. Two panes that cut through each other are sorted whole, and one half
+    is wrong (6.11). There may be 64 lamps, four spots and two points with shadows, and if you ask for more shadows
+    than a frame has room for, <code>create</code> says no at once. That check is there because the first version said yes. In the
+    frame that lit the fifth lamp the last pass did not fit any more, the one that makes the picture, and the window
+    stood still while <code>draw</code> reported success. And 219 shadow draws are not
+    batched, although most of them are the same cube. The next lesson measures things. We shall see whether that one matters.
+  </p>
+
+  <p>
+    If you need more than this, <code>draw</code> takes a function that is called at the end of the last pass, over the finished
+    picture. The editor (9.10) will draw its interface there.
+  </p>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>Everything is drawn and nothing is lit</h3>
+  <p>
+    <strong>Cause:</strong> the mesh has no normals. <code>cube_mesh()</code> is Module 2's cube and has positions only.
+    <strong>Fix:</strong> <code>with_normals(cube_mesh(), normal_style::flat)</code> (3.6). My first courtyard was flat brown boxes,
+    and <code>gpu_assets</code> writes a warning now when it uploads such a mesh.
+  </p>
+
+  <h3>The window is empty and the log says “no active camera”</h3>
+  <p>
+    <strong>Cause:</strong> no entity has a <code>camera</code>, an <code>active_camera</code> and a <code>world_transform</code> at once.
+    <strong>Fix:</strong> <code>set_active_camera</code>, and <code>rebuild_and_resolve</code> before you draw: places in the world are
+    worked out there (5.9), and until then everything is at the origin.
+  </p>
+
+  <h3>I changed the mesh and see the old one</h3>
+  <p>
+    <strong>Cause:</strong> you wrote to our copy. The card has its own. <strong>Fix:</strong> <code>view.changed(handle)</code>.
+  </p>
+
+  <h3>My lamp glows and lights nothing</h3>
+  <p>
+    <strong>Cause:</strong> it is inside something, and that something is in its shadow map. <strong>Fix:</strong>
+    <code>clear</code>, the distance within which nothing casts a shadow from this lamp. It moves the near plane of the shadow cameras,
+    so it is a flat cut and not a ball: a little more than the lantern's half width.
+  </p>
+
+  <h3>The tests pass and the picture is wrong</h3>
+  <p>
+    <strong>Cause:</strong> read what CTest prints. Does it say <code>Skipped</code>? <strong>Fix:</strong> the shaders must be
+    compiled (4.3) and there must be a card. On Linux without one, install <code>mesa-vulkan-drivers</code>.
+  </p>
+
+  <h3>It gets slower and slower without a window</h3>
+  <p>
+    <strong>Cause:</strong> frames are being queued and nobody waits for them (§6). <strong>Fix:</strong> if you submit command
+    buffers of your own, wait for a fence.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Count before you look (guided)</h3>
+  <p>
+    How many passes does <code>world --without lamps,bloom --graph</code> have? Write the number down, then run it.
+  </p>
+  <p>
+    <em>Hint:</em> §5. <em>Solution:</em> the lamps take six passes and one, bloom eleven: 31&nbsp;−&nbsp;7&nbsp;−&nbsp;11 = 13.
+  </p>
+
+  <h3>2 — Which lamps deserve a shadow? (guided)</h3>
+  <p>
+    Put ten shadowed spotlights into the courtyard. The first four in the registry get a map and the rest shine through walls.
+    Give the maps to the ones that matter.
+  </p>
+  <p>
+    <em>Hint:</em> <code>gpu_local_shadows::prepare</code> takes them in the order of <code>lamps</code>. <em>Solution
+    sketch:</em> sort <code>lamps</code> in <code>gather</code> by <code>intensity</code> over the squared distance to the camera, brightest
+    first. Then walk about and watch a shadow jump when two lamps change places. Cure: a lamp that has a map keeps it until another
+    is, say, a quarter better.
+  </p>
+
+  <h3>3 — One draw for forty posts (engine challenge)</h3>
+  <p>
+    Batch the shadow draws. Most of the 219 are the same cube in another place.
+  </p>
+  <p>
+    <em>Hint:</em> a depth pass has no materials, so everything with the same <em>mesh</em> goes together. <em>Solution
+    sketch:</em> a <code>shadow_instanced.vert</code> that takes its matrix from an instance buffer, as
+    <code>scene_instanced.vert</code> does. Build the list for each map with <code>batch_instances</code> on copies of the items with
+    the material left out. Put all the lists into one buffer and remember where each starts, because the buffer may be written
+    only once a frame. You have just read what happens otherwise.
+  </p>
+
+  <h3>4 — Lines (engine challenge)</h3>
+  <p>
+    The debug lines of 5.11 can only be drawn on the CPU. Bring them to the card.
+  </p>
+  <p>
+    <em>Hint:</em> <code>SDL_GPU_PRIMITIVETYPE_LINELIST</code>, and a stream buffer for the vertices. <em>Solution sketch:</em> two
+    places are possible. In the scene pass they have depth and are hidden by what is in front, and bloom and the tone curve
+    change their colours. In the last pass they are exactly the colours you asked for, and on top of everything. An editor wants both, the
+    hidden part faintly. Lesson 9.11 needs this.
+  </p>
+
+  <h3>5 — Your card's opinion (open)</h3>
+  <p>
+    Run <code>ctest -L gpu -V</code> on a machine with a real graphics card. How far is its picture from the golden, which
+    a program drew on a processor? Where is the furthest block, and can you say why it is that one?
+  </p>
+  <p>
+    <em>Hint:</em> edges, first: which places in a pixel are sampled is up to the card. Then anisotropic filtering, for which there
+    is no exact definition at all.
+  </p>

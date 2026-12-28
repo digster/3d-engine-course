@@ -5,6 +5,17 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
+    engine/gfx/world_renderer.{hpp,cpp}: create(window or none, config), set_sky, set_font, draw(world, assets,
+    settings, hud, on_top) -> frame_report, step_sparks, changed, forget_unloaded, read_back, log_next_frame.
+    gpu_assets (handle -> gpu_mesh/gpu_texture with bounds), gpu_skybox, fit_cascades and
+    fill_cascade_uniforms(fit), local_light::clear, spawn_model, asset_store::edit_mesh, gpu_particles with
+    samples. demos/world: --without, --graph, --shot, --bench. tests/gpu (19), golden.world, 14 GPU mutants
+    (tests/mutate.py --gpu; 58 others). FIXED: gpu_texture::create_cube.
+    MEASURED: 83 things, 49 visible, 13 draw calls (49 without instancing), 219 shadow draws (800 without
+    culling), 31 passes; largest allowed 47 of 48. On lavapipe about 90 ms at 1280x720, 40 of them shadows and
+    lamps. scratch/verify_95.py: 13 checks in six parts.
+
   - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
     engine/core/jobs.{hpp,cpp}: job_system, job_group, parallel_for, parallel_each, parallel_reduce, submit,
     finished, wait, this_thread. draw_triangles, bake_environment (and its three parts), bright_pass,

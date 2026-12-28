@@ -164,6 +164,7 @@
       <li><a href="#colour">Colour and diagram conventions</a></li>
       <li><a href="#build-rules">The build&rsquo;s rules &mdash; and who enforces them</a></li>
       <li><a href="#threads">Threads &mdash; who may call what</a></li>
+      <li><a href="#renderer">What the renderer looks for</a></li>
       <li><a href="#code">Code organization &mdash; the boundary</a></li>
       <li><a href="#verified">The verified-facts table</a></li>
     </ol>
@@ -4507,6 +4508,30 @@
       </tbody>
     </table>
   </div>
+
+  <h2 id="renderer"><span class="num">10e</span>What the renderer looks for</h2>
+
+  <p>
+    <a href="lessons/09-05-renderer-assembled.html">Lesson 9.5</a>. <code>world_renderer</code> reads components and writes none.
+    Everything it draws has a <code>world_transform</code>, so call <code>rebuild_and_resolve</code> first.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>With a <code>world_transform</code> and&hellip;</th><th>an entity is</th></tr></thead>
+      <tbody>
+        <tr><td><code>renderable</code></td><td>a surface. <code>closed</code> means it has an inside, and its back faces are not drawn</td></tr>
+        <tr><td><code>local_light</code></td><td>a lamp. Position and direction are in the entity&rsquo;s own space; <code>range</code> and <code>clear</code> are metres</td></tr>
+        <tr><td><code>camera</code> and <code>active_camera</code></td><td>where we look from, along its &minus;z</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Inside the scene pass the order is: solid things, sky, glass from the back, sparks. Only solid things write depth. The sun is
+    a light and a picture in the sky; it lights once, as a light. An upload is recorded and runs after the submit, so no part
+    of a staging buffer is written twice in one command buffer.
+  </p>
 
   <h2 id="code"><span class="num">10b</span>Code organization &mdash; the boundary</h2>
 

@@ -1,0 +1,70 @@
+<svg viewBox="0 0 944 312" role="img" aria-labelledby="k2-t k2-d">
+  <title id="k2-t">From an entity to a pixel</title>
+  <desc id="k2-d">On the left the world's components and the asset store. In the middle the four steps of a draw: gather, choose, fit shadows, declare, with the list of uploaded assets below. On the right what the card draws: shadow maps, the scene, bloom, and the picture.</desc>
+  <defs>
+    <marker id="e-i-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-amber-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-green-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker></defs>
+<defs><marker id="e-red-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<defs><marker id="e-grey-k2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="116" y="26" class="sm" text-anchor="middle">the world</text>
+<rect x="26" y="44" width="180" height="46" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="116" y="63" class="sm mono" text-anchor="middle">camera</text>
+<text x="116" y="80" class="xs mono muted" text-anchor="middle">+ world_transform</text>
+<rect x="26" y="106" width="180" height="46" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="116" y="125" class="sm mono" text-anchor="middle">renderable</text>
+<text x="116" y="142" class="xs mono muted" text-anchor="middle">+ world_transform</text>
+<rect x="26" y="168" width="180" height="46" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="116" y="187" class="sm mono" text-anchor="middle">local_light</text>
+<text x="116" y="204" class="xs mono muted" text-anchor="middle">+ world_transform</text>
+<rect x="26" y="244" width="180" height="46" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="116" y="263" class="sm mono" text-anchor="middle">asset_store</text>
+<text x="116" y="280" class="xs muted" text-anchor="middle">meshes, textures</text>
+<rect x="256" y="36" width="452" height="262" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="482" y="26" class="sm mono" text-anchor="middle">world_renderer::draw</text>
+<rect x="280" y="54" width="112" height="36" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="336" y="77" class="xs" text-anchor="middle">gather</text>
+<text x="404" y="77" class="xs muted" text-anchor="start">a draw item for each mesh, a light for each lamp</text>
+<rect x="280" y="104" width="112" height="36" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="336" y="127" class="xs" text-anchor="middle">choose</text>
+<text x="404" y="127" class="xs muted" text-anchor="start">in view? many at once, one by one, or sorted?</text>
+<rect x="280" y="154" width="112" height="36" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="336" y="177" class="xs" text-anchor="middle">fit shadows</text>
+<text x="404" y="177" class="xs muted" text-anchor="start">3 cascades, 1 spot, 6 sides of a cube</text>
+<rect x="280" y="204" width="112" height="36" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.18"/>
+<text x="336" y="227" class="xs" text-anchor="middle">declare</text>
+<text x="404" y="227" class="xs muted" text-anchor="start">31 passes, and what each reads and writes</text>
+<line x1="336.00" y1="90.00" x2="336.00" y2="101.00" stroke="#8f918a" stroke-width="1.2" marker-end="url(#e-grey-k2)"/>
+<line x1="336.00" y1="140.00" x2="336.00" y2="151.00" stroke="#8f918a" stroke-width="1.2" marker-end="url(#e-grey-k2)"/>
+<line x1="336.00" y1="190.00" x2="336.00" y2="201.00" stroke="#8f918a" stroke-width="1.2" marker-end="url(#e-grey-k2)"/>
+<rect x="280" y="258" width="112" height="30" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="336" y="277" class="xs mono" text-anchor="middle">gpu_assets</text>
+<text x="404" y="277" class="xs muted" text-anchor="start">here already, or uploaded now</text>
+<line x1="208.00" y1="67.00" x2="276.00" y2="70.00" stroke="#5082e6" stroke-width="1.2" marker-end="url(#e-blue-k2)"/>
+<line x1="208.00" y1="129.00" x2="276.00" y2="74.00" stroke="#5082e6" stroke-width="1.2" marker-end="url(#e-blue-k2)"/>
+<line x1="208.00" y1="191.00" x2="276.00" y2="78.00" stroke="#5082e6" stroke-width="1.2" marker-end="url(#e-blue-k2)"/>
+<line x1="208.00" y1="267.00" x2="276.00" y2="272.00" stroke="#5082e6" stroke-width="1.2" marker-end="url(#e-blue-k2)"/>
+<text x="832" y="26" class="sm" text-anchor="middle">the card</text>
+<rect x="746" y="44" width="172" height="46" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="832" y="63" class="sm" text-anchor="middle">shadow maps</text>
+<text x="832" y="80" class="xs muted" text-anchor="middle">10 of the passes</text>
+<rect x="746" y="106" width="172" height="46" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="832" y="125" class="sm" text-anchor="middle">the scene, in light</text>
+<text x="832" y="142" class="xs muted" text-anchor="middle">4 samples a pixel</text>
+<line x1="832.00" y1="91.00" x2="832.00" y2="103.00" stroke="#f0961e" stroke-width="1.2" marker-end="url(#e-amber-k2)"/>
+<rect x="746" y="168" width="172" height="46" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="832" y="187" class="sm" text-anchor="middle">bloom</text>
+<text x="832" y="204" class="xs muted" text-anchor="middle">down and up again</text>
+<line x1="832.00" y1="153.00" x2="832.00" y2="165.00" stroke="#f0961e" stroke-width="1.2" marker-end="url(#e-amber-k2)"/>
+<rect x="746" y="230" width="172" height="46" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="832" y="249" class="sm" text-anchor="middle">the picture</text>
+<text x="832" y="266" class="xs muted" text-anchor="middle">tone curve, text</text>
+<line x1="832.00" y1="215.00" x2="832.00" y2="227.00" stroke="#f0961e" stroke-width="1.2" marker-end="url(#e-amber-k2)"/>
+<line x1="640.00" y1="224.00" x2="743.00" y2="76.00" stroke="#8f918a" stroke-width="1.2" marker-end="url(#e-grey-k2)"/>
+</svg>

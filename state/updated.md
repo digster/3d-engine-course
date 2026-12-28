@@ -4,6 +4,13 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.5 The Renderer, Assembled. )
+         REFUTED: that 6.15's cube maps were right on the GPU (they were right on the CPU, and nothing drew one on the
+         card); that a picture that looks right is; that five shadowed point lamps simply lose a shadow (the last pass
+         did not fit, and the picture stood still while draw reported success); that a hand-written release list is
+         needed when one object owns everything (scope does it, and 9.4 fixed the app's own order).
+         FOUND IN MESA, NOT IN US: LP_NATIVE_VECTOR_WIDTH=128 corrupts lavapipe 25.2.8's heap, `particles` included.
+
 updated: 2026-12-28 (9.4 A Job System. )
          REFUTED: that copying memory does not scale (2.8 times on four threads of this server); that one look at the
          clock is enough (the first band of a picture is empty sky, so nobody was woken; --show-threads showed it).

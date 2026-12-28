@@ -3091,3 +3091,5 @@ Produced Lesson 9.2 — A Testing Strategy for Engine Code.
 Produced Lesson 9.3 — Multithreading: Data Hazards and Safety Rules.
 
 Produced Lesson 9.4 — A Job System.
+
+Produced Lesson 9.5 — The Renderer, Assembled.

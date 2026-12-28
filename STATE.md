@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.4 A Job System;
+updated: 2026-12-28 (9.5 The Renderer, Assembled;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         105 of 115 lessons published, ~823 h). History: state/updated.md.)
+         106 of 115 lessons published, ~826 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -34,6 +34,11 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   jobs: A FUNCTION THAT CAN SHARE ITS WORK TAKES A job_system* LAST, nullptr BY DEFAULT. THERE IS NO GLOBAL ONE.
   deterministic_threads: THE RESULT DOES NOT DEPEND ON THE NUMBER OF THREADS, TO THE BIT.
   raster_bands: THE RASTERIZER IS SHARED OUT BY ROWS: fill_style::first_row, last_row.
+  world_renderer: A PROGRAM DRAWS ON THE CARD THROUGH world_renderer, WHICH READS COMPONENTS AND WRITES NONE.
+  scene_pass_order: SOLIDS TOGETHER, SOLIDS ONE BY ONE, SKY, GLASS FROM THE BACK, SPARKS. ONE PASS.
+  recorded_uploads: AN UPLOAD IS RECORDED, NOT RUN: WRITE NO PART OF A STAGING BUFFER TWICE IN ONE COMMAND BUFFER.
+  no_pointer_into_vector: WHAT HANDS OUT POINTERS TO ITS ELEMENTS MAY NOT BE A VECTOR.
+  skipped_is_not_passed: A TEST THAT CANNOT RUN SAYS SKIPPED (EXIT 77), AND ONE PLACE TREATS THAT AS A FAILURE.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -142,16 +147,12 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~823 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~826 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
-  - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
-  - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
-  - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
-  - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
   - 0.1  What a Game Engine Actually Is
   - 0.2  How This Course Works
   - 0.3  Setting Up Your Toolchain
@@ -265,6 +266,7 @@ completed:
   - 9.2 A Testing Strategy for Engine Code
   - 9.3 Multithreading: Data Hazards and Safety Rules
   - 9.4 A Job System
+  - 9.5 The Renderer, Assembled
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -272,6 +274,11 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
+  - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
+  - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
+  - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
+  - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
   - 8.14 THE WORLD CAN BE ASKED — RAY, SWEPT SHAPE, OVERLAP — AND THE LEVEL CAN BE A TRIANGLE MESH.
   - 8.13 THE ENGINE HAS A CHARACTER CONTROLLER, AND A SHAPE CAST ANY GAMEPLAY CODE CAN USE.
   - 8.12 THE ENGINE HAS RAGDOLLS, AND HANDS A CHARACTER TO THE SOLVER AND BACK.
@@ -375,13 +382,17 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   demos/: CMakeLists.txt
   demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm, epa,
      gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
-     particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack
+     particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack, world
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
   docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
      check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt,
      estimate-hours.py, lesson-template.html
+  docs/_template/__pycache__/: build-search-index.cpython-313.pyc, check-builders.cpython-313.pyc,
+     check-continuity.cpython-313.pyc, check-curriculum.cpython-313.pyc,
+     estimate-hours.cpython-313.pyc
   docs/_template/tests/: test_checkers.py
+  docs/_template/tests/__pycache__/: test_checkers.cpython-313.pyc
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
      00-03-toolchain.html, 00-04-cmake-from-zero.html, 00-05-first-window.html,
      00-06-headers-and-debugger.html, 01-01-events-properly.html,
@@ -416,7 +427,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
-     09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html
+     09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
+     09-05-renderer-assembled.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -431,12 +443,13 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
      colour.hpp, cubemap.hpp, cull.hpp, debug_draw.hpp, debug_lines.hpp, depth_buffer.hpp,
      draw_order.hpp, font.hpp, frame_graph.hpp, framebuffer.hpp, frustum.hpp, gltf.hpp,
-     gpu_buffer.hpp, gpu_compute.hpp, gpu_debug.hpp, gpu_device.hpp, gpu_mesh.hpp,
+     gpu_assets.hpp, gpu_buffer.hpp, gpu_compute.hpp, gpu_debug.hpp, gpu_device.hpp, gpu_mesh.hpp,
      gpu_overlay.hpp, gpu_particles.hpp, gpu_pipeline.hpp, gpu_post.hpp, gpu_present.hpp,
-     gpu_scene.hpp, gpu_shader.hpp, gpu_shadow.hpp, gpu_texture.hpp, gpu_uniform.hpp, hdr.hpp,
-     image.hpp, instancing.hpp, light.hpp, material.hpp, mesh.hpp, microfacet.hpp, mipmap.hpp,
-     obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp, renderable.hpp, scene.hpp,
-     shadow.hpp, soft_renderer.hpp, texture.hpp, viewport.hpp
+     gpu_scene.hpp, gpu_shader.hpp, gpu_shadow.hpp, gpu_skybox.hpp, gpu_texture.hpp,
+     gpu_uniform.hpp, hdr.hpp, image.hpp, instancing.hpp, light.hpp, material.hpp, mesh.hpp,
+     microfacet.hpp, mipmap.hpp, obj.hpp, overlay.hpp, particles.hpp, projector.hpp, raster.hpp,
+     renderable.hpp, scene.hpp, shadow.hpp, soft_renderer.hpp, texture.hpp, viewport.hpp,
+     world_renderer.hpp
   engine/include/engine/math/: axis_angle.hpp, bounds.hpp, complex.hpp, euler.hpp, mat2.hpp,
      mat3.hpp, mat4.hpp, quat.hpp, ray.hpp, rotation.hpp, transform.hpp, vec2.hpp, vec3.hpp,
      vec4.hpp
@@ -453,12 +466,12 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      profile.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
-     frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_buffer.cpp, gpu_compute.cpp,
-     gpu_debug.cpp, gpu_device.cpp, gpu_mesh.cpp, gpu_overlay.cpp, gpu_particles.cpp,
-     gpu_pipeline.cpp, gpu_post.cpp, gpu_present.cpp, gpu_scene.cpp, gpu_shader.cpp,
-     gpu_shadow.cpp, gpu_texture.cpp, hdr.cpp, image.cpp, instancing.cpp, mesh.cpp, mipmap.cpp,
-     obj.cpp, overlay.cpp, particles.cpp, raster.cpp, renderable.cpp, shadow.cpp,
-     soft_renderer.cpp, texture.cpp
+     frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
+     gpu_compute.cpp, gpu_debug.cpp, gpu_device.cpp, gpu_mesh.cpp, gpu_overlay.cpp,
+     gpu_particles.cpp, gpu_pipeline.cpp, gpu_post.cpp, gpu_present.cpp, gpu_scene.cpp,
+     gpu_shader.cpp, gpu_shadow.cpp, gpu_skybox.cpp, gpu_texture.cpp, hdr.cpp, image.cpp,
+     instancing.cpp, mesh.cpp, mipmap.cpp, obj.cpp, overlay.cpp, particles.cpp, raster.cpp,
+     renderable.cpp, shadow.cpp, soft_renderer.cpp, texture.cpp, world_renderer.cpp
   engine/src/phys/: broadphase.cpp, cast.cpp, character.cpp, collide.cpp, constraint.cpp, epa.cpp,
      gjk.cpp, inertia.cpp, integrate.cpp, manifold.cpp, mesh_collider.cpp, query.cpp, ragdoll.cpp,
      raycast.cpp, rigid_body.cpp, shape.cpp, solver.cpp, triangle.cpp
@@ -473,31 +486,41 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      skybox.vert.hlsl, texture_probe.frag.hlsl, textured.frag.hlsl, textured.vert.hlsl,
      tonemap.frag.hlsl, triangle.frag.hlsl, triangle.vert.hlsl, uniform_probe.frag.hlsl,
      uniform_probe.vert.hlsl
-  tests/: CMakeLists.txt, mutate.py
+  tests/: CMakeLists.txt, mutate.py, teardown.cpp
   tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
      shadows.cpp, throws.cpp
   tests/golden/: bodies.ppm, bumps.ppm, character.ppm, collector.ppm, compare.cpp, courtyard.ppm,
      glass.ppm, hello_cube.ppm, lamps.ppm, lantern.ppm, mannequin.ppm, ragdoll.ppm, run.cmake,
-     sandbox.ppm
+     sandbox.ppm, world.ppm
+  tests/gpu/: renderer.cpp
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
      phys.cpp, raster.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1999 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2063 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.5 — The Renderer, Assembled
+next: 9.6 — CPU and GPU Profiling: Case Studies
 
-      Appended, like 9.1 to 9.4: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The first
-      GPU work since 6.19. No demo puts Module 6's GPU features in one frame, no program outside the engine can
-      reach the GPU renderer, and 5.12 §8.4 promised readers a renderer facade. It takes the ECS's world and a
-      camera and draws it: shadows, IBL, lamps, materials with all maps, transparency, HDR, bloom, AA, overlay, as
-      a frame graph (6.17). Upload base colour and emissive as _SRGB, the rest UNORM (6.19). Vulkan on lavapipe
-      runs here and in CI (.github/scripts/run-gpu.sh); 9.2 exercise 4 asks for a golden with a tolerance between
-      two GPUs. A job_system may help with uploads and culling; command buffers stay on their thread.
+      Appended, like 9.1 to 9.5: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Measure our
+      own engine, on both sides. The frame to measure is demos/world (31 passes, 90 ms on lavapipe) and
+      gltf_view --bench (20 ms on four threads). SDL_GPU has no timestamp queries: find out what it does have
+      (debug groups are there since 4.9, fences since 9.5) and say honestly what that cannot tell. What waits for it:
+      the main thread that runs at one of two speeds (verify_94.py, STARTS, has what is ruled out); 219 shadow draws,
+      one by one (9.5 exercise 3): do they matter?; phys.five_crates_stand and substeps (8.11); shadow_map::render
+      and collect_triangles, still serial (9.4 exercise 2). engine/core/profile.hpp exists since 3.10. An ImGui panel
+      for it needs an ImGui backend for SDL_GPU, which imgui has (imgui_impl_sdlgpu3): 9.10 needs that as well, and
+      world_renderer::draw has `on_top` for it.
+
+      LEFT BY 9.5 (state/capabilities.md has the detail):
+        - material::samp is ignored: every surface is read with one sampler. gpu_scene_renderer takes one per call.
+        - Shadow draws are not instanced: exercise 3. No lines on the card: exercise 4, and 9.11 needs them.
+        - Which lamps get a shadow map is the order of the registry: exercise 2.
+        - gltf_view and collector still draw on the CPU. collector could move to world_renderer; the capstone starts there.
+        - sandbox and particles still release by hand in on_stop; since 9.4 their members could do it.
 
       LEFT BY 9.4 (state/capabilities.md has the detail):
         - shadow_map::render (4.5 ms) and collect_triangles (0.7) are still serial: exercise 2.

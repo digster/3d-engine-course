@@ -619,7 +619,8 @@ void record_draw   (cb, render_pass, const particle_draw_uniforms&amp;, SDL_GPUB
       because members outlive the window and the device must release the window first. So the
       shaders are no longer members. A pipeline keeps what it needs of a shader, which makes the
       shader scaffolding: <code>shader_set</code> is a local in <code>on_start</code>, gone at the
-      closing brace while the device is very much alive.
+      closing brace while the device is very much alive. (Lesson 9.4 lets an <code>app</code>'s members
+      go before its window, and from then on their order is enough here as well.)
     </p>
   </div>
 

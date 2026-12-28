@@ -127,6 +127,14 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.5 (written 2026-12-28).** Module 6 in one frame, on the graphics card.
+[9.5](docs/lessons/09-05-renderer-assembled.html) adds `engine::world_renderer`: `create(window())`, `set_sky`, and
+`draw(world, assets, settings)` once a frame. The new demo `world` uses it: drag to look round, the wheel to come closer,
+`--without sky,shadows,lamps,glass,sparks,bloom,aa,culling,instancing` to take things away, `--graph` for the list of
+passes, `--shot FILE` for a picture without a window (`SDL_VIDEODRIVER=offscreen` on a machine without a display), `--bench N`.
+`spawn_model` puts a loaded model into a registry, and `local_light::clear` lets a lamp shine out of its lantern.
+**Fixed:** `gpu_texture::create_cube` uploaded the last face six times. `ctest -L gpu` runs the renderer's tests.
+
 **9.4 (written 2026-12-28).** The software renderer on every processor.
 [9.4](docs/lessons/09-04-job-system.html) adds `engine/core/jobs.hpp`. `draw_triangles`, `bake_environment`, the bloom
 passes and `resolve` take an optional `job_system*` and give the same bits with it. `fill_style` has `first_row` and

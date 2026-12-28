@@ -354,7 +354,9 @@
       const close = document.querySelector('.fig-zoom-close');
       if (close) { close.click(); }
       out.zoomClosed = !document.querySelector('.fig-zoom');
-      out.zoomOk = px !== null && px >= 9 && out.zoomClosed;
+      // A figure that is only a picture has no label to be readable.
+      const labelled = layerSvg !== null && layerSvg.querySelector('text') !== null;
+      out.zoomOk = layerSvg !== null && (!labelled || (px !== null && px >= 9)) && out.zoomClosed;
     }
   }
 

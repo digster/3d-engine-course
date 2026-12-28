@@ -1,0 +1,78 @@
+
+A. THE FRAME, AND THE FRAME WITHOUT EACH OF ITS PARTS
+------------------------------------------------------------------------------
+  83 things, 49 visible, 13 draws, 21902 triangles, 219 shadow draws, 2 lamps, 31 passes
+  [PASS] drawn twice, it is the same picture to the bit
+  [PASS] and it is the golden's (0.50 of a step away)
+  without    pixels that change    at most    furthest average    passes
+  sky                 99.3 %         102              100.0         31
+  shadows             24.6 %         206              205.3         28
+  lamps               53.6 %         223              136.8         24
+  glass                5.1 %         167              139.1         31
+  sparks              14.5 %         230              191.4         23
+  bloom               36.4 %         211              101.5         20
+  aa                   9.2 %         215               37.2         31
+  [PASS] each of the seven is really in the picture: without it an average moves by 37 steps or more (3 are allowed)
+
+B. CULLING AND INSTANCING CHANGE THE WORK AND NOT THE PICTURE
+------------------------------------------------------------------------------
+                    drawn   draw calls   triangles   shadow draws   pixels that change
+  both                 49           13       21902            219        0
+  no culling           83           13       22310            800        0
+  no instancing        49           49       21902            219        3
+  [PASS] without culling every pixel is the same
+  [PASS] without instancing 3 pixels of 870400 differ: two surfaces at one depth, drawn in another order
+  [PASS] instancing: 49 draw calls become 13
+  [PASS] culling: 800 shadow draws become 219
+
+C. FOUR ENGINES WITH A BUG, AND WHAT EACH PICTURE SAYS
+------------------------------------------------------------------------------
+  the bug                                              pixels    furthest average
+  all six sides of the sky are the last one            54.0 %         43.5
+  the sun is a light, and is in the baked sky too      62.0 %        169.4
+  the lamp cannot shine out of its lantern             53.2 %        136.8
+  glass drawn from the front                            3.3 %         42.6
+  [PASS] the golden notices 4 of 4, now that somebody has said which picture is right
+
+D. WHAT THE PROGRAM THAT DRAWS ALL THIS HAS TO KNOW
+------------------------------------------------------------------------------
+  demos/particles   552 lines of code,  37 different SDL_GPU names
+  demos/world       299 lines of code,   0 different SDL_GPU names
+  [PASS] the world demo names nothing of SDL_GPU's
+  [PASS] and its 15 engine headers are public ones, none of them a gpu_ header
+  world_renderer.cpp is 685 lines of code
+
+E. THE RENDERER'S TESTS, AGAINST FOURTEEN BUGS
+------------------------------------------------------------------------------
+  ERROR: world_renderer: 4 spot and 5 point shadows need up to 38 passes, and there is room for 21
+  [PASS] they pass, and were not skipped
+  gpu_assets.hpp     caught    uploaded meshes move while others are being uploaded   [exit code -11]
+  gpu_skybox.cpp     caught    the sky faces away from us, and is culled   [gpu.a_sky_is_the_right_way_round_on_all_six_sides, gpu.the_sky_is_behind_eve
+  world_renderer.cpp caught    the sun shines twice, once as a light and once as sky   [gpu.the_sky_is_behind_everything_and_its_sun_shines_once]
+  shadow.cpp         caught    a lamp cannot shine out of its lantern   [gpu.a_lamp_shines_through_its_own_glass]
+  world_renderer.cpp caught    a mirrored thing is inside out   [gpu.a_mirrored_cube_is_not_inside_out]
+                     caught    glass drawn from the front   [gpu.glass_is_drawn_from_the_back_whoever_came_first]
+  gpu_assets.cpp     caught    a new mesh in an old slot is drawn as the old one   [gpu.a_slot_with_a_new_tenant_is_not_the_old_mesh]
+  gpu_texture.cpp    caught    every side of a sky is the same one   [gpu.a_sky_is_the_right_way_round_on_all_six_sides, gpu.light_from_the_sky_comes_fr
+  gpu_assets.cpp     caught    a colour map uploaded as data   [gpu.a_colour_map_is_decoded_and_a_data_map_is_not]
+  gpu_skybox.cpp     caught    the sky is at the far plane, and only nearer things pass   [gpu.a_sky_is_the_right_way_round_on_all_six_sides, gpu.the_sk
+  world_renderer.cpp caught    only what the camera sees casts a shadow   [gpu.the_sun_has_a_shadow]
+                     caught    culled by where it was modelled and not where it is   [gpu.glass_is_drawn_from_the_back_whoever_came_first, gpu.culling_a
+                     caught    a lamp moves with its entity and does not turn with it   [gpu.a_lamp_goes_where_its_entity_goes]
+                     caught    the first frame decides how much may ever be drawn at once   [gpu.culling_and_instancing_change_the_work_and_not_the_pict
+  
+  14 of 14 caught; 0 survived
+  [PASS] 14 of 14 caught; 0 survived
+
+F. WHAT THE PARTS COST, ON WHATEVER DRAWS HERE
+------------------------------------------------------------------------------
+  without nothing                 89.6 ms     +0.0
+  without shadows,lamps           48.2 ms    -41.4
+  without aa                      68.7 ms    -21.0
+  without bloom                   86.3 ms     -3.3
+  without sparks                  89.0 ms     -0.7
+  without glass                   86.9 ms     -2.7
+  without culling,instancing      97.2 ms     +7.6
+  [PASS] shadows and lamps are not free
+
+PASS: 13 checks, 0 failures
