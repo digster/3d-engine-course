@@ -173,17 +173,42 @@ display; that is how the course's characterization tests run them.
 Each lesson's page has the exact commands and what you should see; [CHANGELOG.md](CHANGELOG.md)
 collects every key and flag in one place.
 
----
+### Playing Lamplighter
 
----
+The game the course ends with ([Lesson 9.14](docs/lessons/09-14-capstone.html)). It is night, your flame burns
+down, and each of the seven lanterns that you light gives you a new one. It is drawn on the graphics card, so
+the shaders have to be compiled (see the prerequisites above).
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build --parallel --target lamplighter
+./build/demos/lamplighter
+```
+
+With Visual Studio add `--config RelWithDebInfo` to the second command; the game is then
+`.\build\demos\RelWithDebInfo\lamplighter.exe`.
+
+| Key | |
+|---|---|
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows | walk |
+| <kbd>Shift</kbd> | run |
+| <kbd>Space</kbd> | jump |
+| the mouse, or <kbd>Q</kbd> <kbd>E</kbd> | look round |
+| <kbd>R</kbd> or <kbd>Enter</kbd> | once more |
+| <kbd>Esc</kbd> | leave |
+
+To light a lantern, stand in front of it for a moment. `--bot` plays by itself, and `--scene FILE` takes another level,
+which `./build/demos/world --edit --scene lamplighter.scene` can edit.
 
 ### Giving a program to somebody
 
 ```bash
 cmake -S . -B build-ship -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_SHIP=ON
-cmake --build build-ship --target package_world
-python3 tests/package.py build-ship world
+cmake --build build-ship --target package_lamplighter
+python3 tests/package.py build-ship lamplighter
 ```
+
+`package_world` and `world` do the same for the renderer's demo.
 
 The archives are in `build-ship/packages/`: one for people, and one with the debug symbols, which you keep. On Linux build
 in an old system, so that it runs on more than yours: `packaging/old-linux.Dockerfile` says how (Lesson 9.12). CI packs for Linux, Windows and
