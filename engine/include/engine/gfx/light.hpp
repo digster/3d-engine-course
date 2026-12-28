@@ -867,6 +867,10 @@ struct local_light
     /// Does this light render a shadow map? A point light's costs SIX passes
     /// (one per cube face) and a spot light's one, so it is opt-in per light.
     bool casts_shadow = false;
+
+    /// Nothing this close to the lamp casts a shadow from it, in metres. A lamp hangs in a
+    /// lantern and shines through its glass, and to a shadow map glass is a wall (Lesson 9.5).
+    float clear = 0.0f;
 };
 
 /// **The inverse-square law, with the 1 cm floor.** `1 / max(d^2, 0.01^2)`.
