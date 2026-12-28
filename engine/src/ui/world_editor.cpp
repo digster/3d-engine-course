@@ -314,9 +314,8 @@ void world_editor::changed(const component_type& t, const field_type& f) { commi
 /// cannot be worked out from the four in every frame: at a pitch of 90 degrees yaw and roll are the
 /// same thing, and whoever drags one would see both jump. So the angles that are shown are OURS for
 /// as long as the rotation is the one that they made.
-void world_editor::draw_rotation(const field_type& f, quat& q)
+void world_editor::draw_rotation(quat& q)
 {
-    (void)f;
     if (turning_ != &q || std::memcmp(&turned_, &q, sizeof q) != 0)
     {
         const euler_angles a = euler_from_rotation(mat3_from_quat(q)).angles;
@@ -360,7 +359,7 @@ void world_editor::draw_field(entity e, const component_type& t, const field_typ
     case field_kind::whole:    (void)ImGui::DragInt("##v", static_cast<int*>(at), 0.1f); break;
     case field_kind::number:   (void)ImGui::DragFloat("##v", static_cast<float*>(at), 0.01f, 0.0f, 0.0f, "%.4g"); break;
     case field_kind::vec3:     (void)ImGui::DragFloat3("##v", static_cast<float*>(at), 0.01f, 0.0f, 0.0f, "%.4g"); break;
-    case field_kind::rotation: draw_rotation(f, *static_cast<quat*>(at)); break;
+    case field_kind::rotation: draw_rotation(*static_cast<quat*>(at)); break;
     case field_kind::colour:   (void)colour_widget("##v", static_cast<float*>(at), let_go); break;
     case field_kind::text:     (void)ImGui::InputText("##v", static_cast<std::string*>(at)); break;
     case field_kind::angle:

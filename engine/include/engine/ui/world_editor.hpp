@@ -54,7 +54,7 @@ private:
     void draw_things(ecs::entity e);
     void draw_component(ecs::entity e, const component_type& t);
     void draw_field(ecs::entity e, const component_type& t, const field_type& f, void* component);
-    void draw_rotation(const field_type& f, quat& q);
+    void draw_rotation(quat& q);
     void shortcuts(const std::string& file);
     void save(const std::string& file);
 
