@@ -671,13 +671,22 @@ private:
         }
 
         const Uint8* px = static_cast<const Uint8*>(SDL_MapGPUTransferBuffer(gpu_.handle(), t, false));
-        if (FILE* f = std::fopen(shot_path_, "wb"); f != nullptr && px != nullptr)
+        if (px != nullptr)
         {
-            std::fprintf(f, "P6\n%d %d\n255\n", k_width, k_height);
-            for (int i = 0; i < k_width * k_height; ++i) { std::fwrite(px + 4 * i, 1, 3, f); }
-            std::fclose(f);
-            SDL_Log("particles: wrote %s (%d x %d, %u sparks, %s)", shot_path_, k_width, k_height,
-                    particles_.capacity(), cpu_mode_ ? "CPU" : "GPU");
+            // PPM: a text header, then RGB. The alpha is dropped on the way out.
+            std::string ppm = "P6\n" + std::to_string(k_width) + " " + std::to_string(k_height) + "\n255\n";
+            ppm.reserve(ppm.size() + static_cast<std::size_t>(k_width * k_height) * 3u);
+            for (int i = 0; i < k_width * k_height; ++i)
+            {
+                ppm.append(reinterpret_cast<const char*>(px + 4 * i), 3);
+            }
+
+            if (SDL_SaveFile(shot_path_, ppm.data(), ppm.size()))
+            {
+                SDL_Log("particles: wrote %s (%d x %d, %u sparks, %s)", shot_path_, k_width, k_height,
+                        particles_.capacity(), cpu_mode_ ? "CPU" : "GPU");
+            }
+            else { SDL_Log("particles: could not write %s: %s", shot_path_, SDL_GetError()); }
         }
         if (px != nullptr) { SDL_UnmapGPUTransferBuffer(gpu_.handle(), t); }
         SDL_ReleaseGPUTransferBuffer(gpu_.handle(), t);
