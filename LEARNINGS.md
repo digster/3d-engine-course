@@ -29,10 +29,12 @@ to the list just below.
   gate your own macros on `SDL_ASSERT_LEVEL`. *tooling: "Course-infrastructure facts (docs/, 2026-08-26)".*
 - **shadercross has no releases; pin a commit** — and a build without DXC cannot read HLSL.
   *foundations: "SDL_shadercross has no releases — pin a commit".*
-- **Working on this machine is not correct** — twice now the Metal backend hid a contract
-  violation: a 2D texture in an array slot (6.17b, found by `MTL_DEBUG_LAYER=1`) and two dependent
-  dispatches in one compute pass (6.18b, 20 of 20 right). Read `SDL_gpu.h`'s MUST and the other
-  backends' source, and say which half you observed. *module-6: "Lesson 6.17b…", "Lesson 6.18b…".*
+- **Working on this machine is not correct** — the Metal backend has hidden a contract violation
+  five times: a 2D texture in an array slot (6.17b), two dependent dispatches in one compute pass
+  (6.18b), objects released after their device (6.8, 6.18b) and a pipeline that did not describe its
+  pass (4.7). Run `.github/scripts/run-gpu.sh`, or read CI's `gpu` job, before calling GPU code done.
+  *module-6: "Lesson 6.17b…", "Lesson 6.18b…", "GPU facts from the first run on Vulkan"; tooling:
+  "What a second platform finds".*
 - **`cycle` is a load op** — true only when the pass overwrites every byte; on Metal a wrongly
   cycled buffer comes back as another buffer even after a fence. *module-6: "Lesson 6.18b…".*
 
@@ -278,7 +280,7 @@ sub-headings, which are not repeated here.
 - The inverse of a product reverses, and the wrong order is not visibly wrong
 - Writing a lesson out of order needs two trees, and the delta is the finding
 
-### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (35)
+### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (36)
 
 - Colour pipeline facts (Lesson 6.1)
 - Course-infrastructure facts (docs/, Lesson 6.1)
@@ -315,6 +317,7 @@ sub-headings, which are not repeated here.
 - A rule inherited from a comment outlives the lesson that wrote it — the partial-bind "rule"
 - Lesson 6.17b — local lights and their shadows (2026-09-28)
 - Lesson 6.18b — compute shaders and GPU particles (2026-09-29)
+- GPU facts from the first run on Vulkan (December 2026 review)
 
 ### [`learnings/module-7.md`](learnings/module-7.md) — learnings from its lessons (47)
 
@@ -431,7 +434,7 @@ sub-headings, which are not repeated here.
 - A quaternion's angle wraps at a full turn
 - A zero-byte generated file is a silent regression
 
-### [`learnings/tooling.md`](learnings/tooling.md) — the docs pipeline, builders, sweeps and repairs (22)
+### [`learnings/tooling.md`](learnings/tooling.md) — the docs pipeline, builders, sweeps and repairs (23)
 
 - A constraint nobody rechecked cost 18% of the docs tree (CSS extraction)
 - Two correct branches can leave a hole between them (docs tooling)
@@ -455,3 +458,4 @@ sub-headings, which are not repeated here.
 - R1 cannot see a file that is not in the index — stale pins of NEW files pass (6.18b, 2026-09-29)
 - Figure data sampled in array order draws the array's order (6.18b, 2026-09-29)
 - Lesson 7.7b's tooling notes (2026-09-30)
+- What a second platform finds (December 2026 review)
