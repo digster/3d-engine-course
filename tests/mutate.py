@@ -123,6 +123,13 @@ MUTANTS = [
     (SRC + "core/save_file.cpp", "    const std::string beside = std::string(path) + \".new\";", "    const std::string beside = path;", "a scene is written over the old one", ""),
     (SRC + "scene/scene_file.cpp", "field<&sky_settings::sun_angular_radius_deg>(\"sun_radius\")", "", "a member that is not described", ""),
     (SRC + "asset/asset_store.cpp", "            out = known;\n", "            out.meshes = known.meshes;\n", "a model without places the second time", ""),
+    # ---- files that change (9.9)
+    (SRC + "core/file_watcher.cpp", "f.moving && now - f.moved_at >= still_", "f.moving", "half a file is reported", ""),
+    (SRC + "core/file_watcher.cpp", "        f.moved_at = now;\n", "", "a file that is still being written counts as still", ""),
+    (SRC + "core/file_watcher.cpp", ", static_cast<double>(files_.size()));\n    before_ = now;", ", 1.0e18);\n    before_ = now;", "after a pause every question that was not asked is", ""),
+    (SRC + "asset/asset_store.cpp", "            *old = std::move(*fresh.meshes_.get(h));\n", "", "a mesh is read again and thrown away", ""),
+    (SRC + "asset/asset_store.cpp", "{ ours(*map); }", "{}", "a material keeps the handles of another store", ""),
+    (SRC + "asset/asset_store.cpp", "            for (const mesh_handle m : made) { (void)release_mesh(m); }\n", "", "what was made from the old one stays", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the
@@ -145,6 +152,8 @@ GPU_MUTANTS = [
     (WR, "p.casters.back().mesh != items[i].mesh || ", "", "casters of every kind drawn as the first of them", ""),
     (WR, "p.casters.push_back({items[i].mesh, static_cast<int>(instances.size()), 0});", "p.casters.push_back({items[i].mesh, 0, 0});", "shadow draws take the scene's placements", ""),
     (WR, "if (instances_buffer.size() < bytes)", "if (!instances_buffer.valid())", "the first frame decides how much may ever be drawn at once", ""),
+    # ---- while it runs (9.9)
+    (SRC + "gfx/world_renderer.cpp", "    if (fresh == nullptr) { return false; }\n\n    // The card may be busy", "    if (fresh == nullptr) { st_->programs.reset(); return false; }\n\n    // The card may be busy", "a shader that does not work takes the old ones with it", ""),
 ]
 
 
@@ -252,7 +261,7 @@ def main():
         if code != 0:
             return what, known, "does not link", out[:400]
         if args.gpu:   # the program looks for them where it is
-            os.symlink(os.path.join(build, "tests", "shaders"), os.path.join(here, "shaders"))
+            shutil.copytree(os.path.join(build, "tests", "shaders"), os.path.join(here, "shaders"))   # one test takes one away (9.9)
         # Three times before it counts as a survivor: a bug that is a race can miss its moment,
         # on a machine that is busy with the other mutants.
         for _ in range(3):

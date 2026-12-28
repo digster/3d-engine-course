@@ -135,6 +135,19 @@ function(engine_use_assets target)
             COMMENT "Copying assets beside the programs in ${here}/"
             VERBATIM)
         add_custom_target(${assets} DEPENDS "${stamp}")
+
+        # Lesson 9.9. And a note about where the originals are, so that a program in development
+        # reads those and notices when they change. See engine/core/build_tree.hpp.
+        file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/build_tree.txt" CONTENT
+"// Written by CMake. A program that finds this beside it reads the originals and not the copies.
+// Do not send it to anybody.
+source \"${CMAKE_SOURCE_DIR}\"
+build \"${CMAKE_BINARY_DIR}\"
+cmake \"${CMAKE_COMMAND}\"
+config \"$<CONFIG>\"
+shaders shaders_of_${here}
+shaders_done \"${CMAKE_CURRENT_BINARY_DIR}/shaders_of_${here}_$<CONFIG>.stamp\"
+")
     endif()
     add_dependencies(${target} ${assets})
 endfunction()
@@ -179,8 +192,17 @@ function(engine_use_shaders target)
     # here is copying an empty directory, and the program then reports the
     # absence at startup. A better error, in a course that teaches acquiring the
     # tool, than a build that stops.
+    #
+    # One copy for all the programs of a directory, since Lesson 9.9, for the reason that
+    # `engine_use_assets` gives. And a running program can ask for this target by its name.
+    cmake_path(GET CMAKE_CURRENT_BINARY_DIR FILENAME here)
+    set(copies "shaders_of_${here}")
+    if(TARGET ${copies})
+        add_dependencies(${target} ${copies})
+        return()
+    endif()
     get_property(shader_outputs GLOBAL PROPERTY ENGINE_SHADER_OUTPUTS)
-    set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${target}_shaders.stamp")
+    set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${copies}_$<CONFIG>.stamp")
 
     add_custom_command(
         OUTPUT "${stamp}"
@@ -189,10 +211,10 @@ function(engine_use_shaders target)
                 "${ENGINE_SHADER_OUTPUT_DIR}" "$<TARGET_FILE_DIR:${target}>/shaders"
         COMMAND ${CMAKE_COMMAND} -E touch "${stamp}"
         DEPENDS ${shader_outputs}
-        COMMENT "Copying compiled shaders next to ${target}"
+        COMMENT "Copying compiled shaders beside the programs in ${here}/"
         VERBATIM)
 
-    add_custom_target(${target}_shaders DEPENDS "${stamp}")
+    add_custom_target(${copies} DEPENDS "${stamp}")
 
     # ---- Lesson 6.15 found this one, and it only bites on a NEW shader ------
     #
@@ -215,8 +237,8 @@ function(engine_use_shaders target)
     # output files. `add_dependencies` between targets is what the generator
     # needs to place the rules in an order it can follow.
     if(shader_targets)
-        add_dependencies(${target}_shaders ${shader_targets})
+        add_dependencies(${copies} ${shader_targets})
     endif()
 
-    add_dependencies(${target} ${target}_shaders)
+    add_dependencies(${target} ${copies})
 endfunction()

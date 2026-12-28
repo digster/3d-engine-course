@@ -9,6 +9,7 @@
 #include <engine/core/arena.hpp>
 #include <engine/core/block_pool.hpp>
 #include <engine/core/denormals.hpp>
+#include <engine/core/file_watcher.hpp>
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/poison.hpp>
@@ -18,7 +19,10 @@
 #include <engine/ecs/registry.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -476,4 +480,88 @@ TEST(core, a_warning_is_seen_unless_somebody_turns_it_off)
     CHECK(SDL_GetLogPriority(log_gfx) > SDL_LOG_PRIORITY_CRITICAL);
 
     for (int c = log_core; c < log_category_count; ++c) { SDL_SetLogPriority(c, before[c - log_core]); }
+}
+
+// ---- Files that change (Lesson 9.9) ---------------------------------------------------------------
+
+TEST(core, a_file_is_reported_when_it_has_come_to_rest)
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / test::only_ours("engine_tests_watch");
+    fs::create_directories(dir);
+    const std::string path = (dir / "a.txt").string();
+    const auto write = [&](const char* text, std::ios::openmode how) { std::ofstream(path, std::ios::binary | how) << text; };
+    constexpr Uint64 ms = 1'000'000;
+
+    write("one", std::ios::trunc);
+    file_watcher w(250 * ms, 100 * ms);
+    w.watch(path);
+    w.watch(path);   // twice is once
+    w.watch((dir / "not there yet").string());
+    CHECK_EQ(w.size(), std::size_t{2});
+    Uint64 now = 0;
+    int reported = 0;
+    const auto run = [&](Uint64 for_ms) {
+        for (Uint64 t = 0; t < for_ms; t += 16)
+        {
+            now += 16 * ms;
+            reported += static_cast<int>(w.update(now).size());
+        }
+    };
+    run(2000);
+    CHECK_EQ(reported, 0);   // as it was is not a change
+
+    // Somebody writes for half a second, a piece now and a piece then.
+    for (int i = 0; i < 10; ++i)
+    {
+        write("and more ", std::ios::app);
+        run(48);
+        CHECK_EQ(reported, 0);
+    }
+    run(400);
+    CHECK_EQ(reported, 1);   // once, and only now
+    run(2000);
+    CHECK_EQ(reported, 1);
+
+    // An older file with another name is moved over it. Its time is before the one we know.
+    const std::string other = (dir / "b.txt").string();
+    std::ofstream(other, std::ios::binary) << "of the same length as a bit more, or not";
+    fs::last_write_time(other, fs::last_write_time(path) - std::chrono::hours(24));
+    fs::rename(other, path);
+    run(400);
+    CHECK_EQ(reported, 2);
+
+    // Gone is not a change that anybody can read, and back again is one.
+    fs::remove(path);
+    run(1000);
+    CHECK_EQ(reported, 2);
+    write("again", std::ios::trunc);
+    run(400);
+    CHECK_EQ(reported, 3);
+    std::ofstream(dir / "not there yet") << "now";
+    run(400);
+    CHECK_EQ(reported, 4);
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+}
+
+TEST(core, the_watcher_spreads_its_questions)
+{
+    file_watcher w(250'000'000, 100'000'000);
+    for (int i = 0; i < 100; ++i) { w.watch("nowhere/" + std::to_string(i)); }
+    const Uint64 before = w.questions();
+    Uint64 now = 0;
+    Uint64 most = 0;
+    for (int frame = 0; frame < 600; ++frame)   // ten seconds of 60 frames each
+    {
+        const Uint64 had = w.questions();
+        now += 16'666'667;
+        (void)w.update(now);
+        most = std::max(most, w.questions() - had);
+    }
+    CHECK_NEAR(static_cast<double>(w.questions() - before), 100.0 * 4.0 * 10.0, 10.0);   // each four times a second
+    CHECK(most <= 7);
+    // And after a pause of an hour not a million at once.
+    (void)w.update(now + 3'600'000'000'000);
+    CHECK(w.questions() - before < 4200);
 }

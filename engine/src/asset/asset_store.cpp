@@ -3,6 +3,7 @@
 #include <engine/asset/asset_store.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <SDL3/SDL_timer.h>
 
@@ -82,6 +83,7 @@ mesh_load asset_store::load_mesh(std::string_view name, const mesh_import& setti
     mesh_load out;
     out.report = load_obj(found.path.c_str(), data);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
@@ -167,6 +169,7 @@ image_load asset_store::load_image(std::string_view name)
     // about a name lookup rule.
     out.report = engine::load_image(found.path.c_str(), data);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
@@ -254,6 +257,7 @@ model_load asset_store::load_model(std::string_view name)
     gltf_scene_data scene;
     out.report = load_gltf(found.path.c_str(), scene);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
@@ -723,6 +727,130 @@ int asset_store::release_mesh(mesh_handle h)
     return released;
 }
 
+void asset_store::remember_file(std::string_view name, const std::string& path)
+{
+    if (std::none_of(files_.begin(), files_.end(), [&](const asset_file& f) { return f.name == name; })) { files_.push_back({std::string(name), path}); }
+}
+
+asset_reload asset_store::reload(std::string_view name)
+{
+    ENGINE_ZONE("asset_store::reload");
+    const std::string key(name);
+    asset_reload out;
+
+    // Into a store of its own first, with the functions that read it the first time. Whatever goes
+    // wrong there has not happened here.
+    asset_store fresh(paths_);
+    if (model_by_key_.contains(key))
+    {
+        out.model = true;
+        out.ok = fresh.load_model(name).ok();
+    }
+    else if (image_by_key_.contains(key))
+    {
+        out.ok = fresh.load_image(name).ok();
+        for (const texel_space space : {texel_space::srgb, texel_space::linear})
+        {
+            if (out.ok && find_texture(name, space).valid()) { out.ok = fresh.load_texture(name, space).ok(); }
+        }
+    }
+    else
+    {
+        for (const bool flip : {true, false})
+        {
+            const mesh_import settings{.flip_uv_v = flip};
+            if (find_mesh(name, settings).valid()) { out.ok = fresh.load_mesh(name, settings).ok(); }
+        }
+        if (fresh.files_.empty() && fresh.counters_.loads_failed == 0) { out.ok = true; }   // it was unloaded: nothing to do
+    }
+    counters_.files_read += fresh.counters_.files_read;
+    counters_.bytes_read += fresh.counters_.bytes_read;
+    if (out.ok) { adopt(fresh, out); }
+    return out;
+}
+
+/// Take over everything in `fresh`, name by name, under the handles that have that name here.
+void asset_store::adopt(asset_store& fresh, asset_reload& report)
+{
+    for (auto& [key, h] : fresh.mesh_by_key_)
+    {
+        if (mesh_data* const old = meshes_.get(find_mesh(key)); old != nullptr)
+        {
+            const mesh_handle mine = mesh_by_key_[key];
+            *old = std::move(*fresh.meshes_.get(h));
+            report.meshes.push_back(mine);
+            // What was made from the old one is of the old one.
+            std::vector<mesh_handle> made;
+            for (const derivation& d : mesh_derivations_)
+            {
+                if (d.source == mine.bits) { made.push_back(mesh_handle{d.derived}); }
+            }
+            for (const mesh_handle m : made) { (void)release_mesh(m); }
+        }
+        else { report.meshes.push_back(insert_mesh(key, std::move(*fresh.meshes_.get(h)))); }
+    }
+    for (auto& [key, h] : fresh.image_by_key_)
+    {
+        if (image_data* const old = images_.get(find_image(key)); old != nullptr) { *old = std::move(*fresh.images_.get(h)); }
+        else { (void)insert_image(key, std::move(*fresh.images_.get(h))); }
+    }
+
+    // A material holds handles of textures, and those in `fresh` mean nothing here. So note for
+    // each of them which one it has become.
+    std::unordered_map<std::uint32_t, texture_handle> became;
+    for (auto& [key, h] : fresh.texture_by_key_)
+    {
+        texture_handle mine;
+        if (const auto it = texture_by_key_.find(key); it != texture_by_key_.end() && textures_.contains(it->second))
+        {
+            mine = it->second;
+            *textures_.get(mine) = std::move(*fresh.textures_.get(h));
+        }
+        else
+        {
+            const std::string bare = key.substr(0, key.rfind("|linear"));
+            mine = derive_texture(find_image(bare), key, std::move(*fresh.textures_.get(h)));
+        }
+        became[h.bits] = mine;
+        report.textures.push_back(mine);
+    }
+    const auto ours = [&](texture_handle& h) {
+        if (const auto it = became.find(h.bits); it != became.end()) { h = it->second; }
+    };
+    for (auto& [key, h] : fresh.material_by_key_)
+    {
+        material m = *fresh.materials_.get(h);
+        for (texture_handle* const map : {&m.albedo_map, &m.normal_map, &m.metallic_roughness_map, &m.occlusion_map, &m.emissive_map}) { ours(*map); }
+        if (material* const old = materials_.get(find_material(key)); old != nullptr) { *old = m; }
+        else { (void)insert_material(key, m); }
+    }
+
+    // And what each model consists of: the same lists, with our handles. A model that has become
+    // smaller leaves something over, and nobody will ask for that again.
+    for (auto& [key, model] : fresh.model_by_key_)
+    {
+        for (std::size_t i = 0; i < model.meshes.size(); ++i) { model.meshes[i] = find_mesh(key + "#" + std::to_string(i)); }
+        const auto by_name = [&](material_handle& h) {
+            for (const auto& [name, theirs] : fresh.material_by_key_)
+            {
+                if (theirs == h)
+                {
+                    h = find_material(name);
+                    return;
+                }
+            }
+        };
+        for (material_handle& h : model.materials) { by_name(h); }
+        for (material_handle& h : model.mesh_material) { by_name(h); }
+        if (const auto it = model_by_key_.find(key); it != model_by_key_.end())
+        {
+            for (std::size_t i = model.meshes.size(); i < it->second.meshes.size(); ++i) { (void)unload_mesh(it->second.meshes[i]); }
+        }
+        model_by_key_[key] = std::move(model);
+    }
+    for (const asset_file& f : fresh.files_) { remember_file(f.name, f.path); }
+}
+
 int asset_store::unload_mesh(mesh_handle h)
 {
     if (!meshes_.contains(h)) { return 0; }
@@ -825,6 +953,7 @@ int asset_store::unload_all()
     texture_by_key_.clear();
     material_by_key_.clear();
     model_by_key_.clear();
+    files_.clear();
     mesh_derivations_.clear();
     texture_derivations_.clear();
 

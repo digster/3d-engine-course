@@ -247,6 +247,22 @@ struct asset_counters
 ///
 /// Not copyable — it owns pools, and a copy would issue handles that resolve in two
 /// places and are unloaded from one. Movable, so it can be returned and stored.
+/// A file that something in the store came from: its name here, and where it lies. Lesson 9.9.
+struct asset_file
+{
+    std::string name;
+    std::string path;
+};
+
+/// What `asset_store::reload` has done. Lesson 9.9.
+struct asset_reload
+{
+    bool ok = false;                        ///< false: the file cannot be read, and nothing has changed
+    std::vector<mesh_handle> meshes;        ///< the same handles as before, and new data behind them
+    std::vector<texture_handle> textures;
+    bool model = false;                     ///< it was a model, and may consist of other parts now
+};
+
 class asset_store
 {
 public:
@@ -406,6 +422,19 @@ public:
     /// aliasing failure, in a new costume). Two lists, two types, no tag.
     [[nodiscard]] int derived_count(image_handle source) const;
 
+    // ---- Reading again (Lesson 9.9) ----------------------------------------
+
+    /// Every file that has been read so far.
+    [[nodiscard]] const std::vector<asset_file>& files() const { return files_; }
+
+    /// Read a file again and put what is in it behind the handles that are there already, so that
+    /// nobody who holds one has to be told. Those who hold a COPY of the data do: the graphics
+    /// card (`world_renderer::changed`) and every `renderable` with a material out of a model
+    /// (`refresh_model`).
+    ///
+    /// All or nothing: if the file cannot be read, everything is as it was.
+    [[nodiscard]] asset_reload reload(std::string_view name);
+
     // ---- Unloading ---------------------------------------------------------
 
     /// Release `h` and everything derived from it. Returns how many assets went.
@@ -430,6 +459,7 @@ public:
     /// character skinned on the CPU (7.6). Lesson 9.5. Whoever has a copy must be told, and the
     /// graphics card has one: `world_renderer::changed`.
     [[nodiscard]] mesh_data* edit_mesh(mesh_handle h) { return meshes_.get(h); }
+    [[nodiscard]] texture* edit_texture(texture_handle h) { return textures_.get(h); }   // 9.9, and the same rule
 
     [[nodiscard]] const image_pool& images() const { return images_; }
 
@@ -476,6 +506,9 @@ private:
     };
 
     /// Free `h` and its dependents without touching the name maps' iterators.
+    void remember_file(std::string_view name, const std::string& path);
+    void adopt(asset_store& fresh, asset_reload& report);
+
     int release_mesh(mesh_handle h);
     int release_texture(texture_handle h);
 
@@ -519,6 +552,7 @@ private:
     /// see `derived_count(image_handle)`.
     std::vector<derivation> texture_derivations_;
 
+    std::vector<asset_file> files_;                              ///< 9.9
     asset_counters counters_;
 };
 

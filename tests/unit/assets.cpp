@@ -381,3 +381,117 @@ TEST(assets, a_model_put_into_a_world_goes_where_it_is_put)
     world.view<renderable>().each([&](const renderable&) { ++left; });
     CHECK_EQ(left, parts);
 }
+
+// ---- Reading again (Lesson 9.9) -------------------------------------------------------------------
+
+namespace {
+
+/// Three by five, all of it #336699.
+constexpr unsigned char k_small_png[] = {
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x03,
+    0x00, 0x00, 0x00, 0x05, 0x08, 0x02, 0x00, 0x00, 0x00, 0x0f, 0x13, 0xc1, 0xf5, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0xda, 0x63, 0x30, 0x4e, 0x9b, 0x09, 0x41, 0x0c, 0x44, 0xb2, 0x00, 0xba, 0x85, 0x11, 0xef, 0xa6, 0xbc, 0x5b,
+    0x31, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+
+/// Put one file over another in one step, as a good editor does.
+void replace(const std::filesystem::path& by, const std::filesystem::path& at)
+{
+    const std::filesystem::path beside = at.string() + ".tmp";
+    std::filesystem::copy_file(by, beside, std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::rename(beside, at);
+}
+
+} // namespace
+
+TEST(assets, a_file_read_again_is_behind_the_old_handle)
+{
+    const scratch_directory dir("again");
+    asset_store store{search_path{}};
+    store.paths().add_root(dir.path.string());
+    replace("assets/cube.obj", dir.path / "thing.obj");
+    replace("assets/uv_grid.png", dir.path / "picture.png");
+    const mesh_handle mesh = store.load_mesh("thing.obj").handle;
+    const mesh_handle bare = store.load_mesh("thing.obj", {.flip_uv_v = false}).handle;
+    const mesh_handle made = store.derive_mesh(mesh, with_normals(cube_mesh(), normal_style::flat));
+    const texture_handle colours = store.load_texture("picture.png").handle;
+    const texture_handle numbers = store.load_texture("picture.png", texel_space::linear).handle;
+    CHECK_EQ(store.files().size(), std::size_t{2});
+    const std::size_t cube = store.mesh_at(mesh)->triangle_count();
+    const int width = store.texture_at(colours)->width();
+
+    replace("assets/torus.obj", dir.path / "thing.obj");
+    const asset_reload r = store.reload("thing.obj");
+    CHECK(r.ok && !r.model);
+    CHECK_EQ(r.meshes.size(), std::size_t{2});   // both ways of reading it
+    CHECK(store.mesh_at(mesh)->triangle_count() > 10 * cube);
+    CHECK_EQ(store.mesh_at(bare)->triangle_count(), store.mesh_at(mesh)->triangle_count());
+    CHECK_NEAR(store.mesh_at(mesh)->uvs[1].y, 1.0f - store.mesh_at(bare)->uvs[1].y, 1.0e-6f);
+    CHECK(store.mesh_at(made) == nullptr);       // it was made from what is no more
+    CHECK_EQ(store.find_mesh("thing.obj"), mesh);
+
+    // A picture of another size, in both of its readings.
+    (void)dir.write("picture.png", std::string(reinterpret_cast<const char*>(k_small_png), sizeof k_small_png));
+    const asset_reload p = store.reload("picture.png");
+    CHECK(p.ok);
+    CHECK_EQ(p.textures.size(), std::size_t{2});
+    CHECK(width != 3 && store.texture_at(colours)->width() == 3 && store.texture_at(numbers)->height() == 5);
+    CHECK(store.texture_at(colours)->space() == texel_space::srgb && store.texture_at(numbers)->space() == texel_space::linear);
+
+    // What cannot be read changes nothing.
+    (void)dir.write("thing.obj", "v 1 2\nthis is no mesh\n");
+    (void)dir.write("picture.png", "nor this a picture");
+    CHECK(!store.reload("thing.obj").ok);
+    CHECK(!store.reload("picture.png").ok);
+    CHECK(store.mesh_at(mesh)->triangle_count() > 10 * cube);
+    CHECK_EQ(store.texture_at(colours)->width(), 3);
+
+    // And nobody has it any more: that is no failure.
+    (void)store.unload_mesh(mesh);
+    (void)store.unload_mesh(bare);
+    CHECK(store.reload("thing.obj").ok);
+}
+
+TEST(assets, a_model_read_again_takes_its_instances_along)
+{
+    const scratch_directory dir("models");
+    asset_store store{search_path{}};
+    store.paths().add_root(dir.path.string());
+    replace("assets/shapes.glb", dir.path / "thing.glb");
+    // Something that shifts the numbers, or the handles of the store that `reload` reads into would
+    // be right here too, by accident.
+    (void)store.insert_texture("first come", texture(1, 1));
+    ecs::registry world;
+    const model_load before = store.load_model("thing.glb");
+    CHECK(before.meshes.size() > 1);
+    const ecs::entity one = spawn_model(world, store, before, {.position = {1.0f, 2.0f, 3.0f}});
+    (void)spawn_model(world, store, before);
+    const std::size_t entities = world.size();
+
+    // The lantern has one mesh, and pictures; the shapes had several, and none.
+    replace("assets/lantern.glb", dir.path / "thing.glb");
+    const asset_reload r = store.reload("thing.glb");
+    CHECK(r.ok && r.model);
+    CHECK(!r.textures.empty());
+    CHECK_EQ(refresh_model(world, store, "thing.glb"), 2);
+    CHECK_EQ(refresh_model(world, store, "other.glb"), 0);
+    const model_load after = store.load_model("thing.glb");
+    CHECK(after.cached);
+    CHECK(after.meshes[0] == before.meshes[0]);             // the same handle
+    CHECK(store.mesh_at(before.meshes.back()) == nullptr);   // and what is too many is gone
+    CHECK_EQ(world.size(), entities - 2 * (before.meshes.size() - after.meshes.size()));
+    CHECK_EQ(world.get<transform>(one)->position.y, 2.0f);
+    std::size_t parts = 0;
+    world.view<renderable, generated>().each([&](const renderable& p, const generated&) {
+        ++parts;
+        CHECK(store.mesh_at(p.mesh) != nullptr);
+        CHECK_EQ(p.mat.albedo_map, store.find_texture("thing.glb:image3"));      // of this store, not of the one it was read into
+        CHECK_EQ(p.mat.normal_map, store.find_texture("thing.glb:image1", texel_space::linear));
+    });
+    CHECK_EQ(parts, 2 * after.meshes.size());
+
+    // And back.
+    replace("assets/shapes.glb", dir.path / "thing.glb");
+    CHECK(store.reload("thing.glb").ok);
+    (void)refresh_model(world, store, "thing.glb");
+    CHECK_EQ(world.size(), entities);
+}

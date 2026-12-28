@@ -92,6 +92,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Named, not included — see the note above. `collect_renderables` takes a
@@ -274,5 +275,9 @@ ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const m
 
 /// Only the parts, below an entity that is there already.
 void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model);
+
+/// The model `name` has been read again (Lesson 9.9): give every instance of it new parts. Returns
+/// how many there were. Whatever hung on an old part goes with it.
+int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name);
 
 }   // namespace engine

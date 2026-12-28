@@ -567,3 +567,70 @@ TEST(gpu, sparks_fly)
     }
     CHECK(level(s.shot().pixel_at(32, 40)) > 100);
 }
+
+// ---- While it runs (Lesson 9.9) -------------------------------------------------------------------
+
+TEST(gpu, new_shaders_and_nobody_notices)
+{
+    studio s({.samples = 1, .sparks = 1024});
+    s.settings.sun.key.direction = normalised(vec3{-0.4f, -1.0f, -0.5f});
+    s.settings.sun.key.irradiance = 3.0f;
+    s.settings.bloom.enabled = true;
+    (void)s.put(s.cube, plaster(), {.scale = {0.7f, 0.7f, 0.7f}});
+    const framebuffer before = s.shot();
+    if (!s.ready) { return; }
+    // Right after a frame, while the card may still be at work with the old ones. Many times,
+    // so that whoever lets go of something too early is found out (CI has the validation layers).
+    for (int i = 0; i < 8; ++i)
+    {
+        CHECK(s.view.reload_shaders());
+        CHECK_EQ(furthest(before, s.shot()), 0);
+    }
+    // And the fire can be lit again.
+    emitter_settings fire;
+    fire.origin = {0.0f, -1.0f, 1.0f};
+    fire.rate = 6000.0f;
+    for (int i = 0; i < 16; ++i)
+    {
+        s.view.step_sparks(fire, 1.0f / 60.0f);
+        (void)s.shot();
+    }
+    CHECK(furthest(before, s.shot()) > 100);
+}
+
+TEST(gpu, a_shader_that_does_not_work_changes_nothing)
+{
+    studio s;
+    (void)s.put(s.cube, glowing({0.5f, 0.2f, 0.1f}), {});
+    const framebuffer before = s.shot();
+    if (!s.ready) { return; }
+    const std::string file = std::string(SDL_GetBasePath()) + "shaders/skybox.frag.json";
+    const std::string away = file + ".away";
+    CHECK(SDL_RenamePath(file.c_str(), away.c_str()));
+    CHECK(!s.view.reload_shaders());
+    CHECK_EQ(furthest(before, s.shot()), 0);
+    CHECK(SDL_RenamePath(away.c_str(), file.c_str()));
+    CHECK(s.view.reload_shaders());
+    CHECK_EQ(furthest(before, s.shot()), 0);
+}
+
+TEST(gpu, new_data_behind_an_old_handle_is_drawn)
+{
+    studio s;
+    const texture_handle paint = s.assets.insert_texture("paint", texture(4, 4, 0xFFFF0000u));
+    material m = plaster();
+    m.albedo_map = paint;
+    (void)s.put(s.quad, m, {.scale = {4.0f, 4.0f, 1.0f}}, false);
+    s.settings.sun.key.direction = {0.0f, 0.0f, -1.0f};
+    s.settings.sun.key.irradiance = 3.0f;
+    const Uint32 red = s.shot().pixel_at(32, 32);
+    if (!s.ready) { return; }
+    CHECK(red_of(red) > 50 + blue_of(red));
+
+    // Another colour and another size, as `asset_store::reload` would do it.
+    *s.assets.edit_texture(paint) = texture(16, 16, 0xFF0000FFu);
+    CHECK_EQ(s.shot().pixel_at(32, 32), red);   // the card has a copy, and nobody has told it
+    s.view.changed(paint);
+    const Uint32 blue = s.shot().pixel_at(32, 32);
+    CHECK(blue_of(blue) > 50 + red_of(blue));
+}

@@ -105,6 +105,21 @@ bool mirrors(const mat4& m) { return dot(cross(xyz(m.c0), xyz(m.c1)), xyz(m.c2))
 
 } // namespace
 
+/// Everything that is made from shaders. It is made as a whole, so that it can be made again while
+/// the old one still draws (Lesson 9.9).
+struct shader_programs
+{
+    gpu_scene_renderer surfaces;
+    gpu_shadow_map cascades;
+    gpu_local_shadows lamp_shadows;
+    gpu_instanced_depth depth_batches;
+    gpu_skybox sky;
+    gpu_bloom bloom;
+    gpu_tonemap_pass tonemap;
+    gpu_overlay overlay;
+    gpu_particles sparks;
+};
+
 struct world_renderer::state
 {
     // ---- What lives as long as the renderer. Members are destroyed from the last to the first, so
@@ -116,18 +131,12 @@ struct world_renderer::state
     world_renderer_config config;
     SDL_GPUTextureFormat display_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUTextureFormat shadow_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1;
 
     gpu_assets assets;
-    gpu_scene_renderer surfaces;
-    gpu_shadow_map cascades;
-    gpu_local_shadows lamp_shadows;
-    gpu_instanced_depth depth_batches;
-    gpu_skybox sky;
-    gpu_bloom bloom;
-    gpu_tonemap_pass tonemap;
-    gpu_overlay overlay;
-    gpu_particles sparks;
+    std::unique_ptr<shader_programs> programs;
+    font_atlas font;                ///< for the overlay, if that is made again
     gpu_sampler surface_sampler;
     gpu_sampler sky_sampler;
     gpu_sampler lut_sampler;
@@ -205,6 +214,7 @@ struct world_renderer::state
     const draw_on_top* on_top = nullptr;
 
     [[nodiscard]] bool create(SDL_Window* window, const world_renderer_config& c);
+    [[nodiscard]] std::unique_ptr<shader_programs> make_programs() const;
     ~state();
     void wait_for_last_frame();
 
@@ -250,6 +260,29 @@ world_renderer::state::~state()
     SDL_WaitForGPUIdle(device.handle());
 }
 
+/// All of them or none. What is wrong has been logged by whoever noticed it.
+std::unique_ptr<shader_programs> world_renderer::state::make_programs() const
+{
+    ENGINE_ZONE("make shader programs");
+    shader_set shaders;
+    if (!shaders.load(device, config.sparks > 0))
+    {
+        ENGINE_LOG_ERROR(log_gpu, "world_renderer: a shader is missing or cannot be used. They belong in `shaders/` beside the program (4.3)");
+        return nullptr;
+    }
+    auto p = std::make_unique<shader_programs>();
+    const bool made = p->surfaces.create(device, shaders.scene.handle(), shaders.surface.handle(), depth_format, k_hdr_format, samples, shaders.scene_instanced.handle())
+                   && p->cascades.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), config.shadow_resolution, shadow_format, k_max_cascades)
+                   && p->depth_batches.create(device, shaders.scene_instanced.handle(), shaders.shadow_fs.handle(), shadow_format)
+                   && p->lamp_shadows.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), shadow_format, {}, config.spot_shadows, config.point_shadows)
+                   && p->sky.create(device, shaders.sky_vs.handle(), shaders.sky_fs.handle(), k_hdr_format, depth_format, samples)
+                   && p->bloom.create(device, shaders.screen.handle(), shaders.bright.handle(), shaders.down.handle(), shaders.up.handle())
+                   && p->tonemap.create(device, shaders.screen.handle(), shaders.tonemap.handle(), display_format)
+                   && p->overlay.create(device, shaders.overlay_vs.handle(), shaders.overlay_fs.handle(), display_format)
+                   && (config.sparks == 0 || p->sparks.create(device, config.sparks, shaders.spark_vs.handle(), shaders.spark_fs.handle(), k_hdr_format, depth_format, samples));
+    return made ? std::move(p) : nullptr;
+}
+
 bool world_renderer::state::create(SDL_Window* window, const world_renderer_config& c)
 {
     config = c;
@@ -262,29 +295,15 @@ bool world_renderer::state::create(SDL_Window* window, const world_renderer_conf
     }
     if (!device.create(window, c.debug).ok()) { return false; }   // it has said why
 
-    shader_set shaders;
-    if (!shaders.load(device, c.sparks > 0))
-    {
-        ENGINE_LOG_ERROR(log_gpu, "world_renderer: a shader is missing. They belong in `shaders/` beside the program (4.3)");
-        return false;
-    }
-
     constexpr SDL_GPUTextureFormat k_depths[] = {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTUREFORMAT_D16_UNORM};
     depth_format = supported_depth_format(device, k_depths, 3);
-    const SDL_GPUTextureFormat shadow_format = supported_shadow_format(device, k_depths, 3);
+    shadow_format = supported_shadow_format(device, k_depths, 3);
     samples = samples_for(device, depth_format, c.samples);
     display_format = window != nullptr ? device.report().swapchain_format : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 
     assets.create(device);
-    const bool made = surfaces.create(device, shaders.scene.handle(), shaders.surface.handle(), depth_format, k_hdr_format, samples, shaders.scene_instanced.handle())
-                   && cascades.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), c.shadow_resolution, shadow_format, k_max_cascades)
-                   && depth_batches.create(device, shaders.scene_instanced.handle(), shaders.shadow_fs.handle(), shadow_format)
-                   && lamp_shadows.create(device, shaders.shadow_vs.handle(), shaders.shadow_fs.handle(), shadow_format, {}, c.spot_shadows, c.point_shadows)
-                   && sky.create(device, shaders.sky_vs.handle(), shaders.sky_fs.handle(), k_hdr_format, depth_format, samples)
-                   && bloom.create(device, shaders.screen.handle(), shaders.bright.handle(), shaders.down.handle(), shaders.up.handle())
-                   && tonemap.create(device, shaders.screen.handle(), shaders.tonemap.handle(), display_format)
-                   && overlay.create(device, shaders.overlay_vs.handle(), shaders.overlay_fs.handle(), display_format)
-                   && (c.sparks == 0 || sparks.create(device, c.sparks, shaders.spark_vs.handle(), shaders.spark_fs.handle(), k_hdr_format, depth_format, samples))
+    programs = make_programs();
+    const bool made = programs != nullptr
                    && surface_sampler.create(device, filter::linear, address_mode::repeat, "surfaces", filter::linear, 8)
                    && sky_sampler.create(device, filter::linear, address_mode::clamp_to_edge, "sky", filter::linear)
                    && lut_sampler.create(device, filter::linear, address_mode::clamp_to_edge, "brdf table")
@@ -342,10 +361,24 @@ bool world_renderer::set_sky(const cube_map& shown, const cube_map& light, job_s
 
 bool world_renderer::set_font(const font_atlas& atlas)
 {
+    if (&atlas != &st_->font) { st_->font = atlas; }
     SDL_GPUCommandBuffer* const cb = SDL_AcquireGPUCommandBuffer(st_->device.handle());
     if (cb == nullptr) { return false; }
-    const bool ok = st_->overlay.set_font(st_->device, cb, atlas);
+    const bool ok = st_->programs->overlay.set_font(st_->device, cb, atlas);
     return SDL_SubmitGPUCommandBuffer(cb) && ok;
+}
+
+bool world_renderer::reload_shaders()
+{
+    ENGINE_ZONE("world_renderer::reload_shaders");
+    // The new ones first. If one of them does not work we have lost nothing, and the picture stays.
+    std::unique_ptr<shader_programs> fresh = st_->make_programs();
+    if (fresh == nullptr) { return false; }
+
+    // The card may be busy with a frame that uses the old ones. SDL knows, and lets go of them only
+    // when it has finished: "release" means that WE will not use them again.
+    st_->programs = std::move(fresh);
+    return !st_->font.valid() || set_font(st_->font);
 }
 
 void world_renderer::changed(mesh_handle h) { st_->assets.changed(h); }
@@ -354,8 +387,8 @@ void world_renderer::forget_unloaded(const asset_store& store) { st_->assets.for
 
 void world_renderer::step_sparks(const emitter_settings& emitter, float h)
 {
-    if (!st_->sparks.valid() || st_->spark_step_count >= k_max_spark_steps) { return; }
-    const Uint32 room = st_->sparks.capacity();
+    if (!st_->programs->sparks.valid() || st_->spark_step_count >= k_max_spark_steps) { return; }
+    const Uint32 room = st_->programs->sparks.capacity();
     const emission_window born = st_->spark_clock.advance(emitter.rate, h, room);
     st_->spark_steps[static_cast<std::size_t>(st_->spark_step_count++)] = make_step_uniforms(emitter, born, h, room);
 }
@@ -405,7 +438,7 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
     s.choose();
     const int shadows = s.fit_shadows();
     s.send_instances(cb);
-    s.hud = hud != nullptr && s.overlay.upload(cb, *hud) ? hud : nullptr;
+    s.hud = hud != nullptr && s.programs->overlay.upload(cb, *hud) ? hud : nullptr;
     if (s.lamp_count > 0)
     {
         (void)s.lamps_buffer.write(cb, s.lamp_records.data(), static_cast<Uint32>(s.lamp_count) * static_cast<Uint32>(sizeof(gpu_local_light)));
@@ -617,9 +650,9 @@ int world_renderer::state::fit_shadows()
         for (int i = 0; i < fit.count; ++i) { add(fit.cams[i], -1); }
     }
 
-    lamp_count = lamp_shadows.prepare(lamps, lamp_records);
+    lamp_count = programs->lamp_shadows.prepare(lamps, lamp_records);
     light.local_light_count = static_cast<float>(lamp_count);
-    for (int j = 0; j < lamp_shadows.job_count(); ++j) { add(lamp_shadows.job(j).cam, j); }
+    for (int j = 0; j < programs->lamp_shadows.job_count(); ++j) { add(programs->lamp_shadows.job(j).cam, j); }
     return n;
 }
 
@@ -634,11 +667,11 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
     const auto depth_array = [&](int size, int layers, SDL_GPUTextureFormat format) {
         return fg_texture_desc{.width = static_cast<Uint32>(size), .height = static_cast<Uint32>(size), .format = format, .layers = static_cast<Uint32>(layers), .array = true, .depth = true};
     };
-    cascade_maps = graph.import("cascades", cascades.texture(), depth_array(cascades.resolution(), cascades.layers(), cascades.format()));
-    spot_maps = graph.import("spot shadows", lamp_shadows.spot_texture(),
-                             depth_array(lamp_shadows.settings().spot_resolution, lamp_shadows.max_spots(), lamp_shadows.format()));
-    point_maps = graph.import("point shadows", lamp_shadows.point_texture(),
-                              depth_array(lamp_shadows.settings().point_resolution, 6 * lamp_shadows.max_points(), lamp_shadows.format()));
+    cascade_maps = graph.import("cascades", programs->cascades.texture(), depth_array(programs->cascades.resolution(), programs->cascades.layers(), programs->cascades.format()));
+    spot_maps = graph.import("spot shadows", programs->lamp_shadows.spot_texture(),
+                             depth_array(programs->lamp_shadows.settings().spot_resolution, programs->lamp_shadows.max_spots(), programs->lamp_shadows.format()));
+    point_maps = graph.import("point shadows", programs->lamp_shadows.point_texture(),
+                              depth_array(programs->lamp_shadows.settings().point_resolution, 6 * programs->lamp_shadows.max_points(), programs->lamp_shadows.format()));
     for (int i = 0; i < shadow_count; ++i)
     {
         shadow_pass& p = shadow_passes[static_cast<std::size_t>(i)];
@@ -648,7 +681,7 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
             cascade_maps = graph.clear_depth(pass, cascade_maps, 1.0f, static_cast<Uint32>(i));
             continue;
         }
-        const local_shadow_job& job = lamp_shadows.job(p.lamp_job);
+        const local_shadow_job& job = programs->lamp_shadows.job(p.lamp_job);
         const bool spot = job.kind == local_light_kind::spot;
         const int pass = graph.add_pass(spot ? "spot shadow" : "point shadow", run_shadow, &p);
         fg_texture& maps = spot ? spot_maps : point_maps;
@@ -657,24 +690,24 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
 
     // ---- Sparks: compute, and only when there are any (6.18b)
     fg_buffer args;
-    if (sparks.valid())
+    if (programs->sparks.valid())
     {
-        spark_state = graph.import_buffer("spark state", sparks.state(), sparks.state_bytes());
-        spark_alive = graph.import_buffer("spark list", sparks.alive(), sparks.capacity() * 4u);
-        args = graph.import_buffer("spark count", sparks.args(), 16u);
+        spark_state = graph.import_buffer("spark state", programs->sparks.state(), programs->sparks.state_bytes());
+        spark_alive = graph.import_buffer("spark list", programs->sparks.alive(), programs->sparks.capacity() * 4u);
+        args = graph.import_buffer("spark count", programs->sparks.args(), 16u);
         for (int k = 0; k < spark_step_count; ++k)
         {
             spark_passes[static_cast<std::size_t>(k)] = {this, k};
             const int pass = graph.add_compute_pass("step sparks", [](const fg_pass_context& ctx, void* user) {
                 const auto& p = *static_cast<const spark_pass*>(user);
-                p.st->sparks.record_step(ctx.cb, ctx.compute, p.st->spark_steps[static_cast<std::size_t>(p.step)]); }, &spark_passes[static_cast<std::size_t>(k)]);
+                p.st->programs->sparks.record_step(ctx.cb, ctx.compute, p.st->spark_steps[static_cast<std::size_t>(p.step)]); }, &spark_passes[static_cast<std::size_t>(k)]);
             spark_state = graph.keep_buffer(pass, spark_state, 0);
         }
-        const int clear = graph.add_compute_pass("clear spark count", [](const fg_pass_context& ctx, void* user) { static_cast<const state*>(user)->sparks.record_clear(ctx.compute); }, this);
+        const int clear = graph.add_compute_pass("clear spark count", [](const fg_pass_context& ctx, void* user) { static_cast<const state*>(user)->programs->sparks.record_clear(ctx.compute); }, this);
         args = graph.write_buffer(clear, args, 0);
         const int compact = graph.add_compute_pass("list living sparks", [](const fg_pass_context& ctx, void* user) {
             const auto& s = *static_cast<const state*>(user);
-            s.sparks.record_compact(ctx.cb, ctx.compute, ctx.buffer(s.spark_state)); }, this);
+            s.programs->sparks.record_compact(ctx.cb, ctx.compute, ctx.buffer(s.spark_state)); }, this);
         graph.read_buffer(compact, spark_state);
         args = graph.keep_buffer(compact, args, 0);
         spark_alive = graph.write_buffer(compact, spark_alive, 1);
@@ -688,7 +721,7 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
     graph.sample(scene, cascade_maps);
     graph.sample(scene, spot_maps);
     graph.sample(scene, point_maps);
-    if (sparks.valid())
+    if (programs->sparks.valid())
     {
         graph.read_buffer(scene, spark_state);
         graph.read_buffer(scene, spark_alive);
@@ -753,8 +786,8 @@ void world_renderer::state::declare(SDL_GPUTexture* target, Uint32 width, Uint32
 void world_renderer::state::run_shadow(const fg_pass_context& ctx, void* user)
 {
     const auto& p = *static_cast<const shadow_pass*>(user);
-    const int side = p.lamp_job < 0 ? p.st->cascades.resolution() : p.st->lamp_shadows.job(p.lamp_job).resolution;
-    p.st->depth_batches.record(ctx.cb, ctx.pass, side, p.cam, p.casters, p.st->instances_buffer.handle());
+    const int side = p.lamp_job < 0 ? p.st->programs->cascades.resolution() : p.st->programs->lamp_shadows.job(p.lamp_job).resolution;
+    p.st->programs->depth_batches.record(ctx.cb, ctx.pass, side, p.cam, p.casters, p.st->instances_buffer.handle());
 }
 
 void world_renderer::state::run_scene(const fg_pass_context& ctx, void* user)
@@ -769,46 +802,46 @@ void world_renderer::state::run_scene(const fg_pass_context& ctx, void* user)
                                                        .count = s.lamp_count,
                                                        .spot_shadows = ctx.texture(s.spot_maps),
                                                        .point_shadows = ctx.texture(s.point_maps),
-                                                       .shadow_sampler = s.lamp_shadows.sampler()};
+                                                       .shadow_sampler = s.programs->lamp_shadows.sampler()};
     const auto count = [&](const draw_stats& d) {
         s.report.draw_calls += d.draws;
         s.report.triangles += d.triangles;
     };
     const auto one_by_one = [&](const std::vector<gpu_draw_item>& items) {
-        count(s.surfaces.render(ctx.cb, ctx.pass, items.data(), static_cast<int>(items.size()), s.camera, s.light, s.surface_sampler.handle(),
-                                nullptr, ctx.texture(s.cascade_maps), s.cascades.sampler(), &s.cascade_data,
-                                around.complete() ? &around : nullptr, &lamps));
+        count(s.programs->surfaces.render(ctx.cb, ctx.pass, items.data(), static_cast<int>(items.size()), s.camera, s.light, s.surface_sampler.handle(),
+                                          nullptr, ctx.texture(s.cascade_maps), s.programs->cascades.sampler(), &s.cascade_data,
+                                          around.complete() ? &around : nullptr, &lamps));
     };
 
-    count(s.surfaces.render_batched(ctx.cb, ctx.pass, s.batches.data(), static_cast<int>(s.batches.size()), s.instances_buffer.handle(), s.camera,
-                                    s.light, s.surface_sampler.handle(), nullptr, ctx.texture(s.cascade_maps), s.cascades.sampler(),
-                                    &s.cascade_data, around.complete() ? &around : nullptr, &lamps));
+    count(s.programs->surfaces.render_batched(ctx.cb, ctx.pass, s.batches.data(), static_cast<int>(s.batches.size()), s.instances_buffer.handle(), s.camera,
+                                              s.light, s.surface_sampler.handle(), nullptr, ctx.texture(s.cascade_maps), s.programs->cascades.sampler(),
+                                              &s.cascade_data, around.complete() ? &around : nullptr, &lamps));
     one_by_one(s.single);
-    s.sky.record(ctx.cb, ctx.pass, s.world_from_camera, s.lens.fovy, s.aspect, s.sky_cube.handle(), s.sky_sampler.handle(), s.settings.sky_intensity);
+    s.programs->sky.record(ctx.cb, ctx.pass, s.world_from_camera, s.lens.fovy, s.aspect, s.sky_cube.handle(), s.sky_sampler.handle(), s.settings.sky_intensity);
     one_by_one(s.glass);
-    if (s.sparks.valid())
+    if (s.programs->sparks.valid())
     {
         particle_draw_uniforms look = s.spark_look;
         look.clip_from_world = s.camera.clip_from_world;
         look.right = normalised(xyz(s.world_from_camera.c0));
         look.up = normalised(xyz(s.world_from_camera.c1));
-        s.sparks.record_draw(ctx.cb, ctx.pass, look, ctx.buffer(s.spark_state));
+        s.programs->sparks.record_draw(ctx.cb, ctx.pass, look, ctx.buffer(s.spark_state));
     }
 }
 
 void world_renderer::state::run_bloom(const fg_pass_context& ctx, void* user)
 {
     const auto& p = *static_cast<const bloom_pass*>(user);
-    p.st->bloom.record_stage(ctx.cb, ctx.pass, p.stage, ctx.texture(p.source), p.width, p.height, p.st->settings.bloom, p.st->settings.tone.exposure);
+    p.st->programs->bloom.record_stage(ctx.cb, ctx.pass, p.stage, ctx.texture(p.source), p.width, p.height, p.st->settings.bloom, p.st->settings.tone.exposure);
 }
 
 void world_renderer::state::run_finish(const fg_pass_context& ctx, void* user)
 {
     const auto& s = *static_cast<const state*>(user);
     const bool encode = !is_srgb_format(s.display_format);   // if the target will not, the shader must (6.1)
-    s.tonemap.render(ctx.cb, ctx.pass, ctx.texture(s.scene_colour), s.settings.tone, encode,
-                     s.bloom_result.valid() ? ctx.texture(s.bloom_result) : nullptr, s.settings.bloom.intensity);
-    if (s.hud != nullptr) { s.overlay.record(ctx.cb, ctx.pass, *s.hud, encode); }
+    s.programs->tonemap.render(ctx.cb, ctx.pass, ctx.texture(s.scene_colour), s.settings.tone, encode,
+                               s.bloom_result.valid() ? ctx.texture(s.bloom_result) : nullptr, s.settings.bloom.intensity);
+    if (s.hud != nullptr) { s.programs->overlay.record(ctx.cb, ctx.pass, *s.hud, encode); }
     if (s.on_top != nullptr) { (*s.on_top)(ctx.cb, ctx.pass); }
 }
 

@@ -130,6 +130,10 @@ public:
     frame_report draw(ecs::registry& world, const asset_store& assets, const frame_settings& settings,
                       const overlay_batch* hud = nullptr, const draw_on_top& on_top = {});
 
+    /// Read the compiled shaders again and draw with those from now on. If one of them cannot be
+    /// used everything stays as it was, and the log says why. The sparks begin anew. Lesson 9.9.
+    bool reload_shaders();
+
     /// Let the sparks burn on for one step of the simulation, at the next `draw`. Call it from
     /// `on_fixed_step`. Needs `config.sparks`.
     void step_sparks(const emitter_settings& emitter, float h);

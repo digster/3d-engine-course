@@ -63,8 +63,10 @@
 #include <engine/core/assert.hpp>
 #include <engine/core/block_pool.hpp>
 #include <engine/core/bench.hpp>
+#include <engine/core/build_tree.hpp>
 #include <engine/core/clock.hpp>
 #include <engine/core/denormals.hpp>
+#include <engine/core/file_watcher.hpp>
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/handle.hpp>
 #include <engine/core/input.hpp>
@@ -299,6 +301,7 @@
 // Lesson 9.8. `component_types.hpp` says what a component consists of, and `scene_file.hpp` writes
 // and reads whatever has been described that way.
 #include <engine/scene/component_types.hpp>
+#include <engine/scene/live_reload.hpp>
 #include <engine/scene/scene_file.hpp>
 
 // ---- Tooling ---------------------------------------------------------------

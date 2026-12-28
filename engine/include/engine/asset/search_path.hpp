@@ -83,6 +83,9 @@ public:
     /// when they launched the program. That distinction is the difference between
     /// "works when I run it from the build folder" and "works" — it is Lesson
     /// 3.5's argument, kept, and now stated in one place instead of three.
+    ///
+    /// **And before that the originals**, if the program still stands where it was built (Lesson
+    /// 9.9). What you edit is then what it reads. A program that was packed has only the first.
     [[nodiscard]] static search_path standard();
 
     /// A path with one root: `<base>/<subdir>`, where base is where the

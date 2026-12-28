@@ -148,4 +148,24 @@ void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store&
     }
 }
 
+int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name)
+{
+    std::vector<ecs::entity> instances;
+    world.view<model_instance>().each([&](ecs::entity e, const model_instance& m) {
+        if (m.file == name) { instances.push_back(e); }
+    });
+    if (instances.empty()) { return 0; }
+    const model_load model = assets.load_model(name);
+    for (const ecs::entity whole : instances)
+    {
+        std::vector<ecs::entity> parts;
+        world.view<ecs::parent, generated, renderable>().each([&](ecs::entity e, const ecs::parent& p, const generated&, const renderable&) {
+            if (p.value == whole) { parts.push_back(e); }
+        });
+        for (const ecs::entity e : parts) { (void)ecs::destroy_subtree(world, e); }
+        add_model_parts(world, whole, assets, model);
+    }
+    return static_cast<int>(instances.size());
+}
+
 }   // namespace engine
