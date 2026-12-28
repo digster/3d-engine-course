@@ -44,7 +44,7 @@ jobs:
           - { name: linux-gcc,   os: ubuntu-24.04, cc: gcc,   cxx: g++ }
           - { name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++ }
           - { name: windows-msvc, os: windows-2022 }
-          - { name: macos-clang, os: macos-14 }
+          - { name: macos-clang, os: macos-15 }
     steps:
       - uses: actions/checkout@v4
 
