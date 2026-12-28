@@ -53,8 +53,8 @@ struct world_renderer_config
 {
     int samples = 4;                ///< for each pixel (6.14): 1, 2, 4 or 8, or what the card can do
     int shadow_resolution = 2048;   ///< of each cascade (6.9)
-    int spot_shadows = 4;           ///< how many spots, and how many points, may cast one (6.17b)
-    int point_shadows = 2;
+    int spot_shadows = 4;           ///< how many spots, and how many points, may cast one (6.17b).
+    int point_shadows = 2;          ///< A point costs six passes; `create` refuses more than fit.
     Uint32 sparks = 0;              ///< room for this many particles (6.18b)
     int width = 1280;               ///< of the picture, when there is no window
     int height = 720;

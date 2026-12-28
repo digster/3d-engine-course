@@ -483,6 +483,33 @@ TEST(gpu, the_sky_is_behind_everything_and_its_sun_shines_once)
     CHECK_EQ(furthest(s.shot(), p), 0);
 }
 
+TEST(gpu, the_biggest_frame_it_may_ask_for)
+{
+    // Every cascade, every lamp with a shadow, every level of bloom and as many steps of sparks
+    // as a frame may have. The frame graph has a fixed number of places for each of those.
+    studio s({.samples = 4, .spot_shadows = 4, .point_shadows = 2, .sparks = 1024});
+    if (!s.ready) { return; }
+    s.settings.sun.key.irradiance = 1.0f;
+    s.settings.cascades.count = 4;
+    s.settings.bloom.enabled = true;
+    s.settings.bloom.levels = 8;
+    s.put(s.cube, plaster(), {.position = {0.0f, 0.0f, -2.0f}, .scale = {8.0f, 8.0f, 0.5f}});
+    for (int i = 0; i < 6; ++i)
+    {
+        s.world.add(s.place({.position = {static_cast<float>(i) - 2.5f, 0.0f, 0.0f}}),
+                    local_light{.kind = i < 4 ? local_light_kind::spot : local_light_kind::point, .direction = {0.0f, 0.0f, -1.0f}, .casts_shadow = true});
+    }
+    for (int i = 0; i < 8; ++i) { s.view.step_sparks({}, 1.0f / 60.0f); }
+    const framebuffer p = s.shot();
+    CHECK(s.report.drawn);
+    CHECK_EQ(s.report.passes, 4 + 4 + 2 * 6 + (8 + 2) + 1 + (8 + 7) + 1);
+    CHECK(level(p.pixel_at(32, 32)) > 100);
+
+    // And one that is too big is refused when it is made, not in the middle of a game.
+    world_renderer greedy;
+    CHECK(!greedy.create(nullptr, {.point_shadows = 5, .width = 64, .height = 64}));
+}
+
 TEST(gpu, sparks_fly)
 {
     studio s({.samples = 1, .sparks = 1024});

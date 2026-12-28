@@ -34,7 +34,11 @@ namespace {
 
 constexpr int k_max_spark_steps = 8;     // simulation steps in one frame: `max_steps_per_frame`
 constexpr int k_max_lamps = 64;
-constexpr int k_max_shadow_passes = 32;  // cascades, spots and cube faces together
+
+/// The frame graph has room for so many passes (6.17). What is not a shadow needs at most: the
+/// sparks' steps and two more, the scene, bloom down and up, and the end. The rest is for shadows.
+constexpr int k_other_passes = k_max_spark_steps + 2 + 1 + (2 * k_max_bloom_levels - 1) + 1;
+constexpr int k_max_shadow_passes = k_max_fg_passes - k_other_passes;
 
 /// Everything `create` needs from disk and nothing needs afterwards: a pipeline keeps what it
 /// wants of a shader (4.4). So this lives as long as `create` does.
@@ -218,6 +222,13 @@ void world_renderer::destroy()
 bool world_renderer::state::create(SDL_Window* window, const world_renderer_config& c)
 {
     config = c;
+    // Said here, once, and not in the frame in which the last lamp is lit.
+    if (const int asked = k_max_cascades + c.spot_shadows + k_cube_faces * c.point_shadows; asked > k_max_shadow_passes)
+    {
+        ENGINE_LOG_ERROR(log_gpu, "world_renderer: %d spot and %d point shadows need up to %d passes, and there is room for %d",
+                         c.spot_shadows, c.point_shadows, asked, k_max_shadow_passes);
+        return false;
+    }
     // The card is reached through SDL's video, which a program without a window may not have
     // started. SDL counts, so this is harmless if it has; `destroy` says the other half.
     video = SDL_InitSubSystem(SDL_INIT_VIDEO);
