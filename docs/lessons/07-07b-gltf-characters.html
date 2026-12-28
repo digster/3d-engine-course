@@ -8039,6 +8039,32 @@ TAN worst over four bones, every tenth of a frame: linear 0.0000, exporter 0.221
     lesson, and §13 checks it on every harness in Modules 6 to 8.
   </p>
 
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      Three faults in this loader, all there since Lesson 6.6, were found by feeding it files nobody had
+      drawn. The listing in §15 carries the fixes, and <code>scratch/verify_review.cpp</code> §C the
+      tests.
+    </p>
+    <ul>
+      <li><strong>A file name with no directory in it failed.</strong> <code>load_gltf("cube.gltf")</code>
+          passed cgltf a null base directory where it meant an empty one. Null says the bytes came from
+          nowhere; empty says the working directory.</li>
+      <li><strong><code>extensionsRequired</code> was never read.</strong> A Draco-compressed file keeps its
+          vertices inside the extension and leaves the core accessors without a buffer view, which glTF
+          defines as zeros. It loaded as <code>ok</code>, with every vertex at the origin. It is now refused
+          by name: <code>unsupported_extension</code>, and <code>missing_extension</code> says which.</li>
+      <li><strong>A corrupt count could end the program.</strong> Every array here is sized by a number from
+          the file. <code>cgltf_validate</code> checks counts against buffers, but not when an accessor has
+          no buffer view, and its multiplication can wrap: 12 &times; (2<sup>62</sup> + 2) is 24 in 64 bits.
+          <code>plausible_count</code> bounds both before anything is allocated.</li>
+    </ul>
+    <p>
+      The habit behind all three is the same. Every fixture this loader had ever met was made
+      by an exporter doing its job. A loader's hard cases are the files that are wrong.
+    </p>
+  </div>
+
   <h3>12.2 — <code>import_rig</code>: skeleton, then meshes, then clips</h3>
 
   <p>
@@ -8331,10 +8357,12 @@ TAN worst over four bones, every tenth of a frame: linear 0.0000, exporter 0.221
     <tbody>
       <tr><td><code>engine/include/engine/gfx/gltf.hpp</code></td><td>modified</td>
           <td>Node, skin and animation descriptions; influences on a primitive;
-              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected.</td></tr>
+              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected;
+              <code>unsupported_extension</code> (§12.1).</td></tr>
       <tr><td><code>engine/src/gfx/gltf.cpp</code></td><td>modified</td>
           <td><code>read_influences</code>, <code>follow_flat_split</code>,
-              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>.</td></tr>
+              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>; three loader
+              faults fixed (§12.1).</td></tr>
       <tr><td><code>engine/include/engine/anim/import.hpp</code></td><td>new</td>
           <td><code>import_settings</code>, <code>rig_import_report</code>, <code>imported_rig</code>,
               <code>import_rig</code>.</td></tr>
@@ -8503,7 +8531,8 @@ enum class gltf_status
     no_primitives,          ///&lt; valid, but contains nothing to draw
     unsupported_primitive,  ///&lt; a mode we do not draw (points, lines, strips, fans)
     missing_positions,      ///&lt; a primitive with no POSITION attribute
-    too_many_vertices       ///&lt; more vertices in one primitive than a uint16 can name
+    too_many_vertices,      ///&lt; more vertices in one primitive than a uint16 can name
+    unsupported_extension   ///&lt; `extensionsRequired` names one we do not implement
 };
 
 [[nodiscard]] const char* name_of(gltf_status s);
@@ -8913,6 +8942,11 @@ struct gltf_report
     bool binary = false;        ///&lt; true for `.glb`, false for `.gltf`
     std::string generator;      ///&lt; `asset.generator`, for when an exporter is the suspect
 
+    /// The first entry of `extensionsRequired` we do not implement, when that is
+    /// why the load was refused; empty otherwise. Name it in the bug report: it is
+    /// usually an exporter checkbox (&quot;compression&quot;) somebody can untick.
+    std::string missing_extension;
+
     // ---- What we built -----------------------------------------------------
     int primitives = 0;         ///&lt; drawable primitives produced
     int vertices = 0;           ///&lt; summed over those primitives
@@ -8997,8 +9031,10 @@ inline constexpr int k_max_primitive_vertices = 65536;
 ///                 `missing_buffer` — which is the honest outcome, since half a
 ///                 mesh is worse than none.
 /// @param base_dir the directory the file came from, used to resolve relative
-///                 buffer URIs. May be null or empty for self-contained files
-///                 (`.glb`, or a `.gltf` whose buffers are `data:` URIs).
+///                 buffer URIs. **Null and empty are different answers**: null
+///                 means &quot;these bytes came from nowhere&quot;, and an external buffer
+///                 is refused; empty means the working directory. A self-contained
+///                 file (`.glb`, or buffers as `data:` URIs) needs neither.
 /// @param out      cleared first; may hold partial data on failure.
 ///
 /// **Separate from `load_gltf` for the same reason `parse_obj` was**: bytes can
@@ -9071,6 +9107,7 @@ inline constexpr int k_max_primitive_vertices = 65536;
 #include &lt;cstddef&gt;
 #include &lt;cstring&gt;
 #include &lt;string&gt;
+#include &lt;string_view&gt;
 #include &lt;vector&gt;
 
 namespace engine {
@@ -9104,6 +9141,43 @@ namespace {
     case cgltf_result_legacy_gltf:      return gltf_status::invalid_content;
     default:                            return gltf_status::invalid_format;
     }
+}
+
+/// Whether we can honour an extension the file says it cannot be read without.
+///
+/// glTF has two lists. `extensionsUsed` is an invitation: a loader that ignores
+/// one draws something plainer. `extensionsRequired` is a condition: the file is
+/// NOT readable without it, and the spec has a client that lacks one refuse the
+/// asset. The case that matters is geometry compression, where the real vertices
+/// are inside the extension and the core accessors have no buffer view — which
+/// core glTF defines as all zeros. A loader that skips this test does not crash;
+/// it returns a mesh whose every vertex is at the origin, and calls it `ok`.
+///
+/// The list is short because it holds only what a test exercises.
+/// `KHR_mesh_quantization` merely allows positions and normals in smaller integer
+/// types, which `cgltf_accessor_read_float` has been reading all along.
+[[nodiscard]] bool implements_extension(std::string_view name)
+{
+    return name == &quot;KHR_mesh_quantization&quot;;
+}
+
+/// Whether an accessor&#x27;s `count` could possibly be true.
+///
+/// Every array this file builds is sized by a number read out of the asset, so a
+/// corrupt one is an allocation of whatever size the corruption spells — and the
+/// engine core has no exceptions, so a failed allocation ends the program. A
+/// 600-byte file could do it.
+///
+/// `cgltf_validate` checks counts against buffer sizes and leaves two gaps. An
+/// accessor with NO buffer view is legal (it means zeros) and is not checked at
+/// all; and the check multiplies stride by count without looking for overflow, so
+/// a count near 2^62 wraps round to a small number and passes. No element is
+/// smaller than a byte, so &quot;at most one per byte&quot; is a bound a real file cannot
+/// break; for the zeros, a million of them is already no use to anybody.
+[[nodiscard]] bool plausible_count(const cgltf_accessor&amp; a)
+{
+    constexpr cgltf_size k_max_implied_zeros = cgltf_size{1} &lt;&lt; 20;
+    return a.count &lt;= (a.buffer_view != nullptr ? a.buffer_view-&gt;size : k_max_implied_zeros);
 }
 
 /// glTF&#x27;s filter enumerants are **OpenGL&#x27;s GLenum values** — 9728 is
@@ -9939,6 +10013,7 @@ const char* name_of(gltf_status s)
     case gltf_status::unsupported_primitive: return &quot;unsupported primitive mode&quot;;
     case gltf_status::missing_positions:     return &quot;a primitive has no POSITION&quot;;
     case gltf_status::too_many_vertices:     return &quot;over the uint16 index ceiling&quot;;
+    case gltf_status::unsupported_extension: return &quot;requires an extension we do not implement&quot;;
     }
     return &quot;?&quot;;
 }
@@ -9996,20 +10071,38 @@ gltf_report parse_gltf(std::span&lt;const std::byte&gt; bytes,
     report.file_images = static_cast&lt;int&gt;(data-&gt;images_count);
     if (data-&gt;asset.generator != nullptr) { report.generator = data-&gt;asset.generator; }
 
+    // Before anything is read from it: can this file be read at all?
+    for (std::size_t i = 0; i &lt; data-&gt;extensions_required_count; ++i)
+    {
+        if (implements_extension(data-&gt;extensions_required[i])) { continue; }
+
+        report.status = gltf_status::unsupported_extension;
+        report.missing_extension = data-&gt;extensions_required[i];
+        ENGINE_LOG_ERROR(log_asset, &quot;glTF: the file requires %s, which this engine does not &quot;
+                                    &quot;implement. Re-export it without that option.&quot;,
+                         report.missing_extension.c_str());
+        cgltf_free(data);
+        return report;
+    }
+
     // RESOLVE THE BUFFERS, which is the step that turns a description into
     // bytes. Three sources, all handled here: an external `.bin` beside the
     // file, a base64 `data:` URI inline in the JSON, and the binary chunk of a
     // `.glb`. `base_dir` is what makes the first one possible, and its absence
     // is exactly why `parse_gltf` takes it.
-    const std::string dir = (base_dir != nullptr) ? std::string(base_dir) : std::string();
-    result = cgltf_load_buffers(&amp;options, data, dir.empty() ? nullptr : dir.c_str());
+    //
+    // Passed through untouched, null included. cgltf reads null as &quot;there is no
+    // directory&quot; and refuses external buffers, and reads &quot;&quot; as the working
+    // directory — so folding the empty string into null, which this line used to
+    // do, made `load_gltf(&quot;cube.gltf&quot;)` fail while `&quot;./cube.gltf&quot;` worked.
+    result = cgltf_load_buffers(&amp;options, data, base_dir);
     if (result != cgltf_result_success)
     {
         report.status = gltf_status::missing_buffer;
         ENGINE_LOG_ERROR(log_asset,
                          &quot;glTF: buffers unresolved (base dir &#x27;%s&#x27;). An external .bin &quot;
                          &quot;must sit beside the .gltf that names it.&quot;,
-                         dir.c_str());
+                         base_dir != nullptr ? base_dir : &quot;(none)&quot;);
         cgltf_free(data);
         return report;
     }
@@ -10018,9 +10111,12 @@ gltf_report parse_gltf(std::span&lt;const std::byte&gt; bytes,
     // not: that accessors fit inside their buffer views, that an index accessor
     // has an integer component type, that a mesh&#x27;s attributes agree on a count.
     // Running it is the difference between rejecting a bad file and reading past
-    // the end of a buffer — and it is one line.
+    // the end of a buffer — and it is one line, plus the one question it does not
+    // ask (see `plausible_count`).
     result = cgltf_validate(data);
-    if (result != cgltf_result_success)
+    const bool counts_ok = std::all_of(data-&gt;accessors, data-&gt;accessors + data-&gt;accessors_count,
+                                       plausible_count);
+    if (result != cgltf_result_success || !counts_ok)
     {
         report.status = gltf_status::invalid_content;
         ENGINE_LOG_ERROR(log_asset, &quot;glTF: failed validation&quot;);
@@ -10129,14 +10225,14 @@ gltf_report load_gltf(const char* path, gltf_scene_data&amp; out)
 
     // The directory the file came from, WITH its trailing separator, because
     // that is what cgltf concatenates a relative buffer URI onto. A file in the
-    // working directory has no separator at all and gets an empty base dir,
-    // which is the correct answer rather than a case to special-case.
+    // working directory has no separator at all and gets an empty base dir —
+    // which names the working directory, and is not the same as no base dir.
     std::string base_dir(path);
     const std::size_t cut = base_dir.find_last_of(&quot;/\\&quot;);
     base_dir = (cut == std::string::npos) ? std::string() : base_dir.substr(0, cut + 1);
 
     report = parse_gltf(std::span&lt;const std::byte&gt;(static_cast&lt;const std::byte*&gt;(data), size),
-                        base_dir.empty() ? nullptr : base_dir.c_str(), out);
+                        base_dir.c_str(), out);
 
     // SDL_free, not free: memory allocated inside SDL is returned to SDL&#x27;s
     // allocator, for the cross-runtime reason load_obj states at length (3.5).
@@ -18850,7 +18946,7 @@ import at 0.250 deg:  723 keys, 329 after reduce (capped 0)
     <li>The Khronos Group, <a href="https://github.com/KhronosGroup/glTF-Tutorials">glTF Tutorials</a>
         — the skins and animation chapters walk a minimal skinned file by hand, the way this lesson's
         §3.4 does.</li>
-    <li>The Blender Manual, <a href="https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html">glTF 2.0</a>
+    <li>The Blender Manual, <a href="https://docs.blender.org/manual/en/5.1/addons/import_export/scene_gltf2.html">glTF 2.0</a>
         — what each export option does, including "Always Sample Animations" and "Bone Influences";
         and the exporter's source, shipped with Blender under <code>scripts/addons_core/io_scene_gltf2</code>,
         which this lesson cites three times.</li>

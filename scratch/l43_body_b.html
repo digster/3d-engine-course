@@ -223,6 +223,47 @@ endif()</code></pre>
     open.
   </p>
 
+  <p>
+    The <em>asked</em> mask deserves the same care, and until this lesson it could not have it.
+    Lesson 4.2 offered SPIR-V, DXIL and MSL because those are what the toolchain <em>can</em>
+    write. SDL reads that mask as what this program <em>did</em> write: it walks its backends in a
+    fixed order and returns the first one that accepts anything on the list. On Windows that order
+    is D3D12, then Vulkan. So if your shaders came through <code>glslc</code> — SPIR-V and MSL, no
+    DXIL — and you offer DXIL anyway, you are handed a D3D12 device that not one of your files runs
+    on, and the Vulkan backend that would have run them all is never tried. Now that there is a
+    directory to look in, look in it:
+  </p>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">src/gfx/gpu_device.cpp</span>
+      <span class="tag">excerpt</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">    std::string shader_dir = shader_path("_");
+    shader_dir.resize(shader_dir.find_last_of('/'));
+    r.asked = shader_formats_in(shader_dir.c_str());</code></pre>
+  </figure>
+
+  <p>
+    <code>shader_formats_in</code> is one <code>SDL_GlobDirectory</code> per extension. It reads the
+    disk rather than a build flag because the question is about <em>this copy of the program</em>,
+    and a program travels with its files. When there are no shaders at all it offers everything, as
+    Lesson 4.2 did: a mask cannot be wrong about files that do not exist.
+  </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      This lesson first left Lesson 4.2's fixed mask in place, and told you below that losing DXIL
+      &ldquo;costs you nothing until you ship for D3D12&rdquo;. On Windows it cost you every shader,
+      because SDL prefers D3D12 and we had said it could have it. The mistake was found by reading
+      SDL's backend table (<code>src/gpu/SDL_gpu.c</code>, <code>backends[]</code>, at the pinned
+      tag); the mask itself is tested by <code>scratch/verify_review.cpp</code> §A. We have not
+      watched it happen on a Windows machine, so treat the symptom as derived rather than observed.
+    </p>
+  </div>
+
   <figure class="listing">
     <figcaption>
       <span class="path">src/gfx/gpu_shader.cpp</span>
@@ -472,9 +513,10 @@ endif()</code></pre>
           <td>Format choice, the reflection scanner, and <code>SDL_CreateGPUShader</code>.</td></tr>
       <tr><td><code>src/gfx/gpu_device.hpp</code></td><td>modified</td>
           <td><code>create(nullptr, …)</code> is now legal: a device with no window, for offscreen
-              work and for this lesson's harness.</td></tr>
+              work and for this lesson's harness. Declares <code>shader_formats_in</code>.</td></tr>
       <tr><td><code>src/gfx/gpu_device.cpp</code></td><td>modified</td>
-          <td>Skips the claim and the swapchain queries when there is no window.</td></tr>
+          <td>Skips the claim and the swapchain queries when there is no window. Offers SDL only the
+              shader formats found on disk.</td></tr>
       <tr><td><code>src/main.cpp</code></td><td>modified</td>
           <td>Loads the four shaders, reports them, and draws one indicator square each.</td></tr>
       <tr><td><code>CMakeLists.txt</code></td><td>modified</td>
@@ -537,7 +579,8 @@ sudo cmake --install build</code></pre>
       Install <strong>shaderc</strong> for <code>glslc</code> and our CMake will use it for the
       first hop automatically — <code>brew install shaderc</code>,
       <code>apt install glslc</code>, or the Vulkan SDK, which bundles it on every platform. You
-      lose DXIL output, which costs you nothing until you ship for D3D12.
+      lose DXIL output, and with it D3D12: on Windows the program runs on Vulkan instead, because
+      §4.3 offers SDL only the formats this build wrote.
     </p>
   </div>
 
@@ -636,6 +679,19 @@ cmake --build build --config Release
         <p><strong>Fix.</strong> Rebuild with submodules, or install <code>glslc</code> and let
         the CMake fall back for the first hop. Note what you cannot do: produce DXIL. That hop
         <em>is</em> DXC.</p>
+      </div>
+    </details>
+
+    <details class="pitfall-item">
+      <summary>The device is <code>direct3d12</code> and every <code>.dxil</code> is missing</summary>
+      <div class="pitfall-body">
+        <p><strong>Symptom.</strong> Windows. The log says <code>driver : direct3d12</code>, and each
+        shader then fails to open a <code>.dxil</code> file that was never built.</p>
+        <p><strong>Cause.</strong> The mask passed to <code>SDL_CreateGPUDevice</code> named DXIL, SDL
+        tries D3D12 before Vulkan, and only a shadercross with DXC writes DXIL.</p>
+        <p><strong>Fix.</strong> Offer what is on disk, as §4.3 does. To try a particular backend
+        without rebuilding, set <code>SDL_GPU_DRIVER=vulkan</code> in the environment: it is the hint
+        <code>SDL_HINT_GPU_DRIVER</code>, and SDL checks it before its own order.</p>
       </div>
     </details>
 

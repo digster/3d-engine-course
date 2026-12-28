@@ -994,11 +994,26 @@ int SDL_main(int argc, char **argv)
   <ul>
     <li><code>surface::headless</code> — stop before the window, and <em>before video</em>. There
         is no display to talk to, which is the entire point: this is what makes a build server a
-        valid place to run the engine.</li>
+        valid place to run the engine. There is no player either, so nobody needs the simulation to
+        keep pace with a wall clock: after the first, every headless frame is exactly one fixed step
+        long.</li>
     <li><code>surface::gpu</code> — stop after the window. The window is claimed by nobody, ready
         for <code>gpu_device::create</code>.</li>
     <li><code>surface::renderer</code> — the whole ladder, which is Module 1's presentation path.</li>
   </ul>
+
+  <div class="callout note">
+    <span class="label">Added after the December 2026 review</span>
+    <p>
+      The headless surface first kept wall-clock time like the other two, and nobody noticed, because
+      the picture came out the same. What it cost was patience: a shot of the scene ten seconds in
+      took ten seconds. <code>begin_frame</code> now hands the accumulator one step's worth of time
+      instead of a measurement. Thirty-nine demo runs went from eleven seconds to one and a third,
+      and every picture that does not itself draw a measurement is byte for byte what it was. It is
+      the same lesson as 1.4 from the other side: the simulation never knew what the clock said, only
+      how many steps it was owed.
+    </p>
+  </div>
 
   <p>
     That middle one encodes a constraint we have been carrying since Lesson 4.2 as a comment and a
@@ -2045,6 +2060,10 @@ enum class surface
     ///
     /// This is what makes a build server a valid place to run the engine. Every
     /// `--shot` flag in this repository is a headless run.
+    ///
+    /// **Time is simulated, too.** The first frame shows the world at t = 0 and each
+    /// one after it is one fixed step later, whatever the wall clock says — so a
+    /// headless run is as fast as the machine, and its frames are the same every time.
     headless
 };
 
@@ -2102,17 +2121,6 @@ struct app_config
     /// automatically for `renderer` and `gpu` and deliberately NOT for
     /// `headless`; audio arrives in Module 7 and goes here.
     SDL_InitFlags extra_subsystems = 0;
-
-    /// Lesson 5.3. Scan `argv` for `--log SPEC` and apply it before anything
-    /// else happens, so that start-up itself can be traced. Set to 0 / nullptr
-    /// if your program parses its own arguments and calls
-    /// `engine::configure_logging` when it chooses.
-    ///
-    /// Passing argv through the config rather than making every program
-    /// remember a call is the same reasoning as every other default here: the
-    /// flag exists whether or not the program thought about it.
-    int argc = 0;
-    char** argv = nullptr;
 };
 
 /// The program&#x27;s window, renderer, framebuffer, clock, input and step
@@ -2305,6 +2313,7 @@ private:
     clock clock_;
     input input_;
     fixed_step steps_;
+    Uint64 headless_frames_ = 0;    ///&lt; frames begun with no window; see begin_frame()
 };
 
 } // namespace engine
@@ -2326,9 +2335,6 @@ private:
 // on the machine you wrote it on, and does on somebody else&#x27;s.
 
 #include &lt;engine/platform/platform.hpp&gt;
-
-#include &lt;engine/core/assert.hpp&gt;
-#include &lt;engine/core/log.hpp&gt;
 
 #include &lt;cstddef&gt;
 #include &lt;cstring&gt;
@@ -2358,26 +2364,18 @@ bool platform::start(const app_config&amp; cfg)
     // with a live one already up. Refuse loudly rather than half-doing it.
     if (started_)
     {
-        ENGINE_LOG_WARN(engine::log_platform, &quot;platform::start called twice — ignoring the second&quot;);
+        SDL_Log(&quot;platform::start called twice — ignoring the second&quot;);
         return false;
     }
 
     cfg_ = cfg;
-
-    // FIRST, before anything that could want to say something. A `--log` flag
-    // that only took effect after start-up would be unable to explain a
-    // start-up failure, which is the failure people most want explained.
-    if (cfg.argv != nullptr &amp;&amp; !configure_logging(cfg.argc, cfg.argv))
-    {
-        return false;
-    }
 
     // Metadata before SDL_Init, because that is when SDL reads it. It is what the
     // window manager, the taskbar, and (on some platforms) the audio mixer call
     // us. Costs one line and removes &quot;SDL Application&quot; from the alt-tab list.
     if (!SDL_SetAppMetadata(cfg.title, &quot;0.5.2&quot;, &quot;org.engine-course.engine&quot;))
     {
-        ENGINE_LOG_WARN(engine::log_platform, &quot;SDL_SetAppMetadata failed: %s — continuing&quot;, SDL_GetError());
+        SDL_Log(&quot;SDL_SetAppMetadata failed: %s — continuing&quot;, SDL_GetError());
     }
 
     // Video is implied by the surface rather than requested by the caller, and a
@@ -2390,22 +2388,17 @@ bool platform::start(const app_config&amp; cfg)
 
     if (!SDL_Init(flags))
     {
-        ENGINE_LOG_ERROR(engine::log_platform, &quot;SDL_Init(0x%08x) failed: %s&quot;, static_cast&lt;unsigned&gt;(flags), SDL_GetError());
+        SDL_Log(&quot;SDL_Init(0x%08x) failed: %s&quot;, static_cast&lt;unsigned&gt;(flags), SDL_GetError());
         return false;
     }
     started_ = true;
 
     const int version = SDL_GetVersion();
-    // INFO, not the old SDL_Log: a fact worth having on a bug report, and
-    // therefore off by default. `--log platform=info` brings it back.
-    ENGINE_LOG_INFO(log_platform, &quot;platform: SDL %d.%d.%d, surface=%s,&quot;
-                    &quot; assertions level %d, log floor %s&quot;,
-                    SDL_VERSIONNUM_MAJOR(version),
-                    SDL_VERSIONNUM_MINOR(version),
-                    SDL_VERSIONNUM_MICRO(version),
-                    name_of(cfg.draw_to),
-                    engine::assert_level(),
-                    name_of(compiled_log_floor()));
+    SDL_Log(&quot;platform: SDL %d.%d.%d, surface=%s&quot;,
+            SDL_VERSIONNUM_MAJOR(version),
+            SDL_VERSIONNUM_MINOR(version),
+            SDL_VERSIONNUM_MICRO(version),
+            name_of(cfg.draw_to));
 
     // ---- The window --------------------------------------------------------
     if (cfg.draw_to != surface::headless)
@@ -2414,7 +2407,7 @@ bool platform::start(const app_config&amp; cfg)
         window_ = SDL_CreateWindow(cfg.title, cfg.window_width, cfg.window_height, window_flags);
         if (window_ == nullptr)
         {
-            ENGINE_LOG_ERROR(engine::log_platform, &quot;SDL_CreateWindow failed: %s&quot;, SDL_GetError());
+            SDL_Log(&quot;SDL_CreateWindow failed: %s&quot;, SDL_GetError());
             stop();
             return false;
         }
@@ -2432,14 +2425,14 @@ bool platform::start(const app_config&amp; cfg)
         renderer_ = SDL_CreateRenderer(window_, nullptr);
         if (renderer_ == nullptr)
         {
-            ENGINE_LOG_ERROR(engine::log_platform, &quot;SDL_CreateRenderer failed: %s&quot;, SDL_GetError());
+            SDL_Log(&quot;SDL_CreateRenderer failed: %s&quot;, SDL_GetError());
             stop();
             return false;
         }
 
         if (!set_vsync(cfg.vsync))
         {
-            ENGINE_LOG_WARN(engine::log_platform, &quot;vsync %s refused: %s — continuing unsynchronised&quot;,
+            SDL_Log(&quot;vsync %s refused: %s — continuing unsynchronised&quot;,
                     cfg.vsync ? &quot;on&quot; : &quot;off&quot;, SDL_GetError());
         }
     }
@@ -2460,7 +2453,7 @@ bool platform::start(const app_config&amp; cfg)
                                         cfg.fb_width, cfg.fb_height);
             if (screen_ == nullptr)
             {
-                ENGINE_LOG_ERROR(engine::log_platform, &quot;SDL_CreateTexture failed: %s&quot;, SDL_GetError());
+                SDL_Log(&quot;SDL_CreateTexture failed: %s&quot;, SDL_GetError());
                 stop();
                 return false;
             }
@@ -2469,7 +2462,7 @@ bool platform::start(const app_config&amp; cfg)
                                          cfg.fb_nearest ? SDL_SCALEMODE_NEAREST
                                                         : SDL_SCALEMODE_LINEAR))
             {
-                ENGINE_LOG_WARN(engine::log_platform, &quot;SDL_SetTextureScaleMode failed: %s — continuing&quot;, SDL_GetError());
+                SDL_Log(&quot;SDL_SetTextureScaleMode failed: %s — continuing&quot;, SDL_GetError());
             }
         }
     }
@@ -2480,6 +2473,7 @@ bool platform::start(const app_config&amp; cfg)
     // parameters live in a config that does not exist until start() is called.
     // Both are plain value types with no owned resources, so assignment is a
     // copy of a handful of numbers.
+    headless_frames_ = 0;
     clock_ = clock(cfg.max_frame_seconds);
     steps_ = fixed_step(cfg.fixed_hz, cfg.max_steps_per_frame);
 
@@ -2530,7 +2524,7 @@ void platform::handle(const SDL_Event&amp; event)
     switch (event.type)
     {
     case SDL_EVENT_QUIT:
-        ENGINE_LOG_DEBUG(engine::log_platform, &quot;quit requested&quot;);
+        SDL_Log(&quot;quit requested&quot;);
         running_ = false;
         break;
 
@@ -2541,7 +2535,7 @@ void platform::handle(const SDL_Event&amp; event)
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         if (window_ != nullptr &amp;&amp; event.window.windowID == SDL_GetWindowID(window_))
         {
-            ENGINE_LOG_DEBUG(engine::log_platform, &quot;window %u close requested&quot;, static_cast&lt;unsigned&gt;(event.window.windowID));
+            SDL_Log(&quot;window %u close requested&quot;, static_cast&lt;unsigned&gt;(event.window.windowID));
             running_ = false;
         }
         break;
@@ -2575,7 +2569,17 @@ void platform::begin_frame()
     // draft, and presents as &quot;no key is ever pressed&quot;.
     clock_.tick();
     input_.update();
-    steps_.begin_frame(clock_.dt());
+
+    // WITH NO WINDOW THERE IS NOBODY TO KEEP TIME WITH. The accumulator exists so
+    // that a simulation runs at the speed of the wall clock a player is watching;
+    // a headless run has no player, and pacing it means a test of ten simulated
+    // seconds takes ten real ones. So a headless frame is exactly one step long —
+    // as fast as the machine can go, and the same steps in the same frames every
+    // time, which a frame measured with a clock can never promise. All but the
+    // first, which is no time at all: a picture asked for at t = 0 is a picture of
+    // the world before anything has moved.
+    if (window_ != nullptr) { steps_.begin_frame(clock_.dt()); }
+    else                    { steps_.begin_frame(headless_frames_++ == 0 ? 0.0f : steps_.h()); }
 }
 
 bool platform::next_step()
@@ -2591,7 +2595,7 @@ void platform::blit_framebuffer()
     int dst_pitch = 0;
     if (!SDL_LockTexture(screen_, nullptr, &amp;dst_pixels, &amp;dst_pitch))
     {
-        ENGINE_LOG_ERROR(engine::log_platform, &quot;SDL_LockTexture failed: %s&quot;, SDL_GetError());
+        SDL_Log(&quot;SDL_LockTexture failed: %s&quot;, SDL_GetError());
         return;
     }
 
@@ -2860,8 +2864,6 @@ struct app_runner
 
 #include &lt;engine/platform/app.hpp&gt;
 
-#include &lt;engine/core/log.hpp&gt;
-
 namespace engine {
 
 // ---- The defaults ---------------------------------------------------------
@@ -2914,17 +2916,7 @@ SDL_AppResult app_runner::init(void** appstate, std::unique_ptr&lt;app&gt; insta
 
     // configure() runs before SDL exists, which is precisely why it takes argv:
     // a flag that chooses the surface must be read before the surface is made.
-    app_config cfg = self-&gt;configure(argc, argv);
-
-    // Lesson 5.3. Filled in for the app rather than by it: `--log` should work
-    // on every program built on the engine, including the ones whose author
-    // never heard of it. An app that genuinely wants to own the flag sets
-    // `argv` itself and gets whatever it set.
-    if (cfg.argv == nullptr)
-    {
-        cfg.argc = argc;
-        cfg.argv = argv;
-    }
+    const app_config cfg = self-&gt;configure(argc, argv);
 
     if (!self-&gt;sys().start(cfg))
     {
@@ -2936,7 +2928,7 @@ SDL_AppResult app_runner::init(void** appstate, std::unique_ptr&lt;app&gt; insta
 
     if (!self-&gt;on_start())
     {
-        ENGINE_LOG_ERROR(engine::log_platform, &quot;app: on_start() failed&quot;);
+        SDL_Log(&quot;app: on_start() failed&quot;);
         return SDL_APP_FAILURE;
     }
 
@@ -3031,7 +3023,7 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
 
     if (result == SDL_APP_FAILURE)
     {
-        ENGINE_LOG_ERROR(engine::log_platform, &quot;app: shutting down after a failure&quot;);
+        SDL_Log(&quot;app: shutting down after a failure&quot;);
     }
 
     // on_stop() only if the platform actually came up. If start() failed there is
@@ -3274,59 +3266,12 @@ struct image_data
 /// beats allocating a quarter of a gigabyte and finding out later.
 inline constexpr std::size_t k_max_image_texels = 8192u * 8192u;
 
-/// Everything the decode learned, whether or not it succeeded.
-///
-/// **Lesson 5.3 added this, and it is a convergence rather than an invention.**
-/// The engine had already grown this exact shape twice, independently:
-/// `obj_report` (3.5) and `gpu_report` (4.2) are both a status enum, plus the
-/// facts you actually want when something looks wrong, plus an `ok()`. Naming
-/// the pattern and applying it to the third case is cheaper than arguing about
-/// a fourth.
-///
-/// A bare `image_status` answered &quot;did it work&quot;. These fields answer the
-/// questions you ask next: how big is it, what did the FILE contain as against
-/// what we handed back, and how much memory did that cost.
-struct image_report
-{
-    image_status status = image_status::cannot_open;
-
-    int width = 0;
-    int height = 0;
-
-    /// Channels the file contained, before stb converted to four. Diagnostic
-    /// only — `image_data::pixels` is always RGBA — but it is the answer to
-    /// &quot;why is my alpha 255 everywhere&quot;.
-    int source_channels = 0;
-
-    /// Bytes of decoded pixel data: `width * height * 4`. Worth having on a
-    /// report because it is the number that turns &quot;the level takes a while to
-    /// load&quot; into &quot;the level decodes 380 MB of textures&quot;.
-    std::size_t bytes = 0;
-
-    /// Bytes read from disk before decoding — so `bytes / file_bytes` is this
-    /// asset&#x27;s compression ratio, measured rather than assumed.
-    std::size_t file_bytes = 0;
-
-    [[nodiscard]] bool ok() const { return status == image_status::ok; }
-};
-
 /// Decode `path` into `out`.
 ///
 /// @param path an absolute path, or one relative to the working directory. Use
 ///             `asset_path()` (Lesson 3.5) to get a file that sits beside the
 ///             executable, which is where the build puts them.
-///
-/// Returns a report rather than a bare status (Lesson 5.3). `report.ok()` is the
-/// success test; `report.status` is what went wrong; the rest is what the file
-/// turned out to be.
-///
-/// **On failure this function logs at ERROR on `log_asset` and returns.** That
-/// is the engine&#x27;s rule, stated once here because this is the first function to
-/// follow it deliberately: *the failure is logged once, at the deepest point
-/// that knows why, and callers propagate silently.* A caller that adds its own
-/// error line produces two entries for one problem, and the second one has less
-/// information than the first.
-[[nodiscard]] image_report load_image(const char* path, image_data&amp; out);
+[[nodiscard]] image_status load_image(const char* path, image_data&amp; out);
 
 /// Write a framebuffer to `path` as a binary PPM (P6). Returns false and logs on
 /// failure.
@@ -3374,7 +3319,6 @@ struct image_report
 
 #include &lt;engine/gfx/image.hpp&gt;
 
-#include &lt;engine/core/log.hpp&gt;
 #include &lt;engine/gfx/framebuffer.hpp&gt;
 
 #include &lt;SDL3/SDL.h&gt;
@@ -3429,16 +3373,11 @@ const char* name_of(image_status s)
     return &quot;unknown&quot;;
 }
 
-image_report load_image(const char* path, image_data&amp; out)
+image_status load_image(const char* path, image_data&amp; out)
 {
     out = image_data{};
-    image_report report;
 
-    if (path == nullptr)
-    {
-        ENGINE_LOG_ERROR(log_asset, &quot;load_image: null path&quot;);
-        return report;   // status is cannot_open, the struct&#x27;s default
-    }
+    if (path == nullptr) { return image_status::cannot_open; }
 
     // Read the bytes with SDL, not with stb. One notion of &quot;where files are&quot;
     // (Lesson 3.5&#x27;s `asset_path`), one error style, one place that knows the
@@ -3447,10 +3386,9 @@ image_report load_image(const char* path, image_data&amp; out)
     void* file = SDL_LoadFile(path, &amp;file_bytes);
     if (file == nullptr)
     {
-        ENGINE_LOG_ERROR(log_asset, &quot;load_image: cannot read %s (%s)&quot;, path, SDL_GetError());
-        return report;
+        SDL_Log(&quot;load_image: cannot read %s (%s)&quot;, path, SDL_GetError());
+        return image_status::cannot_open;
     }
-    report.file_bytes = file_bytes;
 
     int w = 0;
     int h = 0;
@@ -3461,29 +3399,18 @@ image_report load_image(const char* path, image_data&amp; out)
     if (stbi_info_from_memory(static_cast&lt;const stbi_uc*&gt;(file),
                               static_cast&lt;int&gt;(file_bytes), &amp;w, &amp;h, &amp;channels_in_file) == 0)
     {
-        ENGINE_LOG_ERROR(log_asset, &quot;load_image: %s is not a format we decode (%s)&quot;,
-                         path, stbi_failure_reason());
+        SDL_Log(&quot;load_image: %s is not a format we decode (%s)&quot;, path, stbi_failure_reason());
         SDL_free(file);
-        report.status = image_status::bad_format;
-        return report;
+        return image_status::bad_format;
     }
-
-    // Recorded before the size check, so a REJECTED image still reports what it
-    // was. &quot;too_large&quot; with no dimensions makes you open the file yourself to
-    // find out how large; a report that describes the thing it refused is the
-    // difference between a diagnosis and a complaint.
-    report.width = w;
-    report.height = h;
-    report.source_channels = channels_in_file;
 
     if (w &lt;= 0 || h &lt;= 0
         || static_cast&lt;std::size_t&gt;(w) * static_cast&lt;std::size_t&gt;(h) &gt; k_max_image_texels)
     {
-        ENGINE_LOG_ERROR(log_asset, &quot;load_image: %s is %dx%d, beyond the %zu-texel ceiling&quot;,
-                         path, w, h, k_max_image_texels);
+        SDL_Log(&quot;load_image: %s is %dx%d, beyond the %zu-texel ceiling&quot;,
+                path, w, h, k_max_image_texels);
         SDL_free(file);
-        report.status = image_status::too_large;
-        return report;
+        return image_status::too_large;
     }
 
     // The 4 is not a preference, it is the whole point: whatever the file held,
@@ -3495,10 +3422,8 @@ image_report load_image(const char* path, image_data&amp; out)
 
     if (decoded == nullptr)
     {
-        ENGINE_LOG_ERROR(log_asset, &quot;load_image: %s failed to decode (%s)&quot;,
-                         path, stbi_failure_reason());
-        report.status = image_status::bad_format;
-        return report;
+        SDL_Log(&quot;load_image: %s failed to decode (%s)&quot;, path, stbi_failure_reason());
+        return image_status::bad_format;
     }
 
     const std::size_t bytes = static_cast&lt;std::size_t&gt;(w) * static_cast&lt;std::size_t&gt;(h) * 4u;
@@ -3512,18 +3437,7 @@ image_report load_image(const char* path, image_data&amp; out)
     // does not outlive this function.
     stbi_image_free(decoded);
 
-    report.bytes = bytes;
-    report.status = image_status::ok;
-
-    // DEBUG, not INFO: this is &quot;what the subsystem did&quot;, one line per asset, and
-    // a level with four hundred textures in it should not print four hundred
-    // lines unless somebody asked. `--log asset=debug` asks.
-    ENGINE_LOG_DEBUG(log_asset, &quot;load_image: %s  %dx%d  %d-&gt;4 channels  &quot;
-                     &quot;%zu bytes from %zu on disk (%.1fx)&quot;,
-                     path, w, h, channels_in_file, report.bytes, report.file_bytes,
-                     report.file_bytes ? static_cast&lt;double&gt;(report.bytes)
-                                       / static_cast&lt;double&gt;(report.file_bytes) : 0.0);
-    return report;
+    return image_status::ok;
 }
 
 bool save_ppm(const framebuffer&amp; fb, const char* path)
@@ -3533,7 +3447,7 @@ bool save_ppm(const framebuffer&amp; fb, const char* path)
     SDL_IOStream* const io = SDL_IOFromFile(path, &quot;wb&quot;);
     if (io == nullptr)
     {
-        ENGINE_LOG_ERROR(engine::log_asset, &quot;save_ppm: cannot write %s: %s&quot;, path, SDL_GetError());
+        SDL_Log(&quot;save_ppm: cannot write %s: %s&quot;, path, SDL_GetError());
         return false;
     }
 
@@ -3567,7 +3481,7 @@ bool save_ppm(const framebuffer&amp; fb, const char* path)
 
     if (!SDL_CloseIO(io)) { ok = false; }
 
-    if (!ok) { ENGINE_LOG_ERROR(engine::log_asset, &quot;save_ppm: short write to %s: %s&quot;, path, SDL_GetError()); }
+    if (!ok) { SDL_Log(&quot;save_ppm: short write to %s: %s&quot;, path, SDL_GetError()); }
     return ok;
 }
 
@@ -3701,7 +3615,6 @@ add_library(engine STATIC
     src/core/clock.cpp
     src/core/fixed_step.cpp
     src/core/input.cpp
-    src/core/log.cpp          # Lesson 5.3
     src/core/profile.cpp
     src/gfx/clip.cpp
     src/gfx/colour.cpp
@@ -4309,7 +4222,6 @@ ENGINE_MAIN(pong_app)
 #include &lt;engine/math/mat4.hpp&gt;
 #include &lt;engine/math/transform.hpp&gt;
 #include &lt;engine/math/vec2.hpp&gt;
-#include &lt;engine/core/log.hpp&gt;            // Lesson 5.3: categories and levels
 #include &lt;engine/platform/platform.hpp&gt;   // Lesson 5.2: SDL&#x27;s lifecycle, once
 
 #include &lt;SDL3/SDL.h&gt;
@@ -6087,10 +5999,30 @@ int run_gpu_probe(SDL_Window* window)
     // holds the geometry. The measurement is 4.3&#x27;s unanswered question — that
     // lesson found SDL_CreateGPUShader takes eight microseconds, which cannot
     // include a compile, and predicted the compile happens HERE.
+    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
+    // and this machine turns out not to support D24_UNORM at all, which is
+    // precisely the assumption a desktop renderer would have made.
+    const SDL_GPUTextureFormat depth_wanted[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+    };
+    const SDL_GPUTextureFormat depth_format =
+        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
+
     engine::pipeline_desc desc(gpu, shaders[0].handle(), shaders[1].handle());
     desc.vertex_buffer(0, sizeof(gpu_vertex))
         .attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_vertex, x))
         .attribute(1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(gpu_vertex, r));
+
+    // LESSON 4.7. The mesh brought a depth attachment into the pass this triangle is
+    // drawn in, and a pipeline must describe EVERY attachment of the pass it runs in,
+    // whether it uses it or not. The test stays off: this triangle is an overlay.
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;
+    }
 
     engine::gpu_pipeline triangle_pipeline;
     const bool pipeline_ok = shader_state.loaded[0] &amp;&amp; shader_state.loaded[1]
@@ -6189,17 +6121,6 @@ int run_gpu_probe(SDL_Window* window)
                         / static_cast&lt;double&gt;(mesh_indexed.total_bytes()));
         }
     }
-
-    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
-    // and this machine turns out not to support D24_UNORM at all, which is
-    // precisely the assumption a desktop renderer would have made.
-    const SDL_GPUTextureFormat depth_wanted[] = {
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
-        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
-    };
-    const SDL_GPUTextureFormat depth_format =
-        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
 
     SDL_Log(&quot;  depth format    : %s (%d bits)%s&quot;, engine::name_of(depth_format),
             engine::depth_bits(depth_format),
@@ -6309,28 +6230,16 @@ int run_gpu_probe(SDL_Window* window)
     engine::gpu_sampler sampler_nearest;
     bool texture_ok = false;
 
-    // Lesson 5.3: a report, not a bare status. Note what the demo does NOT do —
-    // it does not log the failure at ERROR. `load_image` already did that, with
-    // the path and the reason, at the point that knew them. Adding a second
-    // error line here would produce two entries for one problem, the second of
-    // them less informative than the first. What the demo adds is the
-    // CONSEQUENCE, which is the only thing it knows and the loader does not.
-    const engine::image_report img = engine::load_image(
-        engine::asset_path(&quot;uv_grid.png&quot;).c_str(), uv_image);
+    const engine::image_status img_status =
+        engine::load_image(engine::asset_path(&quot;uv_grid.png&quot;).c_str(), uv_image);
 
-    if (!img.ok())
+    if (img_status != engine::image_status::ok)
     {
         SDL_Log(&quot;  texture         : uv_grid.png did not load (%s) — [T] will do nothing&quot;,
-                engine::name_of(img.status));
+                engine::name_of(img_status));
     }
     else
     {
-        SDL_Log(&quot;  texture         : uv_grid.png %dx%d, %d channels on disk,&quot;
-                &quot; %zu bytes decoded from %zu (%.1fx)&quot;,
-                img.width, img.height, img.source_channels,
-                img.bytes, img.file_bytes,
-                static_cast&lt;double&gt;(img.bytes) / static_cast&lt;double&gt;(img.file_bytes));
-
         SDL_GPUCommandBuffer* tex_cb = SDL_AcquireGPUCommandBuffer(gpu.handle());
 
         // srgb = true. Lesson 3.9&#x27;s whole argument in one flag: an albedo is a
@@ -6704,7 +6613,9 @@ int run_gpu_probe(SDL_Window* window)
                 SDL_GPUDepthStencilTargetInfo depth_info{};
                 bool have_depth = false;
 
-                if (want_mesh &amp;&amp; depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+                // Attached even when only the triangle is showing, so that one pass
+                // has one description and every pipeline here can match it.
+                if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
                 {
                     if (!depth_target.valid() || depth_w != swap_w || depth_h != swap_h)
                     {
@@ -7829,8 +7740,7 @@ int main(int argc, char* argv[])
     if (shot_path != nullptr)
     {
         if (!plat.start({.title = &quot;sandbox — reference shot&quot;,
-                         .draw_to = engine::surface::headless,
-                         .argc = argc, .argv = argv}))
+                         .draw_to = engine::surface::headless}))
         {
             return 1;
         }
@@ -7841,16 +7751,6 @@ int main(int argc, char* argv[])
     // owns the window. `surface::gpu` is exactly &quot;make a window and claim it for
     // nobody&quot; — the platform deliberately does not create a renderer, because
     // creating one would poison the window for SDL_CreateGPUDevice.
-    // Lesson 5.3. `--trace` asks for the GPU command log, and that log is emitted
-    // on the `gpu` category at INFO — which 5.3 made silent by default along with
-    // every other engine category. So the flag that requests the report also
-    // raises the level that lets it out. A diagnostic switch that silently does
-    // nothing is worse than no switch, and this is the one line that prevents it.
-    if (trace_and_exit &amp;&amp; !engine::set_log_levels(&quot;gpu=info&quot;))
-    {
-        return 1;
-    }
-
     const bool gpu_program = want_gpu || (which_program == program::scene);
 
     if (!plat.start({.title = gpu_program ? &quot;Engine — Module 4&quot;
@@ -7858,8 +7758,7 @@ int main(int argc, char* argv[])
                      .draw_to = gpu_program ? engine::surface::gpu
                                             : engine::surface::renderer,
                      .fb_width = gpu_program ? 0 : k_fb_width,
-                     .fb_height = gpu_program ? 0 : k_fb_height,
-                     .argc = argc, .argv = argv}))
+                     .fb_height = gpu_program ? 0 : k_fb_height}))
     {
         return 1;
     }

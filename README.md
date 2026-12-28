@@ -7,14 +7,12 @@ There is no engine to download here and no framework doing the interesting parts
 write the math library, the rasterizer, the ECS, the renderer, the physics, and the editor. By
 the end you have a real engine and a game built on its public API.
 
-**Status:** 99 of 113 lessons published. **Modules 0–7 are complete** — orientation and toolchain,
-the loop and the pixel, two modules of software rasterizer, SDL_GPU, the refactor into an engine
-with an ECS, advanced rendering, and rotation, animation and audio — and Module 8 (physics) is
-complete except for the last lesson inserted after the post-Module 8 review. Three of the four
-insertions have landed, [6.17b — local lights and their shadows](docs/lessons/06-17b-local-lights.html),
-[6.18b — compute shaders and GPU particles](docs/lessons/06-18b-compute-particles.html) and
-[7.7b — animated characters from glTF](docs/lessons/07-07b-gltf-characters.html); scene queries
-(8.14) come next, then **Module 9 — Professional Polish & Capstone**. The [course index](docs/index.html) has the module
+**Status:** 99 of 115 lessons published. **Modules 0–5 and 7 are complete** — orientation and
+toolchain, the loop and the pixel, two modules of software rasterizer, SDL_GPU, the refactor into an
+engine with an ECS, and rotation, animation and audio. Modules 6 (advanced rendering) and 8 (physics)
+each have one lesson left, added by a review after they closed: 6.19, the textures of a downloaded
+material, and 8.14, scene queries, which comes next. Then **Module 9 — Professional Polish &
+Capstone**. The [course index](docs/index.html) has the module
 map, every lesson and its hours; what each lesson added to the engine, and the keys and flags
 that show it, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -42,7 +40,7 @@ moving to the GPU is an *API change, not a math change*.
   appears.
 - **No assumed background** in graphics, linear algebra, or calculus. All math is built from
   zero, geometrically — intuition first, then derivation, then formula, then code.
-- Budget roughly **700–850 hours** across ~113 lessons. The figures are measured from each lesson's
+- Budget roughly **700–850 hours** across ~115 lessons. The figures are measured from each lesson's
   reading, the code its commit adds, and its exercises — [`docs/_template/estimate-hours.py`](docs/_template/estimate-hours.py) says how.
 
 **Exit profile:** implement techniques straight from papers, debug GPU work in RenderDoc, reason
@@ -92,9 +90,14 @@ you to write it.
 Once you are past Module 0, the build is the standard incantation everywhere:
 
 ```sh
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ```
+
+The build type matters. The lessons mostly leave it out, which on Linux and macOS means no
+optimisation: right for stepping through code, with the engine's assertions on, and three to six
+times slower to run. (Visual Studio ignores it and takes `--config RelWithDebInfo` on the second
+command instead.)
 
 The code is the engine as of the most recently published lesson ([STATE.md](STATE.md) says
 which). Since **Lesson 5.1** it is split in two: `engine/` is a static library whose public
@@ -117,7 +120,10 @@ Shaders are authored in **HLSL** and cross-compiled to SPIR-V / DXIL / MSL with
 `cmake/Shaders.cmake` warns and skips the shaders — but the GPU paths have nothing to load.
 
 Every push is built by CI on four toolchains — Ubuntu with GCC and with Clang, Windows with
-MSVC, macOS with Apple Clang — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+MSVC, macOS with Apple Clang. Two more jobs run it: every shader through DXC and the GPU programs
+on a software Vulkan device with validation on, and every software demo under AddressSanitizer and
+UBSan. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml); the scripts behind those two are
+in `.github/scripts/` and run on any Linux machine.
 
 ### Running the demos
 

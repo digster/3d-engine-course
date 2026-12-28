@@ -34,6 +34,12 @@ THE CHECKS
   R3  (--replay, informational) after each lesson, how far the replayed tree is
       from that lesson's own commit.  Errata ported into a page legitimately
       differ from the original commit, so R3 reports and never fails.
+  R4  NOTHING FROM THE FUTURE.  After each lesson, every project header a file in
+      the tree includes must be in the tree.  R1 and R2 cannot ask this: they
+      passed for months while 5.2 listed 5.3's code (`engine/core/log.hpp`) and
+      5.4 listed 5.5's (`engine/asset/asset_store.hpp`), so neither lesson could
+      be built by a student who had only got that far.  It is an include check
+      and not a compile, which keeps it fast; every case so far was a header.
 
 KNOWN DEFECTS - A RATCHET, NOT AN AMNESTY
 -----------------------------------------
@@ -45,7 +51,7 @@ the course is continuous only when that number is zero.
 
 USAGE
 -----
-    python3 docs/_template/check-continuity.py                  # R1 + R2
+    python3 docs/_template/check-continuity.py                  # R1 + R2 + R4
     python3 docs/_template/check-continuity.py --replay         # + R3 per lesson
     python3 docs/_template/check-continuity.py --write-known    # rewrite the baseline
 """
@@ -55,6 +61,7 @@ import argparse
 import difflib
 import importlib.util
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -315,6 +322,7 @@ class Git:
 class Findings:
     r1: set[str] = field(default_factory=set)       # "R1 <path>"
     r2: set[str] = field(default_factory=set)       # "R2 <lesson> <path>"
+    r4: set[str] = field(default_factory=set)       # "R4 <lesson> <path> <include>"
     notes: list[str] = field(default_factory=list)
 
 
@@ -323,6 +331,35 @@ def ordered_lessons() -> list:
         modules, _, _ = curriculum.parse_index(fh.read())
     lessons = [row for module in modules for row in module.rows if row.published and row.href]
     return sorted(lessons, key=lambda lesson: lesson.sort_key())
+
+
+INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)
+QUOTED_ROOTS = ("src/", "engine/src/", "demos/common/")
+
+
+def unresolved_includes(tree: dict[str, str]) -> set[tuple[str, str]]:
+    """(file, include) for every PROJECT include the tree cannot satisfy: anything
+    spelled <engine/...>, and quoted includes, looked for beside the file and then in
+    the include directories the course's builds have used.  Angle-bracket includes
+    of anything else are the standard library or a dependency."""
+    missing: set[tuple[str, str]] = set()
+    for path, text in tree.items():
+        if not path.endswith((".hpp", ".cpp")) or path.startswith("scratch/"):
+            continue
+        for quote, name in INCLUDE_RE.findall(text):
+            if name.startswith("engine/"):
+                places = ["engine/include/" + name]
+            elif quote == '"':
+                beside = posixpath.normpath(posixpath.join(posixpath.dirname(path), name))
+                places = [beside] + [root + name for root in QUOTED_ROOTS]
+            else:
+                continue
+            # A quoted name no lesson ever lists (stb, cgltf) is somebody else's.
+            if name.startswith(("stb_", "cgltf")):
+                continue
+            if not any(place in tree for place in places):
+                missing.add((path, name))
+    return missing
 
 
 def run(replay: bool) -> Findings:
@@ -343,6 +380,8 @@ def run(replay: bool) -> Findings:
         tree.update(listings)
         for path in listings:
             last_listed[path] = lesson.lesson_id
+        for path, name in unresolved_includes(tree):
+            found.r4.add(f"R4 {lesson.lesson_id} {path} {name}")
 
         sha = commits.get(lesson.lesson_id)
         if sha is None:
@@ -390,7 +429,8 @@ def write_known(defects: set[str]) -> None:
         "# Each line is a defect that exists and is scheduled for repair.\n"
         "# Delete a line when it is repaired; the check fails if you forget.\n"
         "# R1 <path>             : the replayed tree's final file differs from HEAD\n"
-        "# R2 <lesson> <path>    : the lesson's commit changed it; the page never lists it whole\n")
+        "# R2 <lesson> <path>    : the lesson's commit changed it; the page never lists it whole\n"
+        "# R4 <lesson> <path> <h>: at that lesson the file includes a header not listed yet\n")
     order = lambda d: (d.split()[0], [int(x) if x.isdigit() else x
                                       for x in re.split(r"[.\s]", d.split(" ", 1)[1])])
     with open(KNOWN_FILE, "w", encoding="utf-8") as fh:
@@ -417,7 +457,7 @@ def main() -> int:
     args = parser.parse_args()
 
     found = run(args.replay)
-    defects = found.r1 | found.r2
+    defects = found.r1 | found.r2 | found.r4
     if args.write_known:
         write_known(defects)
         print(f"wrote {len(defects)} known defect(s) to {os.path.relpath(KNOWN_FILE, REPO)}")
@@ -441,7 +481,8 @@ def main() -> int:
     for item in stale:
         print(f"  FAIL   repaired but still listed as known - delete the line: {item}")
 
-    print(f"\nR1 final-state defects: {len(found.r1)}   R2 per-lesson omissions: {len(found.r2)}")
+    print(f"\nR1 final-state defects: {len(found.r1)}   R2 per-lesson omissions: {len(found.r2)}"
+          f"   R4 headers from a later lesson: {len(found.r4)}")
     if remaining:
         print(f"{remaining} KNOWN defect(s) remain in {os.path.relpath(KNOWN_FILE, REPO)}; "
               "the course is continuous only when this is 0.")

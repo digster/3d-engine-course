@@ -22195,7 +22195,12 @@ float4 main(Input input) : SV_Target0
         const float3 c = saturate(lit);
         const float3 low  = c * 12.92f;
         const float3 high = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
-        return float4(c &lt;= 0.0031308f ? low : high, src_alpha);
+        // PER CHANNEL, SPELT OUT. `c &lt;= t ? low : high` on whole vectors is HLSL 2018:
+        // glslc accepts it, but DXC compiles HLSL 2021, where `?:` takes only a scalar
+        // condition. (`select()` is 2021&#x27;s vector form, and glslc does not know it.)
+        return float4(c.r &lt;= 0.0031308f ? low.r : high.r,
+                      c.g &lt;= 0.0031308f ? low.g : high.g,
+                      c.b &lt;= 0.0031308f ? low.b : high.b, src_alpha);
     }
 
     return float4(lit, src_alpha);
@@ -24467,6 +24472,12 @@ void section_d()
     const int rc = demo::write_reference_shot(&quot;scratch/golden617b.ppm&quot;);
     const std::string ours = slurp(&quot;scratch/golden617b.ppm&quot;);
     const std::string golden = slurp(&quot;scratch/shot_52.ppm&quot;);
+    if (golden.empty())
+    {
+        std::printf(&quot;  [skip] no scratch/shot_52.ppm here. It is one machine&#x27;s render and is not in\n&quot;
+                    &quot;         the repository, so there is nothing on this one to compare with.\n&quot;);
+        return;
+    }
     std::size_t differing = (ours.size() == golden.size()) ? 0u : ours.size() + golden.size();
     if (differing == 0)
     {
@@ -26147,25 +26158,29 @@ int main()
     section_e();
     section_f();
 
-    rig r;
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         std::printf(&quot;\n  ---- SDL_Init(VIDEO): %s\n&quot;, SDL_GetError());
     }
-    if (!build_rig(r))
     {
-        std::printf(&quot;\n  (no GPU device — §G to §M skipped)\n&quot;);
-    }
-    else
-    {
-        section_g(r);
-        section_h(r);
-        section_i(r);
-        section_j(r);
-        section_k(r);
-        section_l(r);
-        section_m(r);
-        r.image.destroy();
+        // A scope of its own, so the device is gone before SDL_Quit unloads the
+        // library it calls into. (Outliving it was a crash on Vulkan.)
+        rig r;
+        if (!build_rig(r))
+        {
+            std::printf(&quot;\n  (no GPU device — §G to §M skipped)\n&quot;);
+        }
+        else
+        {
+            section_g(r);
+            section_h(r);
+            section_i(r);
+            section_j(r);
+            section_k(r);
+            section_l(r);
+            section_m(r);
+            r.image.destroy();
+        }
     }
     SDL_Quit();
 

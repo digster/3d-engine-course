@@ -7796,7 +7796,12 @@ py scratch\make_gltf_assets.py
               alongside — or the base directory handed to <code>parse_gltf</code> lost its trailing
               separator.</td>
           <td>Copy both files. The base dir must end in <code>/</code>; <code>load_gltf</code>
-              derives it with <code>find_last_of("/\\")</code> and keeps the separator.</td>
+              derives it with <code>find_last_of("/\\")</code> and keeps the separator.
+              <br><strong>Corrected after the December 2026 review:</strong> a name with no
+              directory in it, <code>load_gltf("cube.gltf")</code>, failed the same way with the
+              <code>.bin</code> sitting right there, because an empty base dir was passed to cgltf as
+              null. This lesson's listing still has that; write <code>"./cube.gltf"</code> until
+              Lesson 7.7b (§12.1) replaces the file.</td>
         </tr>
         <tr>
           <td>The model draws as a spray of triangles connecting the wrong corners.</td>

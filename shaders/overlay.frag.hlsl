@@ -45,7 +45,12 @@ float3 srgb_to_linear(float3 c)
 {
     const float3 low  = c / 12.92f;
     const float3 high = pow((c + 0.055f) / 1.055f, 2.4f);
-    return c <= 0.04045f ? low : high;
+    // PER CHANNEL, SPELT OUT. `c <= t ? low : high` on whole vectors is HLSL 2018:
+    // glslc accepts it, but DXC compiles HLSL 2021, where `?:` takes only a scalar
+    // condition. (`select()` is 2021's vector form, and glslc does not know it.)
+    return float3(c.r <= 0.04045f ? low.r : high.r,
+                  c.g <= 0.04045f ? low.g : high.g,
+                  c.b <= 0.04045f ? low.b : high.b);
 }
 
 float3 linear_to_srgb(float3 c)
@@ -53,7 +58,9 @@ float3 linear_to_srgb(float3 c)
     const float3 s = saturate(c);
     const float3 low  = s * 12.92f;
     const float3 high = 1.055f * pow(s, 1.0f / 2.4f) - 0.055f;
-    return s <= 0.0031308f ? low : high;
+    return float3(s.r <= 0.0031308f ? low.r : high.r,
+                  s.g <= 0.0031308f ? low.g : high.g,
+                  s.b <= 0.0031308f ? low.b : high.b);
 }
 
 struct PSInput

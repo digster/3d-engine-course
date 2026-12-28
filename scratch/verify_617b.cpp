@@ -570,6 +570,12 @@ void section_d()
     const int rc = demo::write_reference_shot("scratch/golden617b.ppm");
     const std::string ours = slurp("scratch/golden617b.ppm");
     const std::string golden = slurp("scratch/shot_52.ppm");
+    if (golden.empty())
+    {
+        std::printf("  [skip] no scratch/shot_52.ppm here. It is one machine's render and is not in\n"
+                    "         the repository, so there is nothing on this one to compare with.\n");
+        return;
+    }
     std::size_t differing = (ours.size() == golden.size()) ? 0u : ours.size() + golden.size();
     if (differing == 0)
     {
@@ -2250,25 +2256,29 @@ int main()
     section_e();
     section_f();
 
-    rig r;
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         std::printf("\n  ---- SDL_Init(VIDEO): %s\n", SDL_GetError());
     }
-    if (!build_rig(r))
     {
-        std::printf("\n  (no GPU device — §G to §M skipped)\n");
-    }
-    else
-    {
-        section_g(r);
-        section_h(r);
-        section_i(r);
-        section_j(r);
-        section_k(r);
-        section_l(r);
-        section_m(r);
-        r.image.destroy();
+        // A scope of its own, so the device is gone before SDL_Quit unloads the
+        // library it calls into. (Outliving it was a crash on Vulkan.)
+        rig r;
+        if (!build_rig(r))
+        {
+            std::printf("\n  (no GPU device — §G to §M skipped)\n");
+        }
+        else
+        {
+            section_g(r);
+            section_h(r);
+            section_i(r);
+            section_j(r);
+            section_k(r);
+            section_l(r);
+            section_m(r);
+            r.image.destroy();
+        }
     }
     SDL_Quit();
 

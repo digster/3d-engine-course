@@ -1320,7 +1320,9 @@ if (!SDL_SetGPUSwapchainParameters(device_, window_, report_.composition, mode))
     const float3 c = saturate(lit);
     const float3 low  = c * 12.92f;
     const float3 high = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
-    return float4(c &lt;= 0.0031308f ? low : high, 1.0f);
+    return float4(c.r &lt;= 0.0031308f ? low.r : high.r,
+                  c.g &lt;= 0.0031308f ? low.g : high.g,
+                  c.b &lt;= 0.0031308f ? low.b : high.b, 1.0f);
 }
 
 return float4(lit, 1.0f);</code></pre>
@@ -1332,6 +1334,23 @@ return float4(lit, 1.0f);</code></pre>
     "the sRGB curve" that disagree produce a bug visible only in a diff, and §6's table is what
     proves these two do not.
   </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      The three-line choice above was first published as one vector expression,
+      <code>c &lt;= 0.0031308f ? low : high</code>. That is legal in HLSL 2018 and an error in HLSL
+      2021, where <code>?:</code> takes a <em>scalar</em> condition — so this shader compiled through
+      <code>glslc</code> and failed through DXC, the compiler inside the shadercross that Lesson 4.3
+      recommends: <code>condition for short-circuiting ternary operator must be scalar</code>. HLSL
+      2021's own spelling, <code>select()</code>, fails the other way round. One comparison per
+      channel is the form both accept, and it renders the same bytes. Every later listing of this
+      shader, and those of 6.12's <code>tonemap.frag.hlsl</code> and 6.18's
+      <code>overlay.frag.hlsl</code>, carry the corrected form. The habit worth keeping: a shader is
+      portable when it has been through every compiler you ship with, not when it has been through
+      yours.
+    </p>
+  </div>
 
   <p>
     The flag lives in the per-frame light uniform, and it cost nothing to add:
@@ -1599,10 +1618,12 @@ struct gpu_report
     ///
     /// These differ more often than not, and the difference is not a failure.
     /// The mask we pass to `SDL_CreateGPUDevice` says &quot;here is what I can supply&quot;;
-    /// `SDL_GetGPUShaderFormats` answers &quot;here is what I accept&quot;. On this machine
-    /// we ask for SPIRV|DXIL|MSL and are granted MSL|METALLIB — one format we
-    /// named, one we did not. Lesson 4.3 needs the *granted* set to decide which
-    /// file to load.
+    /// `SDL_GetGPUShaderFormats` answers &quot;here is what I accept&quot;. Lesson 4.2 asked
+    /// for SPIRV|DXIL|MSL and was granted MSL|METALLIB — one format we named, one
+    /// we did not. Lesson 4.3 needs the *granted* set to decide which file to load,
+    /// and narrows the *asked* set to the files the build wrote (`shader_formats_in`):
+    /// SDL chooses a backend from this mask, so offering a format we did not compile
+    /// can win us a device that none of our shaders run on.
     SDL_GPUShaderFormat asked = SDL_GPU_SHADERFORMAT_INVALID;
     SDL_GPUShaderFormat granted = SDL_GPU_SHADERFORMAT_INVALID;
 
@@ -1761,6 +1782,14 @@ private:
 /// @param cap  Its capacity in bytes.
 void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap);
 
+/// The shader formats actually present in `directory`, by file extension: SPIR-V
+/// (`.spv`), DXIL (`.dxil`), MSL (`.msl`). `SDL_GPU_SHADERFORMAT_INVALID` when it
+/// holds none, or does not exist.
+///
+/// Reads the disk rather than trusting a build flag, because the question is what
+/// *this copy of the program* can supply, and a program travels with its files.
+[[nodiscard]] SDL_GPUShaderFormat shader_formats_in(const char* directory);
+
 } // namespace engine
 </code></pre>
   </figure>
@@ -1778,9 +1807,11 @@ void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap)
 #include &lt;engine/gfx/gpu_device.hpp&gt;
 
 #include &lt;engine/core/log.hpp&gt;
+#include &lt;engine/gfx/gpu_shader.hpp&gt;
 
 #include &lt;cstdio&gt;
 #include &lt;cstring&gt;
+#include &lt;string&gt;
 #include &lt;utility&gt;
 
 namespace engine {
@@ -1873,6 +1904,28 @@ void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap)
     if (first) { SDL_strlcat(out, &quot;(none)&quot;, cap); }
 }
 
+SDL_GPUShaderFormat shader_formats_in(const char* directory)
+{
+    const struct { SDL_GPUShaderFormat format; const char* pattern; } kinds[] = {
+        {SDL_GPU_SHADERFORMAT_SPIRV, &quot;*.spv&quot;},
+        {SDL_GPU_SHADERFORMAT_DXIL,  &quot;*.dxil&quot;},
+        {SDL_GPU_SHADERFORMAT_MSL,   &quot;*.msl&quot;},
+    };
+
+    SDL_GPUShaderFormat found = SDL_GPU_SHADERFORMAT_INVALID;
+    for (const auto&amp; kind : kinds)
+    {
+        // One allocation holds the array and every name in it, so one SDL_free
+        // releases it all. A directory that does not exist returns null, which is
+        // an answer here rather than an error.
+        int count = 0;
+        char** files = SDL_GlobDirectory(directory, kind.pattern, 0, &amp;count);
+        if (files != nullptr &amp;&amp; count &gt; 0) { found |= kind.format; }
+        SDL_free(files);
+    }
+    return found;
+}
+
 gpu_device::~gpu_device()
 {
     destroy();
@@ -1910,12 +1963,29 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
 
     gpu_report r;
 
-    // What we can supply, not what we want. SDL picks a backend that can consume
-    // at least one of these, so naming all three is how one binary runs on Metal,
-    // Vulkan and D3D12 — Lesson 4.3 compiles all three from one HLSL source.
-    r.asked = SDL_GPU_SHADERFORMAT_SPIRV
-            | SDL_GPU_SHADERFORMAT_DXIL
-            | SDL_GPU_SHADERFORMAT_MSL;
+    // WHAT WE CAN SUPPLY, NOT WHAT WE WANT — so read it off the disk. SDL picks the
+    // first backend that can consume at least one format we name, and on Windows it
+    // tries D3D12 before Vulkan. The build compiles all three formats from one HLSL
+    // source when shadercross has DXC, but only SPIR-V and MSL when glslc stands in
+    // (Lesson 4.3): name DXIL anyway and Windows hands back a D3D12 device that not
+    // one of our shaders can run on, while the Vulkan backend that could run them
+    // all is never tried.
+    //
+    // `shader_path` is the one place that knows where compiled shaders live. Any
+    // name will do; it is the directory in front of it we are after.
+    std::string shader_dir = shader_path(&quot;_&quot;);
+    shader_dir.resize(shader_dir.find_last_of(&#x27;/&#x27;));
+    r.asked = shader_formats_in(shader_dir.c_str());
+
+    // No shaders at all is a program that has none yet (Lesson 4.2&#x27;s probe), and a
+    // device is still worth having: nothing we name can mislead SDL about files that
+    // do not exist, so name everything the toolchain could make.
+    if (r.asked == SDL_GPU_SHADERFORMAT_INVALID)
+    {
+        r.asked = SDL_GPU_SHADERFORMAT_SPIRV
+                | SDL_GPU_SHADERFORMAT_DXIL
+                | SDL_GPU_SHADERFORMAT_MSL;
+    }
 
     // The third parameter names a specific backend (&quot;vulkan&quot;, &quot;metal&quot;,
     // &quot;direct3d12&quot;). nullptr means &quot;you choose&quot;, which is what we want everywhere
@@ -1924,7 +1994,10 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
     if (device_ == nullptr)
     {
         r.status = gpu_status::no_device;
-        ENGINE_LOG_ERROR(engine::log_gpu, &quot;SDL_CreateGPUDevice failed: %s&quot;, SDL_GetError());
+        char offered[64];
+        format_shader_formats(r.asked, offered, sizeof(offered));
+        ENGINE_LOG_ERROR(engine::log_gpu, &quot;SDL_CreateGPUDevice failed: %s (we offered %s)&quot;,
+                         SDL_GetError(), offered);
         report_ = r;
         return r;
     }
@@ -2594,7 +2667,12 @@ float4 main(Input input) : SV_Target0
         const float3 c = saturate(lit);
         const float3 low  = c * 12.92f;
         const float3 high = 1.055f * pow(c, 1.0f / 2.4f) - 0.055f;
-        return float4(c &lt;= 0.0031308f ? low : high, 1.0f);
+        // PER CHANNEL, SPELT OUT. `c &lt;= t ? low : high` on whole vectors is HLSL 2018:
+        // glslc accepts it, but DXC compiles HLSL 2021, where `?:` takes only a scalar
+        // condition. (`select()` is 2021&#x27;s vector form, and glslc does not know it.)
+        return float4(c.r &lt;= 0.0031308f ? low.r : high.r,
+                      c.g &lt;= 0.0031308f ? low.g : high.g,
+                      c.b &lt;= 0.0031308f ? low.b : high.b, 1.0f);
     }
 
     return float4(lit, 1.0f);
@@ -5156,10 +5234,30 @@ int run_gpu_probe(SDL_Window* window)
     // holds the geometry. The measurement is 4.3&#x27;s unanswered question — that
     // lesson found SDL_CreateGPUShader takes eight microseconds, which cannot
     // include a compile, and predicted the compile happens HERE.
+    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
+    // and this machine turns out not to support D24_UNORM at all, which is
+    // precisely the assumption a desktop renderer would have made.
+    const SDL_GPUTextureFormat depth_wanted[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+    };
+    const SDL_GPUTextureFormat depth_format =
+        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
+
     engine::pipeline_desc desc(gpu, shaders[0].handle(), shaders[1].handle());
     desc.vertex_buffer(0, sizeof(gpu_vertex))
         .attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_vertex, x))
         .attribute(1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(gpu_vertex, r));
+
+    // LESSON 4.7. The mesh brought a depth attachment into the pass this triangle is
+    // drawn in, and a pipeline must describe EVERY attachment of the pass it runs in,
+    // whether it uses it or not. The test stays off: this triangle is an overlay.
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;
+    }
 
     engine::gpu_pipeline triangle_pipeline;
     const bool pipeline_ok = shader_state.loaded[0] &amp;&amp; shader_state.loaded[1]
@@ -5263,17 +5361,6 @@ int run_gpu_probe(SDL_Window* window)
                         / static_cast&lt;double&gt;(mesh_indexed.total_bytes()));
         }
     }
-
-    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
-    // and this machine turns out not to support D24_UNORM at all, which is
-    // precisely the assumption a desktop renderer would have made.
-    const SDL_GPUTextureFormat depth_wanted[] = {
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
-        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
-    };
-    const SDL_GPUTextureFormat depth_format =
-        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
 
     SDL_Log(&quot;  depth format    : %s (%d bits)%s&quot;, engine::name_of(depth_format),
             engine::depth_bits(depth_format),
@@ -5778,7 +5865,9 @@ int run_gpu_probe(SDL_Window* window)
                 SDL_GPUDepthStencilTargetInfo depth_info{};
                 bool have_depth = false;
 
-                if (want_mesh &amp;&amp; depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+                // Attached even when only the triangle is showing, so that one pass
+                // has one description and every pipeline here can match it.
+                if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
                 {
                     if (!depth_target.valid() || depth_w != swap_w || depth_h != swap_h)
                     {

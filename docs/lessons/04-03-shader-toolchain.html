@@ -1047,6 +1047,47 @@ endif()</code></pre>
     open.
   </p>
 
+  <p>
+    The <em>asked</em> mask deserves the same care, and until this lesson it could not have it.
+    Lesson 4.2 offered SPIR-V, DXIL and MSL because those are what the toolchain <em>can</em>
+    write. SDL reads that mask as what this program <em>did</em> write: it walks its backends in a
+    fixed order and returns the first one that accepts anything on the list. On Windows that order
+    is D3D12, then Vulkan. So if your shaders came through <code>glslc</code> — SPIR-V and MSL, no
+    DXIL — and you offer DXIL anyway, you are handed a D3D12 device that not one of your files runs
+    on, and the Vulkan backend that would have run them all is never tried. Now that there is a
+    directory to look in, look in it:
+  </p>
+
+  <figure class="listing">
+    <figcaption>
+      <span class="path">src/gfx/gpu_device.cpp</span>
+      <span class="tag">excerpt</span>
+      <span class="lang" data-lang="cpp">C++</span>
+    </figcaption>
+    <pre><code class="lang-cpp">    std::string shader_dir = shader_path("_");
+    shader_dir.resize(shader_dir.find_last_of('/'));
+    r.asked = shader_formats_in(shader_dir.c_str());</code></pre>
+  </figure>
+
+  <p>
+    <code>shader_formats_in</code> is one <code>SDL_GlobDirectory</code> per extension. It reads the
+    disk rather than a build flag because the question is about <em>this copy of the program</em>,
+    and a program travels with its files. When there are no shaders at all it offers everything, as
+    Lesson 4.2 did: a mask cannot be wrong about files that do not exist.
+  </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      This lesson first left Lesson 4.2's fixed mask in place, and told you below that losing DXIL
+      &ldquo;costs you nothing until you ship for D3D12&rdquo;. On Windows it cost you every shader,
+      because SDL prefers D3D12 and we had said it could have it. The mistake was found by reading
+      SDL's backend table (<code>src/gpu/SDL_gpu.c</code>, <code>backends[]</code>, at the pinned
+      tag); the mask itself is tested by <code>scratch/verify_review.cpp</code> §A. We have not
+      watched it happen on a Windows machine, so treat the symptom as derived rather than observed.
+    </p>
+  </div>
+
   <figure class="listing">
     <figcaption>
       <span class="path">src/gfx/gpu_shader.cpp</span>
@@ -1403,9 +1444,10 @@ endif()</code></pre>
           <td>Format choice, the reflection scanner, and <code>SDL_CreateGPUShader</code>.</td></tr>
       <tr><td><code>src/gfx/gpu_device.hpp</code></td><td>modified</td>
           <td><code>create(nullptr, …)</code> is now legal: a device with no window, for offscreen
-              work and for this lesson's harness.</td></tr>
+              work and for this lesson's harness. Declares <code>shader_formats_in</code>.</td></tr>
       <tr><td><code>src/gfx/gpu_device.cpp</code></td><td>modified</td>
-          <td>Skips the claim and the swapchain queries when there is no window.</td></tr>
+          <td>Skips the claim and the swapchain queries when there is no window. Offers SDL only the
+              shader formats found on disk.</td></tr>
       <tr><td><code>src/main.cpp</code></td><td>modified</td>
           <td>Loads the four shaders, reports them, and draws one indicator square each.</td></tr>
       <tr><td><code>CMakeLists.txt</code></td><td>modified</td>
@@ -2338,10 +2380,12 @@ struct gpu_report
     ///
     /// These differ more often than not, and the difference is not a failure.
     /// The mask we pass to `SDL_CreateGPUDevice` says &quot;here is what I can supply&quot;;
-    /// `SDL_GetGPUShaderFormats` answers &quot;here is what I accept&quot;. On this machine
-    /// we ask for SPIRV|DXIL|MSL and are granted MSL|METALLIB — one format we
-    /// named, one we did not. Lesson 4.3 needs the *granted* set to decide which
-    /// file to load.
+    /// `SDL_GetGPUShaderFormats` answers &quot;here is what I accept&quot;. Lesson 4.2 asked
+    /// for SPIRV|DXIL|MSL and was granted MSL|METALLIB — one format we named, one
+    /// we did not. Lesson 4.3 needs the *granted* set to decide which file to load,
+    /// and narrows the *asked* set to the files the build wrote (`shader_formats_in`):
+    /// SDL chooses a backend from this mask, so offering a format we did not compile
+    /// can win us a device that none of our shaders run on.
     SDL_GPUShaderFormat asked = SDL_GPU_SHADERFORMAT_INVALID;
     SDL_GPUShaderFormat granted = SDL_GPU_SHADERFORMAT_INVALID;
 
@@ -2463,6 +2507,14 @@ private:
 /// @param cap  Its capacity in bytes.
 void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap);
 
+/// The shader formats actually present in `directory`, by file extension: SPIR-V
+/// (`.spv`), DXIL (`.dxil`), MSL (`.msl`). `SDL_GPU_SHADERFORMAT_INVALID` when it
+/// holds none, or does not exist.
+///
+/// Reads the disk rather than trusting a build flag, because the question is what
+/// *this copy of the program* can supply, and a program travels with its files.
+[[nodiscard]] SDL_GPUShaderFormat shader_formats_in(const char* directory);
+
 } // namespace engine
 </code></pre>
   </figure>
@@ -2477,9 +2529,11 @@ void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap)
 // the device what it turned out to be.
 
 #include &quot;gfx/gpu_device.hpp&quot;
+#include &quot;gfx/gpu_shader.hpp&quot;
 
 #include &lt;cstdio&gt;
 #include &lt;cstring&gt;
+#include &lt;string&gt;
 #include &lt;utility&gt;
 
 namespace engine {
@@ -2538,6 +2592,28 @@ void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap)
     if (first) { SDL_strlcat(out, &quot;(none)&quot;, cap); }
 }
 
+SDL_GPUShaderFormat shader_formats_in(const char* directory)
+{
+    const struct { SDL_GPUShaderFormat format; const char* pattern; } kinds[] = {
+        {SDL_GPU_SHADERFORMAT_SPIRV, &quot;*.spv&quot;},
+        {SDL_GPU_SHADERFORMAT_DXIL,  &quot;*.dxil&quot;},
+        {SDL_GPU_SHADERFORMAT_MSL,   &quot;*.msl&quot;},
+    };
+
+    SDL_GPUShaderFormat found = SDL_GPU_SHADERFORMAT_INVALID;
+    for (const auto&amp; kind : kinds)
+    {
+        // One allocation holds the array and every name in it, so one SDL_free
+        // releases it all. A directory that does not exist returns null, which is
+        // an answer here rather than an error.
+        int count = 0;
+        char** files = SDL_GlobDirectory(directory, kind.pattern, 0, &amp;count);
+        if (files != nullptr &amp;&amp; count &gt; 0) { found |= kind.format; }
+        SDL_free(files);
+    }
+    return found;
+}
+
 gpu_device::~gpu_device()
 {
     destroy();
@@ -2575,12 +2651,29 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
 
     gpu_report r;
 
-    // What we can supply, not what we want. SDL picks a backend that can consume
-    // at least one of these, so naming all three is how one binary runs on Metal,
-    // Vulkan and D3D12 — Lesson 4.3 compiles all three from one HLSL source.
-    r.asked = SDL_GPU_SHADERFORMAT_SPIRV
-            | SDL_GPU_SHADERFORMAT_DXIL
-            | SDL_GPU_SHADERFORMAT_MSL;
+    // WHAT WE CAN SUPPLY, NOT WHAT WE WANT — so read it off the disk. SDL picks the
+    // first backend that can consume at least one format we name, and on Windows it
+    // tries D3D12 before Vulkan. The build compiles all three formats from one HLSL
+    // source when shadercross has DXC, but only SPIR-V and MSL when glslc stands in
+    // (Lesson 4.3): name DXIL anyway and Windows hands back a D3D12 device that not
+    // one of our shaders can run on, while the Vulkan backend that could run them
+    // all is never tried.
+    //
+    // `shader_path` is the one place that knows where compiled shaders live. Any
+    // name will do; it is the directory in front of it we are after.
+    std::string shader_dir = shader_path(&quot;_&quot;);
+    shader_dir.resize(shader_dir.find_last_of(&#x27;/&#x27;));
+    r.asked = shader_formats_in(shader_dir.c_str());
+
+    // No shaders at all is a program that has none yet (Lesson 4.2&#x27;s probe), and a
+    // device is still worth having: nothing we name can mislead SDL about files that
+    // do not exist, so name everything the toolchain could make.
+    if (r.asked == SDL_GPU_SHADERFORMAT_INVALID)
+    {
+        r.asked = SDL_GPU_SHADERFORMAT_SPIRV
+                | SDL_GPU_SHADERFORMAT_DXIL
+                | SDL_GPU_SHADERFORMAT_MSL;
+    }
 
     // The third parameter names a specific backend (&quot;vulkan&quot;, &quot;metal&quot;,
     // &quot;direct3d12&quot;). nullptr means &quot;you choose&quot;, which is what we want everywhere
@@ -2589,7 +2682,9 @@ gpu_report gpu_device::create(SDL_Window* window, bool debug)
     if (device_ == nullptr)
     {
         r.status = gpu_status::no_device;
-        SDL_Log(&quot;SDL_CreateGPUDevice failed: %s&quot;, SDL_GetError());
+        char offered[64];
+        format_shader_formats(r.asked, offered, sizeof(offered));
+        SDL_Log(&quot;SDL_CreateGPUDevice failed: %s (we offered %s)&quot;, SDL_GetError(), offered);
         report_ = r;
         return r;
     }
@@ -9030,7 +9125,8 @@ sudo cmake --install build</code></pre>
       Install <strong>shaderc</strong> for <code>glslc</code> and our CMake will use it for the
       first hop automatically — <code>brew install shaderc</code>,
       <code>apt install glslc</code>, or the Vulkan SDK, which bundles it on every platform. You
-      lose DXIL output, which costs you nothing until you ship for D3D12.
+      lose DXIL output, and with it D3D12: on Windows the program runs on Vulkan instead, because
+      §4.3 offers SDL only the formats this build wrote.
     </p>
   </div>
 
@@ -9129,6 +9225,19 @@ cmake --build build --config Release
         <p><strong>Fix.</strong> Rebuild with submodules, or install <code>glslc</code> and let
         the CMake fall back for the first hop. Note what you cannot do: produce DXIL. That hop
         <em>is</em> DXC.</p>
+      </div>
+    </details>
+
+    <details class="pitfall-item">
+      <summary>The device is <code>direct3d12</code> and every <code>.dxil</code> is missing</summary>
+      <div class="pitfall-body">
+        <p><strong>Symptom.</strong> Windows. The log says <code>driver : direct3d12</code>, and each
+        shader then fails to open a <code>.dxil</code> file that was never built.</p>
+        <p><strong>Cause.</strong> The mask passed to <code>SDL_CreateGPUDevice</code> named DXIL, SDL
+        tries D3D12 before Vulkan, and only a shadercross with DXC writes DXIL.</p>
+        <p><strong>Fix.</strong> Offer what is on disk, as §4.3 does. To try a particular backend
+        without rebuilding, set <code>SDL_GPU_DRIVER=vulkan</code> in the environment: it is the hint
+        <code>SDL_HINT_GPU_DRIVER</code>, and SDL checks it before its own order.</p>
       </div>
     </details>
 

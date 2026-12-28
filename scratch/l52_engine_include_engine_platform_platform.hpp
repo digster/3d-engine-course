@@ -81,6 +81,10 @@ enum class surface
     ///
     /// This is what makes a build server a valid place to run the engine. Every
     /// `--shot` flag in this repository is a headless run.
+    ///
+    /// **Time is simulated, too.** The first frame shows the world at t = 0 and each
+    /// one after it is one fixed step later, whatever the wall clock says — so a
+    /// headless run is as fast as the machine, and its frames are the same every time.
     headless
 };
 
@@ -138,17 +142,6 @@ struct app_config
     /// automatically for `renderer` and `gpu` and deliberately NOT for
     /// `headless`; audio arrives in Module 7 and goes here.
     SDL_InitFlags extra_subsystems = 0;
-
-    /// Lesson 5.3. Scan `argv` for `--log SPEC` and apply it before anything
-    /// else happens, so that start-up itself can be traced. Set to 0 / nullptr
-    /// if your program parses its own arguments and calls
-    /// `engine::configure_logging` when it chooses.
-    ///
-    /// Passing argv through the config rather than making every program
-    /// remember a call is the same reasoning as every other default here: the
-    /// flag exists whether or not the program thought about it.
-    int argc = 0;
-    char** argv = nullptr;
 };
 
 /// The program's window, renderer, framebuffer, clock, input and step
@@ -341,6 +334,7 @@ private:
     clock clock_;
     input input_;
     fixed_step steps_;
+    Uint64 headless_frames_ = 0;    ///< frames begun with no window; see begin_frame()
 };
 
 } // namespace engine

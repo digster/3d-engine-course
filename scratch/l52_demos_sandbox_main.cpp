@@ -70,7 +70,6 @@
 #include <engine/math/mat4.hpp>
 #include <engine/math/transform.hpp>
 #include <engine/math/vec2.hpp>
-#include <engine/core/log.hpp>            // Lesson 5.3: categories and levels
 #include <engine/platform/platform.hpp>   // Lesson 5.2: SDL's lifecycle, once
 
 #include <SDL3/SDL.h>
@@ -1848,10 +1847,30 @@ int run_gpu_probe(SDL_Window* window)
     // holds the geometry. The measurement is 4.3's unanswered question — that
     // lesson found SDL_CreateGPUShader takes eight microseconds, which cannot
     // include a compile, and predicted the compile happens HERE.
+    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
+    // and this machine turns out not to support D24_UNORM at all, which is
+    // precisely the assumption a desktop renderer would have made.
+    const SDL_GPUTextureFormat depth_wanted[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+    };
+    const SDL_GPUTextureFormat depth_format =
+        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
+
     engine::pipeline_desc desc(gpu, shaders[0].handle(), shaders[1].handle());
     desc.vertex_buffer(0, sizeof(gpu_vertex))
         .attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_vertex, x))
         .attribute(1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(gpu_vertex, r));
+
+    // LESSON 4.7. The mesh brought a depth attachment into the pass this triangle is
+    // drawn in, and a pipeline must describe EVERY attachment of the pass it runs in,
+    // whether it uses it or not. The test stays off: this triangle is an overlay.
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;
+    }
 
     engine::gpu_pipeline triangle_pipeline;
     const bool pipeline_ok = shader_state.loaded[0] && shader_state.loaded[1]
@@ -1950,17 +1969,6 @@ int run_gpu_probe(SDL_Window* window)
                         / static_cast<double>(mesh_indexed.total_bytes()));
         }
     }
-
-    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
-    // and this machine turns out not to support D24_UNORM at all, which is
-    // precisely the assumption a desktop renderer would have made.
-    const SDL_GPUTextureFormat depth_wanted[] = {
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
-        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
-    };
-    const SDL_GPUTextureFormat depth_format =
-        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
 
     SDL_Log("  depth format    : %s (%d bits)%s", engine::name_of(depth_format),
             engine::depth_bits(depth_format),
@@ -2070,28 +2078,16 @@ int run_gpu_probe(SDL_Window* window)
     engine::gpu_sampler sampler_nearest;
     bool texture_ok = false;
 
-    // Lesson 5.3: a report, not a bare status. Note what the demo does NOT do —
-    // it does not log the failure at ERROR. `load_image` already did that, with
-    // the path and the reason, at the point that knew them. Adding a second
-    // error line here would produce two entries for one problem, the second of
-    // them less informative than the first. What the demo adds is the
-    // CONSEQUENCE, which is the only thing it knows and the loader does not.
-    const engine::image_report img = engine::load_image(
-        engine::asset_path("uv_grid.png").c_str(), uv_image);
+    const engine::image_status img_status =
+        engine::load_image(engine::asset_path("uv_grid.png").c_str(), uv_image);
 
-    if (!img.ok())
+    if (img_status != engine::image_status::ok)
     {
         SDL_Log("  texture         : uv_grid.png did not load (%s) — [T] will do nothing",
-                engine::name_of(img.status));
+                engine::name_of(img_status));
     }
     else
     {
-        SDL_Log("  texture         : uv_grid.png %dx%d, %d channels on disk,"
-                " %zu bytes decoded from %zu (%.1fx)",
-                img.width, img.height, img.source_channels,
-                img.bytes, img.file_bytes,
-                static_cast<double>(img.bytes) / static_cast<double>(img.file_bytes));
-
         SDL_GPUCommandBuffer* tex_cb = SDL_AcquireGPUCommandBuffer(gpu.handle());
 
         // srgb = true. Lesson 3.9's whole argument in one flag: an albedo is a
@@ -2465,7 +2461,9 @@ int run_gpu_probe(SDL_Window* window)
                 SDL_GPUDepthStencilTargetInfo depth_info{};
                 bool have_depth = false;
 
-                if (want_mesh && depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+                // Attached even when only the triangle is showing, so that one pass
+                // has one description and every pipeline here can match it.
+                if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
                 {
                     if (!depth_target.valid() || depth_w != swap_w || depth_h != swap_h)
                     {
@@ -3590,8 +3588,7 @@ int main(int argc, char* argv[])
     if (shot_path != nullptr)
     {
         if (!plat.start({.title = "sandbox — reference shot",
-                         .draw_to = engine::surface::headless,
-                         .argc = argc, .argv = argv}))
+                         .draw_to = engine::surface::headless}))
         {
             return 1;
         }
@@ -3602,16 +3599,6 @@ int main(int argc, char* argv[])
     // owns the window. `surface::gpu` is exactly "make a window and claim it for
     // nobody" — the platform deliberately does not create a renderer, because
     // creating one would poison the window for SDL_CreateGPUDevice.
-    // Lesson 5.3. `--trace` asks for the GPU command log, and that log is emitted
-    // on the `gpu` category at INFO — which 5.3 made silent by default along with
-    // every other engine category. So the flag that requests the report also
-    // raises the level that lets it out. A diagnostic switch that silently does
-    // nothing is worse than no switch, and this is the one line that prevents it.
-    if (trace_and_exit && !engine::set_log_levels("gpu=info"))
-    {
-        return 1;
-    }
-
     const bool gpu_program = want_gpu || (which_program == program::scene);
 
     if (!plat.start({.title = gpu_program ? "Engine — Module 4"
@@ -3619,8 +3606,7 @@ int main(int argc, char* argv[])
                      .draw_to = gpu_program ? engine::surface::gpu
                                             : engine::surface::renderer,
                      .fb_width = gpu_program ? 0 : k_fb_width,
-                     .fb_height = gpu_program ? 0 : k_fb_height,
-                     .argc = argc, .argv = argv}))
+                     .fb_height = gpu_program ? 0 : k_fb_height}))
     {
         return 1;
     }

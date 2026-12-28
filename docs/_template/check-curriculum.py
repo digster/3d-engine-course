@@ -712,19 +712,23 @@ HEADING_RE = re.compile(r"<h(?P<lvl>[23])\b[^>]*>(?P<inner>.*?)</h(?P=lvl)>", re
 LEADING_NUMBER_RE = re.compile(r"^(\d+[a-z]?(?:\.\d+)*)\.?(?:\s|$)")
 
 
+def heading_number(inner: str) -> str | None:
+    """The number a heading prints, from the HTML inside it: a `.num` span, or a
+    leading "6.2 ". textContent semantics - tags vanish without adding spaces."""
+    import html as htmlmod
+    num = re.search(r'<span class="num">(.*?)</span>', inner, re.S)
+    text = htmlmod.unescape(re.sub(r"<[^>]+>", "", num.group(1) if num else inner)).lstrip()
+    lead = LEADING_NUMBER_RE.match(text)
+    return lead.group(1) if lead else None
+
+
 def heading_numbers(page: str) -> set[str]:
     """The section numbers a page answers to, by course.js's rule: the printed
-    number (a `.num` span, or a leading "6.2 "), else the h2's number plus the
-    h3's ordinal. textContent semantics - tags vanish without adding spaces."""
-    import html as htmlmod
+    number, else the h2's number plus the h3's ordinal."""
     numbers: set[str] = set()
     current, ordinal = None, 0
     for h in HEADING_RE.finditer(page):
-        inner = h.group("inner")
-        num = re.search(r'<span class="num">(.*?)</span>', inner, re.S)
-        text = htmlmod.unescape(re.sub(r"<[^>]+>", "", num.group(1) if num else inner)).lstrip()
-        lead = LEADING_NUMBER_RE.match(text)
-        n = lead.group(1) if lead else None
+        n = heading_number(h.group("inner"))
         if h.group("lvl") == "2":
             current, ordinal = n, 0
         else:

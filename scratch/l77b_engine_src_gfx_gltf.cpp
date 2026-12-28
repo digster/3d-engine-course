@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace engine {
@@ -64,6 +65,43 @@ namespace {
     case cgltf_result_legacy_gltf:      return gltf_status::invalid_content;
     default:                            return gltf_status::invalid_format;
     }
+}
+
+/// Whether we can honour an extension the file says it cannot be read without.
+///
+/// glTF has two lists. `extensionsUsed` is an invitation: a loader that ignores
+/// one draws something plainer. `extensionsRequired` is a condition: the file is
+/// NOT readable without it, and the spec has a client that lacks one refuse the
+/// asset. The case that matters is geometry compression, where the real vertices
+/// are inside the extension and the core accessors have no buffer view — which
+/// core glTF defines as all zeros. A loader that skips this test does not crash;
+/// it returns a mesh whose every vertex is at the origin, and calls it `ok`.
+///
+/// The list is short because it holds only what a test exercises.
+/// `KHR_mesh_quantization` merely allows positions and normals in smaller integer
+/// types, which `cgltf_accessor_read_float` has been reading all along.
+[[nodiscard]] bool implements_extension(std::string_view name)
+{
+    return name == "KHR_mesh_quantization";
+}
+
+/// Whether an accessor's `count` could possibly be true.
+///
+/// Every array this file builds is sized by a number read out of the asset, so a
+/// corrupt one is an allocation of whatever size the corruption spells — and the
+/// engine core has no exceptions, so a failed allocation ends the program. A
+/// 600-byte file could do it.
+///
+/// `cgltf_validate` checks counts against buffer sizes and leaves two gaps. An
+/// accessor with NO buffer view is legal (it means zeros) and is not checked at
+/// all; and the check multiplies stride by count without looking for overflow, so
+/// a count near 2^62 wraps round to a small number and passes. No element is
+/// smaller than a byte, so "at most one per byte" is a bound a real file cannot
+/// break; for the zeros, a million of them is already no use to anybody.
+[[nodiscard]] bool plausible_count(const cgltf_accessor& a)
+{
+    constexpr cgltf_size k_max_implied_zeros = cgltf_size{1} << 20;
+    return a.count <= (a.buffer_view != nullptr ? a.buffer_view->size : k_max_implied_zeros);
 }
 
 /// glTF's filter enumerants are **OpenGL's GLenum values** — 9728 is
@@ -899,6 +937,7 @@ const char* name_of(gltf_status s)
     case gltf_status::unsupported_primitive: return "unsupported primitive mode";
     case gltf_status::missing_positions:     return "a primitive has no POSITION";
     case gltf_status::too_many_vertices:     return "over the uint16 index ceiling";
+    case gltf_status::unsupported_extension: return "requires an extension we do not implement";
     }
     return "?";
 }
@@ -956,20 +995,38 @@ gltf_report parse_gltf(std::span<const std::byte> bytes,
     report.file_images = static_cast<int>(data->images_count);
     if (data->asset.generator != nullptr) { report.generator = data->asset.generator; }
 
+    // Before anything is read from it: can this file be read at all?
+    for (std::size_t i = 0; i < data->extensions_required_count; ++i)
+    {
+        if (implements_extension(data->extensions_required[i])) { continue; }
+
+        report.status = gltf_status::unsupported_extension;
+        report.missing_extension = data->extensions_required[i];
+        ENGINE_LOG_ERROR(log_asset, "glTF: the file requires %s, which this engine does not "
+                                    "implement. Re-export it without that option.",
+                         report.missing_extension.c_str());
+        cgltf_free(data);
+        return report;
+    }
+
     // RESOLVE THE BUFFERS, which is the step that turns a description into
     // bytes. Three sources, all handled here: an external `.bin` beside the
     // file, a base64 `data:` URI inline in the JSON, and the binary chunk of a
     // `.glb`. `base_dir` is what makes the first one possible, and its absence
     // is exactly why `parse_gltf` takes it.
-    const std::string dir = (base_dir != nullptr) ? std::string(base_dir) : std::string();
-    result = cgltf_load_buffers(&options, data, dir.empty() ? nullptr : dir.c_str());
+    //
+    // Passed through untouched, null included. cgltf reads null as "there is no
+    // directory" and refuses external buffers, and reads "" as the working
+    // directory — so folding the empty string into null, which this line used to
+    // do, made `load_gltf("cube.gltf")` fail while `"./cube.gltf"` worked.
+    result = cgltf_load_buffers(&options, data, base_dir);
     if (result != cgltf_result_success)
     {
         report.status = gltf_status::missing_buffer;
         ENGINE_LOG_ERROR(log_asset,
                          "glTF: buffers unresolved (base dir '%s'). An external .bin "
                          "must sit beside the .gltf that names it.",
-                         dir.c_str());
+                         base_dir != nullptr ? base_dir : "(none)");
         cgltf_free(data);
         return report;
     }
@@ -978,9 +1035,12 @@ gltf_report parse_gltf(std::span<const std::byte> bytes,
     // not: that accessors fit inside their buffer views, that an index accessor
     // has an integer component type, that a mesh's attributes agree on a count.
     // Running it is the difference between rejecting a bad file and reading past
-    // the end of a buffer — and it is one line.
+    // the end of a buffer — and it is one line, plus the one question it does not
+    // ask (see `plausible_count`).
     result = cgltf_validate(data);
-    if (result != cgltf_result_success)
+    const bool counts_ok = std::all_of(data->accessors, data->accessors + data->accessors_count,
+                                       plausible_count);
+    if (result != cgltf_result_success || !counts_ok)
     {
         report.status = gltf_status::invalid_content;
         ENGINE_LOG_ERROR(log_asset, "glTF: failed validation");
@@ -1089,14 +1149,14 @@ gltf_report load_gltf(const char* path, gltf_scene_data& out)
 
     // The directory the file came from, WITH its trailing separator, because
     // that is what cgltf concatenates a relative buffer URI onto. A file in the
-    // working directory has no separator at all and gets an empty base dir,
-    // which is the correct answer rather than a case to special-case.
+    // working directory has no separator at all and gets an empty base dir —
+    // which names the working directory, and is not the same as no base dir.
     std::string base_dir(path);
     const std::size_t cut = base_dir.find_last_of("/\\");
     base_dir = (cut == std::string::npos) ? std::string() : base_dir.substr(0, cut + 1);
 
     report = parse_gltf(std::span<const std::byte>(static_cast<const std::byte*>(data), size),
-                        base_dir.empty() ? nullptr : base_dir.c_str(), out);
+                        base_dir.c_str(), out);
 
     // SDL_free, not free: memory allocated inside SDL is returned to SDL's
     // allocator, for the cross-runtime reason load_obj states at length (3.5).

@@ -101,6 +101,31 @@ using voice_id = handle&lt;voice&gt;;  // four bytes, and T is never stored</cod
   </p>
 
   <p>
+    What the mutex protects is worth one more sentence, because it is easy to lock every access and
+    still be wrong. <strong>The table has to make sense at every <em>unlock</em></strong>, not only
+    at the end of the function: the instant the lock is free, the audio thread may mix from whatever
+    is there. So a voice is finished before it is inserted, and both <code>play</code> and
+    <code>play_spatial</code> put it in through one private function, <code>start</code>, that takes
+    its final gains.
+  </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      <code>play_spatial</code> first called <code>play</code>, which inserted the voice centred at
+      full gain, and then took the lock <em>again</em> to write the spatial gain. Its comment said
+      &ldquo;the voice has not produced a sample yet&rdquo;. Nothing guaranteed that. A buffer mixed
+      in the gap came out at 0.707, the centred gain, for a sound twenty metres away whose gain
+      should have been 0.024. Every access was locked, so no tool that looks for unlocked access
+      would have found it: it is a <em>race condition</em> without a <em>data race</em>, and Module 9
+      comes back to that difference. <code>scratch/verify_review.cpp</code> §B holds it, with a
+      spinning mixer thread that hit the gap 3,814 times in 4,000 plays. A game's audio callback runs
+      about a hundred times a second, so there it was one click in a very long while — the kind of
+      bug report nobody can reproduce.
+    </p>
+  </div>
+
+  <p>
     Two smaller decisions follow from the same constraint, and both are worth naming because they
     look like sloppiness and are not:
   </p>

@@ -90,28 +90,16 @@ LISTING_META = {
 # the day it was last built — and the day it was last built was NOT the day it
 # shipped.
 #
-# PINNED FROM ea7a05f (Lesson 5.3), NOT FROM 5175d70 (Lesson 5.2), AND THAT IS
-# NOT A MISTAKE. When 5.3 landed it re-ran this builder to retrofit the `next`
-# nav link, and the live reads quietly pulled 5.3's code into 5.2's page: 156
-# lines in, 38 out. So the published 5.2 shows `ENGINE_LOG_ERROR(...)` where 5.2
-# itself wrote `SDL_Log(...)`, shows `image_report` where 5.2 wrote
-# `image_status`, and includes <engine/core/log.hpp>, a header Lesson 5.3
-# creates. Pinning to 5175d70 would therefore NOT reproduce the published page —
-# it would silently rewrite it — so the pins record what the page actually
-# published, which is the only thing a reproducibility pin can honestly mean.
+# PINNED FROM 5175d70, THE LESSON'S OWN COMMIT, since 2026-12-28. Before that the pins
+# came from ea7a05f (Lesson 5.3): when 5.3 landed it re-ran this builder to retrofit
+# the `next` nav link, the live reads pulled 5.3's code into this page, and the first
+# pins honestly recorded what had been published. What had been published could not be
+# built — it included <engine/core/log.hpp>, which 5.3 creates — against CLAUDE.md §8's
+# "every listing must compile at its point in the course". Each pin is now 5175d70's
+# version with every later correction (the 2026-09-08 renumber, the December 2026
+# review) merged on, and check-continuity.py's R4 watches for the next such page.
+# 05-04-handles.html had the same injury from d599928 and the same repair.
 #
-# THE UNDERLYING DEFECT IS REAL AND IS NOT FIXED HERE. Lesson 5.2's listings show
-# code from a lesson the student has not read yet, which violates CLAUDE.md §8's
-# "every listing must compile at its point in the course". Correcting that
-# changes a published lesson's content, which is a separate decision from making
-# its builder reproducible; it is recorded in LEARNINGS.md and left for the
-# course author. 05-04-handles.html has the same injury from d599928 (Lesson
-# 5.5) — those two are the only pages where the next lesson's commit changed
-# more than the nav links.
-#
-# Verified per file with `scratch/which_commit.py 52 5175d70 ea7a05f`, which
-# decides the question by substring rather than by inference: the page embeds
-# each listing escaped, so the commit it came from is directly testable.
 # platform.cpp and engine/CMakeLists.txt match NEITHER commit, because the
 # 2026-09-08 Module 8 -> Module 9 renumber edited the rendered page and could not
 # reach a source; that correction is ported back into the pins.

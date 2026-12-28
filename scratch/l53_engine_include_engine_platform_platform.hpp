@@ -81,6 +81,10 @@ enum class surface
     ///
     /// This is what makes a build server a valid place to run the engine. Every
     /// `--shot` flag in this repository is a headless run.
+    ///
+    /// **Time is simulated, too.** The first frame shows the world at t = 0 and each
+    /// one after it is one fixed step later, whatever the wall clock says — so a
+    /// headless run is as fast as the machine, and its frames are the same every time.
     headless
 };
 
@@ -341,6 +345,7 @@ private:
     clock clock_;
     input input_;
     fixed_step steps_;
+    Uint64 headless_frames_ = 0;    ///< frames begun with no window; see begin_frame()
 };
 
 } // namespace engine

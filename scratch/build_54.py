@@ -91,19 +91,10 @@ LISTING_META = {
 # Every path here was read LIVE, so this page showed whatever the repository said
 # on the day it was last built — which was not the day it shipped.
 #
-# PINNED FROM d599928 (Lesson 5.5), NOT FROM aeb4a4b (Lesson 5.4), AND THAT IS
-# NOT A MISTAKE. When 5.5 landed it re-ran this builder to retrofit the `next`
-# nav link, and the live reads pulled 5.5's code into 5.4's page: 298 lines in,
-# 141 out. So the published 5.4 shows `demos/common/demo_scene.hpp` carrying a
-# doc comment that says, in the past tense, "Lesson 5.5 replaced this struct's
-# contents" — inside Lesson 5.4. Pinning to aeb4a4b would not reproduce the
-# published page, it would silently rewrite it. Decided per file with
-# `scratch/which_commit.py 54 aeb4a4b d599928`.
-#
-# THE UNDERLYING DEFECT IS REAL AND IS NOT FIXED HERE — see build_52.py's note,
-# which carries the same injury from ea7a05f. Recorded in LEARNINGS.md and left
-# for the course author, because correcting it changes a published lesson's
-# content, which is a different decision from making its builder reproducible.
+# PINNED FROM aeb4a4b, THE LESSON'S OWN COMMIT, since 2026-12-28. The pins used to come
+# from d599928 (Lesson 5.5), whose session re-ran this builder and pulled 5.5's code
+# into the page, so 5.4 listed files that include 5.5's asset_store.hpp and could not
+# be built. See build_52.py's note: same injury, same repair.
 #
 # scratch/verify_54.cpp IS PINNED FROM THE PAGE ITSELF, not from git and not from
 # the working tree. `scratch/` is gitignored, so the file has no history; and the

@@ -1865,10 +1865,30 @@ int run_gpu_probe(SDL_Window* window)
     // holds the geometry. The measurement is 4.3's unanswered question — that
     // lesson found SDL_CreateGPUShader takes eight microseconds, which cannot
     // include a compile, and predicted the compile happens HERE.
+    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
+    // and this machine turns out not to support D24_UNORM at all, which is
+    // precisely the assumption a desktop renderer would have made.
+    const SDL_GPUTextureFormat depth_wanted[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+    };
+    const SDL_GPUTextureFormat depth_format =
+        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
+
     engine::pipeline_desc desc(gpu, shaders[0].handle(), shaders[1].handle());
     desc.vertex_buffer(0, sizeof(gpu_vertex))
         .attribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_vertex, x))
         .attribute(1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(gpu_vertex, r));
+
+    // LESSON 4.7. The mesh brought a depth attachment into the pass this triangle is
+    // drawn in, and a pipeline must describe EVERY attachment of the pass it runs in,
+    // whether it uses it or not. The test stays off: this triangle is an overlay.
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        desc.raw().target_info.has_depth_stencil_target = true;
+        desc.raw().target_info.depth_stencil_format = depth_format;
+    }
 
     engine::gpu_pipeline triangle_pipeline;
     const bool pipeline_ok = shader_state.loaded[0] && shader_state.loaded[1]
@@ -1972,17 +1992,6 @@ int run_gpu_probe(SDL_Window* window)
                         / static_cast<double>(mesh_indexed.total_bytes()));
         }
     }
-
-    // ASK, DO NOT ASSUME. SDL guarantees exactly one depth format — D16_UNORM —
-    // and this machine turns out not to support D24_UNORM at all, which is
-    // precisely the assumption a desktop renderer would have made.
-    const SDL_GPUTextureFormat depth_wanted[] = {
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
-        SDL_GPU_TEXTUREFORMAT_D16_UNORM,
-    };
-    const SDL_GPUTextureFormat depth_format =
-        engine::supported_depth_format(gpu, depth_wanted, SDL_arraysize(depth_wanted));
 
     SDL_Log("  depth format    : %s (%d bits)%s", engine::name_of(depth_format),
             engine::depth_bits(depth_format),
@@ -2490,7 +2499,9 @@ int run_gpu_probe(SDL_Window* window)
                 SDL_GPUDepthStencilTargetInfo depth_info{};
                 bool have_depth = false;
 
-                if (want_mesh && depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
+                // Attached even when only the triangle is showing, so that one pass
+                // has one description and every pipeline here can match it.
+                if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID)
                 {
                     if (!depth_target.valid() || depth_w != swap_w || depth_h != swap_h)
                     {
@@ -3034,8 +3045,6 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
     {
         SDL_Log("The GPU scene cannot start: scene.vert/scene.frag did not load.");
         SDL_Log("Build the shaders (see Lesson 4.3) or run with --software.");
-        present.destroy();
-        gpu.destroy();
         return 1;
     }
 
@@ -3052,10 +3061,6 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
     if (!renderer.create(gpu, scene_vs.handle(), scene_fs.handle(), depth_format))
     {
         SDL_Log("The GPU scene cannot start: the pipelines were not created.");
-        scene_vs.destroy();
-        scene_fs.destroy();
-        present.destroy();
-        gpu.destroy();
         return 1;
     }
     SDL_Log("  depth format    : %s (%d bits)", engine::name_of(depth_format),
@@ -3742,18 +3747,14 @@ int run_gpu_scene(SDL_Window* window, bool trace_and_exit)
         }
     }
 
-    // Reverse of creation, and stated rather than left to the compiler for the
-    // reason Lesson 4.2 gave: a dependency that is visible is a dependency that
-    // survives the next edit.
-    meshes.destroy();
-    gpu_checker.destroy();
-    sampler_linear.destroy();
-    sampler_nearest.destroy();
-    renderer.destroy();
-    scene_vs.destroy();
-    scene_fs.destroy();
-    present.destroy();
-    gpu.destroy();
+    // NOTHING IS DESTROYED BY HAND HERE, AND THAT IS THE POINT. `gpu` is the first
+    // GPU object this function declares, so C++ destroys it last, after everything
+    // it made — on this path and on every early return above.
+    //
+    // There used to be a list of nine `destroy()` calls in this spot, ending with
+    // the device, on Lesson 4.2's argument that a visible order survives the next
+    // edit. It did not: this lesson added `shadow` and its two shaders, nobody added
+    // them to the list, and their destructors then ran against a freed device.
     return 0;
 }
 

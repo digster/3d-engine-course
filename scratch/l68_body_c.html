@@ -311,6 +311,25 @@ SamplerComparisonState shadow_sampler : register(s2, space2);</code></pre>
     for a reason nobody can find.
   </p>
 
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      <code>run_gpu_scene</code> used to finish with a hand-written list of <code>destroy()</code>
+      calls, ending with the device. Lesson 4.8 defended the list: a dependency that is visible
+      survives the next edit. This lesson was the next edit. It added <code>shadow</code>,
+      <code>shadow_vs</code> and <code>shadow_fs</code>, and nobody added them to the list — so the
+      device went first, and three destructors then handed SDL a freed device. Metal let that pass
+      without a word. On Vulkan the release takes a lock inside the dead device, and the program
+      <strong>hung every time you closed it</strong>.
+    </p>
+    <p>
+      The list is gone. <code>gpu</code> is declared before every object made from it, so C++
+      already destroys it after them, on the last line and on every early <code>return</code>. A
+      list that repeats what the compiler guarantees is a second copy of a fact, and it is the copy
+      that goes stale.
+    </p>
+  </div>
+
   <!-- =================================================================
        9 — MEASUREMENTS
        ================================================================= -->
@@ -420,7 +439,7 @@ SamplerComparisonState shadow_sampler : register(s2, space2);</code></pre>
         <tr><td><code>demos/gltf_view/main.cpp</code></td><td>modified</td>
             <td>a ground plane and the CPU controls</td></tr>
         <tr><td><code>demos/sandbox/main.cpp</code></td><td>modified</td>
-            <td>the GPU pass and keys [1] [2] [3]</td></tr>
+            <td>the GPU pass and keys [1] [2] [3]; teardown left to declaration order (§8.5)</td></tr>
         <tr><td><code>engine/src/gfx/gpu_scene.cpp</code></td><td>modified</td>
             <td>chooses a depth format the device can sample, and creates the shadow map</td></tr>
         <tr><td><code>engine/src/gfx/gpu_texture.cpp</code></td><td>modified</td>
@@ -635,6 +654,12 @@ build\Debug\gltf_view.exe --model torus.obj --shadow 1024</code></pre>
           <td>Shadows are pure black</td>
           <td>The visibility term multiplied the ambient term too. §1.</td>
           <td>It multiplies <code>E</code> only.</td>
+        </tr>
+        <tr>
+          <td>The window closes and the program never exits (Linux, or Windows on Vulkan)</td>
+          <td>A GPU object is released after its device. §8.5.</td>
+          <td>Declare the device first and let scope end the rest. The Vulkan validation layer names
+              the object: <code>VUID-vkDestroyDevice-device-05137</code>.</td>
         </tr>
         <tr>
           <td>Your acne measurement disagrees with your eyes</td>

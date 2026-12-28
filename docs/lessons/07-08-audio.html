@@ -1950,6 +1950,31 @@ using voice_id = handle&lt;voice&gt;;  // four bytes, and T is never stored</cod
   </p>
 
   <p>
+    What the mutex protects is worth one more sentence, because it is easy to lock every access and
+    still be wrong. <strong>The table has to make sense at every <em>unlock</em></strong>, not only
+    at the end of the function: the instant the lock is free, the audio thread may mix from whatever
+    is there. So a voice is finished before it is inserted, and both <code>play</code> and
+    <code>play_spatial</code> put it in through one private function, <code>start</code>, that takes
+    its final gains.
+  </p>
+
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      <code>play_spatial</code> first called <code>play</code>, which inserted the voice centred at
+      full gain, and then took the lock <em>again</em> to write the spatial gain. Its comment said
+      &ldquo;the voice has not produced a sample yet&rdquo;. Nothing guaranteed that. A buffer mixed
+      in the gap came out at 0.707, the centred gain, for a sound twenty metres away whose gain
+      should have been 0.024. Every access was locked, so no tool that looks for unlocked access
+      would have found it: it is a <em>race condition</em> without a <em>data race</em>, and Module 9
+      comes back to that difference. <code>scratch/verify_review.cpp</code> §B holds it, with a
+      spinning mixer thread that hit the gap 3,814 times in 4,000 plays. A game's audio callback runs
+      about a hundred times a second, so there it was one click in a very long while — the kind of
+      bug report nobody can reproduce.
+    </p>
+  </div>
+
+  <p>
     Two smaller decisions follow from the same constraint, and both are worth naming because they
     look like sloppiness and are not:
   </p>
@@ -5205,10 +5230,12 @@ public:
 
     /// Start `s` playing with gains computed from a listener and an emitter.
     ///
-    /// Equivalent to `play` followed by `set_gain(spatialise(l, e).gain)`, and it
-    /// exists so that the FIRST buffer is already correct: a spatial sound started
-    /// at centre and corrected next frame begins with a 16 ms pan sweep, which is
-    /// the click of §6 arriving before the sound does.
+    /// NOT the same as `play` followed by `set_gain(spatialise(l, e).gain)`, and
+    /// that is why it exists: here the FIRST buffer is already correct. A spatial
+    /// sound started at centre and corrected next frame begins with a 16 ms pan
+    /// sweep, which is the click of §6 arriving before the sound does — and one
+    /// corrected a microsecond later is still wrong if the audio thread runs in
+    /// that microsecond.
     [[nodiscard]] voice_id play_spatial(const sound&amp; s, const listener&amp; l, const emitter&amp; e,
                                         const voice_params&amp; p = {});
 
@@ -5274,6 +5301,11 @@ private:
     /// The SDL callback. Static because C calls it; forwards to `mix_into`.
     static void SDLCALL stream_callback(void* userdata, SDL_AudioStream* stream,
                                         int additional_amount, int total_amount);
+
+    /// Insert a voice whose gains are already final. The one place a voice enters
+    /// the table, so the one place that has to get &quot;complete before it is visible
+    /// to the audio thread&quot; right.
+    [[nodiscard]] voice_id start(const sound&amp; s, const voice_params&amp; p, stereo_gain g);
 
     struct state;
 
@@ -5647,7 +5679,7 @@ void mixer::close()
     st_ = nullptr;
 }
 
-voice_id mixer::play(const sound&amp; s, const voice_params&amp; p)
+voice_id mixer::start(const sound&amp; s, const voice_params&amp; p, stereo_gain g)
 {
     if (st_ == nullptr) { return voice_id{}; }
     if (s.empty() || s.channels &lt;= 0 || s.freq &lt;= 0) { return voice_id{}; }
@@ -5659,17 +5691,6 @@ voice_id mixer::play(const sound&amp; s, const voice_params&amp; p)
              * static_cast&lt;double&gt;(s.freq) / static_cast&lt;double&gt;(cfg_.freq);
     v.loops = p.loops;
 
-    stereo_gain g{p.gain, p.gain};
-    if (s.mono())
-    {
-        const stereo_gain pan = pan_constant_power(p.pan);
-        g = {p.gain * pan.left, p.gain * pan.right};
-    }
-    else if (p.pan != 0.0f)
-    {
-        st_-&gt;stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
-    }
-
     // A voice STARTS at its target gain rather than ramping up from zero. That
     // looks like it contradicts §6 and does not: the ramp exists to get from one
     // known gain to another without a step, and a voice that has never played has
@@ -5680,6 +5701,11 @@ voice_id mixer::play(const sound&amp; s, const voice_params&amp; p)
     v.tgt_left = g.left;
     v.tgt_right = g.right;
 
+    // THE VOICE IS COMPLETE BEFORE THIS LOCK IS TAKEN. The moment it is released
+    // the audio thread may mix a buffer from whatever is in the table, so anything
+    // &quot;fixed up afterwards&quot; under a second lock is something a listener can hear
+    // unfixed. Locking every access is not enough; the invariant has to hold at
+    // every unlock.
     lock_guard guard(st_-&gt;lock);
 
     if (static_cast&lt;int&gt;(st_-&gt;voices.size()) &gt;= cfg_.max_voices)
@@ -5693,6 +5719,25 @@ voice_id mixer::play(const sound&amp; s, const voice_params&amp; p)
     return id;
 }
 
+voice_id mixer::play(const sound&amp; s, const voice_params&amp; p)
+{
+    if (st_ == nullptr) { return voice_id{}; }
+    if (s.empty() || s.channels &lt;= 0 || s.freq &lt;= 0) { return voice_id{}; }
+
+    stereo_gain g{p.gain, p.gain};
+    if (s.mono())
+    {
+        const stereo_gain pan = pan_constant_power(p.pan);
+        g = {p.gain * pan.left, p.gain * pan.right};
+    }
+    else if (p.pan != 0.0f)
+    {
+        st_-&gt;stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    return start(s, p, g);
+}
+
 voice_id mixer::play_spatial(const sound&amp; s, const listener&amp; l, const emitter&amp; e,
                              const voice_params&amp; p)
 {
@@ -5701,26 +5746,11 @@ voice_id mixer::play_spatial(const sound&amp; s, const listener&amp; l, const em
         st_-&gt;stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
     }
 
-    voice_params flat = p;
-    flat.gain = 1.0f;   // the spatial result carries the gain; do not apply it twice
-    flat.pan = 0.0f;
-
-    const voice_id id = play(s, flat);
-    if (!id.valid()) { return id; }
-
-    const spatial_result r = spatialise(l, e);
-    // Assign rather than ramp: the voice has not produced a sample yet, so there
-    // is nothing to ramp FROM. Going through set_gain here would start it at
-    // centre and sweep, which is audible on a sound that begins loudly.
-    lock_guard guard(st_-&gt;lock);
-    if (voice* v = st_-&gt;voices.get(id))
-    {
-        v-&gt;cur_left = r.gain.left * p.gain;
-        v-&gt;cur_right = r.gain.right * p.gain;
-        v-&gt;tgt_left = v-&gt;cur_left;
-        v-&gt;tgt_right = v-&gt;cur_right;
-    }
-    return id;
+    // Listener and emitter decide BOTH gains, so `p.pan` has no say here; `p.gain`
+    // scales the result. Computed before the voice exists rather than written into
+    // it afterwards, for the reason `start` gives.
+    const stereo_gain at = spatialise(l, e).gain;
+    return start(s, p, stereo_gain{at.left * p.gain, at.right * p.gain});
 }
 
 bool mixer::set_gain(voice_id id, stereo_gain g)

@@ -644,3 +644,29 @@ argument; draw it across the quantity the figure is about, not in whatever order
   the URL gained `?v=N`. `check-page.js` reported an overlap that was already fixed.
 - **`estimate-hours.py` prices code from the lesson's commit**, which does not exist while the index
   row is written; apply its model to `git diff HEAD` plus the new files (as 6.18b did).
+
+## What a second platform finds (December 2026 review)
+
+- **Seven of eleven defects were invisible for one reason: every run had been on one Mac.** Metal
+  tolerates an object released through a dead device, a pipeline that does not describe its pass,
+  and a cycled pool behaves its own way. glslc accepts HLSL that DXC refuses. None of these is a
+  subtle bug; each was one run away. The run is now in CI.
+- **All of it fits on a stock Ubuntu machine.** `mesa-vulkan-drivers` gives lavapipe, a Vulkan
+  device on the CPU; `vulkan-validationlayers` checks the calls whoever draws them
+  (`VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation`, no code change); `xvfb-run` is the display. DXC
+  need not be compiled: shadercross ships `build-scripts/download-prebuilt-DirectXShaderCompiler.cmake`.
+- **`timeout` cannot see a hang on exit.** It sends SIGTERM, SDL turns that into a quit event, and a
+  program that hangs while quitting outlives it. Use `timeout -k 5`: 124 is a program that quit when
+  asked, 137 one that had to be killed.
+- **A check must be shown failing.** The gpu job was run against the binaries from before the fixes
+  and failed all four programs. A first version of verify_review's OBJ check passed its own search
+  loop without searching.
+- **Prove a rewrite on the branch it touched.** The per-channel sRGB choice only runs on a UNORM
+  target, and every render we had used an `_SRGB` one, so "no pixel moved" was true and empty. A copy
+  of the demo with a UNORM target is what tested it.
+- **Headless frames: the first is at t = 0.** Giving every headless frame a step moved six published
+  pictures by a sixtieth of a second. Comparing all 39 shots before and after is what showed it.
+- **Harnesses rewrite tracked CSVs.** `verify_77b` writes `scratch/l77b_*.csv`, and another machine's
+  floats differ in the last digits. `git checkout` them after a run that is not for the figures.
+- **`xargs … bash -c` needs its variables exported.** A compile check printed nine FAILs because `$S`
+  was empty in the child; the failure was real and the subject was not.

@@ -5,6 +5,38 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 decisions:
+  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW, AND THE STUDENT'S TREE A TWELFTH; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
+        (2026-12-28; the user asked for a review and then for everything in it.) GCC and Clang, Vulkan
+        (lavapipe) with validation, DXC, ASan + UBSan, libFuzzer. Fixed, each in its own commit with a
+        failing test or run first (scratch/verify_review.cpp §A-§D, .github/scripts/run-gpu.sh):
+        1. scene/tonemap/overlay .frag do not compile with DXC (6.1, 6.12, 6.18).
+        2. gpu_device offered DXIL it had not built, so Windows would get D3D12 (4.3). NOT RUN on Windows.
+        3. sandbox and particles hang on exit on Vulkan (6.8, 6.18b); verify_617b crashes the same way.
+        4. 4.4's triangle pipeline declares no depth target in a pass that has one (4.7).
+        5. mixer::play_spatial lets a buffer out at full gain (7.8).
+        6. load_gltf("name.gltf") without a directory fails (6.6).
+        7. extensionsRequired ignored: a Draco file is `ok` with every vertex at the origin (6.6).
+        8. A corrupt accessor count ends the program with bad_alloc (6.6).
+        9. save_obj's 64-bit key merges near neighbours and loses a triangle (3.5).
+        10. A UTF-8 byte-order mark costs an OBJ its first vertex (3.5).
+        11. verify_618b asserted Metal's behaviour where SDL promises none (and 6.18b §10.2 said no
+            machine could get a cycled pool right; Vulkan does, after a fence wait).
+        12. Lessons 5.2 and 5.4 could not be built from their own pages: their listings were the NEXT
+            lesson's versions (known since 2026-09-12, recorded in the authoring guide, never fixed).
+            Re-pinned to 5175d70 / aeb4a4b with later corrections merged on; both trees now build with
+            0 warnings and run. check-continuity gained R4: no include from a later lesson.
+        WHERE EACH FIX WENT, which settles a question `shipped-lesson-fixes` left open. A listing that
+        does not BUILD, or that teaches an invalid call, is corrected on every page that carries it (1, 2,
+        4: the 5.1 move-script precedent). Anything else goes to HEAD and the page that lists the file
+        LAST, with a "Corrected after the December 2026 review" callout where the subject is taught (3, 5,
+        6-8), except where the teaching page and the last listing are both small (9, 10: 3.5 and 5.5).
+        ALSO: CI jobs `gpu` and `sanitize`; macos-14 retired by GitHub, now macos-15; search, icon and
+        main landmark on every page; headless runs at simulated time; a configure message when nothing is
+        optimised; 6.19 and 9.5 planned (roadmap).
+        KNOWN AND LEFT: six figures have two labels that touch with Linux's fonts (1.5 fig 3, 4.5 fig 3,
+        5.2 fig 3, 5.9 fig 3, 6.15 fig 4, 8.9 fig 3); 34 harnesses the engine's comments cite, and the
+        golden scratch/shot_52.ppm, exist only on the author's machine; SDL's Vulkan backend leaks one
+        internal buffer in verify_618b (not ours: every buffer we create is released).
   pending-code-corrections: THREE ENGINE COMMENTS ARE WRONG (TWO IN gpu_scene.cpp,
         ONE IN frustum.cpp), AND THE NEXT LESSON THAT LISTS EACH FILE WHOLE CORRECTS IT.
         (Added 2026-09-27, while writing Exercise 6.8.4's solution.) Both six-slot

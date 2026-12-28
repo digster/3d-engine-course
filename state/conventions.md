@@ -5,6 +5,35 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
+        (2026-12-28.) sandbox and particles released objects through a freed device: silent on Metal,
+        a hang on exit on Vulkan (the release takes a lock inside the device). In a function, declare
+        the gpu_device first and write no destroy() calls. In an `app`, members outlive the window and
+        the device must release the window first, so on_stop() has to name every GPU member and then the
+        device; nothing checks that list, so keep it short (shaders are locals: 6.18b shader_set).
+        6.8 §8.5, 6.18b §12.6. The gpu CI job fails a program that does not exit.
+  shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
+        (2026-12-28.) DXC compiles HLSL 2021, where a vector condition in ?: is an error; glslc 14 takes
+        HLSL 2018 and has no select(). One comparison per channel satisfies both. Three shaders failed
+        DXC from 6.1 on. 6.1 §7.2.
+  shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
+        (2026-12-28.) SDL 3.4.12 tries Metal, D3D12, Vulkan in that order and takes the first that accepts
+        any offered format. shader_formats_in() (gpu_device.hpp) reads the shaders directory; with none
+        there, all three are offered (4.2's probe). Derived from SDL_gpu.c, not observed on Windows. 4.3 §4.3.
+  pass_description: A PIPELINE DECLARES EVERY ATTACHMENT OF THE PASS IT RUNS IN, USED OR NOT.
+        (2026-12-28.) has_depth_stencil_target and depth_stencil_format describe the PASS; the test stays
+        off for an overlay. VUID-vkCmdDraw-renderPass-02684 otherwise. 4.7 §4.4.
+  publish_complete: SHARED STATE MUST MAKE SENSE AT EVERY UNLOCK, NOT ONLY AT THE END OF THE FUNCTION.
+        (2026-12-28.) mixer::play_spatial inserted a voice, unlocked, and fixed its gain under a second
+        lock. A race condition with no data race, so no sanitizer reports it. mixer::start is the one place
+        a voice enters the table, complete. 7.8 §9.2; the natural first example for 9.3.
+  file_counts: A COUNT FROM A FILE IS BOUNDED BEFORE IT SIZES ANYTHING.
+        (2026-12-28.) cgltf_validate skips accessors with no buffer view and its size product can wrap.
+        plausible_count (gltf.cpp): at most one element per byte of the view, or 2^20 implied zeros. The
+        core has no exceptions, so an allocation that fails ends the program. 7.7b §12.1.
+  headless_time: A HEADLESS FRAME IS ONE FIXED STEP LONG; THE FIRST SHOWS t = 0.
+        (2026-12-28.) platform::begin_frame gives the accumulator h, not the clock, when there is no
+        window. The first frame gets zero, which is what `--shot` at the default time always showed. 5.2.
   gltf_rotation: A FILE ROTATION IS x, y, z, w AND BECOMES A quat ONLY THROUGH quat_from_xyzw.
         7.7b, gfx/gltf.hpp (quat_from_xyzw) + docs/conventions.html §7r. The spec (§3.5.3):
         "rotation is a unit quaternion value, XYZW ... where W is the scalar"; quat is {w, v}.

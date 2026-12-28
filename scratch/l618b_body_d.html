@@ -72,7 +72,7 @@
       <tr><td><code>demos/CMakeLists.txt</code></td><td>modified</td>
           <td>The <code>particles</code> target.</td></tr>
       <tr><td><code>scratch/verify_618b.cpp</code></td><td>new</td>
-          <td>Every number on this page: §A to §L, 71 checks.</td></tr>
+          <td>Every number on this page: §A to §L, 73 checks.</td></tr>
     </tbody>
   </table>
   </div>
@@ -183,8 +183,9 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
   <h3>Expected result</h3>
 
   <p>
-    The harness ends with <code>71 checks, 0 failure(s)</code>. It reports the device it found
-    (<code>GPU: driver 'metal'</code> on a Mac) before the device sections; with no GPU it runs §B and
+    The harness ends with <code>73 checks, 0 failure(s)</code> on a Mac and 68 on Vulkan, where five
+    facts about Metal are printed as notes instead of checked. It reports the device it found
+    (<code>GPU: driver 'metal'</code>) before the device sections; with no GPU it runs §B and
     §D–§F and skips the rest. Read §G's table — ten seconds of 0 alive/dead disagreements and a worst
     distance in micrometres — and §I's two six-step traces, which are the most instructive twenty
     lines in the lesson. The numbers that come from the hardware's scheduling — §H's lost updates, the
@@ -328,6 +329,15 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
     SDL_GPU needs it with or without a window.<br>
     <strong>Fix:</strong> <code>.extra_subsystems = SDL_INIT_VIDEO</code> in the <code>app_config</code>
     for the shot, as the demo does.
+  </p>
+
+  <h3>The picture is written, or the window closes, and the program never exits</h3>
+  <p>
+    <strong>Symptom:</strong> on Vulkan only; a debugger shows the main thread waiting on a mutex under
+    <code>SDL_ReleaseGPU…</code>, called from a destructor.<br>
+    <strong>Cause:</strong> that object outlived the device it was made from.<br>
+    <strong>Fix:</strong> release it before <code>gpu_.destroy()</code>, or give it a shorter life than a
+    member's (§12.6).
   </p>
 
   <h3>The frame graph refuses to compile the frame</h3>

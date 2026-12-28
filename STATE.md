@@ -10,15 +10,21 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-09-30 (after Lesson 7.7b, written after 8.13 — 99 of 113 lessons published;
-         the third of the four lessons inserted by the post-Module 8 review, placed between
-         7.7 and 7.8, and Module 7 is COMPLETE again (9 lessons, ~80 h). A Blender-authored
-         character imported from glTF — skins, inverse binds, influences, LINEAR/STEP/
-         CUBICSPLINE clips — into 7.6's skeleton and 7.7's clips; three 7.6 checks corrected;
-         ~783 h. Per-lesson history: state/updated.md.)
+updated: 2026-12-28 (the December 2026 review, no lesson; 8.13 is still the newest page —
+         99 of 115 lessons published, ~805 h). The course ran on Linux, Vulkan and DXC for the
+         first time: eleven defects fixed, each in its own commit, test first; CI runs the
+         programs; every page has search; 6.19 and 9.5 planned. The last lesson written is
+         7.7b (2026-09-30). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
+  gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
+  shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
+  shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
+  pass_description: A PIPELINE DECLARES EVERY ATTACHMENT OF THE PASS IT RUNS IN, USED OR NOT.
+  publish_complete: SHARED STATE MUST MAKE SENSE AT EVERY UNLOCK, NOT ONLY AT THE END OF THE FUNCTION.
+  file_counts: A COUNT FROM A FILE IS BOUNDED BEFORE IT SIZES ANYTHING.
+  headless_time: A HEADLESS FRAME IS ONE FIXED STEP LONG; THE FIRST SHOWS t = 0.
   gltf_rotation: A FILE ROTATION IS x, y, z, w AND BECOMES A quat ONLY THROUGH quat_from_xyzw.
   gltf_skeleton: EVERY NODE ABOVE A JOINT IS A JOINT, THE FILE'S INVERSE BINDS WIN, AND ABSENT MEANS IDENTITY.
   curve_import: A FILE CURVE BECOMES OURS BY SPLITTING TO A TENTH OF reduce's TOLERANCE, JUDGED AT SEVEN PROBES AND NEVER AT THE MIDPOINT.
@@ -115,9 +121,9 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 113 lessons, ~783 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
-  M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:20  M7:9  M8:14  M9:13   (the 2026-09-27 counts; this
-  line read the 107-lesson shape until 6.18b's session)
+curriculum: 115 lessons, ~805 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+  M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
+  9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
@@ -204,7 +210,7 @@ completed:
   - 6.17b Local Lights: Point and Spot, and Their Shadows   (inserted; written 2026-09-28, after 8.13)
   - 6.18 Text and 2D Overlay Rendering
   - 6.18b Compute Shaders: GPU Particles   (inserted; written 2026-09-29, after 8.13)
-  ===> MODULE 6 COMPLETE — 20 lessons, ~162 h (measured), the longest module in the course.
+  (Module 6 is "in progress" again: 20 of 21 published, ~162 h; 6.19 was planned 2026-12-28.)
   - 7.1  Euler Angles and Their Pathologies
   - 7.3  Complex Numbers Rotate the Plane
   - 7.2  Axis-Angle and Rodrigues' Rotation Formula
@@ -315,6 +321,7 @@ capabilities:   (the first headline of each lesson, verbatim; every entry in ful
   - (39 earlier entries, Modules 0-3, predate lesson tags; they close state/capabilities.md)
 
 decisions:   (headlines; full: state/decisions.md)
+  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW, AND THE STUDENT'S TREE A TWELFTH; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
   found-by-77b: A REAL EXPORTER AND THE SPECIFICATION REFUTED THREE 7.6 CHECKS, ONE 6.6 SENTENCE AND TWO OF 7.7's FOUR PREDICTIONS; ALL CORRECTED IN PLACE, WITH MARKED NOTES ON THE EARLIER PAGES.
   pending-code-corrections: ONE ENGINE COMMENT IS STILL WRONG (IN frustum.cpp), AND THE NEXT LESSON THAT LISTS IT WHOLE CORRECTS IT. (gpu_scene.cpp's two: corrected by 6.17b.)
   found-by-618b: 6.18b CORRECTED ONE SHIPPED CLAIM (blend_add "commutative and associative") IN FOUR PLACES, GAVE MODULE 6 THE PROJECT TREE IT NEVER HAD, AND FOUND THE 5.12 LINT WAS NEVER CARRIED INTO MODULE 6's PINS.
@@ -327,6 +334,7 @@ decisions:   (headlines; full: state/decisions.md)
 files:   (paths only, from `git ls-files`; commentary: state/files.md)
   /: .gitignore, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CMakeLists.txt, LEARNINGS.md, LICENSE,
      PROMPT.md, README.md, STATE.md
+  .github/scripts/: build-shadercross.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
   assets/: cube.bin, cube.gltf, cube.obj, mannequin.glb, quirks.obj, shapes.glb, torus.obj,
      twisted.obj, uv_grid.png
@@ -338,8 +346,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      particles, plane, pong, ragdoll, rig, sandbox, spin, stack
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
   docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
-  docs/_template/: README.md, apply-shared.py, check-builders.py, check-continuity.py,
-     check-curriculum.py, check-page.js, continuity-known.txt, estimate-hours.py,
+  docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
+     check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt, estimate-hours.py,
      lesson-template.html
   docs/_template/tests/: test_checkers.py
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
@@ -377,7 +385,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html
-  docs/shared/: course.css, course.js
+  docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
   engine/include/engine/anim/: clip.hpp, import.hpp, skeleton.hpp, skin.hpp
@@ -446,7 +454,9 @@ next: 8.14 — Scene Queries and a Static Mesh Collider
       the §17 carry has nothing to reach except Module 9, which is unwritten. It re-points
       8.13's next (build_813.py + its Recap bridge) and owns Module 8's project tree:
       8.13's tree moves to (or is repeated on) 8.14's Recap, with 8.14's files added.
-      Then Module 9 from 9.1 Hardening the Build. Module 8 reads "in progress" until 8.14.
+      Then 6.19 (The Rest of a Material), then Module 9 from 9.1 Hardening the Build. Modules 6
+      and 8 read "in progress" until 6.19 and 8.14 land. What 6.19 and 9.5 inherit:
+      state/roadmap.md, "PLANNED 2026-12-28".
 
       WHAT 8.14 INHERITS, AND MUST NOT RE-DERIVE:
         - 8.8's uniform_grid broadphase (the scene query walks it; 8.13 ex. 5 already

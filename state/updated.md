@@ -4,6 +4,16 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (the December 2026 review and its fixes; NO LESSON. 99 of 115 published, ~805 h.)
+         Eleven defects found by running on Linux, Vulkan and DXC, listed under decisions:
+         found-by-linux. New: scratch/verify_review.cpp (16 checks), .github/scripts/ (3), CI jobs
+         `gpu` and `sanitize`, docs/shared/search.js + search-index.js + favicon.svg,
+         docs/_template/build-search-index.py. Engine files changed: gpu_device.*, gltf.*, obj.cpp,
+         mixer.*, platform.*, three shaders, sandbox, particles, the root CMakeLists.txt. Published pages
+         rebuilt: 31. Verified: check-curriculum, check-builders 67/67, check-continuity R1 0 / R2 0, 28
+         checker tests, 206 page checks (200 pass; the six are Linux font overlaps, unchanged), 39
+         demos clean under ASan + UBSan, 6 GPU harnesses on Vulkan. Curriculum: 6.19 and 9.5 planned.
+
 updated: 2026-09-30 (after Lesson 7.7b — 99 of 113 lessons published; the THIRD of the four
          lessons inserted by the post-Module 8 review, placed between 7.7 and 7.8 by the §17
          protocol; Module 7 is COMPLETE AGAIN: 9 lessons, ~80 h measured. 8 engine/demo/CMake

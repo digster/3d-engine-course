@@ -8,9 +8,6 @@
 
 #include <engine/platform/platform.hpp>
 
-#include <engine/core/assert.hpp>
-#include <engine/core/log.hpp>
-
 #include <cstddef>
 #include <cstring>
 
@@ -39,26 +36,18 @@ bool platform::start(const app_config& cfg)
     // with a live one already up. Refuse loudly rather than half-doing it.
     if (started_)
     {
-        ENGINE_LOG_WARN(engine::log_platform, "platform::start called twice — ignoring the second");
+        SDL_Log("platform::start called twice — ignoring the second");
         return false;
     }
 
     cfg_ = cfg;
-
-    // FIRST, before anything that could want to say something. A `--log` flag
-    // that only took effect after start-up would be unable to explain a
-    // start-up failure, which is the failure people most want explained.
-    if (cfg.argv != nullptr && !configure_logging(cfg.argc, cfg.argv))
-    {
-        return false;
-    }
 
     // Metadata before SDL_Init, because that is when SDL reads it. It is what the
     // window manager, the taskbar, and (on some platforms) the audio mixer call
     // us. Costs one line and removes "SDL Application" from the alt-tab list.
     if (!SDL_SetAppMetadata(cfg.title, "0.5.2", "org.engine-course.engine"))
     {
-        ENGINE_LOG_WARN(engine::log_platform, "SDL_SetAppMetadata failed: %s — continuing", SDL_GetError());
+        SDL_Log("SDL_SetAppMetadata failed: %s — continuing", SDL_GetError());
     }
 
     // Video is implied by the surface rather than requested by the caller, and a
@@ -71,22 +60,17 @@ bool platform::start(const app_config& cfg)
 
     if (!SDL_Init(flags))
     {
-        ENGINE_LOG_ERROR(engine::log_platform, "SDL_Init(0x%08x) failed: %s", static_cast<unsigned>(flags), SDL_GetError());
+        SDL_Log("SDL_Init(0x%08x) failed: %s", static_cast<unsigned>(flags), SDL_GetError());
         return false;
     }
     started_ = true;
 
     const int version = SDL_GetVersion();
-    // INFO, not the old SDL_Log: a fact worth having on a bug report, and
-    // therefore off by default. `--log platform=info` brings it back.
-    ENGINE_LOG_INFO(log_platform, "platform: SDL %d.%d.%d, surface=%s,"
-                    " assertions level %d, log floor %s",
-                    SDL_VERSIONNUM_MAJOR(version),
-                    SDL_VERSIONNUM_MINOR(version),
-                    SDL_VERSIONNUM_MICRO(version),
-                    name_of(cfg.draw_to),
-                    engine::assert_level(),
-                    name_of(compiled_log_floor()));
+    SDL_Log("platform: SDL %d.%d.%d, surface=%s",
+            SDL_VERSIONNUM_MAJOR(version),
+            SDL_VERSIONNUM_MINOR(version),
+            SDL_VERSIONNUM_MICRO(version),
+            name_of(cfg.draw_to));
 
     // ---- The window --------------------------------------------------------
     if (cfg.draw_to != surface::headless)
@@ -95,7 +79,7 @@ bool platform::start(const app_config& cfg)
         window_ = SDL_CreateWindow(cfg.title, cfg.window_width, cfg.window_height, window_flags);
         if (window_ == nullptr)
         {
-            ENGINE_LOG_ERROR(engine::log_platform, "SDL_CreateWindow failed: %s", SDL_GetError());
+            SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
             stop();
             return false;
         }
@@ -113,14 +97,14 @@ bool platform::start(const app_config& cfg)
         renderer_ = SDL_CreateRenderer(window_, nullptr);
         if (renderer_ == nullptr)
         {
-            ENGINE_LOG_ERROR(engine::log_platform, "SDL_CreateRenderer failed: %s", SDL_GetError());
+            SDL_Log("SDL_CreateRenderer failed: %s", SDL_GetError());
             stop();
             return false;
         }
 
         if (!set_vsync(cfg.vsync))
         {
-            ENGINE_LOG_WARN(engine::log_platform, "vsync %s refused: %s — continuing unsynchronised",
+            SDL_Log("vsync %s refused: %s — continuing unsynchronised",
                     cfg.vsync ? "on" : "off", SDL_GetError());
         }
     }
@@ -141,7 +125,7 @@ bool platform::start(const app_config& cfg)
                                         cfg.fb_width, cfg.fb_height);
             if (screen_ == nullptr)
             {
-                ENGINE_LOG_ERROR(engine::log_platform, "SDL_CreateTexture failed: %s", SDL_GetError());
+                SDL_Log("SDL_CreateTexture failed: %s", SDL_GetError());
                 stop();
                 return false;
             }
@@ -150,7 +134,7 @@ bool platform::start(const app_config& cfg)
                                          cfg.fb_nearest ? SDL_SCALEMODE_NEAREST
                                                         : SDL_SCALEMODE_LINEAR))
             {
-                ENGINE_LOG_WARN(engine::log_platform, "SDL_SetTextureScaleMode failed: %s — continuing", SDL_GetError());
+                SDL_Log("SDL_SetTextureScaleMode failed: %s — continuing", SDL_GetError());
             }
         }
     }
@@ -161,6 +145,7 @@ bool platform::start(const app_config& cfg)
     // parameters live in a config that does not exist until start() is called.
     // Both are plain value types with no owned resources, so assignment is a
     // copy of a handful of numbers.
+    headless_frames_ = 0;
     clock_ = clock(cfg.max_frame_seconds);
     steps_ = fixed_step(cfg.fixed_hz, cfg.max_steps_per_frame);
 
@@ -211,7 +196,7 @@ void platform::handle(const SDL_Event& event)
     switch (event.type)
     {
     case SDL_EVENT_QUIT:
-        ENGINE_LOG_DEBUG(engine::log_platform, "quit requested");
+        SDL_Log("quit requested");
         running_ = false;
         break;
 
@@ -222,7 +207,7 @@ void platform::handle(const SDL_Event& event)
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         if (window_ != nullptr && event.window.windowID == SDL_GetWindowID(window_))
         {
-            ENGINE_LOG_DEBUG(engine::log_platform, "window %u close requested", static_cast<unsigned>(event.window.windowID));
+            SDL_Log("window %u close requested", static_cast<unsigned>(event.window.windowID));
             running_ = false;
         }
         break;
@@ -256,7 +241,17 @@ void platform::begin_frame()
     // draft, and presents as "no key is ever pressed".
     clock_.tick();
     input_.update();
-    steps_.begin_frame(clock_.dt());
+
+    // WITH NO WINDOW THERE IS NOBODY TO KEEP TIME WITH. The accumulator exists so
+    // that a simulation runs at the speed of the wall clock a player is watching;
+    // a headless run has no player, and pacing it means a test of ten simulated
+    // seconds takes ten real ones. So a headless frame is exactly one step long —
+    // as fast as the machine can go, and the same steps in the same frames every
+    // time, which a frame measured with a clock can never promise. All but the
+    // first, which is no time at all: a picture asked for at t = 0 is a picture of
+    // the world before anything has moved.
+    if (window_ != nullptr) { steps_.begin_frame(clock_.dt()); }
+    else                    { steps_.begin_frame(headless_frames_++ == 0 ? 0.0f : steps_.h()); }
 }
 
 bool platform::next_step()
@@ -272,7 +267,7 @@ void platform::blit_framebuffer()
     int dst_pitch = 0;
     if (!SDL_LockTexture(screen_, nullptr, &dst_pixels, &dst_pitch))
     {
-        ENGINE_LOG_ERROR(engine::log_platform, "SDL_LockTexture failed: %s", SDL_GetError());
+        SDL_Log("SDL_LockTexture failed: %s", SDL_GetError());
         return;
     }
 

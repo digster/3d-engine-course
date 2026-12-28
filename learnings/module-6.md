@@ -1881,3 +1881,16 @@ Written after 8.13 and inserted between 6.18 and 7.1: the course's first compute
   run to run because the fixed-step accumulator was fed real time during setup: shot mode now skips
   fixed steps and pre-rolls exactly 150. Two runs of the same binary still differ in 1,703 bytes by at
   most one code — the atomic order of the alive list decides which spark is drawn last.
+
+## GPU facts from the first run on Vulkan (December 2026 review)
+
+- **`SDL_ReleaseGPU…` after `SDL_DestroyGPUDevice` is silent on Metal and a deadlock on Vulkan**: the
+  release locks a mutex inside the freed device. 6.8 and 6.18b both shipped it. A teardown LIST goes
+  stale; scope does not.
+- **SDL picks a backend from the shader formats you offer**, in the order Metal, D3D12, Vulkan
+  (`SDL_gpu.c`, `backends[]`, 3.4.12). Offering DXIL you did not build asks for D3D12 on Windows.
+- **Fence waits differ.** `VULKAN_WaitForFences` cleans up finished command buffers and
+  `METAL_WaitForFences` does not, so a cycled read-write pool is right after a fence wait on Vulkan and
+  wrong on Metal. Both are inside SDL's "undefined".
+- **A pipeline's `target_info` describes the pass.** Test off is a depth-stencil STATE; "no depth
+  target" is a claim about the attachment, and it was false for 4.4's triangle from 4.7 on.

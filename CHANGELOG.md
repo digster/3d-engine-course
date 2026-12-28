@@ -127,6 +127,18 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**The December 2026 review (2026-12-28, no lesson).** The course ran on Linux, on Vulkan and through
+DXC for the first time, and eleven defects came out of it, each fixed in its own commit. The scene,
+tonemap and overlay shaders compile with DXC. `sandbox` and `particles` exit cleanly on Vulkan. The
+device is offered only the shader formats that were built. 4.4's triangle declares the depth target of
+the pass it draws in. `mixer::play_spatial` cannot be heard at the wrong gain. `load_gltf` finds a file
+named without a directory, refuses, by name, a required extension it does not implement
+(`gltf_status::unsupported_extension`), and bounds every count it allocates from. `save_obj` keeps
+near-coincident vertices apart, and `parse_obj` steps over a byte-order mark. Headless runs keep
+simulated time, so `--shot --t 10` no longer takes ten seconds. CI runs the programs: a `gpu` job on a
+software Vulkan device with validation, and a `sanitize` job. Every page of the course has search
+(<kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>K</kbd>). `verify_review`: 16 checks.
+
 ---
 
 ## The demo tour

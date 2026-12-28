@@ -24,10 +24,12 @@
     <tbody>
       <tr><td><code>engine/include/engine/gfx/gltf.hpp</code></td><td>modified</td>
           <td>Node, skin and animation descriptions; influences on a primitive;
-              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected.</td></tr>
+              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected;
+              <code>unsupported_extension</code> (§12.1).</td></tr>
       <tr><td><code>engine/src/gfx/gltf.cpp</code></td><td>modified</td>
           <td><code>read_influences</code>, <code>follow_flat_split</code>,
-              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>.</td></tr>
+              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>; three loader
+              faults fixed (§12.1).</td></tr>
       <tr><td><code>engine/include/engine/anim/import.hpp</code></td><td>new</td>
           <td><code>import_settings</code>, <code>rig_import_report</code>, <code>imported_rig</code>,
               <code>import_rig</code>.</td></tr>
@@ -436,7 +438,7 @@ import at 0.250 deg:  723 keys, 329 after reduce (capped 0)
     <li>The Khronos Group, <a href="https://github.com/KhronosGroup/glTF-Tutorials">glTF Tutorials</a>
         — the skins and animation chapters walk a minimal skinned file by hand, the way this lesson's
         §3.4 does.</li>
-    <li>The Blender Manual, <a href="https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html">glTF 2.0</a>
+    <li>The Blender Manual, <a href="https://docs.blender.org/manual/en/5.1/addons/import_export/scene_gltf2.html">glTF 2.0</a>
         — what each export option does, including "Always Sample Animations" and "Bone Influences";
         and the exporter's source, shipped with Blender under <code>scripts/addons_core/io_scene_gltf2</code>,
         which this lesson cites three times.</li>

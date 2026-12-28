@@ -123,7 +123,8 @@ enum class gltf_status
     no_primitives,          ///< valid, but contains nothing to draw
     unsupported_primitive,  ///< a mode we do not draw (points, lines, strips, fans)
     missing_positions,      ///< a primitive with no POSITION attribute
-    too_many_vertices       ///< more vertices in one primitive than a uint16 can name
+    too_many_vertices,      ///< more vertices in one primitive than a uint16 can name
+    unsupported_extension   ///< `extensionsRequired` names one we do not implement
 };
 
 [[nodiscard]] const char* name_of(gltf_status s);
@@ -533,6 +534,11 @@ struct gltf_report
     bool binary = false;        ///< true for `.glb`, false for `.gltf`
     std::string generator;      ///< `asset.generator`, for when an exporter is the suspect
 
+    /// The first entry of `extensionsRequired` we do not implement, when that is
+    /// why the load was refused; empty otherwise. Name it in the bug report: it is
+    /// usually an exporter checkbox ("compression") somebody can untick.
+    std::string missing_extension;
+
     // ---- What we built -----------------------------------------------------
     int primitives = 0;         ///< drawable primitives produced
     int vertices = 0;           ///< summed over those primitives
@@ -617,8 +623,10 @@ inline constexpr int k_max_primitive_vertices = 65536;
 ///                 `missing_buffer` — which is the honest outcome, since half a
 ///                 mesh is worse than none.
 /// @param base_dir the directory the file came from, used to resolve relative
-///                 buffer URIs. May be null or empty for self-contained files
-///                 (`.glb`, or a `.gltf` whose buffers are `data:` URIs).
+///                 buffer URIs. **Null and empty are different answers**: null
+///                 means "these bytes came from nowhere", and an external buffer
+///                 is refused; empty means the working directory. A self-contained
+///                 file (`.glb`, or buffers as `data:` URIs) needs neither.
 /// @param out      cleared first; may hold partial data on failure.
 ///
 /// **Separate from `load_gltf` for the same reason `parse_obj` was**: bytes can

@@ -386,6 +386,9 @@ Run silently before emitting any lesson (master prompt §11):
       lesson's commit changed is listed *whole* on its page, and a student who
       copies every listing in course order ends with HEAD (§16)? Run it after
       committing the lesson; it reads the lesson's own commit.
+- [ ] **`python3 docs/_template/build-search-index.py` run** after the last edit to any
+      page's prose, and `docs/shared/search-index.js` committed with it (§14)? CI runs
+      `--check` and fails on a stale one.
 - [ ] New pins, fragments and figures **`git add -f`ed**? `scratch/` is ignored,
       and `check-builders.py` builds from tracked files only (§15).
 
@@ -456,8 +459,18 @@ Two files style and drive every page:
 
 ```
 docs/shared/course.css     the stylesheet — design tokens, layout, diagram classes
-docs/shared/course.js      theme toggle, TOC scrollspy, syntax highlighter
+docs/shared/course.js      theme toggle, syntax highlighter, listing folds, cross-reference
+                           links, and what every page needs without its markup carrying it:
+                           the tab icon, the main landmark, the Search button
+docs/shared/search.js      the search dialog ─┐ both loaded by course.js the first time a
+docs/shared/search-index.js   its index      ─┘ reader opens it, and by nothing else
+docs/shared/favicon.svg
 ```
+
+`search-index.js` is the one generated file in `docs/`. `build-search-index.py` writes it from the
+pages, split at their headings by the same numbering rule the cross-reference links use, and its
+docstring gives the format and the reasons. It is a script rather than JSON because a page opened
+from a folder may not `fetch` anything.
 
 **Edit these directly.** There is one copy of each and every page links it, so a change is live
 across the whole course the moment you save. Nothing to propagate, nothing to re-stamp.
@@ -603,8 +616,10 @@ every line it reports is a fix that lives on the page and not in its source:
   **5.3** introduces; `05-04` shows a doc comment saying "Lesson 5.5 replaced
   this struct's contents", inside Lesson 5.4. Their pins therefore come from
   `ea7a05f` and `d599928`. Decide it with `which_commit.py`, never by assuming.
-  **The underlying pedagogical defect is real and is not fixed** — those two
-  pages show code from a lesson the student has not read yet.
+  The pedagogical defect underneath was fixed on 2026-12-28: both pages listed code
+  that includes headers of the *next* lesson, so neither could be built. Their pins
+  are now each lesson's own version (`5175d70`, `aeb4a4b`) with every later
+  correction merged back on, and check R4 (§16) fails on the next such page.
 - **`html.unescape()` is not the inverse of the builder's `esc()`.** `esc()` maps
   five characters; `unescape()` decodes the whole HTML5 entity table, including
   legacy entities that need no semicolon. Use the five-rule inverse, `&amp;` last.
@@ -628,7 +643,7 @@ Module 6 engine. `figs_511.py` reads `build/swarm511.ppm`, which is why
 ## 16. Continuity: a student who follows the pages must end with the engine
 
 ```sh
-python3 docs/_template/check-continuity.py            # R1 + R2, ~2 s
+python3 docs/_template/check-continuity.py            # R1 + R2 + R4, ~2 s
 python3 docs/_template/check-continuity.py -v         # every finding, with its size
 python3 docs/_template/check-continuity.py --replay   # + per-lesson drift from its commit
 python3 -m unittest discover docs/_template/tests     # the checkers' own tests
@@ -649,6 +664,7 @@ exactly (its unit test pins the script's text). Then:
 | Check | Question | Fails when |
 |---|---|---|
 | **R1** | Does the replay *end* at HEAD? | A course-owned source (`engine/`, `demos/`, `shaders/`, `cmake/`, root `CMakeLists.txt`) is missing or differs. `-v` says whether the difference is code or comments only. |
+| **R4** | Can the lesson be built by somebody who has got no further? | A file in the tree includes a project header that no lesson so far has listed. |
 | **R2** | Did each lesson list what it changed? | A file its `Add Lesson` commit added, modified or renamed is not listed whole on its page (5.1's scripted moves excepted). |
 
 **Known defects are a ratchet.** `continuity-known.txt` holds the defects that

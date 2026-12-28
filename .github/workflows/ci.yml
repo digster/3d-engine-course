@@ -5,15 +5,21 @@
 # macOS with MSVC, GCC and Clang (master prompt §4), and nothing had ever tested
 # two of the three platforms or two of the three compilers.
 #
-# This first version BUILDS on all four toolchains and runs the authoring checks.
-# It deliberately does not pass -Werror yet: the first runs exist to MEASURE the
-# cross-platform debt (each job publishes a warning count and the build log).
-# Module 9's planned hardening lesson turns warnings into errors and adds shader
-# compilation with DXC, so DXIL is produced for the first time.
+# The first version BUILT on all four toolchains and ran the authoring checks, and
+# nothing ran the programs. The December 2026 review ran them on Linux by hand and
+# found eleven defects no Mac could show, so v2 does what it did:
 #
-# Shaders are skipped here: no runner ships SDL_shadercross, and
-# cmake/Shaders.cmake then warns and compiles every C++ target without them —
-# the same experience a student has before installing the shader toolchain.
+#   build      the four toolchains, unchanged. It still does not pass -Werror; each
+#              job publishes a warning count and the build log. Lesson 9.1 turns
+#              warnings into errors. Shaders are skipped here on purpose: this is
+#              what a student has before installing the shader toolchain.
+#   gpu        every shader through DXC (SPIR-V, DXIL and MSL), then the GPU
+#              programs and harnesses on Vulkan with the validation layer on.
+#   sanitize   every software demo under AddressSanitizer and UBSan.
+#   docs       the authoring checks.
+#
+# `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
+# Linux machine can run exactly what CI runs.
 
 name: ci
 
@@ -38,7 +44,7 @@ jobs:
           - { name: linux-gcc,   os: ubuntu-24.04, cc: gcc,   cxx: g++ }
           - { name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++ }
           - { name: windows-msvc, os: windows-2022 }
-          - { name: macos-clang, os: macos-14 }
+          - { name: macos-clang, os: macos-15 }
     steps:
       - uses: actions/checkout@v4
 
@@ -97,6 +103,94 @@ jobs:
             build.log
             warnings.txt
 
+  gpu:
+    name: gpu (vulkan, validation)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies, a software Vulkan device and validation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config ninja-build libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev \
+            xvfb mesa-vulkan-drivers vulkan-validationlayers
+
+      # Our SDL first, because shadercross links it; then shadercross; then
+      # configure again, and cmake/Shaders.cmake finds it on PATH.
+      - name: Configure, and build SDL3
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target SDL3-shared
+      - name: Cache shadercross
+        uses: actions/cache@v4
+        with:
+          path: ~/shadercross
+          key: shadercross-${{ runner.os }}-${{ hashFiles('.github/scripts/build-shadercross.sh', 'CMakeLists.txt') }}
+      - name: Build shadercross with DXC
+        run: |
+          sh .github/scripts/build-shadercross.sh "$HOME/shadercross" build/_deps/sdl3-build
+          echo "$HOME/shadercross/bin" >> "$GITHUB_PATH"
+      - name: Build, shaders included
+        run: |
+          cmake -S . -B build
+          cmake --build build --parallel 4
+
+      - name: The review's regression checks
+        run: sh scratch/build_verify_review.sh
+      - name: The GPU programs, on Vulkan
+        run: xvfb-run -a -s "-screen 0 1280x720x24" bash .github/scripts/run-gpu.sh build gpu-out
+      - name: Upload logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-out
+          path: gpu-out
+
+  sanitize:
+    name: sanitize (asan, ubsan)
+    runs-on: ubuntu-24.04
+    env:
+      # Beyond the defaults: a float division by zero and a float that does not fit
+      # the integer it is cast to are both legal enough to pass silently, and both
+      # have been bugs in this course.
+      SAN: -fsanitize=address,undefined,float-divide-by-zero,float-cast-overflow -fno-omit-frame-pointer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config ninja-build clang libclang-rt-18-dev libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev
+      - name: Build with AddressSanitizer and UBSan
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=$SAN"
+          cmake --build build-asan --parallel 4
+      - name: The review's regression checks, sanitized
+        run: |
+          CXX=clang++ ENGINE_BUILD=build-asan ENGINE_SDL=build-asan/_deps \
+            ENGINE_CFLAGS="-O1 -g $SAN" sh scratch/build_verify_review.sh
+      - name: Every software demo's deterministic frame
+        run: bash .github/scripts/run-demos.sh build-asan demos-out
+      - name: Upload logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demos-out
+          path: demos-out
+
   # The course's own consistency checks. Full history is required:
   # check-continuity.py reads every "Add Lesson" commit.
   docs:
@@ -113,6 +207,8 @@ jobs:
         run: python3 -m unittest discover docs/_template/tests
       - name: Curriculum (index, totals, badges, nav, links, STATE)
         run: python3 docs/_template/check-curriculum.py
+      - name: Search index (matches the pages)
+        run: python3 docs/_template/build-search-index.py --check
       - name: Builders (every page rebuilds byte-identically from tracked files)
         run: python3 docs/_template/check-builders.py
       - name: Continuity (the pages reproduce the engine)

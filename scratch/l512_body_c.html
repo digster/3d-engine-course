@@ -263,7 +263,7 @@ constexpr float k_shot_steer = 0.55f;</code></pre>
     So <code>collector</code> renders on the CPU, through the software rasterizer, like every
     program written from outside the boundary since the refactor. That is a sentence worth sitting
     with. <strong>Three lessons after moving the renderer to the GPU, the GPU renderer is the one a
-    game cannot reach.</strong> Module 9's renderer facade is where this is answered, and §5's
+    game cannot reach.</strong> Module 9's renderer facade (Lesson 9.5) is where this is answered, and §5's
     <code>collect_renderables</code> is deliberately shaped so that the GPU version is a sibling
     function rather than a redesign.
   </p>

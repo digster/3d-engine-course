@@ -309,10 +309,12 @@ public:
 
     /// Start `s` playing with gains computed from a listener and an emitter.
     ///
-    /// Equivalent to `play` followed by `set_gain(spatialise(l, e).gain)`, and it
-    /// exists so that the FIRST buffer is already correct: a spatial sound started
-    /// at centre and corrected next frame begins with a 16 ms pan sweep, which is
-    /// the click of §6 arriving before the sound does.
+    /// NOT the same as `play` followed by `set_gain(spatialise(l, e).gain)`, and
+    /// that is why it exists: here the FIRST buffer is already correct. A spatial
+    /// sound started at centre and corrected next frame begins with a 16 ms pan
+    /// sweep, which is the click of §6 arriving before the sound does — and one
+    /// corrected a microsecond later is still wrong if the audio thread runs in
+    /// that microsecond.
     [[nodiscard]] voice_id play_spatial(const sound& s, const listener& l, const emitter& e,
                                         const voice_params& p = {});
 
@@ -378,6 +380,11 @@ private:
     /// The SDL callback. Static because C calls it; forwards to `mix_into`.
     static void SDLCALL stream_callback(void* userdata, SDL_AudioStream* stream,
                                         int additional_amount, int total_amount);
+
+    /// Insert a voice whose gains are already final. The one place a voice enters
+    /// the table, so the one place that has to get "complete before it is visible
+    /// to the audio thread" right.
+    [[nodiscard]] voice_id start(const sound& s, const voice_params& p, stereo_gain g);
 
     struct state;
 

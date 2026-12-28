@@ -73,10 +73,12 @@ struct gpu_report
     ///
     /// These differ more often than not, and the difference is not a failure.
     /// The mask we pass to `SDL_CreateGPUDevice` says "here is what I can supply";
-    /// `SDL_GetGPUShaderFormats` answers "here is what I accept". On this machine
-    /// we ask for SPIRV|DXIL|MSL and are granted MSL|METALLIB — one format we
-    /// named, one we did not. Lesson 4.3 needs the *granted* set to decide which
-    /// file to load.
+    /// `SDL_GetGPUShaderFormats` answers "here is what I accept". Lesson 4.2 asked
+    /// for SPIRV|DXIL|MSL and was granted MSL|METALLIB — one format we named, one
+    /// we did not. Lesson 4.3 needs the *granted* set to decide which file to load,
+    /// and narrows the *asked* set to the files the build wrote (`shader_formats_in`):
+    /// SDL chooses a backend from this mask, so offering a format we did not compile
+    /// can win us a device that none of our shaders run on.
     SDL_GPUShaderFormat asked = SDL_GPU_SHADERFORMAT_INVALID;
     SDL_GPUShaderFormat granted = SDL_GPU_SHADERFORMAT_INVALID;
 
@@ -197,5 +199,13 @@ private:
 /// @param out  Buffer to write into; always null-terminated.
 /// @param cap  Its capacity in bytes.
 void format_shader_formats(SDL_GPUShaderFormat mask, char* out, std::size_t cap);
+
+/// The shader formats actually present in `directory`, by file extension: SPIR-V
+/// (`.spv`), DXIL (`.dxil`), MSL (`.msl`). `SDL_GPU_SHADERFORMAT_INVALID` when it
+/// holds none, or does not exist.
+///
+/// Reads the disk rather than trusting a build flag, because the question is what
+/// *this copy of the program* can supply, and a program travels with its files.
+[[nodiscard]] SDL_GPUShaderFormat shader_formats_in(const char* directory);
 
 } // namespace engine

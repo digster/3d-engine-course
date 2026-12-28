@@ -10,6 +10,7 @@ hyphens, so they are loaded by path rather than imported.
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -33,6 +34,7 @@ def load(filename: str, name: str):
 continuity = load("check-continuity.py", "check_continuity")
 builders = load("check-builders.py", "check_builders")
 hours = load("estimate-hours.py", "estimate_hours")
+search = load("build-search-index.py", "build_search_index")
 
 
 def clean_git_env() -> dict[str, str]:
@@ -297,6 +299,60 @@ class HourEstimates(unittest.TestCase):
         code, comment = hours.added_lines(commit)
         self.assertLess(code, 1500)
         self.assertGreater(code, 500)
+
+
+class NothingFromTheFuture(unittest.TestCase):
+    def test_a_header_no_lesson_has_listed_yet_is_found(self):
+        tree = {"engine/src/a.cpp": '#include <engine/core/log.hpp>\n#include <vector>\n'}
+        self.assertEqual(continuity.unresolved_includes(tree),
+                         {("engine/src/a.cpp", "engine/core/log.hpp")})
+        tree["engine/include/engine/core/log.hpp"] = "#pragma once\n"
+        self.assertEqual(continuity.unresolved_includes(tree), set())
+
+    def test_quoted_includes_resolve_beside_the_file_and_in_the_source_roots(self):
+        tree = {"src/gfx/a.cpp": '#include "b.hpp"\n#include "core/clock.hpp"\n#include "gone.hpp"\n',
+                "src/gfx/b.hpp": "", "src/core/clock.hpp": ""}
+        self.assertEqual(continuity.unresolved_includes(tree), {("src/gfx/a.cpp", "gone.hpp")})
+
+    def test_dependencies_and_comments_are_not_project_headers(self):
+        tree = {"engine/src/i.cpp": '#include "stb_image.h"\n#include <SDL3/SDL.h>\n'
+                                    '// #include <engine/not/real.hpp>\n'}
+        self.assertEqual(continuity.unresolved_includes(tree), set())
+
+
+class SearchIndex(unittest.TestCase):
+    PAGE = """<head><title>t</title></head><h1>GJK</h1><p>intro words</p>
+      <h2>By the end you will be able to</h2><p>objective</p>
+      <h2><span class="num">4</span>The Theory</h2><p>one <code>gpu_device</code></p>
+      <h3>4.1 — The sliver</h3><p>two</p><pre>listing_word</pre><svg><text>drawn</text></svg>
+      <h2>5. Pitfalls</h2><h3>Unnumbered</h3><p>three</p>"""
+
+    def test_sections_carry_the_numbers_course_js_anchors(self):
+        # 5.1 is printed nowhere: it is the h2's number plus the h3's ordinal.
+        self.assertEqual([(n, t) for n, t, _ in search.sections_of(self.PAGE)],
+                         [("", ""), ("4", "The Theory"), ("4.1", "The sliver"),
+                          ("5", "Pitfalls"), ("5.1", "Unnumbered")])
+
+    def test_a_heading_without_a_number_joins_the_section_before_it(self):
+        first = search.sections_of(self.PAGE)[0]
+        self.assertIn("objective", search.words_of(first[2]))
+
+    def test_listings_and_diagrams_are_not_indexed_but_inline_code_is(self):
+        words = set().union(*(search.words_of(s[2]) for s in search.sections_of(self.PAGE)))
+        self.assertIn("gpu_device", words)
+        self.assertNotIn("listing_word", words)
+        self.assertNotIn("drawn", words)
+
+    def test_the_gaps_decode_to_the_sections_that_use_the_word(self):
+        text = search.build()
+        data = json.loads("{" + text.split("window.COURSE_SEARCH = {", 1)[1].rsplit(";", 1)[0])
+        line = next(l for l in data["terms"].split("\n") if l.startswith("minkowski "))
+        at, ids = -1, []
+        for gap in line.split(" ")[1].split(","):
+            at += int(gap, 16)
+            ids.append(at)
+        lessons = {data["pages"][data["sections"][i][0]][1] for i in ids}
+        self.assertIn("8.5", lessons)
 
 
 if __name__ == "__main__":

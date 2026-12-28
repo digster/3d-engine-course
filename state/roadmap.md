@@ -896,4 +896,54 @@ roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLIN
     over the placeholder: an insertion's plan row should be read as a floor. 8.14 (~11 h)
     remains, and it is appended rather than inserted (it follows 8.13, the last lesson of
     Module 8, so no later pin reaches it).
+
+  PLANNED 2026-12-28 (after the December 2026 review, at the user's direction). Two gaps that no
+    planned lesson covered. 115 lessons, ~805 h; the §5 band (100-115) is now full.
+
+    6.19 The Rest of a Material: Metallic-Roughness, Occlusion, Emissive, and Textures
+         Inside a .glb                                                          ~12 h
+      WHY: `gltf_material_desc::wants_metallic_roughness_texture` has been a flag nobody acts on
+      since 6.6, and occlusion and emissive are not even read. An image with a `bufferView` instead
+      of a `uri` is skipped, so a self-contained .glb arrives untextured. A primitive over 65,535
+      vertices is dropped (`skipped_too_large`). Most downloaded models hit at least one.
+      WHERE: last in Module 6, after 6.18b, so nothing in Module 6 has to carry it. It DOES change
+      gltf.hpp/.cpp, which 7.7b lists whole: §17's carry applies to 7.7b, and to the CMake lists and
+      engine.hpp of Modules 7 and 8 if it adds a file. It takes over Module 6's project tree from
+      6.18b, and re-points 6.18b's next and 7.1's prev.
+      INHERITS: eight of the fragment stage's sampler slots are taken (t0-t7) and t8 is the light
+      list; glTF packs roughness in G and metallic in B, and occlusion in R, often of the same image;
+      metallic-roughness and occlusion are LINEAR data, emissive and base colour are sRGB;
+      occlusion scales the ambient term only (6.15). KHR_texture_transform and texCoord 1 are the
+      honest ninety-percent boundary. Also settle: the glTF sampler's mip filter, which gltf.cpp
+      still says the engine has no use for (it has had mipmaps since 6.10).
+
+    9.5  The Renderer, Assembled: From an Entity to the GPU                     ~10 h
+      WHY: Lesson 5.12 §8.4 found no public path from an entity to the GPU renderer and promised
+      "Module 9's renderer facade". Module 9 had no such lesson. A module of features later the
+      gap is wider: on the GPU, image-based lighting, local lights, MSAA and batching appear in no
+      demo, `gltf_view` and `collector` draw on the CPU, and `particles` loads eleven shaders by
+      hand. Without this the capstone is the first program to assemble the renderer.
+      WHERE: after the job system and before profiling (9.6), so the case studies measure the real
+      frame; the editor (9.10) and the capstone (9.14) draw with it.
+      INHERITS: `collect_renderables` (5.12) is shaped to have a GPU sibling; the frame graph (6.17)
+      already declares passes; shaders are scaffolding and need not outlive on_start (6.18b §12.6);
+      every GPU member must die before the device and nothing checks it — one owning object is the
+      answer to that as well.
+
+    RENUMBERED: old 9.5-9.13 are 9.6-9.14 (9.6 Profiling, 9.7 Allocators, 9.8 Serialization, 9.9 Hot
+    Reloading, 9.10 Editor, 9.11 Gizmos, 9.12 Packaging, 9.13 Documentation, 9.14 Capstone). Only two
+    published sentences named one: 7.1's gizmo note (said 9.7, now 9.11) and the Toolbox's
+    data-hazard line (said 9.1, now 9.3); both had been stale since 2026-09-27.
+    9.6 ALSO TAKES 8.11's sub-stepping ("named for Module 9", and in no plan until now).
+
+    WHAT THE REVIEW CHANGED FOR 9.1 AND 9.2: 9.1's exceptions/RTTI half needs no code change — the
+    engine, demos and third-party sources build with -fno-exceptions -fno-rtti as they stand
+    (GCC 13). -Wshadow and -Wconversion find about a hundred lines in engine/, half in cubemap.cpp;
+    frame_graph.cpp's `pass` parameters shadow a member. CI already compiles all shaders with DXC
+    and runs the programs; -Werror, a .clang-format and the flags are what is left. 9.2 inherits
+    scratch/verify_review.cpp, .github/scripts/, and a measured answer on golden images: 37 of 39
+    demo shots are byte-identical between GCC and Clang + ASan on x86-64, so goldens are practical
+    per architecture (`stack` draws its own timing, and additive particles need a tolerance). The
+    one golden there is, scratch/shot_52.ppm, is an Apple Silicon render and is not tracked, and 34
+    of the 39 harnesses engine comments cite are not in the repository either.
 ```
