@@ -584,7 +584,6 @@ move_report move_character(character& c, vec3 displacement, float h, const chara
         lateral = along_ground(lateral, c.ground_normal);
     }
     sideways(c, lateral, was_grounded && displacement.y <= 0.0f, w, cfg, r);
-    const bool stepped = r.stepped;
 
     // 4. VERTICAL.
     vertical(c, displacement.y, w, cfg, r);
@@ -601,7 +600,6 @@ move_report move_character(character& c, vec3 displacement, float h, const chara
             stand_on(c, probe);
         }
     }
-    if (stepped) { c.grounded = true; }
 
     // ...and SNAP: it stood last step, it is not rising, and the ground has
     // gone. Kept only if it ends on floor.
