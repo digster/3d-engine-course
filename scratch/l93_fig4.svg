@@ -1,0 +1,55 @@
+<svg viewBox="0 0 980 228" role="img" aria-labelledby="p4-t p4-d">
+  <title id="p4-t">Priority inversion, and what it costs</title>
+  <desc id="p4-d">Left, a timeline. The main thread takes the lock and is then stopped by the operating system so that other threads may run. The urgent audio thread wakes and waits for the lock until the main thread runs again. Right, on a logarithmic axis with the deadline at 5,333 microseconds: with the lock, half the buffers take 20, 99 in 100 under 9,302 and the worst 16,001. With the queue 21, 70 and 208.</desc>
+  <defs>
+    <marker id="e-i-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-red-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<defs><marker id="e-grey-p4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="26" y="26" class="sm" text-anchor="start">how the most urgent thread waits for the least</text>
+<text x="26" y="62" class="xs" text-anchor="start">audio (urgent)</text>
+<line x1="116.0" y1="68.0" x2="520.0" y2="68.0" stroke="#8f918a" stroke-width="0.5" fill="none"/>
+<text x="26" y="106" class="xs" text-anchor="start">main</text>
+<line x1="116.0" y1="112.0" x2="520.0" y2="112.0" stroke="#8f918a" stroke-width="0.5" fill="none"/>
+<text x="26" y="150" class="xs" text-anchor="start">eight others</text>
+<line x1="116.0" y1="156.0" x2="520.0" y2="156.0" stroke="#8f918a" stroke-width="0.5" fill="none"/>
+<rect x="120" y="90" width="60" height="20" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<rect x="146" y="94" width="34" height="12" rx="3" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.2" fill-opacity="0.6"/>
+<rect x="180" y="134" width="250" height="20" rx="3" fill="#8f918a" stroke="#8f918a" stroke-width="1.2" fill-opacity="0.35"/>
+<rect x="430" y="90" width="26" height="20" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<rect x="430" y="94" width="14" height="12" rx="3" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.2" fill-opacity="0.6"/>
+<rect x="230" y="46" width="214" height="20" rx="3" fill="none" stroke="#e05c5c" stroke-width="1.3" stroke-dasharray="4 3"/>
+<rect x="446" y="46" width="40" height="20" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.4"/>
+<text x="337" y="60" class="xs" text-anchor="middle">waits for the lock</text>
+<text x="305" y="148" class="xs" text-anchor="middle">their turn on the processor</text>
+<rect x="120" y="176" width="12" height="12" rx="3" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="138" y="186" class="xs" text-anchor="start">holding the lock. Main was stopped while it did.</text>
+<text x="566" y="26" class="sm" text-anchor="start">1,875 buffers of 256 frames, in microseconds</text>
+<line x1="640.0" y1="44.0" x2="640.0" y2="178.0" stroke="#8f918a" stroke-width="0.4" fill="none"/>
+<text x="640.0" y="194" class="xs mono muted" text-anchor="middle">10</text>
+<line x1="733.3" y1="44.0" x2="733.3" y2="178.0" stroke="#8f918a" stroke-width="0.4" fill="none"/>
+<text x="733.3042112324241" y="194" class="xs mono muted" text-anchor="middle">100</text>
+<line x1="826.6" y1="44.0" x2="826.6" y2="178.0" stroke="#8f918a" stroke-width="0.4" fill="none"/>
+<text x="826.6084224648481" y="194" class="xs mono muted" text-anchor="middle">1,000</text>
+<line x1="919.9" y1="44.0" x2="919.9" y2="178.0" stroke="#8f918a" stroke-width="0.4" fill="none"/>
+<text x="919.9126336972722" y="194" class="xs mono muted" text-anchor="middle">10,000</text>
+<line x1="894.4" y1="40.0" x2="894.4" y2="178.0" stroke="#e05c5c" stroke-width="1.6" fill="none"/>
+<text x="894.4379326687651" y="36" class="xs" text-anchor="middle">deadline</text>
+<text x="566" y="78" class="xs" text-anchor="start">the lock</text>
+<line x1="667.1" y1="74.0" x2="939.0" y2="74.0" stroke="#e05c5c" stroke-width="2.4" fill="none"/>
+<circle cx="667.1" cy="74" r="5" fill="#e05c5c"/>
+<circle cx="917.0" cy="74" r="5" fill="#e05c5c"/>
+<circle cx="939.0" cy="74" r="5" fill="#e05c5c"/>
+<text x="646" y="98" class="xs mono" text-anchor="start">125 late</text>
+<text x="566" y="140" class="xs" text-anchor="start">the queue</text>
+<line x1="670.1" y1="136.0" x2="763.0" y2="136.0" stroke="#5ac878" stroke-width="2.4" fill="none"/>
+<circle cx="670.1" cy="136" r="5" fill="#5ac878"/>
+<circle cx="718.9" cy="136" r="5" fill="#5ac878"/>
+<circle cx="763.0" cy="136" r="5" fill="#5ac878"/>
+<text x="646" y="160" class="xs mono" text-anchor="start">none late</text>
+<text x="566" y="214" class="xs muted" text-anchor="start">dots: half the buffers, 99 in 100, and the worst</text>
+</svg>

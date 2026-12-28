@@ -1,0 +1,41 @@
+<svg viewBox="0 0 840 240" role="img" aria-labelledby="p3-t p3-d">
+  <title id="p3-t">One arrow between two threads</title>
+  <desc id="p3-d">Two columns of steps. The main thread writes a voice's gain and step and then stores the tail with release order. An arrow crosses to the audio thread, which loads the tail with acquire order and then reads the gain and the step. A write after the store has no arrow to the other side.</desc>
+  <defs>
+    <marker id="e-i-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-amber-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-green-p3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker></defs>
+<text x="26" y="26" class="sm" text-anchor="start">main thread</text>
+<text x="560" y="26" class="sm" text-anchor="start">audio thread</text>
+<rect x="26" y="40" width="240" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="146.0" y="55" class="xs mono" text-anchor="middle">voice.gain = 0.3</text>
+<rect x="26" y="80" width="240" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="146.0" y="95" class="xs mono" text-anchor="middle">voice.step = 1.0</text>
+<line x1="146.00" y1="63.00" x2="146.00" y2="79.00" stroke="#5082e6" stroke-width="1.4" marker-end="url(#e-blue-p3)"/>
+<rect x="26" y="120" width="240" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="146.0" y="135" class="xs mono" text-anchor="middle">tail.store(8, release)</text>
+<line x1="146.00" y1="103.00" x2="146.00" y2="119.00" stroke="#5082e6" stroke-width="1.4" marker-end="url(#e-blue-p3)"/>
+<rect x="26" y="160" width="240" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="146.0" y="175" class="xs mono" text-anchor="middle">voice2.gain = 0.9</text>
+<line x1="146.00" y1="143.00" x2="146.00" y2="159.00" stroke="#5082e6" stroke-width="1.4" marker-end="url(#e-blue-p3)"/>
+<rect x="560" y="120" width="240" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="680.0" y="135" class="xs mono" text-anchor="middle">tail.load(acquire) → 8</text>
+<rect x="560" y="160" width="240" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="680.0" y="175" class="xs mono" text-anchor="middle">read voice.gain</text>
+<line x1="680.00" y1="143.00" x2="680.00" y2="159.00" stroke="#f0961e" stroke-width="1.4" marker-end="url(#e-amber-p3)"/>
+<rect x="560" y="200" width="240" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="680.0" y="215" class="xs mono" text-anchor="middle">read voice.step</text>
+<line x1="680.00" y1="183.00" x2="680.00" y2="199.00" stroke="#f0961e" stroke-width="1.4" marker-end="url(#e-amber-p3)"/>
+<line x1="268.00" y1="131.00" x2="556.00" y2="131.00" stroke="#5ac878" stroke-width="2.2" marker-end="url(#e-green-p3)"/>
+<text x="412" y="122" class="xs" text-anchor="middle">sees the 8, so sees everything before it</text>
+<text x="300" y="160" class="xs muted" text-anchor="start">Nothing orders this last one against the</text>
+<text x="300" y="175" class="xs muted" text-anchor="start">reads on the right. If it touches the</text>
+<text x="300" y="190" class="xs muted" text-anchor="start">same memory, it is a race.</text>
+<line x1="268.0" y1="171.0" x2="292.0" y2="171.0" stroke="#8f918a" stroke-width="1" fill="none" stroke-dasharray="3 3"/>
+</svg>

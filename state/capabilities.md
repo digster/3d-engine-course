@@ -5,6 +5,18 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
+    engine/core/spsc_queue.hpp (2.5 ns an item of 48 bytes; 138 for a deque under a mutex), thread_owner.hpp;
+    mixer.cpp split into the main thread's pool<voice> and the audio thread's channels; ecs component ids from
+    an atomic. demos/races: five experiments on the machine it runs on. tests/unit/threads.cpp, nine tests, and
+    CI runs every unit test under ThreadSanitizer. 53 mutants.
+    MEASURED (4 threads, x86-64 VM): volatile ++ from two threads loses 49 %; store buffering 10-18 % of a million
+    rounds with relaxed or release/acquire, 0 with seq_cst; message passing relaxed 0 here and 93 in 100,000 on
+    CI's ARM Mac; false sharing 96 ns against 4.7; a condition variable wakes in 19 us; the mixer under fire with
+    the lock 125 of 1,875 buffers late, worst 16.0 ms, with the queue none, worst 0.21 ms.
+    scratch/verify_93.py: 18 checks in five parts. Output identical to 7.8's harness but for live_voices, which
+    counts a stopped voice until the next mix.
+
   - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
     tests/unit/ (check.hpp: TEST, CHECK, CHECK_EQ, CHECK_NEAR, rng, for_random; main.cpp: groups, names, --seed,
     --shuffle, --list; eight groups); tests/golden/ (compare.cpp, run.cmake, twelve .ppm, `bless`);

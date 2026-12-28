@@ -28,3 +28,16 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **`sleep_for(20 us)` is 15 ms on Windows.** A tight loop on the clock is the short wait that is short everywhere.
 - **Git guesses what is binary from a zero byte.** A small picture may not have one.
 - **`file(GENERATE)` fails with a multi-config generator unless the content is per-config.** Visual Studio said so.
+
+## Lesson 9.3: what a second thread takes away
+
+- **A lock held for ten nanoseconds can be waited for for sixteen milliseconds.** Its holder may be off the processor.
+- **Release and acquire do not order a write before a later read of something else.** Nothing does but seq_cst, or
+  both sides writing one variable.
+- **ThreadSanitizer asks what was promised, a test asks what happened.** Each finds a bug the other cannot.
+- **x86-64 hides missing release and acquire from every test.** The ARM Mac in CI does not: 93 in 100,000.
+- **Two processes race too.** For files. Give each run names of its own.
+- **"At least N happened" is a claim about the scheduler.** Loop until it has.
+- **Two threads spinning at the ends of a small queue on a busy machine: 82 s instead of 1.3.** Yield.
+- **A std::thread that calls SDL owes it SDL_CleanupTLS().**
+- **MSVC's C4324 is alignas doing its job.** Silence it at the class.

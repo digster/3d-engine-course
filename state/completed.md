@@ -522,4 +522,7 @@ completed:
   - 9.2 A Testing Strategy for Engine Code
         (2026-12-28. The code landed in commits before the page. The page's harness census is the answer to
         9.1's roadmap note "harnesses only on the author's machine": their pins were in scratch/ all along.)
+  - 9.3 Multithreading: Data Hazards and Safety Rules
+        (2026-12-28. Code committed before the page. The mixer with the lock is at 3057e7c, and the harness
+        builds it from there.)
 ```

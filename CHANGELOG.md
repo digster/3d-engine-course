@@ -127,6 +127,13 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.3 (written 2026-12-28).** The mixer without a lock.
+[9.3](docs/lessons/09-03-multithreading.html) gives the audio thread and the main thread a queue
+(`engine/core/spsc_queue.hpp`) instead of a mutex. For callers: everything but `mix_into` belongs to the thread that
+opened the mixer, which a debug build asserts; a stopped voice counts as live until the next buffer; and
+`mixer_report::commands_refused` is new. `demos/races` shows what two threads do to each other on your processor. ECS
+component ids are assigned atomically.
+
 **9.2 (written 2026-12-28).** The engine has tests.
 [9.2](docs/lessons/09-02-testing-strategy.html) adds 76 unit tests and twelve golden pictures to `ctest`, and
 `tests/mutate.py`, which plants fifty bugs to see whether the tests notice. They found four things to fix. On Windows no program

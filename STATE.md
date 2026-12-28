@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.2 A Testing Strategy for Engine Code;
+updated: 2026-12-28 (9.3 Multithreading: Data Hazards and Safety Rules;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         103 of 115 lessons published, ~820 h). History: state/updated.md.)
+         104 of 115 lessons published, ~822 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -27,6 +27,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   fp_contract: -ffp-contract=off IN THE WHOLE PROGRAM: a*b - c*d IS EXACTLY -(c*d - a*b).
   dlls: WINDOWS NEEDS SDL3.dll BESIDE EVERY PROGRAM: engine_copy_dlls() ENDS EACH CMakeLists THAT MAKES ONE.
   empty_is_none: AN EMPTY LIST MEANS NONE. "ALL OF THEM" IS ANOTHER FUNCTION.
+  threads: EVERYTHING THAT CHANGES HAS ONE OWNING THREAD; WHAT DOES NOT CHANGE IS FREE FOR ALL; THE TABLE IS ON THE CONVENTIONS PAGE.
+  no_waiting_audio: THE AUDIO THREAD WAITS FOR NOBODY. NOBODY WITH A DEADLINE WAITS FOR ANYBODY WITHOUT ONE.
+  two_writes: TO ASK "WHO CAME FIRST" ACROSS TWO VARIABLES, BOTH SIDES WRITE ONE OF THEM.
+  only_ours: A TEST THAT WRITES A FILE PUTS test::only_ours IN ITS NAME, AND NO TEST ASSUMES THAT ANOTHER THREAD HAD A TURN.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -135,12 +139,13 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~820 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~822 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
+  - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
   - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
   - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
   - 0.1  What a Game Engine Actually Is
@@ -254,6 +259,7 @@ completed:
   - 8.14 Scene Queries and a Static Mesh Collider   (written 2026-12-28, after 7.7b)
   - 9.1 Hardening the Build
   - 9.2 A Testing Strategy for Engine Code
+  - 9.3 Multithreading: Data Hazards and Safety Rules
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -364,7 +370,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   demos/: CMakeLists.txt
   demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm, epa,
      gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
-     particles, plane, pong, queries, ragdoll, rig, sandbox, spin, stack
+     particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
   docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
@@ -405,7 +411,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
-     09-02-testing-strategy.html
+     09-02-testing-strategy.html, 09-03-multithreading.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -413,7 +419,7 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/include/engine/asset/: asset_store.hpp, search_path.hpp
   engine/include/engine/audio/: mixer.hpp, sound.hpp, spatial.hpp
   engine/include/engine/core/: actions.hpp, assert.hpp, bench.hpp, clock.hpp, fixed_step.hpp,
-     handle.hpp, input.hpp, log.hpp, pool.hpp, profile.hpp
+     handle.hpp, input.hpp, log.hpp, pool.hpp, profile.hpp, spsc_queue.hpp, thread_owner.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, pool.hpp, registry.hpp,
      view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -467,24 +473,30 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      glass.ppm, hello_cube.ppm, lamps.ppm, lantern.ppm, mannequin.ppm, ragdoll.ppm, run.cmake,
      sandbox.ppm
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
-     phys.cpp, raster.cpp
+     phys.cpp, raster.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1934 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 1964 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.3 — Multithreading: Data Hazards and Safety Rules
+next: 9.4 — A Job System
 
-      Appended, like 9.1 and 9.2: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Start
-      from the mixer, which has had a second thread since 7.8, and from December's play_spatial race (a voice at
-      full gain for one buffer): tests/unit/audio.cpp has a test for it that runs the audio thread flat out and
-      hopes. 9.1 exercise 2 promises ThreadSanitizer as a sixth net; 9.2's recap promises "a race that did not
-      happen". query_world and mesh_collider are const with no scratch, so they may be shared by readers;
-      instancing.cpp, and others, hold `static thread_local` scratch. New tests go in tests/unit, as a group
-      `threads`, and CI gets a TSan job.
+      Appended, like 9.1 to 9.3: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Rules
+      1 to 3 of 9.3 §8 are to become an interface. Candidates with a loop whose iterations write only their own:
+      the software rasterizer by bands or tiles, skinning, culling, clip sampling, the broadphase, query_world by
+      rays, loading assets. A condition variable costs 19 us to wake a thread and a spin 0.16, so the size of a job
+      matters: measure it. Workers call SDL_CleanupTLS() at the end. 7.8's streaming (44 MB of music) and 8.12's
+      islands both name the job system. Everything goes under ThreadSanitizer in tests/unit/threads.cpp. Results must
+      not depend on the number of threads: goldens say so.
+
+      LEFT BY 9.3 (state/capabilities.md has the detail):
+        - The mixer still scans all channels each buffer, 3 % slower than the dense table; nobody can hear it.
+        - No fades: exercise 3. No streaming: exercise 4, and 9.4 has the thread for it.
+        - thread_owner is used by the mixer only; asset_store and registry could have one.
+        - races on CI is informational; nothing fails if ARM changes its mind.
 
       LEFT BY 9.2 (state/capabilities.md has the detail):
         - 61 % of the lines no GPU touches are run by no unit test: font, clip import, shadow, cubemap, cascade, particles. The goldens see most of them.

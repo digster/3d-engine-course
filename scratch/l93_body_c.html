@@ -1,0 +1,105 @@
+  <h2 id="listings">13. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.3</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/spsc_queue.hpp</code></td><td>new</td><td>one thread puts in, one takes out</td></tr>
+      <tr><td><code>engine/include/engine/core/thread_owner.hpp</code></td><td>new</td><td>“this belongs to one thread”, checked</td></tr>
+      <tr><td><code>engine/include/engine/audio/mixer.hpp</code>, <code>engine/src/audio/mixer.cpp</code></td><td>modified</td><td>a queue where the lock was</td></tr>
+      <tr><td><code>engine/include/engine/ecs/registry.hpp</code></td><td>modified</td><td>component ids from an atomic counter</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code></td><td>modified</td><td>the two new headers</td></tr>
+      <tr><td><code>demos/races/main.cpp</code></td><td>new</td><td>the laboratory</td></tr>
+      <tr><td><code>demos/CMakeLists.txt</code></td><td>modified</td><td>builds it</td></tr>
+      <tr><td><code>tests/unit/threads.cpp</code></td><td>new</td><td>nine tests that use more than one thread</td></tr>
+      <tr><td><code>tests/unit/check.hpp</code>, <code>main.cpp</code></td><td>modified</td><td><code>only_ours</code>; a lock around <code>report</code></td></tr>
+      <tr><td><code>tests/unit/assets.cpp</code>, <code>audio.cpp</code></td><td>modified</td><td>files of their own; waits for the other thread's turn</td></tr>
+      <tr><td><code>tests/CMakeLists.txt</code>, <code>tests/mutate.py</code></td><td>modified</td><td>the group <code>threads</code>; three more bugs</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>modified</td><td>ThreadSanitizer, and <code>races</code> on every machine</td></tr>
+      <tr><td><code>scratch/verify_93.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in five parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">14. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/races
+./build/demos/audio
+ctest --test-dir build --output-on-failure</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\races.exe
+.\build\demos\RelWithDebInfo\audio.exe
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <p>And the sanitizer, with GCC or Clang, in a build directory of its own:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=thread
+cmake --build build-tsan --target engine_tests
+./build-tsan/tests/engine_tests</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    <code>races</code> prints five tables, like the numbers of §3 to §7, in three or four seconds. The zeros must be zeros:
+    nothing lost by an atomic or under a mutex, no note without its parcel with release and acquire, nobody unheard with
+    sequential consistency. Everything else is your machine's own.
+  </p>
+
+  <p>
+    <code>audio</code> sounds exactly as it did. I compared 194 lines of Lesson 7.8's own harness between the two mixers, and
+    except for the timings, one is different: a stopped voice is counted as live until the next buffer has been mixed.
+    <code>ctest</code> has a tenth unit test, and under ThreadSanitizer <code>85 tests, 0 failed</code> comes without a single
+    warning. The harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code> after two and a half minutes for all five
+    parts.
+  </p>
+
+  <h2 id="recap">15. Recap &amp; next</h2>
+
+  <p>
+    A second thread takes away something you did not know you had: the assurance that things happen in the order you wrote
+    them. Another thread's steps fall between yours. The compiler rearranges what it thinks only you can see. The processor
+    lets a read pass a write that is still on its way out. What brings order back is an arrow, from an unlock to a lock,
+    from a release to an acquire, from the end of a thread to its join, and where no arrow will do, everybody writing to the
+    same place.
+  </p>
+
+  <p>
+    What keeps you sane is needing few of them. Data that does not change is shared by everybody; data that does has one
+    owner; what must pass between them is handed over whole. The engine turned out to be nearly there. One counter was
+    wrong, and one lock could make the most urgent thread wait for the least. The mixer now has two owners and a queue, and
+    in a test that used to make 125 buffers late, none is.
+  </p>
+
+  <p>
+    <strong>Next: 9.4 — A Job System.</strong> The other processors. We cut a frame's work into pieces that need no locks,
+    because each writes only its own; find out what a piece must cost before it is worth handing to somebody; and turn
+    rules 1 to 3 into an interface that makes them hard to break.
+  </p>
+
+  <h2 id="reading">16. Further reading</h2>
+
+  <ul class="reading">
+    <li>Jeff Preshing, <a href="https://preshing.com/20120515/memory-reordering-caught-in-the-act/">Memory Reordering Caught
+        in the Act</a>: §3.3's experiment, and the best explanations of acquire and release there are, on the same
+        site.</li>
+    <li>Herb Sutter, <em>atomic&lt;&gt; Weapons</em>, two talks, 2012: what the hardware does and what the language promises,
+        in three hours.</li>
+    <li>Ross Bencina, <a href="http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing">Real-time
+        audio programming 101: time waits for nothing</a>: rule 5, by somebody who has heard what happens.</li>
+    <li>Mike Jones, <a href="https://www.cs.cornell.edu/courses/cs614/1999sp/papers/pathfinder.html">What Really Happened on
+        Mars?</a>: priority inversion, 190 million kilometres away.</li>
+    <li>Anthony Williams, <em>C++ Concurrency in Action</em>, 2nd edition, chapters 3 to 5 and 7.</li>
+    <li>LLVM, <a href="https://clang.llvm.org/docs/ThreadSanitizer.html">ThreadSanitizer</a>, and Konstantin Serebryany and
+        Timur Iskhodzhanov, <em>ThreadSanitizer: data race detection in practice</em>, 2009.</li>
+  </ul>

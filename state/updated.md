@@ -4,6 +4,13 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.3 Multithreading: Data Hazards and Safety Rules. )
+         FOUND: component_id_counter was a plain int (two new types on two threads could share an id); priority
+         inversion in the 7.8 mixer; mutate.py's four parallel copies raced for one temporary directory (no published
+         result depended on it). REFUTED: that `while (!flag) {}` becomes an endless loop (GCC and Clang delete it; with
+         a body GCC loops for ever and Clang deletes it too); that ThreadSanitizer finds everything (not the store-buffer
+         mistake); that obey() must compare generations (the queue's order guarantees it).
+
 updated: 2026-12-28 (9.2 A Testing Strategy for Engine Code. )
          FOUND BY THE TESTS: rays falling between two triangles on every ARM machine (fused multiply-add); an empty
          visible list drew everything; a dead line in the character controller; SDL3.dll beside no program on Windows,

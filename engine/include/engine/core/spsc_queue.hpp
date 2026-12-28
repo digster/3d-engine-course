@@ -29,8 +29,8 @@ namespace engine {
 inline constexpr std::size_t k_cache_line = 128;
 
 #ifdef _MSC_VER
-    #pragma warning(push)
-    #pragma warning(disable : 4324)   // "structure was padded due to alignment specifier": yes, that is what it is for
+#pragma warning(push)
+#pragma warning(disable : 4324)   // "structure was padded due to alignment specifier": yes, that is what it is for
 #endif
 
 /// A bounded queue from one thread to one other. Never allocates after construction, never
@@ -102,7 +102,7 @@ private:
 };
 
 #ifdef _MSC_VER
-    #pragma warning(pop)
+#pragma warning(pop)
 #endif
 
 } // namespace engine

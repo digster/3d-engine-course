@@ -5,6 +5,24 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  only_ours: A TEST THAT WRITES A FILE PUTS test::only_ours IN ITS NAME, AND NO TEST ASSUMES THAT ANOTHER THREAD HAD A TURN.
+        (9.3.) Several copies run at once (mutate.py, two build directories). Loop until the other side has done
+        enough, with a yield, instead of checking afterwards that it did.
+  two_writes: TO ASK "WHO CAME FIRST" ACROSS TWO VARIABLES, BOTH SIDES WRITE ONE OF THEM.
+        (9.3.) Write A then read B, against write B then read A: with release and acquire both can miss
+        (store buffers, 10 % of tries here). Either seq_cst on all four, or make the read a fetch_add(0). See
+        mixer::state::wait_for_the_reader. ThreadSanitizer cannot see this mistake.
+  no_waiting_audio: THE AUDIO THREAD WAITS FOR NOBODY. NOBODY WITH A DEADLINE WAITS FOR ANYBODY WITHOUT ONE.
+        (9.3.) No mutex in the mixer: commands through spsc_queue, `ended[slot]` back. At most three starts and
+        stops can be outstanding for a slot, so 3 x max_voices places are reserved and those pushes cannot fail;
+        gains may be refused (commands_refused). stop_sound and stop_all may wait for the buffer being mixed.
+  threads: EVERYTHING THAT CHANGES HAS ONE OWNING THREAD; WHAT DOES NOT CHANGE IS FREE FOR ALL; THE TABLE IS ON THE CONVENTIONS PAGE.
+        (9.3.) Anybody: maths, queries, culling, clip sampling, loaders into their own result, logging. One thread
+        at a time: registry, asset_store, body_world, solvers. The mixer: the thread that opened it, except
+        mix_into. Main thread: windows, events, ImGui. A GPU command buffer: the thread that acquired it (SDL).
+        `thread_owner` + ENGINE_ASSERT(owner_.here()) enforces it in debug builds. No `mutable` and no non-const
+        static in engine/, except thread_local scratch and atomics. A std::thread that calls SDL ends with
+        SDL_CleanupTLS().
   empty_is_none: AN EMPTY LIST MEANS NONE. "ALL OF THEM" IS ANOTHER FUNCTION.
         (9.2.) batch_instances(items, {}, ...) drew everything when everything was culled, from 6.16 to 9.2.
   dlls: WINDOWS NEEDS SDL3.dll BESIDE EVERY PROGRAM: engine_copy_dlls() ENDS EACH CMakeLists THAT MAKES ONE.

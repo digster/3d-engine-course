@@ -163,6 +163,7 @@
       <li><a href="#queries">Queries and meshes &mdash; asking the world, and standing on it</a></li>
       <li><a href="#colour">Colour and diagram conventions</a></li>
       <li><a href="#build-rules">The build&rsquo;s rules &mdash; and who enforces them</a></li>
+      <li><a href="#threads">Threads &mdash; who may call what</a></li>
       <li><a href="#code">Code organization &mdash; the boundary</a></li>
       <li><a href="#verified">The verified-facts table</a></li>
     </ol>
@@ -4478,6 +4479,29 @@
             <td>A hash passes on one computer. <code>--target bless</code>, and read the diff.</td></tr>
         <tr><td><code>git clang-format</code>, on changed lines only</td><td><code>.clang-format</code></td>
             <td>The settings describe the code there is.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="threads"><span class="num">10d</span>Threads &mdash; who may call what</h2>
+
+  <p>
+    <a href="lessons/09-03-multithreading.html">Lesson 9.3</a>. What does not change may be read by everybody. What does has
+    one owner at a time, and <code>thread_owner</code> asserts it in a debug build.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>What</th><th>Who may call it</th></tr></thead>
+      <tbody>
+        <tr><td>Mathematics, collision tests, <code>raycast</code>, culling, sampling a clip</td><td>Anybody</td></tr>
+        <tr><td><code>query_world</code>, <code>mesh_collider</code>, <code>texture</code>, <code>mesh</code></td><td>Anybody, while nobody changes it</td></tr>
+        <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>Anybody, into a result of their own</td></tr>
+        <tr><td>Logging</td><td>Anybody</td></tr>
+        <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, solvers</td><td>One thread at a time</td></tr>
+        <tr><td><code>mixer</code></td><td>The thread that opened it; <code>mix_into</code>, the thread that mixes, which <strong>waits for nobody</strong></td></tr>
+        <tr><td>Windows, events, ImGui</td><td>The main thread</td></tr>
+        <tr><td>An <code>SDL_GPUCommandBuffer</code></td><td>The thread that acquired it</td></tr>
       </tbody>
     </table>
   </div>
