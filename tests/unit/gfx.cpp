@@ -250,6 +250,45 @@ TEST(gfx, batching_draws_everything_once)
     });
 }
 
+TEST(gfx, every_instance_is_in_the_batch_of_its_own_kind)
+{
+    // 9.6 groups by a hash and does not sort. So: many kinds, more than its table starts with,
+    // each thing where its material is, no kind in two places, and the same order every time.
+    for_random(20, [](rng& r) {
+        gpu_mesh meshes[4];
+        std::vector<gpu_draw_item> items;
+        const int kinds = r.whole(1, 300);
+        for (int i = 0; i < 2000; ++i)
+        {
+            const int kind = r.whole(0, kinds - 1);
+            gpu_draw_item it;
+            it.mesh = &meshes[kind % 4];
+            it.material = uniforms_of(material{});
+            it.material.roughness = static_cast<float>(kind) / 300.0f;
+            it.world_from_model = translation({static_cast<float>(kind), static_cast<float>(i), 0.0f});
+            items.push_back(it);
+        }
+        std::vector<gpu_instance> instances;
+        std::vector<instance_batch> batches;
+        batch_instances(items, instances, batches);
+        std::vector<int> seen(static_cast<std::size_t>(kinds), 0);
+        for (const instance_batch& b : batches)
+        {
+            const int kind = static_cast<int>(std::lround(b.key.material.roughness * 300.0f));
+            ++seen[static_cast<std::size_t>(kind)];
+            float last = -1.0f;
+            for (int k = b.first; k < b.first + b.count; ++k)
+            {
+                const vec4 at = instances[static_cast<std::size_t>(k)].world_from_model.c3;
+                CHECK_EQ(static_cast<int>(at.x), kind);
+                CHECK(at.y > last);   // in the order they came in
+                last = at.y;
+            }
+        }
+        CHECK(std::all_of(seen.begin(), seen.end(), [](int n) { return n <= 1; }));
+    });
+}
+
 // ---- Shadows, before anything is drawn (Lesson 9.5) ---------------------------------------------
 
 TEST(gfx, the_cascades_cover_what_the_camera_sees)
