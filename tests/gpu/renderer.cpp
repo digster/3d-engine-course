@@ -14,6 +14,7 @@
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/gfx/colour.hpp>
+#include <engine/gfx/debug_lines.hpp>
 #include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/renderable.hpp>
 #include <engine/gfx/world_renderer.hpp>
@@ -654,4 +655,53 @@ TEST(gpu, new_data_behind_an_old_handle_is_drawn)
     s.view.changed(paint);
     const Uint32 blue = s.shot().pixel_at(32, 32);
     CHECK(blue_of(blue) > 50 + red_of(blue));
+}
+
+// ---- Lines (Lesson 9.11) --------------------------------------------------------------------------
+
+TEST(gpu, a_line_is_as_wide_as_it_should_be)
+{
+    // The eye is at z = 5 and sees 4 metres from top to bottom at the middle: 16 pixels a metre.
+    studio s;
+    debug_lines lines;
+    const auto shot = [&] {
+        framebuffer out(k_side, k_side);
+        (void)s.tree.rebuild_and_resolve(s.world);
+        (void)s.view.draw(s.world, s.assets, s.settings, nullptr, {}, &lines);
+        (void)CHECK(s.view.read_back(out));
+        return out;
+    };
+    if (!s.ready) { return; }
+    const auto tall = [](const framebuffer& f, int x) {
+        int n = 0;
+        for (int y = 0; y < k_side; ++y) { n += level(f.pixel_at(x, y)) > 128 ? 1 : 0; }
+        return n;
+    };
+    for (const float pixels : {2.0f, 6.0f})
+    {
+        lines.clear();
+        lines.pen(pixels);
+        lines.line({-1.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 0xFFFF8000u);
+        const framebuffer f = shot();
+        CHECK_NEAR(tall(f, 32), pixels, 1.0);
+        CHECK_EQ(tall(f, 8), 0);                                    // it ends where it ends
+        const Uint32 c = f.pixel_at(32, 32);
+        CHECK(red_of(c) == 255 && std::abs(static_cast<int>(green_of(c)) - 128) <= 1 && blue_of(c) == 0);   // and is not lit
+    }
+    // The same width far away, and nothing hides it.
+    (void)s.put(s.cube, glowing({0.0f, 0.0f, 0.0f}), {.scale = {9.0f, 9.0f, 0.5f}});
+    lines.clear();
+    lines.pen(6.0f);
+    lines.line({-20.0f, 0.0f, -40.0f}, {20.0f, 0.0f, -40.0f}, 0xFFFFFFFFu);
+    CHECK_NEAR(tall(shot(), 32), 6.0, 1.0);
+    // One end behind the eye: cut off, and not turned round.
+    lines.clear();
+    lines.line({0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 60.0f}, 0xFFFFFFFFu);
+    const framebuffer half = shot();
+    CHECK(level(half.pixel_at(50, 32)) > 200);
+    CHECK_EQ(level(half.pixel_at(14, 32)), 0);
+    // And both.
+    lines.clear();
+    lines.line({-1.0f, 0.0f, 9.0f}, {1.0f, 0.0f, 9.0f}, 0xFFFFFFFFu);
+    CHECK_EQ(level(shot().pixel_at(32, 32)), 0);
 }

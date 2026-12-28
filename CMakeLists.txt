@@ -288,6 +288,10 @@ add_hlsl_shader(scene_instanced.vert vertex)
 add_hlsl_shader(overlay.vert vertex)
 add_hlsl_shader(overlay.frag fragment)
 
+# Lesson 9.11: lines in the world, as wide on the screen as one likes.
+add_hlsl_shader(lines.vert vertex)
+add_hlsl_shader(lines.frag fragment)
+
 # Lesson 6.18b — the first COMPUTE shaders, and `add_hlsl_shader` has accepted
 # the stage since Lesson 4.3 wrote "vertex | fragment | compute" in its comment
 # without anything ever passing the third. Three kernels for the particle system

@@ -143,6 +143,7 @@ add_library(engine STATIC
     src/gfx/font.cpp
     src/gfx/overlay.cpp
     src/gfx/gpu_overlay.cpp
+    src/gfx/gpu_lines.cpp        # Lesson 9.11
     src/gfx/gpu_assets.cpp    # Lesson 9.5
     src/gfx/gpu_buffer.cpp
     # Lesson 6.18b. The GPU as a processor rather than a rasterizer: a compute
@@ -328,7 +329,10 @@ add_library(engine STATIC
     # executables that USE the engine, not part of it.
     src/ui/debug_ui.cpp
     src/ui/edit_session.cpp      # Lesson 9.10
+    src/ui/gizmo.cpp             # Lesson 9.11
+    src/ui/pick.cpp
     src/ui/world_editor.cpp
+    src/ui/world_hands.cpp       # Lesson 9.11
 )
 
 # `engine::engine` is an ALIAS, and aliases exist for one reason: a name with a

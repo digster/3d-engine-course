@@ -45,6 +45,7 @@ namespace ecs {
 class registry;
 }
 class asset_store;
+class debug_lines;
 struct font_atlas;
 class gpu_device;
 class job_system;
@@ -125,10 +126,11 @@ public:
 
     /// Draw the world through its active camera, and present it. `on_top` is called at the end of
     /// the last pass, over the finished picture, for whatever else wants to draw there: a debug
-    /// interface, say. It must not begin a pass of its own.
+    /// interface, say. It must not begin a pass of its own. `lines` are drawn over the picture and
+    /// under `hud`, and nothing hides them (Lesson 9.11).
     using draw_on_top = std::function<void(SDL_GPUCommandBuffer*, SDL_GPURenderPass*)>;
     frame_report draw(ecs::registry& world, const asset_store& assets, const frame_settings& settings,
-                      const overlay_batch* hud = nullptr, const draw_on_top& on_top = {});
+                      const overlay_batch* hud = nullptr, const draw_on_top& on_top = {}, const debug_lines* lines = nullptr);
 
     /// Read the compiled shaders again and draw with those from now on. If one of them cannot be
     /// used everything stays as it was, and the log says why. The sparks begin anew. Lesson 9.9.

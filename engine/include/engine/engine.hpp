@@ -189,6 +189,7 @@
 #include <engine/gfx/hdr.hpp>
 #include <engine/gfx/image.hpp>
 #include <engine/gfx/instancing.hpp>
+#include <engine/gfx/lens.hpp>
 #include <engine/gfx/light.hpp>
 #include <engine/gfx/material.hpp>
 #include <engine/gfx/mesh.hpp>
@@ -214,6 +215,7 @@
 #include <engine/gfx/gpu_debug.hpp>
 #include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/gpu_mesh.hpp>
+#include <engine/gfx/gpu_lines.hpp>
 #include <engine/gfx/gpu_overlay.hpp>
 #include <engine/gfx/gpu_particles.hpp>
 #include <engine/gfx/gpu_pipeline.hpp>
@@ -314,4 +316,7 @@
 // draws them.
 #include <engine/ui/debug_ui.hpp>
 #include <engine/ui/edit_session.hpp>
+#include <engine/ui/gizmo.hpp>
+#include <engine/ui/pick.hpp>
 #include <engine/ui/world_editor.hpp>
+#include <engine/ui/world_hands.hpp>

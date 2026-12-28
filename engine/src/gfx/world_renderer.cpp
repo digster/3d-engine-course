@@ -15,6 +15,7 @@
 #include <engine/gfx/frame_graph.hpp>
 #include <engine/gfx/frustum.hpp>
 #include <engine/gfx/gpu_assets.hpp>
+#include <engine/gfx/gpu_lines.hpp>
 #include <engine/gfx/gpu_overlay.hpp>
 #include <engine/gfx/gpu_particles.hpp>
 #include <engine/gfx/gpu_post.hpp>
@@ -56,6 +57,7 @@ struct shader_set
     gpu_shader screen, tonemap, bright, down, up;
     gpu_shader spark_vs, spark_fs;
     gpu_shader overlay_vs, overlay_fs;
+    gpu_shader lines_vs, lines_fs;
 
     [[nodiscard]] bool load(const gpu_device& dev, bool sparks);
 };
@@ -82,6 +84,8 @@ constexpr shader_file k_shader_files[] = {
     {&shader_set::up, "bloom_up.frag", shader_stage::fragment},
     {&shader_set::overlay_vs, "overlay.vert", shader_stage::vertex},
     {&shader_set::overlay_fs, "overlay.frag", shader_stage::fragment},
+    {&shader_set::lines_vs, "lines.vert", shader_stage::vertex},
+    {&shader_set::lines_fs, "lines.frag", shader_stage::fragment},
     {&shader_set::spark_vs, "particle.vert", shader_stage::vertex},
     {&shader_set::spark_fs, "particle.frag", shader_stage::fragment},
 };
@@ -145,6 +149,7 @@ struct shader_programs
     gpu_bloom bloom;
     gpu_tonemap_pass tonemap;
     gpu_overlay overlay;
+    gpu_lines lines;
     gpu_particles sparks;
 };
 
@@ -234,6 +239,8 @@ struct world_renderer::state
     mat4 world_from_camera;
     ecs::camera lens;
     float aspect = 1.0f;
+    float picture_width = 0.0f;
+    float picture_height = 0.0f;
     camera_uniforms camera;
     scene_light_uniforms light;
     cascade_uniforms cascade_data;
@@ -325,6 +332,7 @@ std::unique_ptr<shader_programs> world_renderer::state::make_programs()
                    && p->bloom.create(device, shaders.screen.handle(), shaders.bright.handle(), shaders.down.handle(), shaders.up.handle())
                    && p->tonemap.create(device, shaders.screen.handle(), shaders.tonemap.handle(), display_format)
                    && p->overlay.create(device, shaders.overlay_vs.handle(), shaders.overlay_fs.handle(), display_format)
+                   && p->lines.create(device, shaders.lines_vs.handle(), shaders.lines_fs.handle(), display_format)
                    && (config.sparks == 0 || p->sparks.create(device, config.sparks, shaders.spark_vs.handle(), shaders.spark_fs.handle(), k_hdr_format, depth_format, samples));
     if (!made) { return nullptr; }
     needs = now;
@@ -444,7 +452,7 @@ void world_renderer::step_sparks(const emitter_settings& emitter, float h)
 // ---- The frame -------------------------------------------------------------------------------
 
 frame_report world_renderer::draw(ecs::registry& world, const asset_store& assets, const frame_settings& settings,
-                                  const overlay_batch* hud, const draw_on_top& on_top)
+                                  const overlay_batch* hud, const draw_on_top& on_top, const debug_lines* lines)
 {
     ENGINE_ZONE("world_renderer::draw");
     state& s = *st_;
@@ -486,6 +494,9 @@ frame_report world_renderer::draw(ecs::registry& world, const asset_store& asset
     s.choose();
     const int shadows = s.fit_shadows();
     s.send_instances(cb);
+    s.programs->lines.upload(cb, lines != nullptr ? lines->lines() : std::span<const debug_line>{});
+    s.picture_width = static_cast<float>(width);
+    s.picture_height = static_cast<float>(height);
     s.hud = hud != nullptr && s.programs->overlay.upload(cb, *hud) ? hud : nullptr;
     if (s.lamp_count > 0)
     {
@@ -889,6 +900,7 @@ void world_renderer::state::run_finish(const fg_pass_context& ctx, void* user)
     const bool encode = !is_srgb_format(s.display_format);   // if the target will not, the shader must (6.1)
     s.programs->tonemap.render(ctx.cb, ctx.pass, ctx.texture(s.scene_colour), s.settings.tone, encode,
                                s.bloom_result.valid() ? ctx.texture(s.bloom_result) : nullptr, s.settings.bloom.intensity);
+    s.programs->lines.record(ctx.cb, ctx.pass, s.camera.clip_from_world, s.picture_width, s.picture_height, encode);
     if (s.hud != nullptr) { s.programs->overlay.record(ctx.cb, ctx.pass, *s.hud, encode); }
     if (s.on_top != nullptr) { (*s.on_top)(ctx.cb, ctx.pass); }
 }

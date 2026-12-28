@@ -180,11 +180,9 @@ bool edit_session::hang(ecs::entity child, ecs::entity below)
         // The same place, seen from the new parent. If that one is scaled unevenly and turned, a
         // transform cannot say it exactly, and this is the nearest it can.
         const mat4 above = below.valid() ? world_from_local(world_, below) : mat4::identity();
-        const mat3 turned = linear_of(above);
-        if (std::fabs(determinant(turned)) > 1.0e-12f)   // flat parents have no way back
+        if (std::fabs(determinant(linear_of(above))) > 1.0e-12f)   // flat parents have no way back
         {
-            const mat3 back = inverse(turned);
-            *t = transform_from_affine(affine(back, -(back * translation_of(above))) * where).value;
+            *t = transform_from_affine(inverse_affine(above) * where).value;
         }
     }
     selected_ = child;

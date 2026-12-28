@@ -268,6 +268,19 @@ void world_editor::draw_tree(const std::string& file)
         if (ImGui::Button("Save")) { save(file); }
         ImGui::EndDisabled();
     }
+    if (handles != nullptr && !session_.playing())
+    {
+        const auto button = [&](const char* name, gizmo_mode m, const char* hint) {
+            if (ImGui::RadioButton(name, handles->mode == m)) { handles->mode = m; }
+            ImGui::SetItemTooltip("%s", hint);
+            ImGui::SameLine();
+        };
+        button("move", gizmo_mode::move, "W");
+        button("turn", gizmo_mode::turn, "E");
+        button("scale", gizmo_mode::scale, "R");
+        (void)ImGui::Checkbox("own", &handles->own_axes);
+        ImGui::SetItemTooltip("X: along its own axes, and not the world's");
+    }
     ImGui::SetNextItemWidth(-ImGui::GetFrameHeight() - ImGui::GetStyle().ItemSpacing.x);
     (void)ImGui::InputTextWithHint("##filter", "find", &filter_);
     ImGui::SameLine();
@@ -565,6 +578,13 @@ void world_editor::shortcuts(const std::string& file)
     if (pressed(ImGuiKey_Delete))
     {
         later([this, e] { session_.remove(e); });
+    }
+    if (handles != nullptr)
+    {
+        if (pressed(ImGuiKey_W)) { handles->mode = gizmo_mode::move; }
+        if (pressed(ImGuiKey_E)) { handles->mode = gizmo_mode::turn; }
+        if (pressed(ImGuiKey_R)) { handles->mode = gizmo_mode::scale; }
+        if (pressed(ImGuiKey_X)) { handles->own_axes = !handles->own_axes; }
     }
 }
 

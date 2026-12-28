@@ -11,6 +11,7 @@
 #include <engine/ecs/entity.hpp>
 #include <engine/math/quat.hpp>
 #include <engine/ui/edit_session.hpp>
+#include <engine/ui/gizmo.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -34,6 +35,9 @@ public:
     /// Build the panels. Between `debug_ui::begin_frame` and `send` or `render`. The world may be
     /// another one afterwards. `file` is where "Save" writes to.
     void draw(const std::string& file);
+
+    /// If there are handles in the picture (Lesson 9.11), the buttons to choose them.
+    gizmo* handles = nullptr;
 
     /// Shown at the bottom of the left window until the next: what was saved, what went wrong.
     std::string message;

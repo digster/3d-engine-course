@@ -133,9 +133,16 @@ MUTANTS = [
     # ---- the editor (9.10)
     (SRC + "ui/edit_session.cpp", "    steps_.resize(at_ + 1);   // whatever was undone is gone when something else is done\n", "", "what was undone comes back after something else", ""),
     (SRC + "ui/edit_session.cpp", "if (!save_file(path, steps_[at_].text))", "if (!save_file(path, now(\"\").text))", "the world as it plays is saved, and not the level", ""),
-    (SRC + "ui/edit_session.cpp", "            *t = transform_from_affine(affine(back, -(back * translation_of(above))) * where).value;\n", "            (void)back;\n            (void)where;\n", "what is hung elsewhere jumps", ""),
+    (SRC + "ui/edit_session.cpp", "            *t = transform_from_affine(inverse_affine(above) * where).value;\n", "            (void)where;\n", "what is hung elsewhere jumps", ""),
     (SRC + "ui/edit_session.cpp", "? r.order[steps_[i].selected - 1] : ecs::null_entity;", "? selected_ : ecs::null_entity;", "after undo another thing is selected, or none", ""),
     (SRC + "scene/scene_file.cpp", "if (e.valid()) { *static_cast<entity*>(r.field->at(r.type->find(world_, r.from))) = e; }", "if (e.valid()) {}", "a copy forgets what it referred to", ""),
+    # ---- gizmos (9.11)
+    (SRC + "ui/gizmo.cpp", "turned_ += shortest_angle_delta(last_angle_, amount);", "turned_ = shortest_angle_delta(amount_, amount);", "a ring never goes round more than half", ""),
+    (SRC + "ui/gizmo.cpp", "        t.rotation = normalised(conjugate(out) * quat_from_axis_angle(start_.axis[i], angle) * out * before_.rotation);", "        t.rotation = normalised(quat_from_axis_angle(start_.axis[i], angle) * before_.rotation);", "a turn forgets the parent", ""),
+    (SRC + "ui/gizmo.cpp", "std::fabs(now - was) < 0.5f * pixel ? was : ", "", "what nobody has moved gets other digits", ""),
+    (SRC + "ui/gizmo.cpp", "    f.size = k_arrow_pixels * view.pixel_at(f.centre);", "    f.size = 1.0f;", "handles are far away when the thing is", ""),
+    (SRC + "ui/pick.cpp", "phys::triangle{corner(0), corner(1), corner(2)}, best.t);", "phys::triangle{corner(0), corner(1), corner(2)}, 1.0f);", "the last that is found, and not the nearest", ""),
+    (SRC + "ui/pick.cpp", "world.alive(best.owner) && world.has<generated>(best.owner)", "false", "a part is selected, and not the whole", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the
@@ -161,6 +168,8 @@ GPU_MUTANTS = [
     # ---- while it runs (9.9)
     (SRC + "gfx/world_renderer.cpp", "if (needs && !(now[i] == (*needs)[i]))", "if (false)", "a shader that reads what nobody binds", ""),
     (SRC + "gfx/world_renderer.cpp", "    if (fresh == nullptr) { return false; }\n\n    // The card may be busy", "    if (fresh == nullptr) { st_->programs.reset(); return false; }\n\n    // The card may be busy", "a shader that does not work takes the old ones with it", ""),
+    # ---- lines (9.11)
+    (SRC + "gfx/gpu_lines.cpp", "{0.5f * width, 0.5f * height}", "{width, height}", "lines are half as wide as they say", ""),
 ]
 
 

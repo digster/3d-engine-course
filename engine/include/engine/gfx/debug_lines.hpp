@@ -113,6 +113,10 @@ struct debug_line
     /// which is what makes the default a single-frame line without any special
     /// case; see `debug_lines::advance`.
     float remaining = k_debug_this_frame;
+
+    /// How wide it is on the screen. The software renderer (5.11) draws one pixel whatever this
+    /// says; `gpu_lines` draws it (Lesson 9.11).
+    float pixels = 1.5f;
 };
 
 /// A bounded queue of world-space debug lines with lifetimes.
@@ -178,6 +182,15 @@ public:
     void sphere(vec3 centre, float radius, Uint32 colour,
                 float seconds = k_debug_this_frame, int segments = 24);
 
+    /// `centre + u cos + v sin`: a circle if `u` and `v` are equally long and at right angles, and
+    /// an ellipse otherwise. With `turn` less than a whole one it is an arc that begins at `u`.
+    /// Lesson 7.1 asked for this, and 9.11 needs it.
+    void ellipse(vec3 centre, vec3 u, vec3 v, Uint32 colour, float turn = 6.28318530718f,
+                 float seconds = k_debug_this_frame, int segments = 48);
+
+    /// How wide the lines are that are queued from now on, in pixels.
+    void pen(float pixels) { pen_ = pixels; }
+
     /// Every triangle's three edges, transformed by `world_from_local`.
     ///
     /// **Takes the two arrays, not the `mesh` that owns them**, and that is the
@@ -240,6 +253,7 @@ private:
     void push(const debug_line& l);
 
     std::vector<debug_line> lines_;
+    float pen_ = 1.5f;
     std::size_t capacity_ = k_default_debug_line_capacity;
     std::size_t dropped_ = 0;
 };
