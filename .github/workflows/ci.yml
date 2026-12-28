@@ -17,8 +17,8 @@
 #   docs       the authoring checks.
 #
 # v3 is Lesson 9.1. The build job used to COUNT warnings, and reported 0 on Windows for
-# three months while the compiler was printing three about engine/src/core/actions.cpp: it
-# printed them against the standard library's header, where a template is written, and the
+# three months while the compiler was warning about engine/src/core/actions.cpp: it reports
+# a template against the file it is written in, which was the standard library's, and the
 # count only looked at lines naming engine/ or demos/. Now a warning is an error, which
 # has nowhere to be miscounted, `ctest` checks that the rules are still switched on, and
 # the lines a change touches are checked against .clang-format.

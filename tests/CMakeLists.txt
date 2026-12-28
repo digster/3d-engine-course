@@ -16,7 +16,8 @@
 # AND THE REASON HAS TO BE THE COMPILER'S. A build tool prints the command that failed, and
 # the command has every flag in it, so a pattern as loose as "Wshadow" matches any failure
 # at all. The first version of these tests had that bug and passed. Each pattern below is a
-# phrase only a diagnostic contains, and scratch/verify_91.py takes each rule away in turn
+# phrase only a diagnostic contains (MSVC's is "warning C4456" even when it is an error: it
+# prints "error C2220: the following warning is treated as an error", and then the warning), and scratch/verify_91.py takes each rule away in turn
 # to see its test fail.
 #
 # OBJECT libraries, because there is nothing to link, and EXCLUDE_FROM_ALL so that an
@@ -35,10 +36,10 @@ function(engine_build_rule name reason)
 endfunction()
 
 engine_build_rule(control      "")
-engine_build_rule(throws       "exception handling disabled|exceptions disabled|error C4530")
-engine_build_rule(casts_down   "not permitted with|requires -frtti|error C4541")
-engine_build_rule(shadows      "Werror=shadow|Werror,-Wshadow|error C4456")
-engine_build_rule(loses_digits "Werror=conversion|Werror,-W[a-z-]*conversion|error C4244")
+engine_build_rule(throws       "exception handling disabled|exceptions disabled|warning C4530")
+engine_build_rule(casts_down   "not permitted with|requires -frtti|warning C4541")
+engine_build_rule(shadows      "Werror=shadow|Werror,-Wshadow|warning C4456")
+engine_build_rule(loses_digits "Werror=conversion|Werror,-W[a-z-]*conversion|warning C4244")
 
 # The standard library's own checks are a run-time rule, so this one is built and run. It
 # succeeds if indexing past the end STOPS the program. (On Windows the stop is a fast-fail
