@@ -73,6 +73,8 @@ jobs:
             libwayland-dev wayland-protocols libdecor-0-dev \
             libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
             libdbus-1-dev libudev-dev
+          # Lesson 9.8: a country where 1.5 is written 1,5. macOS and Windows have theirs.
+          sudo locale-gen de_DE.UTF-8
 
       - name: Configure
         shell: bash

@@ -74,6 +74,7 @@
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>
 #include <engine/core/spsc_queue.hpp>
+#include <engine/core/text_tree.hpp>
 #include <engine/core/thread_owner.hpp>
 #include <engine/core/timeline.hpp>
 
@@ -128,6 +129,7 @@
 #include <engine/ecs/camera.hpp>
 #include <engine/ecs/entity.hpp>
 #include <engine/ecs/hierarchy.hpp>
+#include <engine/ecs/name.hpp>
 #include <engine/ecs/pool.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/ecs/view.hpp>
@@ -290,6 +292,13 @@
 // must not be a way to get a `main` by accident.
 #include <engine/platform/app.hpp>
 #include <engine/platform/platform.hpp>
+
+// ---- Scene: a world in a file ----------------------------------------------
+//
+// Lesson 9.8. `component_types.hpp` says what a component consists of, and `scene_file.hpp` writes
+// and reads whatever has been described that way.
+#include <engine/scene/component_types.hpp>
+#include <engine/scene/scene_file.hpp>
 
 // ---- Tooling ---------------------------------------------------------------
 //

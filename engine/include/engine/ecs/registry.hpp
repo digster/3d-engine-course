@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace engine::ecs
@@ -285,6 +286,17 @@ public:
     [[nodiscard]] engine::ecs::view<Ts...> view()
     {
         return engine::ecs::view<Ts...>{storage_if<Ts>()...};
+    }
+
+    /// Call `f(id, pool)` for every type of component that this world has a pool for. For tools
+    /// that must not forget one: the writer of a scene (9.8), an editor.
+    template <typename F>
+    void each_pool(F&& f) const
+    {
+        for (std::size_t i = 0; i < pools_.size(); ++i)
+        {
+            if (pools_[i]) { f(static_cast<component_id>(i), std::as_const(*pools_[i])); }
+        }
     }
 
     /// How many component types this world has actually created a pool for.

@@ -91,6 +91,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 // Named, not included — see the note above. `collect_renderables` takes a
@@ -248,12 +249,30 @@ struct renderable_report
                                                     const mesh_pool& meshes,
                                                     std::vector<scene_object>& out);
 
+/// "Here stands the whole of this file." Lesson 9.8.
+struct model_instance
+{
+    std::string file;
+};
+
+/// The program made this entity, from something else or by itself, and will make it again when it
+/// needs it. So it is not saved, nor is anything that hangs on it. Lesson 9.8.
+struct generated
+{
+};
+
 /// Put a loaded model into the world: an entity for the whole of it at `at`, and one below it
 /// for each of its meshes, where the file says it goes (6.6). Lesson 9.5.
 ///
 /// Returns the one for the whole. Move that and the rest follows; `ecs::destroy_subtree` removes
 /// it all. The meshes and materials stay in the store, however many copies there are.
+///
+/// Since Lesson 9.8 the whole has a `model_instance` and the parts are `generated`, so that a
+/// scene file names the model and does not copy it.
 ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const model_load& model,
                         const transform& at = {});
+
+/// Only the parts, below an entity that is there already.
+void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model);
 
 }   // namespace engine

@@ -113,6 +113,15 @@ MUTANTS = [
     (SRC + "core/arena.cpp", "    used_ = m.used;", "    used_ = 0;", "a scope gives back what was there before it", ""),
     (INC + "core/block_pool.hpp", "        std::destroy_at(p);\n", "", "a pool forgets the destructor", ""),
     (INC + "core/jobs.hpp", "            std::destroy_at(&w);\n", "", "what a job captured is never destroyed", ""),
+    # ---- scenes (9.8)
+    (SRC + "core/text_tree.cpp", "static_cast<float>(back * unit) == v", "true", "six digits are enough for everybody", ""),
+    (SRC + "core/text_tree.cpp", "if (char* const point = std::strchr(buffer, '.')) { *point = decimal_point(); }", "", "a point is a comma in some countries", "only where such a locale is installed"),
+    (SRC + "core/text_tree.cpp", "if (ends_.size() == static_cast<std::size_t>(k_text_depth))", "if (false)", "braces without end", ""),
+    (SRC + "scene/scene_file.cpp", "if (p.size() > 0 && !types_.knows(id))", "if (false)", "a component that nobody described is dropped in silence", ""),
+    (SRC + "scene/scene_file.cpp", "        if (std::string kept = unknown.take(); !kept.empty()) { world_.add(e, unread_components{std::move(kept)}); }\n", "", "what is not known is not kept", ""),
+    (SRC + "scene/scene_file.cpp", "    const std::string beside = std::string(path) + \".new\";", "    const std::string beside = path;", "a scene is written over the old one", ""),
+    (SRC + "scene/scene_file.cpp", "field<&sky_settings::sun_angular_radius_deg>(\"sun_radius\")", "", "a member that is not described", ""),
+    (SRC + "asset/asset_store.cpp", "            out = known;\n", "            out.meshes = known.meshes;\n", "a model without places the second time", ""),
 ]
 
 # These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the

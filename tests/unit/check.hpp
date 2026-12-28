@@ -31,6 +31,7 @@
 #include <engine/math/quat.hpp>
 #include <engine/math/vec3.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <concepts>
@@ -169,14 +170,20 @@ inline bool near(engine::vec3 a, engine::vec3 b, double tolerance, const char* w
     return report(off <= tolerance, what, file, line, detail);
 }
 
-/// For CHECK_EQ: both sides, if they are numbers.
+/// For CHECK_EQ: both sides, if they are numbers, and where two texts begin to differ.
 template <class A, class B>
 bool equal(const A& a, const B& b, const char* what, const char* file, int line)
 {
-    char detail[96] = "";
+    char detail[128] = "";
     if constexpr (std::integral<A> && std::integral<B>)
     {
         std::snprintf(detail, sizeof detail, "%lld and %lld", static_cast<long long>(a), static_cast<long long>(b));
+    }
+    else if constexpr (std::same_as<A, std::string> && std::same_as<B, std::string>)
+    {
+        const std::size_t at = static_cast<std::size_t>(std::mismatch(a.begin(), a.end(), b.begin(), b.end()).first - a.begin());
+        const std::size_t from = at < 12 ? 0 : at - 12;
+        std::snprintf(detail, sizeof detail, "from %zu on: \"%.32s\" and \"%.32s\"", from, a.c_str() + from, b.c_str() + from);
     }
     return report(a == b, what, file, line, detail);
 }

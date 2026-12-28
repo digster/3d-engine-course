@@ -123,6 +123,13 @@ ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const m
 {
     const ecs::entity whole = world.create();
     ecs::add_hierarchy_components(world, whole, at);
+    world.add(whole, model_instance{model.name});
+    add_model_parts(world, whole, assets, model);
+    return whole;
+}
+
+void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model)
+{
     for (std::size_t i = 0; i < model.meshes.size(); ++i)
     {
         const ecs::entity part = world.create();
@@ -137,8 +144,8 @@ ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const m
         r.mesh = model.meshes[i];
         if (const material* m = assets.materials().get(model.mesh_material[i])) { r.mat = *m; }
         world.add(part, r);
+        world.add(part, generated{});
     }
-    return whole;
 }
 
 }   // namespace engine

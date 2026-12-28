@@ -71,6 +71,7 @@ add_library(engine STATIC
     # about input, which is most of them.
     src/core/actions.cpp
     src/core/arena.cpp           # Lesson 9.7
+    src/core/text_tree.cpp       # Lesson 9.8
     src/core/clock.cpp
     src/core/denormals.cpp    # Lesson 9.6
     src/core/fixed_step.cpp
@@ -314,6 +315,9 @@ add_library(engine STATIC
     # block at the top of that file.
     src/platform/app.cpp
     src/platform/platform.cpp
+    # Lesson 9.8. Above everything else in this list: it knows the ECS, the assets and what
+    # graphics puts into components, and none of them knows it.
+    src/scene/scene_file.cpp
     # Lesson 5.11. A new directory again, and the same argument asset/ made in
     # 5.5: tooling UI is not a graphics subsystem. Module 9's editor lands here
     # beside it, and the top-level tools/ directory is a different thing — the
