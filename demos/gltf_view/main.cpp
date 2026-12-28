@@ -30,6 +30,7 @@
 // by material is FOR.
 
 #include <engine/asset/asset_store.hpp>
+#include <engine/core/jobs.hpp>
 #include <engine/gfx/colour.hpp>
 #include <engine/gfx/cubemap.hpp>
 #include <engine/gfx/depth_buffer.hpp>
@@ -57,6 +58,8 @@
 
 #include <engine/platform/main.hpp>
 
+#include <algorithm>
+#include <array>
 #include <memory>
 #include <numbers>
 #include <vector>
@@ -116,6 +119,22 @@ public:
             else if (SDL_strcmp(argv[i], "--model") == 0 && i + 1 < argc)
             {
                 model_name_ = argv[++i];
+            }
+            // LESSON 9.4. How many threads draw: 0 for one per hardware thread, which is the
+            // default, and 1 for the renderer as it was. `--show-threads` tints every band of
+            // rows by the thread that drew it. `--bench N` draws N frames without a window and
+            // prints the best time of each stage.
+            else if (SDL_strcmp(argv[i], "--threads") == 0 && i + 1 < argc)
+            {
+                threads_ = std::clamp(SDL_atoi(argv[++i]), 0, 64);   // SDL_clamp is a macro: three `++i`s
+            }
+            else if (SDL_strcmp(argv[i], "--show-threads") == 0)
+            {
+                show_threads_ = true;
+            }
+            else if (SDL_strcmp(argv[i], "--bench") == 0 && i + 1 < argc)
+            {
+                bench_ = std::clamp(SDL_atoi(argv[++i]), 1, 10000);
             }
             else if (SDL_strcmp(argv[i], "--bumps") == 0 && i + 1 < argc)
             {
@@ -395,8 +414,8 @@ public:
         }
 
         return {.title = "gltf_view — a file, drawn",
-                .draw_to = (shot_path_ != nullptr) ? engine::surface::headless
-                                                   : engine::surface::renderer,
+                .draw_to = (shot_path_ != nullptr || bench_ > 0) ? engine::surface::headless
+                                                                 : engine::surface::renderer,
                 .fb_width = k_width,
                 .fb_height = k_height};
     }
@@ -1025,7 +1044,8 @@ public:
                     : (shadow_cull_ == engine::cull_mode::back) ? "BACK" : "none");
         }
 
-        if (shot_path_ != nullptr) { t_ = pose_; }
+        if (shot_path_ != nullptr || bench_ > 0) { t_ = pose_; }
+        jobs_ = std::make_unique<engine::job_system>(threads_);
         return true;
     }
 
@@ -1053,7 +1073,7 @@ public:
 
     void on_fixed_step(float h) override
     {
-        if (shot_path_ == nullptr) { t_ += h * 0.6f; }
+        if (shot_path_ == nullptr && bench_ == 0) { t_ += h * 0.6f; }
         if (in().key_down(SDL_SCANCODE_ESCAPE)) { request_quit(); }
     }
 
@@ -1115,10 +1135,12 @@ public:
             const engine::sky_settings sky;
             SDL_Log("baking environment (%dx%d source)...", env_size_, env_size_);
             const Uint64 t0 = SDL_GetTicksNS();
-            env_ = engine::bake_environment(engine::make_sky_environment(env_size_, sky));
-            SDL_Log("  irradiance 32^2, prefilter 6 levels, brdf lut 64^2 — %.2f s",
-                    static_cast<double>(SDL_GetTicksNS() - t0) * 1.0e-9);
+            env_ = engine::bake_environment(engine::make_sky_environment(env_size_, sky), 32, 6, 64, jobs_.get());
+            SDL_Log("  irradiance 32^2, prefilter 6 levels, brdf lut 64^2 — %.2f s on %d thread(s)",
+                    static_cast<double>(SDL_GetTicksNS() - t0) * 1.0e-9, jobs_->threads());
         }
+
+        mark_ = SDL_GetTicksNS();   // 9.4: after the bake, which is not part of a frame
 
         // THE SKYBOX, ON THE CPU, AND IT IS THE SAME TEXTURE THE REFLECTIONS
         // READ. That identity is the whole honesty of the technique: a mirror
@@ -1170,6 +1192,8 @@ public:
         // The whole model spins about the world origin, so the objects keep
         // their relative placement — which is the point of not baking the node
         // transforms into the geometry.
+        lap(stage::sky);
+
         const engine::vec3 eye = orbit_eye();
         const engine::mat4 view = engine::look_at(eye, centre_, {0.0f, 1.0f, 0.0f});
 
@@ -1220,6 +1244,8 @@ public:
         // records rather than of the draws themselves. `order_stats_.out_of_order`
         // then says whether it was worth doing, which for an orbiting camera and
         // static geometry is "only while the camera crosses the panes' plane".
+        lap(stage::shadow);
+
         order_.clear();
         order_.reserve(objects_.size());
         const engine::vec3 view_axis = engine::normalised(centre_ - eye);
@@ -1374,7 +1400,10 @@ public:
                 .albedo_factor = obj.mat.albedo_factor,
                 .normal_scale = obj.mat.normal_scale};
 
-            engine::draw_triangles(target, &target_depth, triangles_, false, style);
+            lap(stage::collect);
+            if (show_threads_) { draw_and_remember(target, target_depth, style); }
+            else { engine::draw_triangles(target, &target_depth, triangles_, false, style, nullptr, nullptr, jobs_.get()); }
+            lap(stage::draw);
             drawn += static_cast<int>(triangles_.size());
         }
 
@@ -1418,12 +1447,12 @@ public:
             const engine::hdr_buffer* bloom_result = nullptr;
             if (bloom_.enabled)
             {
-                engine::compute_bloom(*hdr_fb_, bloom_py_, bloom_, tone_.exposure);
+                engine::compute_bloom(*hdr_fb_, bloom_py_, bloom_, tone_.exposure, jobs_.get());
                 bloom_result = &bloom_py_.result();
             }
 
             engine::resolve(*hdr_fb_, fb(), tone_, engine::encode_mode::fast,
-                            bloom_result, bloom_.intensity);
+                            bloom_result, bloom_.intensity, jobs_.get());
 
             if (shot_path_ != nullptr)
             {
@@ -1465,6 +1494,10 @@ public:
                 }
             }
         }
+
+        if (show_threads_) { tint_by_thread(); }
+        lap(stage::post);
+        if (bench_ > 0 && end_of_bench_frame()) { return; }
 
         if (shot_path_ != nullptr)
         {
@@ -1516,6 +1549,90 @@ public:
     }
 
 private:
+    // ---- Lesson 9.4 --------------------------------------------------------
+
+    enum class stage
+    {
+        sky,
+        shadow,
+        collect,
+        draw,
+        post,
+        count
+    };
+
+    /// The time since the last call goes to this stage.
+    void lap(stage s)
+    {
+        const Uint64 now = SDL_GetTicksNS();
+        frame_ms_[static_cast<std::size_t>(s)] += static_cast<double>(now - mark_) * 1.0e-6;
+        mark_ = now;
+    }
+
+    /// Keep the best time of each stage, since everything that is not our work only adds.
+    /// Prints them after the last frame, and says whether this was it.
+    bool end_of_bench_frame()
+    {
+        for (std::size_t s = 0; s < frame_ms_.size(); ++s)
+        {
+            best_ms_[s] = bench_frames_ == 0 ? frame_ms_[s] : std::min(best_ms_[s], frame_ms_[s]);
+        }
+        frame_ms_ = {};
+        if (++bench_frames_ < bench_) { return false; }
+        double all = 0.0;
+        for (const double ms : best_ms_) { all += ms; }
+        SDL_Log("bench: %d thread(s), %d frames, best ms: sky %.2f  shadow %.2f  collect %.2f  draw %.2f  post %.2f  all %.2f",
+                jobs_->threads(), bench_, best_ms_[0], best_ms_[1], best_ms_[2], best_ms_[3], best_ms_[4], all);
+        request_quit(true);
+        return true;
+    }
+
+    /// `draw_triangles` in the same bands, writing down who drew each. The engine does not
+    /// remember, because nothing may depend on it.
+    void draw_and_remember(engine::framebuffer& target, engine::depth_buffer& depth, const engine::fill_style& style)
+    {
+        const int rows = engine::k_band_rows;
+        std::vector<int> who(static_cast<std::size_t>((target.height() + rows - 1) / rows));
+        jobs_->parallel_for(who.size(), 1, [&](std::size_t first, std::size_t last) {
+            for (std::size_t b = first; b < last; ++b)
+            {
+                engine::fill_style band = style;
+                band.first_row = static_cast<int>(b) * rows;
+                band.last_row = band.first_row + rows - 1;
+                engine::draw_triangles(target, &depth, triangles_, false, band);
+                who[b] = engine::job_system::this_thread();
+            }
+        });
+        // There is one loop for each object, and one picture to tint: show the biggest object's.
+        if (triangles_.size() < most_triangles_) { return; }
+        most_triangles_ = triangles_.size();
+        band_thread_ = std::move(who);
+    }
+
+    void tint_by_thread()
+    {
+        constexpr std::array<Uint32, 8> k_tints{0xFF3B82F6u, 0xFFF59E0Bu, 0xFF22C55Eu, 0xFFEF4444u,
+                                                0xFFA855F7u, 0xFF14B8A6u, 0xFFEC4899u, 0xFF84CC16u};
+        for (int y = 0; y < fb().height(); ++y)
+        {
+            const std::size_t b = static_cast<std::size_t>(y * aa_.factor / engine::k_band_rows);
+            if (b >= band_thread_.size()) { continue; }
+            const Uint32 tint = k_tints[static_cast<std::size_t>(band_thread_[b]) % k_tints.size()];
+            for (int x = 0; x < fb().width(); ++x) { fb().put_pixel(x, y, engine::blend_over(fb().pixel_at(x, y), tint, 0.45f)); }
+        }
+    }
+
+    int threads_ = 0;
+    bool show_threads_ = false;
+    int bench_ = 0;
+    int bench_frames_ = 0;
+    std::unique_ptr<engine::job_system> jobs_;
+    std::vector<int> band_thread_;
+    std::size_t most_triangles_ = 0;
+    Uint64 mark_ = 0;
+    std::array<double, static_cast<std::size_t>(stage::count)> frame_ms_{};
+    std::array<double, static_cast<std::size_t>(stage::count)> best_ms_{};
+
     /// A slow orbit at the fitted distance, looking at the model's own centre.
     /// A still frame is therefore reproducible and a live one shows every side.
     // ---- LESSON 6.15: the sky, per pixel -----------------------------------
@@ -1551,8 +1668,8 @@ private:
                            / static_cast<float>(target.height());
         const float half_w = half_h * aspect;
 
-        for (int y = 0; y < target.height(); ++y)
-        {
+        // LESSON 9.4. A row is a piece of work: `write` touches pixel (x, y) and nothing else.
+        engine::parallel_each(jobs_.get(), target.height(), 8, [&](int y) {
             // +0.5 for the pixel CENTRE, and the y flip because NDC's +y is up
             // while a framebuffer's rows run down (conventions §6).
             const float ny = 1.0f - 2.0f * (y + 0.5f) / target.height();
@@ -1563,7 +1680,7 @@ private:
                                                  + up * (ny * half_h);
                 write(target, x, y, env_.radiance.sample(engine::normalised(ray), 0));
             }
-        }
+        });
     }
 
     void draw_sky(engine::framebuffer& target) const
