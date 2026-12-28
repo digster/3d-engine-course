@@ -57,8 +57,11 @@ if(engine_package_processor STREQUAL "AMD64")
     set(engine_package_processor x86_64)   # Windows' name for the same thing
 endif()
 
-# SDL's library has the path to its .pdb in it as well (see below).
+# SDL is a file of ours, too, as soon as we have compiled it. Microsoft's compiler writes the full path of
+# each source file into it, for the messages of its assertions, and the path to its .pdb. SDL has thought of the
+# first: whoever does not want that may say what `SDL_FILE` is (SDL_assert.h).
 if(ENGINE_SHIP AND MSVC AND TARGET SDL3-shared)
+    target_compile_definitions(SDL3-shared PRIVATE "SDL_FILE=\"SDL\"")
     target_link_options(SDL3-shared PRIVATE /PDBALTPATH:%_PDB%)
 endif()
 

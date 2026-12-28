@@ -10,7 +10,7 @@ the inputs do too, and each input must lie where its output does.
 Both compilers count for themselves, and here is the trap. An input that the pixel shader never uses is not in
 its list any more, so everything after it moves up. Our three bloom shaders use only the position, which our
 compiler puts last. It was in register 1 on one side and in register 0 on the other, and Direct3D said "the
-parameter is incorrect". For five months nobody knew, because nobody had run it.
+parameter is incorrect". For three and a half months nobody knew, because nobody had run it.
 
 So this reads both lists out of the .dxil files, which any system can do, and compares. Exit code 77 if there are
 no .dxil files, which is "skipped" for ctest.
