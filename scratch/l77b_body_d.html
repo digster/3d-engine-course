@@ -24,10 +24,12 @@
     <tbody>
       <tr><td><code>engine/include/engine/gfx/gltf.hpp</code></td><td>modified</td>
           <td>Node, skin and animation descriptions; influences on a primitive;
-              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected.</td></tr>
+              <code>quat_from_xyzw</code>; 6.6's facing sentence corrected;
+              <code>unsupported_extension</code> (§12.1).</td></tr>
       <tr><td><code>engine/src/gfx/gltf.cpp</code></td><td>modified</td>
           <td><code>read_influences</code>, <code>follow_flat_split</code>,
-              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>.</td></tr>
+              <code>describe_nodes</code>/<code>_skins</code>/<code>_animations</code>; three loader
+              faults fixed (§12.1).</td></tr>
       <tr><td><code>engine/include/engine/anim/import.hpp</code></td><td>new</td>
           <td><code>import_settings</code>, <code>rig_import_report</code>, <code>imported_rig</code>,
               <code>import_rig</code>.</td></tr>

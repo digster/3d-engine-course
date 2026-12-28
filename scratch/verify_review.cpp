@@ -17,6 +17,7 @@
 #include <engine/audio/mixer.hpp>
 #include <engine/audio/sound.hpp>
 #include <engine/audio/spatial.hpp>
+#include <engine/gfx/gltf.hpp>
 #include <engine/gfx/gpu_device.hpp>
 
 #include <SDL3/SDL.h>
@@ -25,8 +26,12 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -166,6 +171,117 @@ void section_b()
     check(loud.load() == 0, "and never one of them louder than its distance allows");
 }
 
+// ===========================================================================
+//  §C — the glTF loader: a bare file name, and an extension it does not have
+// ===========================================================================
+
+/// One triangle as a .gltf whose buffer is an external `tri.bin`, with whatever
+/// JSON the test wants spliced in: `top` at the root, `accessor` in place of the
+/// position accessor.
+std::string tri_gltf(const char* top = "", const char* accessor = nullptr)
+{
+    const char* positions = accessor != nullptr ? accessor
+        : R"({"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]})";
+    std::string s = R"({"asset":{"version":"2.0"},)";
+    s += top;
+    s += R"("scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
+         R"("meshes":[{"primitives":[{"attributes":{"POSITION":1},"indices":0}]}],)"
+         R"("buffers":[{"uri":"tri.bin","byteLength":68}],)"
+         R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":6},)"
+         R"({"buffer":0,"byteOffset":8,"byteLength":36},{"buffer":0,"byteOffset":44,"byteLength":24,"byteStride":8}],)"
+         R"("accessors":[{"bufferView":0,"componentType":5123,"count":3,"type":"SCALAR"},)";
+    s += positions;
+    s += "]}";
+    return s;
+}
+
+/// The buffer behind `tri_gltf`: three uint16 indices, three float positions, and
+/// the same three positions again as int16 (KHR_mesh_quantization's layout, padded
+/// to a stride of eight).
+std::string tri_bin()
+{
+    std::string b(68, '\0');
+    const std::uint16_t idx[3] = {0, 1, 2};
+    const float pos[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const std::int16_t q[12] = {0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0};
+    std::memcpy(b.data(), idx, sizeof idx);
+    std::memcpy(b.data() + 8, pos, sizeof pos);
+    std::memcpy(b.data() + 44, q, sizeof q);
+    return b;
+}
+
+bool is_the_triangle(const engine::gltf_scene_data& s)
+{
+    if (s.primitives.size() != 1) { return false; }
+    const auto& v = s.primitives[0].geometry.vertices;
+    return v.size() == 3 && v[1].x == 1.0f && v[2].y == 1.0f;
+}
+
+void section_c()
+{
+    section("C. glTF: a bare file name, and a required extension");
+
+    using engine::gltf_status;
+
+    const std::string dir = g_tmp + "/gltf";
+    SDL_CreateDirectory(dir.c_str());
+    write_file(dir + "/tri.bin", tri_bin());
+    write_file(dir + "/tri.gltf", tri_gltf());
+
+    // The working directory is process state, so put it back afterwards.
+    const std::filesystem::path before = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    engine::gltf_scene_data s;
+    check(engine::load_gltf("./tri.gltf", s).ok() && is_the_triangle(s),
+          "\"./tri.gltf\" finds tri.bin beside it");
+    check(engine::load_gltf("tri.gltf", s).ok() && is_the_triangle(s),
+          "and so does \"tri.gltf\", with no directory in the name at all");
+    std::filesystem::current_path(before);
+
+    // Bytes with no file behind them have nowhere to look, and must say so.
+    const std::string text = tri_gltf();
+    const auto r = engine::parse_gltf(std::as_bytes(std::span<const char>(text.data(), text.size())),
+                                      nullptr, s);
+    check(r.status == gltf_status::missing_buffer,
+          "bytes parsed with a null base dir still refuse an external buffer");
+
+    // Draco's geometry lives in the extension; the accessors have no buffer view,
+    // which core glTF reads as zeros. Loading it anyway is a mesh of nothing.
+    write_file(dir + "/draco.gltf",
+               tri_gltf(R"("extensionsUsed":["KHR_draco_mesh_compression"],"extensionsRequired":["KHR_draco_mesh_compression"],)",
+                        R"({"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]})"));
+    const auto draco = engine::load_gltf((dir + "/draco.gltf").c_str(), s);
+    check(!draco.ok() && s.primitives.empty(),
+          "a file that REQUIRES an extension we lack is refused, not loaded as zeros");
+
+    // Used but not required means "looks better with it": load without it.
+    write_file(dir + "/used.gltf",
+               tri_gltf(R"("extensionsUsed":["KHR_materials_clearcoat"],)"));
+    check(engine::load_gltf((dir + "/used.gltf").c_str(), s).ok(),
+          "one that merely USES an extension still loads");
+
+    // Quantized positions are core accessors with a smaller component type, which
+    // the accessor reader has always understood.
+    write_file(dir + "/quantized.gltf",
+               tri_gltf(R"("extensionsUsed":["KHR_mesh_quantization"],"extensionsRequired":["KHR_mesh_quantization"],)",
+                        R"({"bufferView":2,"componentType":5122,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]})"));
+    check(engine::load_gltf((dir + "/quantized.gltf").c_str(), s).ok() && is_the_triangle(s),
+          "KHR_mesh_quantization is required, supported, and reads the same triangle");
+
+    // A count is a number out of a file, and every array is sized by one. These two
+    // ended the program: `std::bad_alloc`, from a few hundred bytes of JSON. The
+    // first has no buffer view for cgltf to check it against; the second has one,
+    // and 12 * (2^62 + 2) wraps round to 24, which fits.
+    write_file(dir + "/zeros.gltf",
+               tri_gltf("", R"({"componentType":5126,"count":2000000000000,"type":"VEC3","min":[0,0,0],"max":[1,1,0]})"));
+    check(engine::load_gltf((dir + "/zeros.gltf").c_str(), s).status == gltf_status::invalid_content,
+          "two trillion implied zeros are refused");
+    write_file(dir + "/wraps.gltf",
+               tri_gltf("", R"({"bufferView":1,"componentType":5126,"count":4611686018427387906,"type":"VEC3","min":[0,0,0],"max":[1,1,0]})"));
+    check(engine::load_gltf((dir + "/wraps.gltf").c_str(), s).status == gltf_status::invalid_content,
+          "a count whose byte size wraps to something small is refused");
+}
+
 }   // namespace
 
 int main()
@@ -179,6 +295,7 @@ int main()
 
     section_a();
     section_b();
+    section_c();
 
     std::printf("\n%d checks, %d failure(s)\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

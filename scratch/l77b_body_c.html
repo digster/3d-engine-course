@@ -223,6 +223,32 @@
     lesson, and §13 checks it on every harness in Modules 6 to 8.
   </p>
 
+  <div class="callout warn">
+    <span class="label">Corrected after the December 2026 review</span>
+    <p>
+      Three faults in this loader, all there since Lesson 6.6, were found by feeding it files nobody had
+      drawn. The listing in §15 carries the fixes, and <code>scratch/verify_review.cpp</code> §C the
+      tests.
+    </p>
+    <ul>
+      <li><strong>A file name with no directory in it failed.</strong> <code>load_gltf("cube.gltf")</code>
+          passed cgltf a null base directory where it meant an empty one. Null says the bytes came from
+          nowhere; empty says the working directory.</li>
+      <li><strong><code>extensionsRequired</code> was never read.</strong> A Draco-compressed file keeps its
+          vertices inside the extension and leaves the core accessors without a buffer view, which glTF
+          defines as zeros. It loaded as <code>ok</code>, with every vertex at the origin. It is now refused
+          by name: <code>unsupported_extension</code>, and <code>missing_extension</code> says which.</li>
+      <li><strong>A corrupt count could end the program.</strong> Every array here is sized by a number from
+          the file. <code>cgltf_validate</code> checks counts against buffers, but not when an accessor has
+          no buffer view, and its multiplication can wrap: 12 &times; (2<sup>62</sup> + 2) is 24 in 64 bits.
+          <code>plausible_count</code> bounds both before anything is allocated.</li>
+    </ul>
+    <p>
+      The habit behind all three is the same. Every fixture this loader had ever met was made
+      by an exporter doing its job. A loader's hard cases are the files that are wrong.
+    </p>
+  </div>
+
   <h3>12.2 — <code>import_rig</code>: skeleton, then meshes, then clips</h3>
 
   <p>
