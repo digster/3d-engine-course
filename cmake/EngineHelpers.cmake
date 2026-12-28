@@ -41,7 +41,10 @@ function(engine_set_warnings target)
         if(arg_STRICT)
             target_compile_options(${target} PRIVATE
                 -Wconversion -Wsign-conversion -Wdouble-promotion -Wold-style-cast
-                -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-qual -Wcast-align -Wundef)
+                -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-qual -Wcast-align -Wundef
+                # Part of -Wconversion everywhere but in Apple's Clang, which leaves it
+                # out and says nothing. tests/build_rules/loses_digits.cpp found that.
+                $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wimplicit-int-float-conversion>)
         endif()
     endif()
     set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ${ENGINE_WERROR})
