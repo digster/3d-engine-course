@@ -200,10 +200,10 @@ struct convex
     };
 }
 
-// A `convex` built from a temporary would hold a pointer into a dead stack
-// frame, and the symptom would be a distance that is usually right — because the
-// memory is usually still intact — and occasionally absurd. Deleted, so the
-// mistake is a compile error at the call site instead.
+/// A `convex` built from a temporary would hold a pointer into a dead stack
+/// frame, and the symptom would be a distance that is usually right — because the
+/// memory is usually still intact — and occasionally absurd. Deleted, so the
+/// mistake is a compile error at the call site instead.
 convex as_convex(obb&&) = delete;
 convex as_convex(engine::sphere&&) = delete;
 convex as_convex(capsule&&) = delete;

@@ -1,0 +1,62 @@
+
+A. THE PROGRAM IN THE BUILD DIRECTORY
+------------------------------------------------------------------------------
+  it looks for SDL in one directory, and that is on this machine: 65 characters, begins with /tmp/
+  it needs glibc 2.38; it is 30.2 MB; and 99 different texts in it say where it was built
+  [PASS] it is not a program that one could send to anybody
+
+B. ON CLEAN SYSTEMS
+------------------------------------------------------------------------------
+  the program from the build directory, on Ubuntu 22.04:
+    /given/world: error while loading shared libraries: libSDL3.so.0: cannot open shared object file: No such file or directory
+  [PASS] without a package it does not start
+  the package, built here: needs glibc 2.38
+    debian:11     glibc 2.31  GLIBC_2.38 not found
+    ubuntu:22.04  glibc 2.35  GLIBC_2.38 not found
+    debian:12     glibc 2.36  GLIBC_2.38 not found
+    ubuntu:24.04  glibc 2.39  starts
+    debian:13     glibc 2.41  starts
+  the package, built on Debian 12: needs glibc 2.35
+    debian:11     glibc 2.31  GLIBC_2.35 not found
+    ubuntu:22.04  glibc 2.35  starts
+    debian:12     glibc 2.36  starts
+    ubuntu:24.04  glibc 2.39  starts
+    debian:13     glibc 2.41  starts
+    [info] platform: World 1.0.0, engine 0.9.12, on Linux with 4 threads and 16087 MB
+    [info] platform: platform: SDL 3.4.12, surface=headless, assertions level 1, log floor info
+    [error] gpu: This computer has no graphics driver that we can use. It needs one with Vulkan.
+  [PASS] the older the system that builds, the more systems it runs on
+  [PASS] these rooms have no graphics driver, and the program says so
+
+C. WHERE THE BYTES ARE
+------------------------------------------------------------------------------
+  world, as it was built           30.31 MB
+  world, in the package             2.20 MB
+  SDL, as it was built             16.21 MB
+  SDL, in the package               3.12 MB
+  assets                            1.86 MB
+  shaders of all systems            0.38 MB
+  shaders of this one               0.12 MB
+  the archive                       3.60 MB
+  the archive with the symbols     16.06 MB
+  [PASS] most of a program is a map for the debugger
+
+D. FROM AN ADDRESS TO A LINE
+------------------------------------------------------------------------------
+  somebody writes: it crashed at 0xfbd28
+  asked the program that they have: ??:0
+  asked the file that we have kept: engine::pick, engine/src/ui/pick.cpp:40
+  [PASS] nothing in one, the line in the other, and the first names the second
+
+E. A CRASH AND ITS LOG
+------------------------------------------------------------------------------
+  twenty lines, and then a crash (signal 11). In the file: 0 as in 5.3, and 20 now
+  a line costs 0.04 us in a buffer, 0.24 given to the system at once, and 109 if one waits for the disk
+  [PASS] everything is there, for a microsecond or so a line
+
+F. BY OTHER RULES
+------------------------------------------------------------------------------
+  a class made from engine::app, compiled as compilers do it when nobody says anything: undefined reference to `typeinfo for engine::app'
+  [PASS] with -fno-rtti, like the engine, it links
+
+PASS: 8 checks, 0 failures

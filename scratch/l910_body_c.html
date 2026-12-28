@@ -1,0 +1,75 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.10</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/ui/edit_session.hpp</code>, <code>engine/src/ui/edit_session.cpp</code></td><td>new</td><td>the head: selection, changes, undo, play, save</td></tr>
+      <tr><td><code>engine/include/engine/ui/world_editor.hpp</code>, <code>engine/src/ui/world_editor.cpp</code></td><td>new</td><td>the hands: a tree and an inspector</td></tr>
+      <tr><td><code>engine/include/engine/ui/debug_ui.hpp</code>, <code>engine/src/ui/debug_ui.cpp</code></td><td>modified</td><td>ImGui on the graphics card too</td></tr>
+      <tr><td><code>engine/include/engine/scene/scene_file.hpp</code>, <code>engine/src/scene/scene_file.cpp</code></td><td>modified</td><td>one branch as text; read below something; who came when</td></tr>
+      <tr><td><code>engine/include/engine/scene/component_types.hpp</code></td><td>modified</td><td><code>field_type::copy</code></td></tr>
+      <tr><td><code>engine/include/engine/asset/asset_store.hpp</code></td><td>modified</td><td>lists of names to choose from</td></tr>
+      <tr><td><code>engine/include/engine/gfx/renderable.hpp</code>, <code>engine/src/gfx/renderable.cpp</code></td><td>modified</td><td><code>remove_model_parts</code></td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>CMakeLists.txt</code></td><td>modified</td><td>ImGui's SDL_GPU backend, and its text fields for <code>std::string</code></td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>F1</td></tr>
+      <tr><td><code>tests/unit/editor.cpp</code></td><td>new</td><td>eight tests, one of them a monkey</td></tr>
+      <tr><td><code>tests/CMakeLists.txt</code>, <code>tests/mutate.py</code></td><td>modified</td><td>a new group, five more bugs</td></tr>
+      <tr><td><code>scratch/verify_910.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in seven parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/world --edit</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\world.exe --edit</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    Figure 1. Click on <code>lantern</code>, and drag the second number of its position: it rises, and its shadow with it. Let go, and press Ctrl+Z. Press Ctrl+D, and there are two of them, one in the other; move one. Press Play, watch, press Stop. Now save, and look:
+  </p>
+
+  <pre><code class="lang-bash">git diff assets/world.scene</code></pre>
+
+  <p>
+    You see what you did, and nothing else. (<code>git checkout assets/world.scene</code>, and the running program has the old level again. That is 9.9.) The tests are 138 now, and the harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    The engine has an editor. It is a head without windows and hands without opinions. The inspector walks over descriptions, and undo reads an older text. Look at the numbers of lines: the session has 250, the panels have 600, and 52 fields and all future ones are in it.
+  </p>
+
+  <p>
+    There is a lesson in the order of things. We could have begun Module 9 with the editor, since it is what one sees. It would have been three thousand lines, with a <code>draw_lamp</code> in it. What made it small is that saving came first, and that saving was done <em>properly</em>. Ask of a feature that looks large what it would be if some other thing already existed.
+  </p>
+
+  <p>
+    <strong>Next: 9.11 — Transform Gizmos.</strong> We still move things by dragging a number. In the next lesson you take hold of the thing itself: click on it in the picture, and pull at its arrows. For that a mouse, which has two dimensions, must say something about three.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Bob Nystrom, <a href="https://gameprogrammingpatterns.com/command.html">Command</a>, in <em>Game Programming Patterns</em>: the other way to do undo, and what else commands are good for.</li>
+    <li>Casey Muratori, <a href="https://caseymuratori.com/blog_0001">Immediate-Mode Graphical User Interfaces</a>, 2005: where the idea behind ImGui comes from.</li>
+    <li>Dear ImGui's wiki, <a href="https://github.com/ocornut/imgui/wiki/Useful-Extensions">Useful Extensions</a>: before you write a widget, look whether somebody has.</li>
+    <li>Joel Spolsky, <a href="https://www.joelonsoftware.com/2000/04/10/controlling-your-environment-makes-you-happy/">User Interface Design for Programmers</a>, chapter 1: why people are angry at programs that do something else than they expected.</li>
+    <li>Jason Gregory, <em>Game Engine Architecture</em>, 3rd edition, §15.4: what world editors have in common.</li>
+  </ul>

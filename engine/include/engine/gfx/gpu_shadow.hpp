@@ -164,6 +164,9 @@ public:
     /// Fill in the per-cascade block. Lesson 6.9, and the same argument as
     /// `fill_uniforms`: the splits, the matrices and the per-cascade texel sizes
     /// are transcribed once or they are transcribed inconsistently.
+    static void fill_cascade_uniforms(cascade_uniforms& out, const cascade_fit& fit, vec3 view_forward);
+
+    /// The same from a CPU map, which has worked its fit out already.
     static void fill_cascade_uniforms(cascade_uniforms& out,
                                       const cascaded_shadow_map& csm,
                                       vec3 view_forward);
@@ -322,6 +325,37 @@ private:
     /// Rebuilt by every `prepare`; `clear()` keeps the capacity, so a steady
     /// frame allocates nothing (the bargain `collect_triangles` made in 3.10).
     std::vector<local_shadow_job> jobs_;
+};
+
+/// Some copies of one mesh, for a pass that writes depth and nothing else. Their placements lie
+/// one after another in an instance buffer (6.16), from `first` on.
+struct depth_batch
+{
+    const gpu_mesh* mesh = nullptr;
+    int first = 0;
+    int count = 0;
+};
+
+/// Casters by the batch, into any shadow map: a cascade, a spot's or a side of a point's cube.
+/// Lesson 9.6.
+///
+/// The two classes above draw one caster at a time, which measured 10 us each on a software card
+/// and is why a crowd's shadows cost more than the crowd. A shadow map does not see materials, so
+/// here everything with the same MESH goes together. The vertex shader is `scene_instanced.vert`:
+/// it works out more than depth needs, and saves having another one to keep in step.
+class gpu_instanced_depth
+{
+public:
+    [[nodiscard]] bool create(const gpu_device& dev, SDL_GPUShader* instanced_vertex, SDL_GPUShader* fragment, SDL_GPUTextureFormat format);
+    void destroy() { pipeline_.destroy(); }
+    [[nodiscard]] bool valid() const { return pipeline_.valid(); }
+
+    /// Into a pass that somebody else has begun, whose target is `resolution` square.
+    void record(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass, int resolution, const light_camera& cam,
+                std::span<const depth_batch> batches, SDL_GPUBuffer* instances) const;
+
+private:
+    gpu_pipeline pipeline_;
 };
 
 } // namespace engine

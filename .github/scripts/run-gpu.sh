@@ -65,15 +65,26 @@ for ext in spv dxil msl json; do
 done
 
 demo particles     ./particles --shot "$out/particles.ppm"
+demo world         ./world --shot "$out/world.ppm"
 demo sandbox-trace ./sandbox --trace
 demo_for 5 sandbox-probe ./sandbox --probe
 demo_for 5 sandbox-live  ./sandbox
+demo_for 5 first-game    ./first_game
+demo_for 20 lamplighter  ./lamplighter --bot
+
+# The renderer's tests and its golden (Lesson 9.5). Where there is no card ctest says
+# "Skipped", which is not red. Here there is one, so that word is a failure. -V, so that
+# whatever the validation layer says is in the log for `judge` to count.
+(cd "$build" && ctest -L gpu -V) > "$out/ctest.log" 2>&1
+rc=$?
+grep -q "Skipped" "$out/ctest.log" && rc=1
+judge ctest-gpu $rc
 
 # The lessons' own harnesses, for the GPU half of each. Their build scripts expect
 # the build in build/, and they judge themselves: the exit code is the verdict.
 if [ "$build" = "$(pwd)/build" ]; then
     mkdir -p scratch/_618b
-    for n in 616 617 617b 618b 68 69; do
+    for n in 616 617 617b 618b 619 68 69; do
         VK_INSTANCE_LAYERS= timeout -k 5 120 sh "scratch/build_verify_$n.sh" > "$out/verify_$n.log" 2>&1
         judge "verify_$n" $?
     done

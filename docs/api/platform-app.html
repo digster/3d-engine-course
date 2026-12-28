@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>platform/app.hpp · Engine API</title>
+<meta name="description" content="when the engine calls you.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-triangle.html"><span class="dir">← Previous</span><span class="ttl">phys/triangle.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="platform-main.html"><span class="dir">Next →</span><span class="ttl">platform/main.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · platform</div>
+    <h1>platform/<wbr>app.hpp</h1>
+  </div>
+<p class="deck">when the engine calls you.</p>
+<pre class="api-sig"><code>#include &lt;engine/platform/app.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#app"><code>app</code></a> The base class a program derives from to be driven by the engine.</li><li><a href="#app_runner"><code>app_runner</code></a> The four SDL callbacks, implemented once for every program in the project.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-02-platform-layer.html">5.2</a>'s fork, and the half that is genuinely a different shape of program.</p>
+<p>Everything this course has written so far is a LIBRARY user: you wrote main(), you wrote <code>while (running)</code>, and inside it you called the engine. This file is the other arrangement — a FRAMEWORK. You implement a handful of functions and something else decides when they run. Your program has no loop in it at all.</p>
+<p>WHY BOTH, AND WHY THIS ONE IS BUILT ON THE OTHER ---------------------------------------------------------------------------</p>
+<p>The framework arrangement is not merely a convenience. On a desktop it is one; on the web and on mobile it is the ONLY arrangement that works, because there the operating system owns the loop and <code>while (true)</code> inside your code starves the browser or the OS event pump. That is why SDL3 ships the callback entry points at all, and it is why an engine that intends to reach those platforms should have a callback-shaped spine even while it runs on desktops.</p>
+<p>So we offer both. The rule that keeps that from becoming two engines is one line of physical design: **<a href="platform-app.html#app"><code>app</code></a> is implemented ON <a href="platform-platform.html#platform"><code>platform</code></a>, never beside it.** Every service <a href="platform-app.html#app"><code>app</code></a> gives you is reachable through <code>sys()</code>, and nothing in this file does anything a hand-written main() could not. If that ever stops being true, the framework has begun to grow a private engine inside it, and the library path has quietly become second-class.</p>
+<p>THE HOOKS, AND WHERE THEY SIT IN LESSON <a href="../lessons/01-04-fixed-timestep.html">1.4</a>'s LOOP ---------------------------------------------------------------------------</p>
+<pre class="api-as-is"><code>configure()      once, BEFORE SDL exists. Read argv, return an app_config.
+on_start()       once, after the window and framebuffer exist.
+─────────────── per frame ───────────────
+on_event()       once per event, before the frame it belongs to
+on_fixed_step()  0..N times, N decided by the accumulator (Lesson 1.4)
+on_frame(alpha)  once, draws into fb() using the interpolation factor
+on_overlay()     once, after the framebuffer is on screen, before it is shown
+─────────────────────────────────────────
+on_stop()        once, before the window is destroyed</code></pre>
+<p>The only hook you must write is on_frame(). Everything else has a default that does the right nothing.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="app">app</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> app</code></pre>
+<p>The base class a program derives from to be driven by the engine.</p>
+<p>Derive, override what you need, and hand the type to ENGINE_MAIN (see &lt;engine/platform/main.hpp&gt;):</p>
+<pre class="api-as-is"><code>class my_app final : public engine::app
+{
+public:
+    engine::app_config configure(int, char*[]) override
+    {
+        return {.title = &quot;my app&quot;, .fb_width = 320, .fb_height = 180};
+    }
+
+    void on_frame(float alpha) override
+    {
+        fb().clear(engine::pack_argb(12, 14, 20));
+        draw_everything(fb(), alpha);
+    }
+};
+
+ENGINE_MAIN(my_app)</code></pre>
+<p>That program has no <code>main</code>, no <code>SDL_Init</code>, no window handling, no event drain, no accumulator and no teardown — and it is a correct, fixed-timestep, interpolating, cross-platform SDL3 application.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="app-app">app()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-not-app"><span class="api-k">virtual</span> ~<a href="platform-app.html#app">app</a>()= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Virtual, because <a href="platform-app.html#app_runner"><code>app_runner</code></a> destroys derived instances through this type. A base with virtual functions and a non-virtual destructor is the classic silent leak: the derived destructor simply never runs.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-app-2">app(<span class="api-k">const</span> app&amp;)= <span class="api-k">delete</span></span>
+<span id="app-op-eq"><a href="platform-app.html#app">app</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="platform-app.html#app">app</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="app-app-3">app(app&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="app-op-eq-2"><a href="platform-app.html#app">app</a>&amp; <span class="api-k">operator</span>=(<a href="platform-app.html#app">app</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<h4>The hooks</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="app-configure"><span class="api-k">virtual</span> <a href="platform-platform.html#app_config">app_config</a> configure(<span class="api-k">int</span> argc, <span class="api-k">char</span>* argv[])</span></code></pre><div class="api-doc"><p>Decide how this program starts. Called before SDL is initialised, so it may look at argv and nothing else — no window exists, no timer is running, and SDL_GetError() has nothing to say yet.</p>
+<p>Parsing arguments HERE rather than in on_start() is what lets a flag change the surface: <code>--shot</code> picks <a href="platform-platform.html#surface"><code>surface::headless</code></a>, and by the time on_start() runs that decision is already irreversible (Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_start"><span class="api-k">virtual</span> <span class="api-k">bool</span> on_start()</span></code></pre><div class="api-doc"><p>Build whatever the program needs. Return false to abort start-up; the process exits with a failure code and on_stop() still runs.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_event"><span class="api-k">virtual</span> <span class="api-k">void</span> on_event(<span class="api-k">const</span> SDL_Event&amp; <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>One event, already fed to <code>in()</code> and already checked for quit.</p>
+<p>Use this for things that are genuinely events: text input, file drops, window resizes, and discrete key presses you would rather not poll for. Anything that asks "is this key down" belongs in on_fixed_step() instead, reading <code>in()</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_input"><span class="api-k">virtual</span> <span class="api-k">void</span> on_input()</span></code></pre><div class="api-doc"><p>Once per frame, after input is published and BEFORE any simulation step.</p>
+<p><strong>Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a> added this hook, and the reason is a gap the other five could not cover.</strong> <code>on_event</code> runs per event, <code>on_fixed_step</code> runs zero or more times, and <code>on_frame</code> runs after the steps. Nothing ran exactly once, at the moment <code>in()</code> had just been refreshed and no step had yet consumed it — and that is precisely the moment an <a href="core-actions.html#action_map"><code>action_map</code></a> has to be updated, because a map updated in <code>on_frame</code> would leave every step in the frame reading last frame's actions.</p>
+<p>Also the right place for anything else that is once-per-frame and must precede the simulation: reading a network snapshot, sampling a debug scrubber, latching a replay's recorded intentions.</p>
+<p><strong>Frame-scoped edges are valid in here</strong> — <code>in().key_pressed()</code>, <a href="core-actions.html#action_map"><code>action_map::pressed()</code></a> — because this runs exactly once. They are NOT valid in <code>on_fixed_step</code>; see Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a> and <a href="core-actions.html#action_map"><code>action_map::consume_pressed</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_fixed_step"><span class="api-k">virtual</span> <span class="api-k">void</span> on_fixed_step(<span class="api-k">float</span> h)</span></code></pre><div class="api-doc"><p>Advance the simulation by exactly <code>h</code> seconds. Called zero or more times per frame — never assume once.</p>
+<p>Reading <code>in()</code> in here is safe and correct: input is published once per frame (Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>), so every step in one frame sees the same keyboard. That is not sloppiness, it is the frame-coherence guarantee being used.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_frame"><span class="api-k">virtual</span> <span class="api-k">void</span> on_frame(<span class="api-k">float</span> alpha)= 0</span></code></pre><div class="api-doc"><p>Draw one frame. <code>alpha</code> is how far this frame sits between the previous simulation step and the current one, in [0, 1] — Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a>'s interpolation factor. The only hook without a default.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_overlay"><span class="api-k">virtual</span> <span class="api-k">void</span> on_overlay()</span></code></pre><div class="api-doc"><p>Draw on top of the presented framebuffer, with SDL_RenderDebugText and friends. Runs after blit_framebuffer() and before present(), which is the only moment at which "over the render, under the vsync wait" is true.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-on_stop"><span class="api-k">virtual</span> <span class="api-k">void</span> on_stop()</span></code></pre><div class="api-doc"><p>Release anything on_start() built. Runs whenever on_start() RAN, whatever it returned — so a half-built program still gets to clean up — and always before the window is destroyed.</p></div></div>
+<h4>What you are given</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="app-sys"><a href="platform-platform.html#platform">platform</a>&amp; sys()</span>
+<span id="app-sys-2"><span class="api-k">const</span> <a href="platform-platform.html#platform">platform</a>&amp; sys() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The platform underneath. Never hidden: if a hook is not enough, reach through here and do it by hand.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-fb"><a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb()</span>
+<span id="app-in"><a href="core-input.html#input">input</a>&amp; in()</span>
+<span id="app-time"><span class="api-k">const</span> <a href="core-clock.html#clock">clock</a>&amp; time() <span class="api-k">const</span></span>
+<span id="app-steps"><span class="api-k">const</span> <a href="core-fixed_step.html#fixed_step">fixed_step</a>&amp; steps() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-window">SDL_Window* window() <span class="api-k">const</span></span>
+<span id="app-renderer">SDL_Renderer* renderer() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-request_quit"><span class="api-k">void</span> request_quit(<span class="api-k">bool</span> success = <span class="api-k">true</span>)</span></code></pre><div class="api-doc"><p>Ask to stop at the end of this frame. <code>success = false</code> makes the process exit with a failure code.</p></div></div>
+</section>
+<section class="api-i"><h3 id="app_runner">app_runner</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> app_runner</code></pre>
+<p>The four SDL callbacks, implemented once for every program in the project.</p>
+<p>This is a struct of static functions rather than four free functions because they are one mechanism, and grouping them says so. ENGINE_MAIN's whole body is four one-line forwards into here — which means the macro contains no logic, and a macro with no logic is a macro that cannot hide a bug.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="app_runner-init"><span class="api-k">static</span> SDL_AppResult init(
+    <span class="api-k">void</span>** appstate,
+    std::unique_ptr&lt;<a href="platform-app.html#app">app</a>&gt; instance,
+    <span class="api-k">int</span> argc,
+    <span class="api-k">char</span>* argv[],
+    <span class="api-k">const</span> <a href="platform-platform.html#app_identity">app_identity</a>&amp; who = {})</span></code></pre><div class="api-doc"><p>SDL_AppInit. Takes ownership of <code>instance</code>, publishes it as SDL's <code>appstate</code>, configures and starts the platform, then calls on_start().</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app_runner-iterate"><span class="api-k">static</span> SDL_AppResult iterate(<span class="api-k">void</span>* appstate)</span></code></pre><div class="api-doc"><p>SDL_AppIterate. One whole frame: begin, steps, draw, blit, overlay, present.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app_runner-event"><span class="api-k">static</span> SDL_AppResult event(<span class="api-k">void</span>* appstate, SDL_Event* event)</span></code></pre><div class="api-doc"><p>SDL_AppEvent. One event, into the platform and then into the app.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app_runner-quit"><span class="api-k">static</span> <span class="api-k">void</span> quit(<span class="api-k">void</span>* appstate, SDL_AppResult result)</span></code></pre><div class="api-doc"><p>SDL_AppQuit. Runs on_stop() and destroys the instance: first what your class owns, and the platform after it, so that a member's destructor may still use SDL (Lesson <a href="../lessons/09-04-job-system.html">9.4</a>). Called by SDL in every exit path, including a failed init. After a failure, a program that is on its own says what was wrong in a window: there is nobody at a terminal to read it (Lesson <a href="../lessons/09-12-packaging.html">9.12</a>).</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

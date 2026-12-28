@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/vec2.hpp · Engine API</title>
+<meta name="description" content="the first piece of the maths library.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-transform.html"><span class="dir">← Previous</span><span class="ttl">math/transform.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-vec3.html"><span class="dir">Next →</span><span class="ttl">math/vec3.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>vec2.hpp</h1>
+  </div>
+<p class="deck">the first piece of the maths library.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/vec2.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#vec2"><code>vec2</code></a> A 2-D vector: an arrow with components along x and y.</li><li><a href="#op-add"><code>operator+, operator-</code></a> </li><li><a href="#op-mul"><code>operator*, operator/</code></a> </li><li><a href="#op-add-eq"><code>operator+=, operator-=, operator*=, operator/=</code></a> </li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li><li><a href="#dot"><code>dot</code></a> The dot product: how much of <code>a</code> points along <code>b</code>, times how long <code>b</code> is.</li><li><a href="#length_squared"><code>length_squared</code></a> The squared length.</li><li><a href="#length"><code>length</code></a> The length of the arrow, by Pythagoras.</li><li><a href="#distance_squared"><code>distance_squared, distance</code></a> How far apart two points are.</li><li><a href="#normalised"><code>normalised</code></a> The same direction, with length exactly 1 — a <em>unit</em> vector.</li><li><a href="#normalised_or"><code>normalised_or</code></a> As normalised(), but a zero-length input yields <code>fallback</code> — for the cases where some direction must be produced, such as a facing that must point somewhere even when the player is standing still.</li><li><a href="#perpendicular"><code>perpendicular</code></a> Rotated a quarter turn.</li><li><a href="#lerp"><code>lerp</code></a> Straight-line interpolation between two vectors, component by component.</li><li><a href="#project_onto"><code>project_onto</code></a> The component of <code>a</code> that lies along <code>b</code> — the <em>shadow</em> of <code>a</code> on <code>b</code>, as a vector rather than a length.</li><li><a href="#reflect"><code>reflect</code></a> Reflect <code>v</code> in a surface whose <strong>unit</strong> normal is <code>n</code> — a mirror bounce.</li></ul></details>
+<div class="api-about"><p>A vector is an arrow: a direction and a length, with no position of its own. Everything here follows from that sentence, and everything in Modules 2 and 3 is built on top of it.</p>
+<p>Header-only, and deliberately so. These functions are two or three lines each and are called thousands of times per frame; putting them where the compiler can inline them at every call site is worth more than the tidiness of a .cpp. That trade only holds for small, hot, stable code — which is exactly what a vector type is, and is not what most of the engine is.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="vec2">vec2</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> vec2</code></pre>
+<p>A 2-D vector: an arrow with components along x and y.</p>
+<p>A plain struct with public members, passed and returned <strong>by value</strong>. Eight bytes fit in a register, so a <code>const vec2&amp;</code> would mean passing an address the callee must then dereference — more work, not less. The rule of thumb this establishes: pass small value types by value, and reach for a reference only when the object is large or must be mutated in place.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="vec2-x"><span class="api-k">float</span> x = 0.0f</span>
+<span id="vec2-y"><span class="api-k">float</span> y = 0.0f</span></code></pre></div>
+</section>
+<h2 id="part-1">Arithmetic</h2>
+<p>Adding arrows is tip-to-tail; scaling stretches without turning. Both are component-wise, which is the payoff for choosing components in the first place.</p>
+<section class="api-i"><h3 id="op-add">operator+, operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>+(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
+<span id="op-sub"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
+<span id="op-sub-2"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>-(<a href="math-vec2.html#vec2">vec2</a> v)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul">operator*, operator/</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<a href="math-vec2.html#vec2">vec2</a> v, <span class="api-k">float</span> s)
+<span id="op-mul-2"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-vec2.html#vec2">vec2</a> v)</span>
+<span id="op-div"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>/(<a href="math-vec2.html#vec2">vec2</a> v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-add-eq">operator+=, operator-=, operator*=, operator/=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>+=(<a href="math-vec2.html#vec2">vec2</a>&amp; a, <a href="math-vec2.html#vec2">vec2</a> b)
+<span id="op-sub-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>-=(<a href="math-vec2.html#vec2">vec2</a>&amp; a, <a href="math-vec2.html#vec2">vec2</a> b)</span>
+<span id="op-mul-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>*=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span>
+<span id="op-div-eq"><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a>&amp; <span class="api-k">operator</span>/=(<a href="math-vec2.html#vec2">vec2</a>&amp; v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
+<span id="op-not-eq"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
+
+</section>
+<h2 id="part-2">The dot product</h2>
+
+<section class="api-i"><h3 id="dot">dot</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> dot(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</code></pre>
+<p>The dot product: how much of <code>a</code> points along <code>b</code>, times how long <code>b</code> is.</p>
+<p>Geometrically it is <code>|a| |b| cos(theta)</code>, and the component form below is not a separate definition — it is that same quantity, worked out by projecting <code>a</code> onto each axis in turn. Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a> §3.4 does the derivation.</p>
+<p>The sign alone answers a question that comes up constantly: &gt; 0  the two arrows broadly agree      (less than a quarter turn apart) = 0  they are exactly perpendicular &lt; 0  they broadly disagree             (more than a quarter turn apart)</p>
+<p>"Is that enemy in front of me?" is <a href="math-vec2.html#dot"><code>dot(facing, to_enemy) &gt; 0</code></a> — no angles, no trigonometry, one multiply-add.</p>
+</section>
+<h2 id="part-3">Length</h2>
+
+<section class="api-i"><h3 id="length_squared">length_squared</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> length_squared(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>The squared length. <strong>Prefer this whenever you are only comparing.</strong></p>
+<p><code>sqrt</code> is monotonic, so <code>|a| &lt; |b|</code> exactly when <code>|a|² &lt; |b|²</code>. Any comparison of lengths — nearest enemy, inside this radius, sort by distance — gives the identical answer without it. The habit is worth forming now: a square root in an inner loop is a real cost, and it is very often buying nothing.</p>
+</section>
+<section class="api-i"><h3 id="length">length</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> length(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>The length of the arrow, by Pythagoras. Only call it when you need the number itself rather than a comparison.</p>
+</section>
+<section class="api-i"><h3 id="distance_squared">distance_squared, distance</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> distance_squared(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)
+<span id="distance"><span class="api-k">float</span> distance(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</span></code></pre>
+<p>How far apart two points are. Squared is enough to compare, and cheaper.</p>
+</section>
+<h2 id="part-4">Direction</h2>
+
+<section class="api-i"><h3 id="normalised">normalised</h3>
+<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> normalised(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>The same direction, with length exactly 1 — a <em>unit</em> vector.</p>
+<p>Dividing an arrow by its own length leaves the direction untouched and makes the length 1, which is what lets speed and direction be chosen independently: <code>position += normalised(input) * speed * dt</code> moves at <code>speed</code> whichever way the arrow points. Without it, a diagonal input travels sqrt(2) times too far — the bug Exercise 1.2.3 left standing five lessons ago.</p>
+<p><strong>A zero-length vector has no direction</strong>, and dividing by its length would be 0/0, which is NaN — and NaN spreads silently through every later calculation (Lesson <a href="../lessons/01-03-delta-time.html">1.3</a> §3.5). There is no mathematically correct answer to "which way does a zero-length arrow point", so this returns the zero vector: it keeps a no-input frame meaning "no movement" rather than "movement in a broken direction". Use normalised_or() where a specific fallback direction matters.</p>
+</section>
+<section class="api-i"><h3 id="normalised_or">normalised_or</h3>
+<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> normalised_or(<a href="math-vec2.html#vec2">vec2</a> v, <a href="math-vec2.html#vec2">vec2</a> fallback)</code></pre>
+<p>As normalised(), but a zero-length input yields <code>fallback</code> — for the cases where some direction must be produced, such as a facing that must point somewhere even when the player is standing still.</p>
+</section>
+<section class="api-i"><h3 id="perpendicular">perpendicular</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> perpendicular(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>Rotated a quarter turn. Useful for "the direction to my left", for surface normals in 2-D, and for the separating axes of Module 8's collision work.</p>
+<p>Which way it turns depends on which way your y axis points, so the answer is only meaningful once that is pinned down — in framebuffer coordinates, where +y is down, this turns clockwise on screen. Dot it with the original and you get zero, which is the check worth remembering.</p>
+</section>
+<section class="api-i"><h3 id="lerp">lerp</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> lerp(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b, <span class="api-k">float</span> t)</code></pre>
+<p>Straight-line interpolation between two vectors, component by component. Same operation as Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a>'s scalar lerp, one dimension wider.</p>
+</section>
+<section class="api-i"><h3 id="project_onto">project_onto</h3>
+<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> project_onto(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</code></pre>
+<p>The component of <code>a</code> that lies along <code>b</code> — the <em>shadow</em> of <code>a</code> on <code>b</code>, as a vector rather than a length.</p>
+<p>This is the geometric picture the dot product came from, reassembled: scale b's direction by how far a's shadow reaches along it. Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a> §3.3.</p>
+</section>
+<section class="api-i"><h3 id="reflect">reflect</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> reflect(<a href="math-vec2.html#vec2">vec2</a> v, <a href="math-vec2.html#vec2">vec2</a> n)</code></pre>
+<p>Reflect <code>v</code> in a surface whose <strong>unit</strong> normal is <code>n</code> — a mirror bounce.</p>
+<p>Built directly on the shadow picture above. Split <code>v</code> into two parts: the part along <code>n</code> (its shadow, which is the part driving <em>into</em> the surface) and whatever is left over, which runs <em>along</em> the surface. A bounce keeps the sideways part untouched and flips the other one — and flipping a part means subtracting it twice: once to cancel it, once more to send it back out.</p>
+<pre class="api-as-is"><code>reflect(v, n) = v - 2 * dot(v, n) * n</code></pre>
+<p>The precondition matters. <code>n</code> must already be normalised, because with a unit normal project_onto's division by |n|² is a division by one — that division is the only thing missing from the line below, and it is missing on purpose. Pass an unnormalised normal and the bounce comes back either too strong or too weak, with nothing to warn you. Lesson <a href="../lessons/01-08-pong.html">1.8</a> §3.2 derives it.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

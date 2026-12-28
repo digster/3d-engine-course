@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/spsc_queue.hpp · Engine API</title>
+<meta name="description" content="one thread puts in, one thread takes out.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-save_file.html"><span class="dir">← Previous</span><span class="ttl">core/save_file.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-text_tree.html"><span class="dir">Next →</span><span class="ttl">core/text_tree.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>spsc_<wbr>queue.hpp</h1>
+  </div>
+<p class="deck">one thread puts in, one thread takes out.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/spsc_queue.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_cache_line"><code>k_cache_line</code></a> What two threads write should be this far apart, or they pass one cache line back and forth and wait for it (Lesson <a href="../lessons/09-03-multithreading.html">9.3</a> §7: twenty times slower). 64 on x86-64 and most ARM; Apple's is 128.</li><li><a href="#spsc_queue"><code>spsc_queue</code></a> A bounded queue from one thread to one other.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-03-multithreading.html">9.3</a>. The smallest useful thing two threads can share without a lock, and the mixer's whole conversation with the audio thread goes through one.</p>
+<p>WHY IT WORKS. Each index is written by one thread only: <code>tail_</code> by the producer, <code>head_</code> by the consumer. So nothing is ever written twice at once. What is left is ORDER. The consumer must not see the new tail before it can see the item the tail promises, and the producer must not see the new head before the consumer has finished reading the slot it gives back. That is one release store and one acquire load in each direction, and it is all there is.</p>
+<p>ONE PRODUCER AND ONE CONSUMER, and nothing checks it but you (and ThreadSanitizer, in a test). Two producers would both write the same slot. Two consumers would both take it.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_cache_line">k_cache_line</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t k_cache_line = 128</code></pre>
+<p>What two threads write should be this far apart, or they pass one cache line back and forth and wait for it (Lesson <a href="../lessons/09-03-multithreading.html">9.3</a> §7: twenty times slower). 64 on x86-64 and most ARM; Apple's is 128. (<code>std::hardware_destructive_interference_size</code> is the standard's name for it, and GCC warns whoever uses it in a header, because it varies with -mtune.)</p>
+</section>
+<section class="api-i"><h3 id="spsc_queue">spsc_queue</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">class</span> spsc_queue</code></pre>
+<p>A bounded queue from one thread to one other. Never allocates after construction, never waits: <code>push</code> and <code>pop</code> say no instead.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue"><span class="api-k">explicit</span> spsc_queue(std::size_t at_least)</span></code></pre><div class="api-doc"><p>Room for <code>at_least</code> items; rounded up to a power of two, so that wrapping is a mask.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue-2">spsc_queue(<span class="api-k">const</span> spsc_queue&amp;)= <span class="api-k">delete</span></span>
+<span id="spsc_queue-op-eq"><a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-capacity">std::size_t capacity() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-push"><span class="api-k">bool</span> push(<span class="api-k">const</span> T&amp; item)</span></code></pre><div class="api-doc"><p>PRODUCER ONLY. False if it is full.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-room">std::size_t room()</span></code></pre><div class="api-doc"><p>PRODUCER ONLY. How many pushes are sure to succeed. More may.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-pop"><span class="api-k">bool</span> pop(T&amp; out)</span></code></pre><div class="api-doc"><p>CONSUMER ONLY. False if it is empty.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

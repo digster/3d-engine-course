@@ -1,0 +1,30 @@
+<svg viewBox="0 0 988 146" role="img" aria-labelledby="k4-t k4-d">
+  <title id="k4-t">A warning about our code, reported against somebody else's</title>
+  <desc id="k4-d">Three boxes. Our file calls std::fill with an unsigned value on a byte array. The assignment that loses the digits is inside the library's header, so the compiler names that header, and a counter that looked only at our paths reported none.</desc>
+  <defs>
+    <marker id="e-i-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-grey-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<defs><marker id="e-red-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<rect x="26" y="44" width="276" height="66" rx="3" fill="none" stroke="#5082e6" stroke-width="1.3"/>
+<text x="26" y="30" class="sm" text-anchor="start">ours</text>
+<text x="38" y="66" class="xs mono" text-anchor="start">engine/src/core/actions.cpp, four lines</text>
+<text x="38" y="88" class="xs mono muted" text-anchor="start">std::fill(held_.begin(), held_.end(), 0u)</text>
+<rect x="356" y="44" width="276" height="66" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<text x="356" y="30" class="sm" text-anchor="start">the standard library's</text>
+<text x="368" y="66" class="xs mono" text-anchor="start">MSVC\include\xutility(5310)</text>
+<text x="368" y="88" class="xs mono muted" text-anchor="start">*first = value;   // unsigned → uint8</text>
+<line x1="304.00" y1="77.00" x2="352.00" y2="77.00" stroke="#8f918a" stroke-width="1.4" marker-end="url(#e-grey-k4)"/>
+<text x="328" y="68" class="xs muted" text-anchor="middle">calls</text>
+<rect x="686" y="44" width="276" height="66" rx="3" fill="none" stroke="#e05c5c" stroke-width="1.3"/>
+<text x="686" y="30" class="sm" text-anchor="start">the counter</text>
+<text x="698" y="66" class="xs mono" text-anchor="start">grep '(engine|demos)/…warning'</text>
+<text x="698" y="88" class="xs mono t-bad" text-anchor="start">windows-msvc: 0 warning(s)</text>
+<line x1="634.00" y1="77.00" x2="682.00" y2="77.00" stroke="#e05c5c" stroke-width="1.6" marker-end="url(#e-red-k4)"/>
+<text x="658" y="68" class="xs mono" text-anchor="middle">C4244</text>
+<text x="356" y="132" class="xs muted" text-anchor="start">the compiler reports the line it was compiling, which is here</text>
+</svg>

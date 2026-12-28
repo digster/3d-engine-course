@@ -1,0 +1,75 @@
+
+A. WHO ASKS FOR MEMORY IN A FRAME
+------------------------------------------------------------------------------
+  program       requests a frame     bytes a frame
+  gltf_view             0.0                    0
+  world                 1.0                   16
+  collector             0.0                    0
+  bodies                0.1                  205
+  stack                 1.0                 7120
+  ragdoll               2.2                 9695
+  character             1.0                 2238
+  queries               1.0                 2136
+  audio                 0.0                    0
+  [PASS] no frame of ours asks more than 2.2 times
+
+B. WHAT MALLOC COSTS
+------------------------------------------------------------------------------
+  malloc and free,     16 bytes        6.6 ns
+  malloc and free,     64 bytes        6.7 ns
+  malloc and free,   1024 bytes        6.7 ns
+  malloc and free,  65536 bytes       16.4 ns
+  a thousand of 56 bytes, and then all of them back, for each:
+    malloc and free 10.7 ns, the pool 2.3, the arena 2.5
+  asked for here and given back on another thread: 195 ns (185 to 204), of which 24 are the handing over
+  [PASS] asking and giving back on one thread is a matter of nanoseconds
+  [PASS] the pool and the arena are quicker, by nanoseconds
+  [PASS] between two threads it costs several times that
+
+C. A HUNDRED THOUSAND NODES
+------------------------------------------------------------------------------
+              build      walk    give back      all
+  heap        1763      2380        474.0     4617   us
+  arena        598      2092          0.1     2690   us
+  [PASS] with the arena all of it takes 58 % of the time
+  [PASS] giving back is where it goes: one number, instead of a hundred thousand calls
+
+D. A JOB THAT CAPTURES FORTY BYTES
+------------------------------------------------------------------------------
+  threads    std::function    in the job    capturing 4 bytes    (us a job, of a thousand empty ones)
+        2             0.93          0.58                 0.60    0 requests
+  [PASS] on 2 threads a thousand jobs ask the heap for nothing
+        4             0.91          0.58                 0.55    0 requests
+  [PASS] on 4 threads a thousand jobs ask the heap for nothing
+
+E. READING FILES WITH FEWER REQUESTS
+------------------------------------------------------------------------------
+  rig:   387 requests, 516 us   (before: 3757 and 550 us)
+  [PASS] the importer asks a tenth as often
+  obj:  1320 requests, 1036 us   (before: 1320 and 1088 us)
+  glb:    20 requests, 619 us
+
+F. WHAT THE HEAP CANNOT GIVE BACK
+------------------------------------------------------------------------------
+  heap:  a level of 47.3 MB. Freed, but for one small thing in a hundred, the process still has 47.3;
+         asked to tidy up (malloc_trim), 8.1
+  arena: 45.6 MB, and freed, 0.1, with as many survivors elsewhere
+  [PASS] one survivor in a hundred, and 100 % of the level's memory stays with the process
+  [PASS] the arena gives all of it back
+
+G. AN ARENA'S FIRST FRAMES
+------------------------------------------------------------------------------
+  frame 0: 4 block(s), 49040 bytes used of 61440
+  frame 1: 1 block(s), 49040 bytes used of 61440
+  frame 2: 1 block(s), 49040 bytes used of 61440
+  frame 3: 1 block(s), 49040 bytes used of 61440
+  [PASS] several blocks in the first frame, and one in every other
+
+H. A POINTER KEPT TOO LONG
+------------------------------------------------------------------------------
+  without a sanitizer: “still 1.5”, as if nothing were wrong; and when the memory is used again: “still 0”
+  with it: ERROR: AddressSanitizer: use-after-poison at torn.cpp:12
+  [PASS] AddressSanitizer stops at the line that reads the old page
+  [PASS] and without it nobody notices
+
+PASS: 14 checks, 0 failures

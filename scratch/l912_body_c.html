@@ -1,0 +1,84 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.12</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>cmake/Package.cmake</code></td><td>new</td><td><code>engine_package</code>, <code>engine_license</code>, the switch <code>ENGINE_SHIP</code></td></tr>
+      <tr><td><code>packaging/split_symbols.cmake</code></td><td>new</td><td>takes the debug information out, keeps it, and signs</td></tr>
+      <tr><td><code>packaging/README.txt.in</code>, <code>Info.plist.in</code></td><td>new</td><td>for people, and for macOS</td></tr>
+      <tr><td><code>packaging/old-linux.Dockerfile</code></td><td>new</td><td>a Debian 12 to build in</td></tr>
+      <tr><td><code>tests/package.py</code></td><td>new</td><td>unpacks, looks, runs</td></tr>
+      <tr><td><code>engine/include/engine/core/user_files.hpp</code>, <code>engine/src/core/user_files.cpp</code></td><td>new</td><td>where a program may write</td></tr>
+      <tr><td><code>engine/include/engine/core/log.hpp</code>, <code>engine/src/core/log.cpp</code></td><td>modified</td><td>every line at once; the first error; names for SDL's categories</td></tr>
+      <tr><td><code>engine/include/engine/platform/platform.hpp</code>, <code>app.hpp</code>, <code>main.hpp</code>, <code>engine/src/platform/platform.cpp</code>, <code>app.cpp</code></td><td>modified</td><td>a name, a log, a window that says why</td></tr>
+      <tr><td><code>engine/src/gfx/gpu_device.cpp</code>, <code>world_renderer.cpp</code></td><td>modified</td><td>a sentence for people; pictures without a screen</td></tr>
+      <tr><td><code>cmake/Shaders.cmake</code></td><td>modified</td><td><code>ENGINE_PREBUILT_SHADERS</code></td></tr>
+      <tr><td><code>shaders/bloom_bright.frag.hlsl</code>, <code>bloom_down</code>, <code>bloom_up</code></td><td>modified</td><td>they fit on Direct3D 12</td></tr>
+      <tr><td><code>tests/shader_linkage.py</code></td><td>new</td><td>compares the registers of all pairs of shaders</td></tr>
+      <tr><td><code>CMakeLists.txt</code>, <code>engine/CMakeLists.txt</code>, <code>demos/CMakeLists.txt</code>, <code>engine.hpp</code></td><td>modified</td><td>a version, licences, the package</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>forgotten changes go where a program may write</td></tr>
+      <tr><td><code>tests/unit/check.hpp</code>, <code>core.cpp</code>, <code>threads.cpp</code>, <code>tests/mutate.py</code></td><td>modified</td><td>two tests, two more bugs</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>modified</td><td>packs and tries on three systems</td></tr>
+      <tr><td><code>scratch/verify_912.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in six parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build-ship -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_SHIP=ON
+cmake --build build-ship --target package_world
+python3 tests/package.py build-ship world</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build-ship -DENGINE_SHIP=ON
+cmake --build build-ship --config RelWithDebInfo --target package_world
+python tests\package.py build-ship world</code></pre>
+
+  <p>
+    A build directory of its own, so that yours keeps its console and its <code>build_tree.txt</code>. The shaders are needed: with <code>shadercross</code> (4.3), or from another computer with <code>-DENGINE_PREBUILT_SHADERS=…</code>.
+  </p>
+
+  <h3>Expected result</h3>
+
+  <pre><code class="lang-text">World-1.0.0-linux-x86_64.tar.gz: 3.6 MB
+  [ok] it unpacks into one directory, and not all over the place
+  [ok] the program is there and may be run
+  …
+  [ok] nowhere does it say where it was built
+  [ok] it keeps a log, although it lies where it may not write
+  [ok] it makes a picture
+package: ready to go</code></pre>
+
+  <p>
+    There are two archives in <code>build-ship/packages/</code>. Take the one without <code>symbols</code> to another computer. If you have none, take a container: <code>docker run --rm --network none -v "$PWD/build-ship/packages":/p ubuntu:24.04 /p/World-1.0.0-linux-x86_64/world --shot /tmp/x.ppm</code>. It says that there is no graphics driver, and that is right. The harness ends with
+    <code>PASS: @@CHECKS@@ checks, 0 failures</code>, and with fewer checks if you have no Docker.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    A program does not say what it relies on. We have taken it to a place where nothing is, and it has told us, one thing at a time: a library that lay on our disk, a C library that was too new, and a silence instead of an answer. Now there is a box with everything that it needs, a map that stays with us, a log that survives a crash, and a test that looks at all of it from outside. It runs on three systems, and on one of them it found a renderer that had never run.
+  </p>
+
+  <p>
+    <strong>Next: 9.13 — Documentation.</strong> People who play need a program. People who build need to know what they may call. The comments in our headers have said that all along, and next they become pages that one can read and search, and that cannot be wrong without somebody noticing.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>CMake's manual on <a href="https://cmake.org/cmake/help/latest/command/install.html"><code>install</code></a>: components, permissions, RPATH.</li>
+    <li>The GNU C Library, <a href="https://sourceware.org/glibc/wiki/FAQ">FAQ</a>: why it is as it is with old and new versions.</li>
+    <li>SDL, <a href="https://wiki.libsdl.org/SDL3/README-dynapi">README-dynapi</a>: how a newer SDL can replace the one in an old game, even if that one was linked in.</li>
+    <li>GDB's manual, <a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Separate-Debug-Files.html">Separate Debug Files</a>: how a debugger finds the map.</li>
+    <li>Apple, <a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution">Notarizing macOS software before distribution</a>, and what <a href="https://developer.apple.com/news/?id=saqachfa">macOS Sequoia changed</a>.</li>
+    <li>Freedesktop, <a href="https://specifications.freedesktop.org/basedir-spec/latest/">XDG Base Directory Specification</a>: where programs should write on Linux.</li>
+  </ul>

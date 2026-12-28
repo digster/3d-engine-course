@@ -514,7 +514,9 @@
         near-clipped polygon first; a triangle that never touched the band takes exactly the path it
         always took, bit for bit. <code>clip_stats::guard_clipped</code> counts the ones that did.</li>
     <li><strong>The reference render proves it.</strong> §D compares the eight-frame golden render
-        byte for byte: 1,382,416 bytes, <strong>0</strong> differing, E917C06C. No frame in Modules 3
+        byte for byte: 1,382,416 bytes, <strong>0</strong> differing, E917C06C. (That is on the Mac which
+        drew it. An x86-64 processor rounds two of those bytes the other way, each by one, and the
+        harness allows for that and for nothing more.) No frame in Modules 3
         to 6 ever reached the band, so none of them changes; and the harnesses of every later lesson
         agree (§11).</li>
   </ul>

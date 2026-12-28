@@ -139,6 +139,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <vector>
 
 namespace engine {
 
@@ -472,6 +473,27 @@ public:
     /// Begin, execute and end every live pass, in the compiled order.
     void execute(SDL_GPUCommandBuffer* cb) const;
 
+    /// How long the card took over one pass.
+    struct pass_time
+    {
+        const char* name = nullptr;
+        Uint64 ns = 0;
+    };
+
+    /// `execute`, to measure: each pass in a command buffer of its own, and the next one is not
+    /// started before the card has finished it. Lesson 9.6. SDL's GPU interface has no
+    /// timestamps, and this is what can be had without them.
+    ///
+    /// `before` is what has been recorded for this frame so far. It is submitted first. The
+    /// second entry of `out` is a command buffer with nothing in it: what submitting and waiting
+    /// cost by themselves, and so the limit of what the other numbers can mean.
+    ///
+    /// The sum is MORE than the frame takes, because a card works on several passes at once when
+    /// it may, and here it may not. Not for a frame that draws to a window: a swapchain's texture
+    /// belongs to the command buffer that asked for it.
+    [[nodiscard]] bool execute_one_by_one(const gpu_device& dev, SDL_GPUCommandBuffer* before,
+                                          std::vector<pass_time>& out) const;
+
     // ---- What the deduction found, for tooling and for the lesson ----------
 
     [[nodiscard]] int pass_count() const { return pass_count_; }
@@ -554,6 +576,8 @@ public:
     [[nodiscard]] double compile_us() const { return compile_us_; }
 
 private:
+    void record_pass(SDL_GPUCommandBuffer* cb, int scheduled_index) const;
+
     struct access
     {
         Uint16 resource = fg_texture::k_none;

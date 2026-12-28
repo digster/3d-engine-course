@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_texture.hpp · Engine API</title>
+<meta name="description" content="an image on the device, and the object that reads it.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_skybox.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_skybox.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_uniform.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_uniform.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>texture.hpp</h1>
+  </div>
+<p class="deck">an image on the device, and the object that reads it.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_texture.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_texture"><code>gpu_texture</code></a> Owns an <code>SDL_GPUTexture</code>.</li><li><a href="#gpu_sampler"><code>gpu_sampler</code></a> Owns an <code>SDL_GPUSampler</code> — the <em>how</em> of a texture read, frozen into an object.</li><li><a href="#supported_depth_format"><code>supported_depth_format</code></a> The first of <code>candidates</code> this device accepts as a depth target, or <code>INVALID</code> if it accepts none.</li><li><a href="#supported_shadow_format"><code>supported_shadow_format</code></a> The first of <code>candidates</code> this device accepts as a depth target <strong>that can also be sampled</strong> — Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>.</li><li><a href="#depth_bits"><code>depth_bits</code></a> Bits of depth precision <code>format</code> stores, or 0 if it is not a depth format.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a>. Two types, and the interesting one is the second.</p>
+<p><a href="gfx-gpu_texture.html#gpu_texture"><code>gpu_texture</code></a> is the storage. It arrives by the transfer path Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> built for the framebuffer, unchanged in shape: CPU memory -&gt; transfer buffer -&gt; texture, because texture memory is TILED and possibly swizzled in a layout only the driver knows, so there is no pointer to it and there cannot be.</p>
+<p><a href="gfx-gpu_texture.html#gpu_sampler"><code>gpu_sampler</code></a> is the part that is genuinely new, and it is worth being precise about why. In Lesson <a href="../lessons/03-09-textures.html">3.9</a> the filter and the address mode were ARGUMENTS:</p>
+<pre class="api-as-is"><code>sample(image, uv, filter::linear, address_mode::repeat)</code></pre>
+<p>On the GPU they are an OBJECT, created once and bound alongside the texture. That is Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a>'s argument arriving in a third place — after the pipeline (<a href="../lessons/04-04-first-triangle.html">4.4</a>) and the vertex layout (<a href="../lessons/04-05-vertex-buffers.html">4.5</a>) — and for the same reason: a decision the hardware must specialise for cannot be a parameter of the innermost loop.</p>
+<p>A texture and a sampler are SEPARATE objects bound as a PAIR (<code>SDL_GPUTextureSamplerBinding</code>), which is not how either OpenGL or the CPU path modelled it, and is better: one image can be read three ways in one frame by binding it with three samplers, and one sampler serves every texture in a material system without being duplicated per image.</p>
+<p>A DEPTH TARGET IS ALSO A TEXTURE — same SDL type, different usage and format, never uploaded and (usually) never sampled. <code>create_depth</code> below is that path, and it lives here rather than in its own file because SDL models it as one type and pretending otherwise would be inventing a distinction to explain.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_texture">gpu_texture</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_texture</code></pre>
+<p>Owns an <code>SDL_GPUTexture</code>. Move-only, like every device resource here.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture">gpu_texture()= <span class="api-k">default</span></span>
+<span id="gpu_texture-not-gpu_texture">~<a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-2">gpu_texture(<span class="api-k">const</span> gpu_texture&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_texture-op-eq"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-3">gpu_texture(gpu_texture&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_texture-op-eq-2"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_sampled"><span class="api-k">bool</span> create_sampled(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> <a href="gfx-image.html#image_data">image_data</a>&amp; src,
+    <span class="api-k">bool</span> srgb,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> mips = <span class="api-k">false</span>)</span></code></pre><div class="api-doc"><p>Create a sampled 2-D texture and record the upload of <code>src</code> into <code>cb</code>.</p>
+<dl class="api-params"><dt><code>srgb</code></dt><dd>ask for an <code>_SRGB</code> format, so the SAMPLER decodes to linear on every read, for free. This is the single most important argument in the file and Lesson <a href="../lessons/03-09-textures.html">3.9</a> is why: an albedo is a reflectance, a reflectance multiplies a quantity of light, and both sides of that multiply must be linear. Lesson <a href="../lessons/03-09-textures.html">3.9</a> paid for the decode per texel in software and measured what skipping it costs — blending two texels in encoded space gives 0.2139 where 0.5 is correct, 43% of the light. Here it is a flag, and it happens BEFORE the filter, which is the order software cannot easily achieve.</dd><dt><code>mips</code></dt><dd>build a full mip chain. Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>, and the flag 4.7's <code>num_levels = 1</code> comment promised.</dd></dl>
+<pre class="api-as-is"><code>        **It also adds `COLOR_TARGET` to the usage flags**, which is
+        not decoration: SDL generates a chain by blitting each level
+        into the next, so every level has to be a render target.
+        `SDL_gpu.c` asserts on SAMPLER|COLOR_TARGET and on
+        `num_levels &gt; 1` — but **only when the device is in debug
+        mode**, so on a release device the requirement is unchecked
+        and the result is undefined rather than diagnosed.</code></pre></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_coverage"><span class="api-k">bool</span> create_coverage(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> std::uint8_t* texels,
+    <span class="api-k">int</span> width,
+    <span class="api-k">int</span> height,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> mips = <span class="api-k">false</span>)</span></code></pre><div class="api-doc"><p>Create a <strong>single-channel coverage texture</strong> and record its upload — Lesson <a href="../lessons/06-18-text-overlay.html">6.18</a>.</p>
+<p>**Why this is not <code>create_sampled</code> with a flag.** Every argument <code>create_sampled</code> makes is about colour: four channels because a picture has three plus alpha, and an <code>_SRGB</code> option because a colour is stored through a transfer function. A glyph atlas is neither. It is one byte of COVERAGE per texel — an area fraction, linear by construction — so it wants one channel and it must never be <code>_SRGB</code>.</p>
+<p>That is not a memory micro-optimisation, though it is 4x. It is a correctness boundary, and there is no flag combination on the four-channel path that expresses it: <code>create_sampled(..., srgb=false)</code> would store the right numbers in four times the memory and leave the next reader unable to tell whether the choice was considered. A distinct entry point with "coverage" in its name is the documentation.</p>
+<p><code>R8_UNORM</code> is one of SDL_GPU's guaranteed formats, so no capability query is needed — unlike the depth formats above, where only <code>D16_UNORM</code> is promised.</p>
+<p><strong>Row padding is the caller's problem and there is none here.</strong> SDL's transfer info is in PIXELS per row, and for a one-byte format a row of <code>width</code> pixels is <code>width</code> bytes with no alignment requirement at this level — which is exactly the case that trips people coming from APIs where a texture row is padded to 4 bytes.</p>
+<dl class="api-params"><dt><code>texels</code></dt><dd><code>width * height</code> bytes, row-major, top row first.</dd><dt><code>mips</code></dt><dd>build a chain. Safe only to <code>1 &lt;&lt; padding</code> levels on an atlas — see <a href="gfx-font.html#font_bake_options"><code>font_bake_options::padding</code></a>.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-levels"><span class="api-k">int</span> levels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many mip levels this texture has. 1 unless <code>mips</code> was asked for.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_colour_target"><span class="api-k">bool</span> create_colour_target(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUTextureFormat format,
+    Uint32 width,
+    Uint32 height,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> sampled = <span class="api-k">true</span>,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1)</span></code></pre><div class="api-doc"><p>Create a depth attachment: no upload, cleared by the render pass that uses it.</p>
+<p><code>format</code> must be one the device supports for this usage — ask with <a href="gfx-gpu_texture.html#supported_depth_format"><code>supported_depth_format</code></a> below rather than assuming, because only <code>D16_UNORM</code> is guaranteed.</p>
+<dl class="api-params"><dt><code>sampled</code></dt><dd>also ask for <code>SDL_GPU_TEXTUREUSAGE_SAMPLER</code>, so a LATER pass can read this buffer back — Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>, and the whole of what separates a shadow map from an ordinary depth target. It is a parameter rather than always-on because the comment this replaces was right: <strong>asking for a usage you do not need can force the driver into a slower layout</strong>, and the scene's own depth buffer is read by nothing. There is a second cost, and it is the one that bites on phones: a sampled depth target cannot stay in tile memory, so <code>store_op</code> has to become <code>STORE</code> and the buffer is written out to main memory in full. A <strong>colour target that can also be sampled</strong> — Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a>.</dd></dl>
+<p>The HDR scene buffer. <code>COLOR_TARGET</code> because a pass renders into it, and <code>SAMPLER</code> because the pass after it reads it — and the second flag is the one that is easy to forget, because omitting it produces a texture that renders perfectly and reads as undefined. This is the same pair <code>create_depth(..., sampled)</code> documents for a shadow map, arriving on the colour side: one is consumed by the pass that writes it, the other is read back by a pass that comes after.</p>
+<p><strong>The format is a parameter and the default is a decision.</strong> <a href="gfx-gpu_post.html#k_hdr_format"><code>k_hdr_format</code></a> (R16G16B16A16_FLOAT) is argued for in <code>gpu_post.hpp</code>; the short version is that a half float's precision is RELATIVE, so the dark end gets the same accuracy as the bright end, which is exactly what a fixed-point format cannot do.</p>
+<dl class="api-params"><dt><code>samples</code></dt><dd><strong>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>.</strong> Above 1 makes this a multisample target: the rasterizer evaluates COVERAGE and DEPTH at <code>samples</code> positions per pixel while still shading once per pixel per primitive, which is the optimisation that makes MSAA affordable and the exact reason it does nothing for shading aliasing (<code>antialias.hpp</code>).</dd></dl>
+<pre class="api-as-is"><code>   **Support is per format and is checked, not assumed** —
+   `SDL_GPUTextureSupportsSampleCount` exists because 4x on a float
+   target is common but not guaranteed. An unsupported request falls
+   back to 1x with a warning rather than failing: refusing to start
+   because 8x is unavailable is worse behaviour than running at 4x.
+
+   **A multisample texture cannot also be SAMPLER**, so `sampled` is
+   forced false when `samples &gt; 1`. It is resolved into a single-sample
+   texture and *that* is what a later pass reads — which is why an MSAA
+   frame needs two colour targets where a plain one needs one.</code></pre></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_depth"><span class="api-k">bool</span> create_depth(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUTextureFormat format,
+    Uint32 width,
+    Uint32 height,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> sampled = <span class="api-k">false</span>,
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>samples</code></dt><dd><strong>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>.</strong> Must MATCH the colour target's sample count, and that is a hard requirement rather than a convention: every attachment in a render pass is rasterized at the same sample positions, so a 4x colour target with a 1x depth target is a pass that cannot be begun.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_cube"><span class="api-k">bool</span> create_cube(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; src,
+    SDL_GPUTextureFormat format,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>A <strong>cube map</strong> — six square faces, addressed by direction. Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>.</p>
+<p><code>SDL_GPU_TEXTURETYPE_CUBE</code> with <code>layer_count_or_depth = 6</code>, and the six layers are the six faces <strong>in SDL's own order</strong>, which <a href="gfx-cubemap.html#cube_face"><code>engine::cube_face</code></a> is <code>static_cast</code>-compatible with. That correspondence is deliberate and asserted (<code>verify_615</code> §A), exactly as Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s <a href="gfx-texture.html#filter"><code>filter</code></a> enum is asserted against <code>SDL_GPUFilter</code>: the alternative is a translation function whose only failure mode is six faces quietly swapping places.</p>
+<p><strong>A CUBE MAP IS NOT AN ARRAY TEXTURE, EVEN THOUGH IT UPLOADS LIKE ONE.</strong> <code>SDL_GPUTextureRegion::layer</code> selects the face, exactly as it selects the slice of the 2D array Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a> built for cascades, so the transfer code below is 6.9's with a loop bound of 6. What differs is the SHADER side: <code>TextureCube</code> takes a <code>float3</code> direction where <code>Texture2DArray</code> takes a <code>float2</code> and an index, and the hardware does the face selection, the division and — the part you cannot reproduce yourself — the <strong>seamless filtering across face edges</strong>. The CPU <a href="gfx-cubemap.html#cube_map"><code>cube_map::sample</code></a> has a visible seam on its blurriest levels for exactly the reason this one does not.</p>
+<p><strong>THE MIP CHAIN IS UPLOADED, NOT GENERATED</strong>, which is the opposite of <code>create_sampled(..., mips = true)</code> two functions up, and the difference is the whole point of the lesson. <code>SDL_GenerateMipmapsForGPUTexture</code> builds a chain by box-filtering — the right answer when the levels mean "this texture, smaller". These levels mean "this environment, blurred by a GGX lobe of roughness <em>r</em>", which no box filter produces. They are computed by <a href="gfx-cubemap.html#prefilter_environment"><code>prefilter_environment</code></a> and shipped up level by level.</p>
+<dl class="api-params"><dt><code>format</code></dt><dd>the device format. <code>SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT</code> (<a href="gfx-gpu_post.html#k_hdr_format"><code>k_hdr_format</code></a>) is the one to want — radiance has no upper bound and an 8-bit cube map would clip the sun to white before any integral ran — and the CPU-side floats are converted with <a href="gfx-hdr.html#float_to_half"><code>float_to_half</code></a>. <code>R32G32B32A32_FLOAT</code> is accepted too, at twice the memory. <strong>Support is asked for, not assumed</strong>, and an unsupported format fails rather than falling back: unlike a sample count, there is no sensible cheaper answer.</dd><dt><code>src</code></dt><dd>every level of <code>src</code> is uploaded, so <code>src.levels()</code> sets <code>num_levels</code>. A one-level cube map is a skybox; a six-level one is a prefiltered environment.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_depth_array"><span class="api-k">bool</span> create_depth_array(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUTextureFormat format,
+    Uint32 width,
+    Uint32 height,
+    Uint32 layers,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> sampled = <span class="api-k">false</span>)</span></code></pre><div class="api-doc"><p>A stack of depth slices addressed as one texture. Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a>.</p>
+<p><code>layers</code> maps to <code>layer_count_or_depth</code>, and the type becomes <code>SDL_GPU_TEXTURETYPE_2D_ARRAY</code> — which the shader must match with <code>Texture2DArray</code>, because a <code>Texture2D</code> bound to an array texture is a binding error the validation layer catches and a silent black map on drivers that do not.</p>
+<p><strong>A render pass targets ONE layer at a time.</strong> <code>SDL_GPUDepthStencilTargetInfo</code> has a <code>layer</code> field (a <code>Uint8</code>, beside <code>mip_level</code>) and no way to say "all of them", so N cascades are N passes. That is not a limitation to route around: each cascade has its own camera and its own culling, so they were always going to be separate passes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_depth_cube_array"><span class="api-k">bool</span> create_depth_cube_array(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUTextureFormat format,
+    Uint32 size,
+    Uint32 cubes,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <span class="api-k">bool</span> sampled = <span class="api-k">true</span>)</span></code></pre><div class="api-doc"><p><strong>A stack of depth CUBES</strong> — Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>, for point-light shadows.</p>
+<p><code>SDL_GPU_TEXTURETYPE_CUBE_ARRAY</code> with <code>layer_count_or_depth = 6 * cubes</code>, and the layers are faces: cube <code>c</code>'s face <code>f</code> is layer <code>6c + f</code>, in SDL's face order (<a href="gfx-cubemap.html#cube_face"><code>engine::cube_face</code></a>). It is 6.9's depth array with two differences, and both are the lesson:</p>
+<ul><li>**The shader binds it as <code>TextureCubeArray</code>** and samples it with a <code>float4</code> — a direction and a cube index — so the hardware chooses the face, divides by the major axis, and filters ACROSS face edges. A 2D array holding the same six images could not do the last one.</li><li><strong>Support is asked for, not assumed.</strong> SDL's debug layer checks <code>SDL_GPUTextureSupportsFormat(..., CUBE_ARRAY, DEPTH | SAMPLER)</code>, and at release-3.4.12 the three backends answer it three ways: Metal accepts any depth format for any type (and refuses cube ARRAYS only on iOS GPUs older than Apple4), Vulkan asks the driver with <code>VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT</code>, and D3D12 checks <code>D3D12_FORMAT_SUPPORT1_TEXTURECUBE</code> on the R32 view format and <code>DEPTH_STENCIL</code> on the D32 one. This function asks the same question first and fails with a message, rather than letting a release build create a texture the debug layer would have refused.</li></ul>
+<p>A render pass writes ONE face of one cube, through the same <code>layer</code> field 6.9 used for cascades: all three backends build a per-layer view for cube and cube-array depth textures (checked in SDL's source at release-3.4.12), so a point light's shadow is six ordinary depth passes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_texture-handle">SDL_GPUTexture* handle() <span class="api-k">const</span></span>
+<span id="gpu_texture-width">Uint32 width() <span class="api-k">const</span></span>
+<span id="gpu_texture-height">Uint32 height() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-samples">SDL_GPUSampleCount samples() <span class="api-k">const</span></span>
+<span id="gpu_texture-multisampled"><span class="api-k">bool</span> multisampled() <span class="api-k">const</span></span>
+<span id="gpu_texture-format">SDL_GPUTextureFormat format() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Samples per pixel — Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>. 1 for every texture before that lesson.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-uploaded_bytes">Uint32 uploaded_bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bytes the upload moved. Zero for a depth target, which is never written from the CPU at all.</p></div></div>
+</section>
+<section class="api-i"><h3 id="gpu_sampler">gpu_sampler</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_sampler</code></pre>
+<p>Owns an <code>SDL_GPUSampler</code> — the <em>how</em> of a texture read, frozen into an object.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler">gpu_sampler()= <span class="api-k">default</span></span>
+<span id="gpu_sampler-not-gpu_sampler">~<a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-2">gpu_sampler(<span class="api-k">const</span> gpu_sampler&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_sampler-op-eq"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-3">gpu_sampler(gpu_sampler&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_sampler-op-eq-2"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    <a href="gfx-texture.html#filter">filter</a> min_mag = filter::linear,
+    <a href="gfx-texture.html#address_mode">address_mode</a> wrap = address_mode::repeat,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>,
+    <a href="gfx-texture.html#filter">filter</a> mip = filter::linear,
+    <span class="api-k">int</span> max_aniso = 1)</span></code></pre><div class="api-doc"><p>Create one from Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s own enums.</p>
+<p>The parameters are <a href="gfx-texture.html#filter"><code>engine::filter</code></a> and <a href="gfx-texture.html#address_mode"><code>engine::address_mode</code></a>, not SDL's, and the conversion inside is a <code>static_cast</code>. Lesson <a href="../lessons/03-09-textures.html">3.9</a> wrote those enums to match <code>SDL_GPUFilter</code> and <code>SDL_GPUSamplerAddressMode</code> enumerator for enumerator specifically so that this moment would be a rename, and <code>verify_42</code> §G has asserted the correspondence on every run since — so if SDL ever inserts an enumerator, that test fails rather than this cast silently selecting the wrong mode.</p>
+<dl class="api-params"><dt><code>mip</code></dt><dd>how to filter BETWEEN levels — Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>. <code>linear</code> is trilinear. Ignored by a texture with one level, which is why passing it costs nothing on the paths that predate 6.10.</dd><dt><code>max_aniso</code></dt><dd>above 1 enables anisotropic filtering and sets <code>max_anisotropy</code>. <strong>Both fields</strong>: SDL ignores the clamp unless <code>enable_anisotropy</code> is true, so setting one without the other is a silent no-op.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-create_comparison"><span class="api-k">bool</span> create_comparison(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>A <strong>comparison sampler</strong> — Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>, and the two fields that make it one are <code>enable_compare</code> and <code>compare_op</code>, verified against <code>SDL3/SDL_gpu.h</code> rather than guessed (<a href="../lessons/06-07-normal-mapping.html">6.7</a> left that as a <code>VERIFY</code> and this discharges it).</p>
+<p><strong>WHAT IT DOES, AND WHY IT CANNOT BE DONE WITH AN ORDINARY SAMPLER.</strong> A shadow lookup does not want a depth, it wants a yes-or-no. Ask a linear sampler for four texels around a point and it hands back their AVERAGE DEPTH, and averaging depths is not a blurrier answer, it is a wrong one: an occluder at 0.3 and one at 0.9 average to 0.6, which a receiver at 0.5 passes — "fully lit", with half its taps occluded. A comparison sampler performs the test on each texel FIRST and filters the four booleans, which gives 0.5. §6 derives it with those numbers.</p>
+<p>Every field here is dictated by the job, which is why this is a named function rather than four more defaulted parameters: <code>LINEAR</code> because filtering the comparison results is the entire point, <code>CLAMP_TO_EDGE</code> because a lookup outside the map must not wrap round to the far side of the scene, and <code>LESS_OR_EQUAL</code> because our depth runs 0 at the near plane (conventions §4) and "nearer than or equal to what is stored" is what "lit" means.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_sampler-handle">SDL_GPUSampler* handle() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="supported_depth_format">supported_depth_format</h3>
+<pre class="api-sig"><code>SDL_GPUTextureFormat supported_depth_format(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    <span class="api-k">const</span> SDL_GPUTextureFormat* candidates,
+    <span class="api-k">int</span> count)</code></pre>
+<p>The first of <code>candidates</code> this device accepts as a depth target, or <code>INVALID</code> if it accepts none.</p>
+<p><strong>Ask, never assume.</strong> SDL guarantees exactly one depth format — <code>D16_UNORM</code> — and everything else is a query. Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> established the habit with the swapchain format and the present modes; this is the same discipline applied to the one piece of texture state that has a precision consequence.</p>
+</section>
+<section class="api-i"><h3 id="supported_shadow_format">supported_shadow_format</h3>
+<pre class="api-sig"><code>SDL_GPUTextureFormat supported_shadow_format(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    <span class="api-k">const</span> SDL_GPUTextureFormat* candidates,
+    <span class="api-k">int</span> count)</code></pre>
+<p>The first of <code>candidates</code> this device accepts as a depth target <strong>that can also be sampled</strong> — Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>.</p>
+<p>A separate function rather than a flag on the one above, because it asks a genuinely different question and can get a different answer. SDL guarantees <code>D16_UNORM</code> for <code>DEPTH_STENCIL_TARGET</code>; it guarantees NOTHING about any depth format for <code>SAMPLER</code>, and a device that refuses every combination cannot have shadow maps at all. Asking is the only honest way to find out — the same discipline 4.2 applied to the swapchain format and 4.7 to depth.</p>
+<dl class="api-params"><dt>returns</dt><dd><code>INVALID</code> if none of them work, which the caller must treat as "this machine gets no shadows" rather than as an error.</dd></dl>
+</section>
+<section class="api-i"><h3 id="depth_bits">depth_bits</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> depth_bits(SDL_GPUTextureFormat format)</code></pre>
+<p>Bits of depth precision <code>format</code> stores, or 0 if it is not a depth format.</p>
+<p>For the <code>_UNORM</code> formats this is exact — evenly spaced codes across [0, 1]. For <code>D32_FLOAT</code> it is a convenient lie: a float has 24 bits of mantissa but its precision is not uniform across the range, which turns out to matter in exactly the direction that helps. Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a> §3.2 measures what each format can actually separate.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

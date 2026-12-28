@@ -500,12 +500,12 @@ struct quat
     return {std::cos(h), {std::sin(h), 0.0f, 0.0f}};
 }
 
+/// The same about y, and about z.
 [[nodiscard]] inline quat quat_y(float radians)
 {
     const float h = radians * 0.5f;
     return {std::cos(h), {0.0f, std::sin(h), 0.0f}};
 }
-
 [[nodiscard]] inline quat quat_z(float radians)
 {
     const float h = radians * 0.5f;

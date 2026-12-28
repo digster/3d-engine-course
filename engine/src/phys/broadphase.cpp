@@ -116,6 +116,7 @@ void uniform_grid::clear()
     starts_.shrink_to_fit();
     pairs_.shrink_to_fit();
     stats_ = {};
+    bounds_ = {};
 }
 
 void uniform_grid::emit(std::uint32_t item_a, std::uint32_t item_b)
@@ -140,6 +141,7 @@ void uniform_grid::build(std::span<const proxy> proxies, const broadphase_config
     entries_.clear();
     pairs_.clear();
     stats_ = {};
+    bounds_ = {};
 
     stats_.proxies = static_cast<int>(proxies.size());
     if (proxies.empty()) { return; }
@@ -190,6 +192,7 @@ void uniform_grid::build(std::span<const proxy> proxies, const broadphase_config
         {
             big_flag_.push_back(0u);
             wanted_entries += static_cast<std::size_t>(cells);
+            bounds_.expand(box);
         }
     }
 
@@ -271,6 +274,7 @@ void uniform_grid::build(std::span<const proxy> proxies, const broadphase_config
     }
 
     // ---- Pass 4: the pairs -------------------------------------------------
+    if (!cfg.make_pairs) { return; }   // 8.14: a grid somebody is only going to query
     for (std::uint32_t b = 0; b < buckets; ++b)
     {
         const std::uint32_t begin = starts_[b];

@@ -64,6 +64,8 @@ struct shader_resources
     {
         return samplers + storage_textures + storage_buffers + uniform_buffers;
     }
+
+    [[nodiscard]] friend bool operator==(const shader_resources&, const shader_resources&) = default;
 };
 
 /// One vertex input a shader declares, exactly as shadercross reports it.

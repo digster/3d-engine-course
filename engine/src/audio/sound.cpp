@@ -61,7 +61,7 @@ float widen(const std::uint8_t* bytes, SDL_AudioFormat fmt)
         {
             std::uint16_t raw = 0;
             std::memcpy(&raw, bytes, sizeof(raw));
-            raw = SDL_AUDIO_ISBIGENDIAN(fmt) ? SDL_Swap16BE(raw) : SDL_Swap16LE(raw);
+            raw = SDL_AUDIO_ISBIGENDIAN(static_cast<unsigned int>(fmt)) ? SDL_Swap16BE(raw) : SDL_Swap16LE(raw);
             return static_cast<float>(static_cast<std::int16_t>(raw)) / 32768.0f;
         }
         case SDL_AUDIO_S32LE:
@@ -69,7 +69,7 @@ float widen(const std::uint8_t* bytes, SDL_AudioFormat fmt)
         {
             std::uint32_t raw = 0;
             std::memcpy(&raw, bytes, sizeof(raw));
-            raw = SDL_AUDIO_ISBIGENDIAN(fmt) ? SDL_Swap32BE(raw) : SDL_Swap32LE(raw);
+            raw = SDL_AUDIO_ISBIGENDIAN(static_cast<unsigned int>(fmt)) ? SDL_Swap32BE(raw) : SDL_Swap32LE(raw);
             return static_cast<float>(static_cast<std::int32_t>(raw)) / 2147483648.0f;
         }
         case SDL_AUDIO_F32LE:
@@ -77,7 +77,7 @@ float widen(const std::uint8_t* bytes, SDL_AudioFormat fmt)
         {
             std::uint32_t raw = 0;
             std::memcpy(&raw, bytes, sizeof(raw));
-            raw = SDL_AUDIO_ISBIGENDIAN(fmt) ? SDL_Swap32BE(raw) : SDL_Swap32LE(raw);
+            raw = SDL_AUDIO_ISBIGENDIAN(static_cast<unsigned int>(fmt)) ? SDL_Swap32BE(raw) : SDL_Swap32LE(raw);
             float value = 0.0f;
             // memcpy, not a reinterpret_cast: type punning through a pointer is
             // undefined behaviour and this is the one spelling every compiler
@@ -195,7 +195,7 @@ bool load_wav(const char* path, int target_freq, sound& out, wav_report* report)
         return false;
     }
 
-    const int bytes_per_sample = SDL_AUDIO_BYTESIZE(spec.format);
+    const int bytes_per_sample = static_cast<int>(SDL_AUDIO_BYTESIZE(static_cast<unsigned int>(spec.format)));
     const int channels = spec.channels;
     if (bytes_per_sample <= 0 || channels <= 0)
     {

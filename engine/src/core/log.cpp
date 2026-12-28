@@ -7,6 +7,7 @@
 #include <engine/core/log.hpp>
 
 #include <cstddef>
+#include <cstdio>
 #include <iterator>   // std::size — over a C array, so no container is involved
 
 namespace engine {
@@ -74,8 +75,22 @@ struct pending
 // otherwise be allocating something to hold two fields — and this is genuinely
 // process-global: there is one log.
 SDL_IOStream* g_log_file = nullptr;
+std::string g_first_error;   // since the file was opened
 SDL_LogOutputFunction g_previous_output = nullptr;
 void* g_previous_userdata = nullptr;
+
+/// Every line goes to the system at once. Lesson 5.3 trusted that a file is "already buffered by the
+/// platform", and that is the trouble: what is in a buffer of the C library when a program crashes is
+/// lost, and that was ALL of a short log. Lesson 9.12 crashed one on purpose, and its file was empty.
+///
+/// Not `SDL_FlushIO`: that also waits for the disk, a hundred times as long. What the system has
+/// survives the program. (Only a power cut can take it.) On Windows SDL does not go through the C
+/// library, and there is no such buffer.
+void without_buffer(SDL_IOStream* io)
+{
+    void* const file = SDL_GetPointerProperty(SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_STDIO_FILE_POINTER, nullptr);
+    if (file != nullptr) { (void)std::setvbuf(static_cast<std::FILE*>(file), nullptr, _IONBF, 0); }
+}
 
 /// Write to the file, then hand the message on to whoever had the hook before us.
 ///
@@ -97,12 +112,9 @@ void SDLCALL tee_to_file(void* userdata, int category, SDL_LogPriority priority,
         if (n > 0)
         {
             const std::size_t len = SDL_min(static_cast<std::size_t>(n), sizeof(line) - 1);
-            SDL_WriteIO(g_log_file, line, len);
-            // Flushed by writing, not buffered by us: SDL_IOStream on a file is
-            // already buffered by the platform, and a log that is lost because
-            // the process aborted before a flush is a log that was not worth
-            // keeping.
+            SDL_WriteIO(g_log_file, line, len);   // and it is out of our hands: see `without_buffer`
         }
+        if (priority >= SDL_LOG_PRIORITY_ERROR && g_first_error.empty()) { g_first_error = message; }
     }
 
     if (g_previous_output != nullptr)
@@ -132,7 +144,10 @@ const char* name_of(log_category c)
     {
         if (n.value == c) { return n.name; }
     }
-    return "?";
+    // SDL's own (5.3 did not know them, and a file full of question marks is no help to anybody).
+    constexpr const char* k_sdl[] = {"app", "error", "assert", "system", "sdl audio", "video", "render", "input", "test", "sdl gpu"};
+    const int i = static_cast<int>(c);
+    return i >= 0 && i < static_cast<int>(std::size(k_sdl)) ? k_sdl[i] : "?";
 }
 
 const char* name_of(SDL_LogPriority p)
@@ -256,8 +271,15 @@ bool set_log_levels(const char* spec)
     return true;
 }
 
-bool configure_logging(int argc, char* argv[])
+const std::string& first_logged_error() { return g_first_error; }
+
+bool configure_logging(int argc, char* argv[], const char* usual)
 {
+    // SDL shows only errors for categories it does not know, and that is all of ours. It left our
+    // warnings unseen until Lesson 9.8: "this field was not understood" is what one wants to read.
+    // `--log '*=error'` is as quiet as before.
+    if (!set_log_levels(usual)) { return false; }
+
     for (int i = 1; i < argc; ++i)
     {
         if (SDL_strcmp(argv[i], "--log") != 0) { continue; }
@@ -303,6 +325,8 @@ bool set_log_file(const char* path)
 
     // Capture whoever currently owns the hook BEFORE installing ours, so the
     // chain is honest even if somebody else got here first.
+    without_buffer(file);
+    g_first_error.clear();
     SDL_GetLogOutputFunction(&g_previous_output, &g_previous_userdata);
     g_log_file = file;
     SDL_SetLogOutputFunction(tee_to_file, nullptr);

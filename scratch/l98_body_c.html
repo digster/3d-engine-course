@@ -1,0 +1,91 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.8</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/text_tree.hpp</code>, <code>engine/src/core/text_tree.cpp</code></td><td>new</td><td>the language: parser, writer, numbers</td></tr>
+      <tr><td><code>engine/include/engine/core/save_file.hpp</code>, <code>engine/src/core/save_file.cpp</code></td><td>new</td><td>replace a file, or leave it alone</td></tr>
+      <tr><td><code>engine/include/engine/ecs/name.hpp</code></td><td>new</td><td>what people call an entity</td></tr>
+      <tr><td><code>engine/include/engine/scene/component_types.hpp</code></td><td>new</td><td>what a component consists of, as data</td></tr>
+      <tr><td><code>engine/include/engine/scene/scene_file.hpp</code>, <code>engine/src/scene/scene_file.cpp</code></td><td>new</td><td>a world as text, and back</td></tr>
+      <tr><td><code>assets/world.scene</code></td><td>new</td><td>the courtyard</td></tr>
+      <tr><td><code>engine/include/engine/ecs/pool.hpp</code>, <code>registry.hpp</code></td><td>modified</td><td>every pool can be visited, and knows what it holds</td></tr>
+      <tr><td><code>engine/include/engine/asset/asset_store.hpp</code>, <code>engine/src/asset/asset_store.cpp</code></td><td>modified</td><td>all of a model the second time too; names of textures</td></tr>
+      <tr><td><code>engine/include/engine/gfx/renderable.hpp</code>, <code>engine/src/gfx/renderable.cpp</code></td><td>modified</td><td><code>model_instance</code> and <code>generated</code></td></tr>
+      <tr><td><code>engine/include/engine/core/log.hpp</code>, <code>engine/src/core/log.cpp</code></td><td>modified</td><td>warnings are seen</td></tr>
+      <tr><td><code>engine/src/gfx/obj.cpp</code></td><td>modified</td><td><code>save_obj</code> with <code>save_file</code></td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>reads the courtyard; <code>--scene</code>, <code>--save</code></td></tr>
+      <tr><td><code>cmake/EngineHelpers.cmake</code></td><td>modified</td><td>assets are copied when an asset changes</td></tr>
+      <tr><td><code>tests/unit/scene.cpp</code></td><td>new</td><td>sixteen tests</td></tr>
+      <tr><td><code>tests/unit/assets.cpp</code>, <code>core.cpp</code>, <code>check.hpp</code>, <code>tests/CMakeLists.txt</code>, <code>tests/mutate.py</code></td><td>modified</td><td>two more tests, nine more bugs, and texts are shown where they differ</td></tr>
+      <tr><td><code>.gitattributes</code>, <code>.github/workflows/ci.yml</code></td><td>modified</td><td>line ends of scenes; a German locale</td></tr>
+      <tr><td><code>scratch/verify_98.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in eight parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/world</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\world.exe</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    The courtyard of 9.5, unchanged. Now open <code>assets/world.scene</code>, look for <code>entity lantern</code>, and change its position to <code>1.5 0.6 2.4</code>. Build again: one line appears, “Copying assets”, and nothing is
+    compiled. Start the program, and the lantern hangs in the air in front of its plinth, and the light has moved with it. Change <code>intensity</code> into <code>intensty</code>, and the program tells you what you probably meant, and
+    on which line.
+  </p>
+
+  <pre><code class="lang-bash">./build/demos/world --save mine.scene
+diff assets/world.scene mine.scene
+ctest --test-dir build --output-on-failure
+python3 scratch/verify_98.py</code></pre>
+
+  <p>
+    <code>diff</code> prints nothing. The tests are 126 now, and the harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    A world can leave the program and come back. It took a language with one rule, a description of each component, and names wherever memory has numbers. The hard part was never the parser.
+    It was the promises: the same bytes for the same world, every number to the last bit, no loss without a word, and a good file on the disk at every moment.
+  </p>
+
+  <p>
+    And count what we found on the way: a model that lost its materials, warnings that nobody could see, assets that were not copied, and a library that says “saved”. None of them was in the new code. That is what a
+    file format does to an engine. It is the first one who asks for <em>everything</em>.
+  </p>
+
+  <p>
+    <strong>Next: 9.9 — Hot Reloading.</strong> You can change a level without compiling. You still have to build, stop the program, start it, and walk to the lantern again. In the next lesson the program watches its files, and
+    shaders, textures, meshes and levels change while it runs.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Bruce Dawson, <a href="https://randomascii.wordpress.com/2012/03/08/float-precisionfrom-zero-to-100-digits-2/">Float Precision — From Zero to 100+ Digits</a>, 2012: why nine, and everything else about it.</li>
+    <li>David Goldberg, <a href="https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html">What Every Computer Scientist Should Know About Floating-Point Arithmetic</a>, 1991: the proof is in the
+        section on binary to decimal conversion.</li>
+    <li>Ulf Adams, <a href="https://dl.acm.org/doi/10.1145/3192366.3192369">Ryū: fast float-to-string conversion</a>, PLDI 2018: the shortest digits without trying, as in <code>std::to_chars</code>.</li>
+    <li>Jason Gregory, <em>Game Engine Architecture</em>, 3rd edition, §15.3 and §16.3: worlds in files, and how large engines describe their types.</li>
+    <li>The Godot documentation, <a href="https://docs.godotengine.org/en/stable/engine_details/file_formats/tscn.html">TSCN file format</a>: a text format for scenes that has been in use for years, with the same
+        questions and other answers.</li>
+    <li>Dan Luu, <a href="https://danluu.com/file-consistency/">Files are hard</a>, 2015: what can still go wrong after §8.</li>
+  </ul>

@@ -1,0 +1,102 @@
+  <h2 id="listings">13. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.1</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>CMakeLists.txt</code></td><td>modified</td><td><code>ENGINE_WERROR</code>, the build rules, <code>tests/</code></td></tr>
+      <tr><td><code>cmake/BuildRules.cmake</code></td><td>new</td><td>no exceptions, no RTTI, a checked library</td></tr>
+      <tr><td><code>cmake/EngineHelpers.cmake</code></td><td>modified</td><td><code>STRICT</code> warnings; <code>engine_system_headers</code></td></tr>
+      <tr><td><code>engine/CMakeLists.txt</code></td><td>modified</td><td>strict, and stb and cgltf as <code>SYSTEM</code></td></tr>
+      <tr><td><code>tests/CMakeLists.txt</code></td><td>new</td><td>one test per rule</td></tr>
+      <tr><td><code>tests/build_rules/*.cpp</code></td><td>new</td><td>six programs; four must not compile, and one must not finish</td></tr>
+      <tr><td><code>.clang-format</code></td><td>new</td><td>the style of the code there is</td></tr>
+      <tr><td><code>.github/scripts/check-format.sh</code></td><td>new</td><td>checks the lines a change touched</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>modified</td><td>warnings are errors; <code>ctest</code>; format</td></tr>
+      <tr><td><code>engine/src/gfx/cubemap.cpp</code>, <code>frame_graph.cpp</code>, <code>raster.cpp</code>, <code>soft_renderer.cpp</code>, <code>font.cpp</code></td><td>modified</td><td>conversions written out, shadowing names renamed</td></tr>
+      <tr><td><code>engine/src/phys/solver.cpp</code>, <code>raycast.cpp</code>, <code>mesh_collider.cpp</code></td><td>modified</td><td>the same</td></tr>
+      <tr><td><code>engine/src/audio/sound.cpp</code>, <code>engine/src/core/actions.cpp</code></td><td>modified</td><td>the same; the four that MSVC saw</td></tr>
+      <tr><td><code>engine/include/engine/core/profile.hpp</code>, <code>engine/include/engine/gfx/image.hpp</code></td><td>modified</td><td>the same</td></tr>
+      <tr><td><code>scratch/verify_91.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">14. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+ctest --test-dir build --output-on-failure
+python3 scratch/verify_91.py --engine</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>Every demo looks as it did. What is new is this, in a quarter of a second:</p>
+
+  <pre><code class="lang-text">1/6 Test #1: build_rules.control ................   Passed    0.09 sec
+2/6 Test #2: build_rules.throws .................   Passed    0.03 sec
+3/6 Test #3: build_rules.casts_down .............   Passed    0.03 sec
+4/6 Test #4: build_rules.shadows ................   Passed    0.04 sec
+5/6 Test #5: build_rules.loses_digits ...........   Passed    0.04 sec
+6/6 Test #6: build_rules.indexes_past_the_end ...   Passed    0.00 sec</code></pre>
+
+  <p>
+    Now take a rule away. Delete <code>-Wshadow</code> from <code>cmake/EngineHelpers.cmake</code>, build, run
+    <code>ctest</code> again, and test 4 fails. Put it back. The harness ends with
+    <code>PASS: @@CHECKS@@ checks, 0 failures</code>; without <code>--engine</code> it runs three fewer and takes six
+    seconds.
+  </p>
+
+  <h2 id="recap">15. Recap &amp; next</h2>
+
+  <p>
+    The engine now has the rules its documents said it had. Exceptions and RTTI are off in everything we build, because an
+    exception thrown past code compiled without them does not stop, and cleans up nothing. That made the engine three per
+    cent smaller and no faster, and the reasons for doing it are about reading code and not about running it. Ten
+    warnings beyond the usual pair are on, two were tried and turned down, and the standard library checks every index
+    outside <code>Release</code> for a few per cent. A warning is an error in CI and a suggestion on your machine. Each
+    rule has a program that breaks it, each test has been seen to fail, and one of them found a rule that was switched on
+    and not in force.
+  </p>
+
+  <p>
+    Look once more at Figure 1. Five of the ten bugs stop before the program runs, and the last row, sixteen bits, stops
+    nowhere but in a test of the answer. Until now those tests have lived in <code>scratch/</code>, one harness per lesson,
+    run by whoever wrote it on the day it was written.
+  </p>
+
+  <p>
+    <strong>Next: 9.2 — A Testing Strategy for Engine Code.</strong> Which of those harnesses should run on every change,
+    what is worth testing in a renderer whose answer is a picture, and what to do about code that resists. The
+    <code>tests/</code> directory opened today gets the rest of its contents.
+  </p>
+
+  <h2 id="reading">16. Further reading</h2>
+
+  <ul class="reading">
+    <li>GCC, <a href="https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_exceptions.html">libstdc++ manual:
+        Exceptions</a> — “Doing without” describes what the library does under <code>-fno-exceptions</code>, and warns
+        about the case in §3.</li>
+    <li>Bjarne Stroustrup, <a href="https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p1947r0.pdf">C++ exceptions
+        and alternatives (P1947)</a>, 2019: the case for leaving them on, from the person who put them in.</li>
+    <li>Herb Sutter, <a href="https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0709r4.pdf">Zero-overhead
+        deterministic exceptions (P0709)</a>: section 2 has the survey of how many projects ban them, and why.</li>
+    <li>libc++, <a href="https://libcxx.llvm.org/Hardening.html">Hardening Modes</a>; GCC,
+        <a href="https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_macros.html">libstdc++ macros</a>, for
+        <code>_GLIBCXX_ASSERTIONS</code>.</li>
+    <li>OpenSSF, <a href="https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html">Compiler
+        Options Hardening Guide for C and C++</a>: the flags that matter when strangers send you input.</li>
+    <li>CMake, <a href="https://cmake.org/cmake/help/latest/prop_tgt/COMPILE_WARNING_AS_ERROR.html">COMPILE_WARNING_AS_ERROR</a>
+        and <a href="https://cmake.org/cmake/help/latest/prop_test/PASS_REGULAR_EXPRESSION.html">PASS_REGULAR_EXPRESSION</a>.</li>
+  </ul>

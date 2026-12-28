@@ -84,6 +84,7 @@
           <tr><td><strong><a href="#local-lights">Local lights</a></strong></td><td><code>intensity</code> = irradiance at 1&nbsp;m (π at 1&nbsp;m is the sun); <code>direction</code> is travel; cube-face cameras are mirrors, never <code>look_at</code></td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#compute">Compute</a></strong></td><td>Storage records are 16-byte rows; <code>cycle</code> only when a pass overwrites what it writes; a new pass between dependent dispatches; random = a hash of a name</td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#gltf-skins">Characters from glTF</a></strong></td><td>File rotations through <code>quat_from_xyzw</code> only; every node above a joint is a joint; the file&rsquo;s inverse binds, identity when absent; curves fitted to a tenth of <code>reduce</code>&rsquo;s tolerance, never judged at the midpoint</td><td class="mono">7</td></tr>
+          <tr><td><strong><a href="#gltf-materials">Materials from glTF</a></strong></td><td>Factor &times; texel; roughness G, metallic B, occlusion R, all linear; occlusion dims the sky and never the sun; emission is added last</td><td class="mono">6</td></tr>
           <tr><td><strong><a href="#units">Units</a></strong></td><td>metres, radians, seconds, kilograms; linear colour internally</td><td class="mono">1</td></tr>
           <tr><td><strong><a href="#euler">Euler angles</a></strong></td><td>Intrinsic <code>y-x-z</code> (yaw, pitch, roll), active, right-handed — an interface, never storage</td><td class="mono">7</td></tr>
           <tr><td><strong><a href="#quat">Quaternions</a></strong></td><td><code>{w, v}</code>, <code>w</code> first, <code>w = cos(θ/2)</code>; rotate by <code>q v q*</code>; <code>q·p</code> means “do <code>p</code>, then <code>q</code>”</td><td class="mono">7</td></tr>
@@ -101,6 +102,7 @@
           <tr><td><strong><a href="#joints">Joints</a></strong></td><td>A Jacobian row and two bounds, <code>C ≥ 0</code> satisfied; joints before contacts in every sweep</td><td class="mono">8</td></tr>
           <tr><td><strong><a href="#ragdolls">Ragdolls</a></strong></td><td><code>q = swing · twist</code>, twist first, about the bone; every body has exactly one owner</td><td class="mono">8</td></tr>
           <tr><td><strong><a href="#character">Character</a></strong></td><td>Not a rigid body: a massless capsule, walkable where <code>normal.y ≥ cos(max_slope)</code>, moved after the physics step</td><td class="mono">8</td></tr>
+          <tr><td><strong><a href="#queries">Queries</a></strong></td><td>A ray has an end, <code>t ∈ [0, 1]</code>; the grid is built at the end of the step; a mesh is static, one-sided and welded</td><td class="mono">8</td></tr>
           <tr><td><strong>Axis colours</strong></td><td>x/y/z = red/green/blue, always</td><td class="mono">0</td></tr>
         </tbody>
       </table>
@@ -137,6 +139,7 @@
       <li><a href="#local-lights">Local lights &mdash; units, falloff, the cone, and their shadows</a></li>
       <li><a href="#compute">Compute &mdash; the layout, the rows, and when a buffer keeps its contents</a></li>
       <li><a href="#gltf-skins">Characters from glTF &mdash; the skin, the order, the curves</a></li>
+      <li><a href="#gltf-materials">Materials from glTF &mdash; the slots, the channels, and the curve</a></li>
       <li><a href="#units">Units and angles</a></li>
       <li><a href="#euler">Euler angles &mdash; one of twenty-four</a></li>
       <li><a href="#axis-angle">Axis-angle &mdash; one convention, two ambiguities</a></li>
@@ -157,7 +160,11 @@
       <li><a href="#joints">Joints &mdash; a row, two bounds, and body-local anchors</a></li>
       <li><a href="#ragdolls">Ragdolls &mdash; swing, twist, and one owner</a></li>
       <li><a href="#character">The character controller &mdash; a question, not a body</a></li>
+      <li><a href="#queries">Queries and meshes &mdash; asking the world, and standing on it</a></li>
       <li><a href="#colour">Colour and diagram conventions</a></li>
+      <li><a href="#build-rules">The build&rsquo;s rules &mdash; and who enforces them</a></li>
+      <li><a href="#threads">Threads &mdash; who may call what</a></li>
+      <li><a href="#renderer">What the renderer looks for</a></li>
       <li><a href="#code">Code organization &mdash; the boundary</a></li>
       <li><a href="#verified">The verified-facts table</a></li>
     </ol>
@@ -2166,7 +2173,8 @@
             <td><strong>agrees</strong></td></tr>
         <tr><td>Index width</td><td>uint8, uint16 or uint32</td>
             <td><code>uint16</code> only (2.12)</td>
-            <td>reported as <code>too_many_vertices</code>, never truncated</td></tr>
+            <td>all read; a primitive over 65,536 vertices is <strong>cut into pieces</strong> that a
+                16-bit index can name (6.19), and never truncated</td></tr>
       </tbody>
     </table>
   </div>
@@ -2762,6 +2770,36 @@
        them as <code>bind_vs_rest</code>: 2.9&nbsp;&times;&nbsp;10<sup>&minus;6</sup> for Blender, which
        writes both from the rest pose. Lesson 7.7b &sect;5.</p>
   </div>
+
+  <h2 id="gltf-materials"><span class="num">7s</span>Materials from glTF &mdash; the slots, the channels, and the curve</h2>
+
+  <p>
+    Lesson 6.19. Every value is a <strong>factor times a texel</strong>. An absent picture is white and an absent factor
+    is 1, so nothing needs a flag; the emissive factor alone defaults to black.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <caption class="visually-hidden">The five glTF material slots: channels, colour space, and what each multiplies</caption>
+      <thead><tr><th>Slot</th><th>Channels</th><th>Colour space</th><th>Used as</th><th>Symptom when wrong</th></tr></thead>
+      <tbody>
+        <tr><td>Base colour</td><td>RGB, A</td><td>sRGB; A linear</td><td>&times; <code>material::albedo_factor</code> (and never <code>tint</code>, which a map replaces)</td><td>The artist&rsquo;s tint is missing</td></tr>
+        <tr><td>Metallic-roughness</td><td>G roughness, B metallic</td><td><strong>linear</strong></td><td>&times; <code>surface.roughness</code>, <code>surface.metallic</code></td><td>Not read: dark grey metal all over. Read as sRGB: needle highlights, 30&times; too bright at 0.5</td></tr>
+        <tr><td>Occlusion</td><td>R</td><td><strong>linear</strong></td><td><code>1 + strength &middot; (R &minus; 1)</code>, on the <strong>ambient or environment term only</strong></td><td>On everything: creases stay black in full sun</td></tr>
+        <tr><td>Emissive</td><td>RGB</td><td>sRGB</td><td>&times; factor &times; <code>KHR_materials_emissive_strength</code>; added last, multiplied by nothing</td><td>It lights nothing else: put a <code>local_light</code> there too</td></tr>
+        <tr><td>Normal</td><td>RGB</td><td><strong>linear</strong></td><td><code>scale</code> multiplies x and y before normalising</td><td>Scaling the angle, or z</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    <strong>Where an image is.</strong> A path relative to <em>the model</em> (percent-decoded), a <code>data:</code>
+    URI, or a buffer view inside the file. The store names an embedded one <code>model.glb:imageN</code>.
+    <strong>What is counted and not done:</strong> <code>TEXCOORD_1</code> and <code>KHR_texture_transform</code>
+    (<code>unsupported_texture_views</code>); one sampler per material, the base colour&rsquo;s.
+    <strong>Shader slots:</strong> t8 metallic-roughness, t9 occlusion, t10 emissive; the light list is t11, and still
+    storage slot 0 in C++.
+  </p>
 
   <h2 id="units"><span class="num">8</span>Units and angles</h2>
 
@@ -4265,7 +4303,7 @@
   <h2 id="character"><span class="num">9k</span>The character controller &mdash; a question, not a body</h2>
 
   <p>
-    Lesson 8.13, and the last decisions of Module 8.
+    Lesson 8.13.
   </p>
 
   <div class="tbl-scroll">
@@ -4324,6 +4362,53 @@
   </div>
 
 
+  <h2 id="queries"><span class="num">9l</span>Queries and meshes &mdash; asking the world, and standing on it</h2>
+
+  <p>
+    Lesson 8.14. How gameplay asks the physics world something, and what a level made of triangles is.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>A ray has an end.</strong> <code>origin + t&middot;displacement</code> with <code>t</code> in
+              <code>[0, 1]</code>, the same <code>t</code> a cast returns.</td>
+          <td>A ray is a cast of a point, and a question with no range walks to the edge of the world to answer
+              nothing.</td>
+        </tr>
+        <tr>
+          <td><strong>Starting inside a solid is not a hit</strong>; it is reported as <code>started_inside</code>.
+              Leave the asker out with <code>query_filter::ignore</code>.</td>
+          <td>There is no surface in front to hit, and a camera and a bullet want different things there.</td>
+        </tr>
+        <tr>
+          <td><strong>The grid is built at the end of the step</strong>, after <code>integrate_positions</code>.</td>
+          <td>It is then current for every query, and it is the next step's broadphase for free. Built before the
+              step, one ray in six missed a ball it was aimed at, at 10&nbsp;m/s.</td>
+        </tr>
+        <tr>
+          <td><strong>A filter may only be wrong towards &ldquo;maybe&rdquo;.</strong> A NaN keeps the box, the slab
+              test's exit is nudged later, a stale grid is widened.</td>
+          <td>8.8's contract. A wrong yes costs a test; a wrong no loses the hit, silently.</td>
+        </tr>
+        <tr>
+          <td><strong>A mesh collider is static, in world space, and one-sided.</strong> The front is
+              counter-clockwise. A body whose centre is behind a triangle is not touching it.</td>
+          <td>A triangle has two ways out and the level's author meant one. Moving things are boxes, capsules and
+              hulls.</td>
+        </tr>
+        <tr>
+          <td><strong>Weld by position before looking for neighbours</strong>, and clamp every contact normal to the
+              wedge between a triangle's normal and its neighbour's.</td>
+          <td>An exporter splits vertices, so by index nothing is adjacent. Unclamped, 21 of 40 frictionless crates
+              were stopped by the seams of a flat floor.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
   <h2 id="colour"><span class="num">10</span>Colour and diagram conventions</h2>
 
   <p>
@@ -4364,6 +4449,90 @@
 
   <!-- ===================================================================== -->
   <!-- ===================================================================== -->
+  <h2 id="build-rules"><span class="num">10c</span>The build&rsquo;s rules &mdash; and who enforces them</h2>
+
+  <p>
+    Lesson 9.1. Every row is checked by the compiler or by <code>ctest</code>, on four toolchains.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Where</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><strong>No exceptions, no RTTI, in the whole program</strong></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td>A throw that crosses code compiled without them runs no destructors, and <code>noexcept</code> does not stop
+                it. A game that throws catches before it returns to the engine.</td></tr>
+        <tr><td><strong>A warning is an error in CI</strong>, and not on your machine</td><td><code>-DENGINE_WERROR=ON</code></td>
+            <td>Nothing is left to count, and a new compiler does not stop your evening.</td></tr>
+        <tr><td>The engine is <code>STRICT</code>; demos get <code>-Wall -Wextra -Wshadow</code></td><td><code>engine_set_warnings</code></td>
+            <td>Everybody includes the engine&rsquo;s headers. Nobody builds on a demo.</td></tr>
+        <tr><td><strong>The standard library checks every index</strong>, except in <code>Release</code></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td>One to four per cent, against reading past the end.</td></tr>
+        <tr><td>Every rule has a program that breaks it</td><td><code>tests/build_rules/</code></td>
+            <td>A flag can be deleted and nothing breaks. The test looks for the compiler&rsquo;s words, never a flag&rsquo;s
+                name.</td></tr>
+        <tr><td><strong>The arithmetic is the arithmetic that was written</strong></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td><code>-ffp-contract=off</code> (9.2). Fusing leaves one of two products unrounded, and then
+                <code>a*b - c*d</code> is not exactly <code>-(c*d - a*b)</code>, on which 8.14&rsquo;s ray test depends.</td></tr>
+        <tr><td><strong>A test is true on every machine</strong> unless something is broken</td><td><code>tests/unit/</code></td>
+            <td>9.2. Timings, struct sizes and hashes of pictures belong in a lesson&rsquo;s harness.</td></tr>
+        <tr><td>A golden picture is 64&times;36 averages, and somebody looked at it</td><td><code>tests/golden/</code></td>
+            <td>A hash passes on one computer. <code>--target bless</code>, and read the diff.</td></tr>
+        <tr><td><code>git clang-format</code>, on changed lines only</td><td><code>.clang-format</code></td>
+            <td>The settings describe the code there is.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="threads"><span class="num">10d</span>Threads &mdash; who may call what</h2>
+
+  <p>
+    <a href="lessons/09-03-multithreading.html">Lesson 9.3</a>. What does not change may be read by everybody. What does has
+    one owner at a time, and <code>thread_owner</code> asserts it in a debug build.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>What</th><th>Who may call it</th></tr></thead>
+      <tbody>
+        <tr><td>Mathematics, collision tests, <code>raycast</code>, culling, sampling a clip</td><td>Anybody</td></tr>
+        <tr><td><code>query_world</code>, <code>mesh_collider</code>, <code>texture</code>, <code>mesh</code></td><td>Anybody, while nobody changes it</td></tr>
+        <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>Anybody, into a result of their own</td></tr>
+        <tr><td>Logging</td><td>Anybody, once the main thread has written a line</td></tr>
+        <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, solvers</td><td>One thread at a time</td></tr>
+        <tr><td><code>mixer</code></td><td>The thread that opened it; <code>mix_into</code>, the thread that mixes, which <strong>waits for nobody</strong></td></tr>
+        <tr><td><code>job_system</code></td><td>Anybody, jobs included. What it runs writes <strong>only its own</strong>, and gives the same
+            bits on any number of threads (<a href="lessons/09-04-job-system.html">9.4</a>)</td></tr>
+        <tr><td>Windows, events, ImGui</td><td>The main thread</td></tr>
+        <tr><td>An <code>SDL_GPUCommandBuffer</code></td><td>The thread that acquired it</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="renderer"><span class="num">10e</span>What the renderer looks for</h2>
+
+  <p>
+    <a href="lessons/09-05-renderer-assembled.html">Lesson 9.5</a>. <code>world_renderer</code> reads components and writes none.
+    Everything it draws has a <code>world_transform</code>, so call <code>rebuild_and_resolve</code> first.
+  </p>
+
+  <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>With a <code>world_transform</code> and&hellip;</th><th>an entity is</th></tr></thead>
+      <tbody>
+        <tr><td><code>renderable</code></td><td>a surface. <code>closed</code> means it has an inside, and its back faces are not drawn</td></tr>
+        <tr><td><code>local_light</code></td><td>a lamp. Position and direction are in the entity&rsquo;s own space; <code>range</code> and <code>clear</code> are metres</td></tr>
+        <tr><td><code>camera</code> and <code>active_camera</code></td><td>where we look from, along its &minus;z</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Inside the scene pass the order is: solid things, sky, glass from the back, sparks. Only solid things write depth. The sun is
+    a light and a picture in the sky; it lights once, as a light. An upload is recorded and runs after the submit, so no part
+    of a staging buffer is written twice in one command buffer.
+  </p>
+
   <h2 id="code"><span class="num">10b</span>Code organization &mdash; the boundary</h2>
 
   <p>
@@ -4504,6 +4673,9 @@
         <tr><td>A capsule's round bottom</td><td>with <code>R = r + skin</code> and slope limit <code>&theta;</code>: a free curb of <code>R(1 &minus; cos&nbsp;&theta;)</code>, an overhang of <code>R&nbsp;sin&nbsp;&theta;</code>, and a least step-up forward of <code>R(1 &minus; sin&nbsp;&theta;)</code> &mdash; 90.8, 219.2 and 90.8&nbsp;mm at the defaults</td><td>Derived and bisected, 8.13 &sect;6&ndash;&sect;8</td></tr>
         <tr><td>Carrying by velocity</td><td>a rider carried by the point velocity under it moves along a tangent: <code>|r|&sup2; &larr; |r|&sup2;(1 + (&omega;h)&sup2;)</code>, about <code>e<sup>&pi;&omega;h</sup></code> a revolution</td><td>Predicted and measured to four figures, 8.13 &sect;10</td></tr>
         <tr><td>Tunnelling odds</td><td>a body of radius <code>r</code> meeting a wall of thickness <code>w</code> goes through with probability <code>max(0, 1 &minus; (w/2 + r)/(v&middot;h))</code></td><td>Derived and phase-sampled, 8.13 &sect;9</td></tr>
+        <tr><td>Watertight ray&ndash;triangle test</td><td>two triangles sharing an edge evaluate it from the same two sheared vertices, so their edge functions are exact negatives: no ray misses both</td><td>Woop, Benthin &amp; Wald 2013; 90,000 rays at a closed ball, 8.14 &sect;4</td></tr>
+        <tr><td>Surface-area rule</td><td>a random line through a box enters a box inside it with probability equal to the ratio of their surface areas</td><td>Wald 2007; used and measured, 8.14 &sect;7</td></tr>
+        <tr><td>Passing through a sheet</td><td>a body of radius <code>r</code> crosses a surface of no thickness unseen with probability <code>max(0, 1 &minus; r/(v&middot;h))</code></td><td>Derived and phase-sampled, 8.14 &sect;10</td></tr>
         <tr><td>Length-scale law</td><td>scale every length by <code>s</code> with <code>g</code> fixed &rarr; every duration scales by <strong>&radic;s</strong></td><td>Derived from <code>d = &frac12;gt&sup2;</code>, 8.2 &sect;8</td></tr>
         <tr><td>NDC extents</td><td>lower-left <code>(−1,−1)</code>, upper-right <code>(1,1)</code> → <strong>+Y up</strong></td><td>SDL3 wiki, CategoryGPU</td></tr>
         <tr><td>NDC depth</td><td><strong><code>z ∈ [0,1]</code></strong>, 0 = near</td><td>SDL3 wiki, CategoryGPU</td></tr>

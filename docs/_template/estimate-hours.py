@@ -67,10 +67,14 @@ COMMENT_PER_HOUR = 900.0
 HOURS_PER_EXERCISE = 0.5
 OVERHEAD = 1.15
 
-TYPED_DIRS = ("src/", "engine/", "demos/", "shaders/", "cmake/")
-TYPED_EXT = (".hpp", ".cpp", ".h", ".c", ".inl", ".hlsl", ".cmake", ".txt")
+TYPED_DIRS = ("src/", "engine/", "demos/", "shaders/", "cmake/", "tests/", "packaging/", "tools/")
+TYPED_EXT = (".hpp", ".cpp", ".h", ".c", ".inl", ".hlsl", ".cmake", ".txt", ".py")
 COMMENT_C = re.compile(r"^\s*(//|/\*|\*)")
 COMMENT_CMAKE = re.compile(r"^\s*#")
+
+# A lesson whose code landed in commits of its own BEFORE the "Add Lesson" one (Module 9
+# does this, one commit per logical change): the commit to measure its code from.
+CODE_SINCE = {"9.1": "cb4a009", "9.2": "b14a33b", "9.3": "3057e7c", "9.4": "4a49473", "9.5": "5f80ad9", "9.6": "1564e32", "9.7": "75d5347", "9.8": "04ea9fd", "9.9": "54e6dc4", "9.10": "8c4fc46", "9.11": "e98b454", "9.12": "cd49990", "9.13": "206c8d8", "9.14": "0193b8e"}
 
 SECTION_RE = re.compile(r"(?=<h2\b)")
 DROP_BLOCKS = re.compile(
@@ -89,7 +93,7 @@ def typed(path: str) -> bool:
                                          or path.endswith("CMakeLists.txt"))
 
 
-def added_lines(sha: str) -> tuple[int, int]:
+def added_lines(sha: str, base: str | None = None) -> tuple[int, int]:
     """(code, comment) lines the commit added to typed files, renames detected.
 
     MOVED CODE IS NOT TYPED. Lesson 5.1 extracts two thousand lines from
@@ -98,8 +102,8 @@ def added_lines(sha: str) -> tuple[int, int]:
     line that matches (whitespace-trimmed) a line the same commit deleted from a
     typed file is counted as a move and priced at nothing. It also forgives the
     odd brace that happens to match, which is cheap to type anyway."""
-    out = subprocess.run(["git", "diff", "-M", "-U0", "--no-color", f"{sha}^", sha],
-                         cwd=REPO, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "diff", "-M", "-U0", "--no-color", base or f"{sha}^", sha],
+                         cwd=REPO, capture_output=True, text=True, errors="replace", check=True).stdout
     added: list[tuple[str, str]] = []
     deleted: dict[str, int] = {}
     old_path = new_path = None
@@ -186,7 +190,7 @@ def rows() -> list[dict]:
     for lesson in lessons:
         page = open(os.path.join(REPO, "docs", lesson.href), encoding="utf-8").read()
         sha = commits.get(lesson.lesson_id)
-        code, comment = added_lines(sha) if sha else (0, 0)
+        code, comment = added_lines(sha, CODE_SINCE.get(lesson.lesson_id)) if sha else (0, 0)
         words = prose_words(page)
         ex = exercise_count(page)
         raw, hours = estimate(words, code, comment, ex)

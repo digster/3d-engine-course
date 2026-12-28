@@ -159,6 +159,7 @@ void finish_perspective(light_camera& cam, int resolution, float half_angle,
 
 light_camera fit_spot(const local_light& light, int resolution, float near_plane)
 {
+    near_plane = std::max(near_plane, light.clear);
     light_camera cam;
     if (resolution <= 0 || near_plane <= 0.0f) { return cam; }
 
@@ -184,6 +185,7 @@ light_camera fit_spot(const local_light& light, int resolution, float near_plane
 light_camera fit_cube_face(const local_light& light, cube_face face, int resolution,
                            float near_plane)
 {
+    near_plane = std::max(near_plane, light.clear);
     light_camera cam;
     if (resolution <= 0 || near_plane <= 0.0f) { return cam; }
 

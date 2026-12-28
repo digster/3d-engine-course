@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/raycast.hpp · Engine API</title>
+<meta name="description" content="where does this line meet that shape?">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-ragdoll.html"><span class="dir">← Previous</span><span class="ttl">phys/ragdoll.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-rigid_body.html"><span class="dir">Next →</span><span class="ttl">phys/rigid_body.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>raycast.hpp</h1>
+  </div>
+<p class="deck">where does this line meet that shape?</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/raycast.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#ray_hit"><code>ray_hit</code></a> What a ray found.</li><li><a href="#raycast"><code>raycast</code></a> A ray against a sphere.</li><li><a href="#raycast-2"><code>raycast</code></a> A ray against an oriented box: the slab test in the box's own axes, keeping track of which face was entered last, because that face is the one hit.</li><li><a href="#raycast-3"><code>raycast</code></a> A ray against a capsule: the side, as a circle seen down the axis, then the two ends as spheres, and whichever comes first.</li><li><a href="#raycast-4"><code>raycast</code></a> Whichever of the three a <a href="phys-convex.html#placed_shape"><code>placed_shape</code></a> holds.</li><li><a href="#raycast-5"><code>raycast</code></a> <strong>A ray against anything with a support function</strong>, by sweeping a point.</li><li><a href="#triangle_ray"><code>triangle_ray</code></a> A ray, prepared for testing against many triangles.</li><li><a href="#triangle_hit"><code>triangle_hit</code></a> What a ray found out about a triangle.</li><li><a href="#raycast-6"><code>raycast</code></a> <strong>A ray against a triangle, with no gaps between neighbours</strong> (Woop, Benthin and Wald 2013).</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-14-scene-queries.html">8.14</a>. 8.13's <a href="phys-cast.html#cast"><code>cast</code></a> already answers this for every convex shape in the engine: sweep a sphere of radius zero. It costs several GJK calls to do it, and for the shapes a game actually has, a line and a surface meet where a quadratic or a division says they do. These are those divisions, and <a href="phys-cast.html#cast"><code>cast</code></a> is the independent program they are checked against (<a href="../lessons/08-14-scene-queries.html">8.14</a> §3).</p>
+<p class="api-sub">What they agree on</p>
+<ul><li><code>t</code> is a fraction of the ray's displacement, as in <a href="phys-cast.html#cast"><code>cast</code></a>.</li><li><code>normal</code> is the surface's outward normal, facing the ray's origin.</li><li>A ray that STARTS INSIDE a solid reports <code>started_inside</code> and is not a hit, as in <a href="phys-cast.html#cast"><code>cast</code></a>. There is no surface in front of it to hit; what the caller wants there differs (a camera wants to know, a bullet fired from inside its own gun wants to be left alone), so it is reported rather than decided.</li><li>A triangle has no inside, so it never reports that.</li></ul></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="ray_hit">ray_hit</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> ray_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What a ray found. The point is <code>r.at(t)</code>, and is not stored, because every caller has the ray.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="ray_hit-status"><a href="phys-cast.html#cast_status">cast_status</a> status = cast_status::clear</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ray_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p>Fraction of the displacement, as in <a href="phys-cast.html#cast_result"><code>cast_result</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ray_hit-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>Unit, outward: the surface, as the ray sees it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ray_hit-hit"><span class="api-k">bool</span> hit() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<h2 id="part-1">The solids</h2>
+
+<section class="api-i"><h3 id="raycast">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#ray_hit">ray_hit</a> raycast(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <span class="api-k">const</span> <a href="math-bounds.html#sphere">engine::sphere</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A ray against a sphere. The quadratic, arranged so that it survives distance.</p>
+<p>The school form computes the discriminant <code>b² − ac</code>, and for a sphere far away that is the difference of two enormous numbers whose difference is <code>r²</code>: a ball one metre across, four kilometres off, has its radius entirely inside the rounding of <code>b²</code>. Measuring the ray's CLOSEST APPROACH to the centre first and comparing it with the radius asks the same question of two numbers the size of the ball. <a href="../lessons/08-14-scene-queries.html">8.14</a> §3 measures both.</p>
+</section>
+<section class="api-i"><h3 id="raycast-2">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#ray_hit">ray_hit</a> raycast(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <span class="api-k">const</span> <a href="phys-shape.html#obb">obb</a>&amp; box)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A ray against an oriented box: the slab test in the box's own axes, keeping track of which face was entered last, because that face is the one hit.</p>
+</section>
+<section class="api-i"><h3 id="raycast-3">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#ray_hit">ray_hit</a> raycast(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <span class="api-k">const</span> <a href="phys-shape.html#capsule">capsule</a>&amp; c)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A ray against a capsule: the side, as a circle seen down the axis, then the two ends as spheres, and whichever comes first.</p>
+</section>
+<section class="api-i"><h3 id="raycast-4">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#ray_hit">ray_hit</a> raycast(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <span class="api-k">const</span> <a href="phys-convex.html#placed_shape">placed_shape</a>&amp; s)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Whichever of the three a <a href="phys-convex.html#placed_shape"><code>placed_shape</code></a> holds.</p>
+</section>
+<section class="api-i"><h3 id="raycast-5">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#ray_hit">ray_hit</a> raycast(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; c)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>A ray against anything with a support function</strong>, by sweeping a point.</p>
+<p>For a hull, or a shape somebody adds later. It is <a href="phys-cast.html#cast"><code>cast</code></a> with a one-millimetre skin, then one last Newton step to close the millimetre: <a href="phys-cast.html#cast"><code>cast</code></a> cannot finish AT the surface (<a href="../lessons/08-13-character-controller.html">8.13</a> §3: a landing exactly on it reads as an overlap), but from a millimetre away, along a known normal, the rest is a division.</p>
+</section>
+<h2 id="part-2">The triangle</h2>
+
+<section class="api-i"><h3 id="triangle_ray">triangle_ray</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> triangle_ray</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A ray, prepared for testing against many triangles.</p>
+<p>The preparation is a change of coordinates in which the ray starts at the origin and runs straight down the z axis — so that it is a single POINT in x and y, and "does the ray pass through the triangle" becomes 2.2's question, "is this pixel inside this triangle", with 2.2's answer: the signs of three edge functions.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-kx"><span class="api-k">int</span> kx = 0</span></code></pre><div class="api-doc"><p>Which world axis plays x, y and z. z is the axis</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-ky"><span class="api-k">int</span> ky = 1</span></code></pre><div class="api-doc"><p>the ray moves along most, so nothing below divides</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-kz"><span class="api-k">int</span> kz = 2</span></code></pre><div class="api-doc"><p>by a number near zero.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sx"><span class="api-k">float</span> sx = 0.0f</span></code></pre><div class="api-doc"><p>The shear that straightens the ray onto z,</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sy"><span class="api-k">float</span> sy = 0.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sz"><span class="api-k">float</span> sz = 1.0f</span></code></pre><div class="api-doc"><p>and the scale that makes z read in units of <code>t</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-triangle_ray">triangle_ray()= <span class="api-k">default</span></span>
+<span id="triangle_ray-triangle_ray-2"><span class="api-k">explicit</span> triangle_ray(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r)</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="triangle_hit">triangle_hit</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> triangle_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What a ray found out about a triangle.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-hit"><span class="api-k">bool</span> hit = <span class="api-k">false</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-front"><span class="api-k">bool</span> front = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Met from the side its normal points to.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-w0"><span class="api-k">float</span> w0 = 0.0f, w1 = 0.0f, w2 = 0.0f</span></code></pre><div class="api-doc"><p>Barycentric: weights of a, b, c. Sum to 1.</p></div></div>
+</section>
+<section class="api-i"><h3 id="raycast-6">raycast</h3>
+<pre class="api-sig"><code><a href="phys-raycast.html#triangle_hit">triangle_hit</a> raycast(<span class="api-k">const</span> <a href="phys-raycast.html#triangle_ray">triangle_ray</a>&amp; r, <span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; tri, <span class="api-k">float</span> t_max = 1.0f)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>A ray against a triangle, with no gaps between neighbours</strong> (Woop, Benthin and Wald 2013).</p>
+<p>The property that matters is not accuracy, it is AGREEMENT. Two triangles that share an edge compute that edge's function from the same two vertices, the same products in the same order with the sign flipped, so a ray cannot be a hair outside both of them. The version everybody writes first (Möller and Trumbore 1997) works in each triangle's own frame, two neighbours round differently, and a ray aimed at their shared edge can slip between them: a bullet through a closed wall. <a href="../lessons/08-14-scene-queries.html">8.14</a> §4 counts them.</p>
+<p>Zero on an edge counts as inside, on BOTH triangles. 2.2 needed a tie-break (the top-left rule) because a pixel must be painted once; a query wants the nearest hit, and finding it twice is finding it.</p>
+<p>Both faces are reported, and <code>front</code> says which; a one-sided mesh filters.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

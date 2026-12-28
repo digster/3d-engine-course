@@ -144,6 +144,47 @@ enum class gltf_status
 /// The same split every real pipeline makes, and the reason it survives contact
 /// with reality: the importer runs once, offline in Module 9, and its output has
 /// to be serializable. A handle is not.
+/// **An image the file uses: named by a path, or carried inside the file.**
+///
+/// Lesson 6.19. glTF lets an image be any of three things, and a loader that reads
+/// only the first draws most downloaded models untextured:
+///
+///   * a `uri` that is a path, relative to the model's own directory;
+///   * a `uri` that is a `data:` URI, the encoded picture in base64;
+///   * a `bufferView`: the encoded picture, byte for byte, inside the `.glb`.
+///
+/// The last two arrive here the same way, as `bytes`. They are still a PNG or a JPEG:
+/// nothing is decoded in this file, because decoding is `image.cpp`'s job and because
+/// an asset store may decide it already has the picture.
+struct gltf_image_desc
+{
+    std::string name;               ///< as written, or `"image_3"`; never empty
+    std::string uri;                ///< percent-decoded path, or empty when embedded
+    std::string mime;               ///< `"image/png"`, `"image/jpeg"`, or empty if unsaid
+    std::vector<std::byte> bytes;   ///< the encoded file, when it was inside this one
+
+    [[nodiscard]] bool embedded() const { return !bytes.empty(); }
+};
+
+/// **One of a material's texture slots.** Lesson 6.19.
+struct gltf_texture_ref
+{
+    int image = -1;             ///< index into `gltf_scene_data::images`, or -1 for none
+    sampler samp{};             ///< filters and wrapping, as for `base_colour_uri`
+
+    /// Whether the sampler's `minFilter` asked for mipmaps at all. `NEAREST` and
+    /// `LINEAR` do not; the four `_MIPMAP_` ones and an unsaid filter do.
+    bool wants_mips = true;
+
+    /// Which `TEXCOORD_n` the file wants. **We read set 0 only**, so anything else is
+    /// drawn with the wrong coordinates and is counted in
+    /// `gltf_report::unsupported_texture_views`.
+    int tex_coord = 0;
+
+    [[nodiscard]] bool present() const { return image >= 0; }
+};
+
+/// A material as the file has it: numbers, and indices of images. `material` (material.hpp) is what we make of it.
 struct gltf_material_desc
 {
     /// The material's name in the file, or a generated `"material_3"` when it
@@ -214,7 +255,8 @@ struct gltf_material_desc
 
     /// The URI of `baseColorTexture`'s image, or empty for none.
     ///
-    /// A **relative path as written in the file**, percent-decoded. Resolving it
+    /// A **relative path as written in the file**, percent-decoded (since 6.19: this
+    /// comment promised it from 6.6 on, and nothing did it). Resolving it
     /// is the asset store's job, against its own search path — which is the
     /// difference between a loader and an asset system, and the reason a `.gltf`
     /// referencing `"../shared/wood.png"` cannot reach outside the search root.
@@ -268,12 +310,36 @@ struct gltf_material_desc
     /// flag. Named as a gap rather than silently dropped — see Exercise 3.
     float normal_scale = 1.0f;
 
-    /// Still counted and not read: a metallic-roughness texture is linear data
-    /// like a normal map, so `texel_space` unblocked it too — but reading it
-    /// means per-texel roughness and metallic, which is a change to the shading
-    /// equation's inputs rather than to its normal. The factors import
-    /// completely; only the per-texel variation is missing.
+    /// Whether the file asked for one. **Read since Lesson 6.19**; the reference is
+    /// `metallic_roughness` below. The flag stays, like `wants_normal_texture`,
+    /// because "did the file ask" and "did we get it" are different questions.
     bool wants_metallic_roughness_texture = false;
+
+    // ---- Lesson 6.19: the rest of the material -----------------------------
+    //
+    // Five slots, all the same shape. The first two repeat `base_colour_uri` and
+    // `normal_uri` as image references, because an image inside the file has no URI.
+
+    gltf_texture_ref base_colour_map{};
+    gltf_texture_ref normal_map{};
+
+    /// `metallicRoughnessTexture`. **Roughness in G, metallic in B**, both LINEAR, each
+    /// multiplied by its factor in `surface`. R is not used by this slot, which is why
+    /// exporters put occlusion there.
+    gltf_texture_ref metallic_roughness{};
+
+    /// `occlusionTexture`: how much of the sky each point can see, in R, LINEAR. It
+    /// dims INDIRECT light only (§3.9.3). Very often the same image as the slot above.
+    gltf_texture_ref occlusion{};
+    float occlusion_strength = 1.0f;   ///< 0 ignores the map, 1 believes it
+
+    /// `emissiveTexture`, sRGB-encoded like any colour, times `emissive_factor`.
+    gltf_texture_ref emissive{};
+
+    /// `emissiveFactor` times `KHR_materials_emissive_strength`, so it may exceed 1:
+    /// a lamp is brighter than white paper, and 6.12's HDR buffer is where that lives.
+    /// **Black by default**, which is what makes a map alone emit nothing.
+    linear_rgb emissive_factor{0.0f, 0.0f, 0.0f};
 
     /// `doubleSided`. Feeds `cull_of`'s second argument — the INTENT half of
     /// Lesson 6.5's pair, which is exactly what this flag is: the mesh still
@@ -496,6 +562,7 @@ struct gltf_animation_desc
 /// caller keeps its capacity across loads.
 struct gltf_scene_data
 {
+    std::vector<gltf_image_desc> images;       ///< Lesson 6.19; materials name them by index
     std::vector<gltf_primitive> primitives;
     std::vector<gltf_material_desc> materials;
 
@@ -507,6 +574,7 @@ struct gltf_scene_data
 
     void clear()
     {
+        images.clear();
         primitives.clear();
         materials.clear();
         nodes.clear();
@@ -563,12 +631,20 @@ struct gltf_report
     // ---- What we did not build ---------------------------------------------
     int skipped_non_triangles = 0;  ///< point/line/strip/fan primitives dropped
     int skipped_no_positions = 0;   ///< primitives with no POSITION
-    int skipped_too_large = 0;      ///< primitives over the uint16 index ceiling
+    int skipped_too_large = 0;      ///< always zero since 6.19, which cuts them instead
 
-    /// The largest vertex count seen in one primitive, whether or not it fit.
-    /// The number to quote when `too_many_vertices` fires, because it says how
-    /// far over the ceiling the asset actually is.
+    /// The largest vertex count seen in one primitive, as the FILE has it.
     int max_primitive_vertices = 0;
+
+    // ---- Lesson 6.19 -------------------------------------------------------
+    int split_primitives = 0;       ///< primitives cut because they were over the ceiling
+    int repeated_vertices = 0;      ///< vertices written twice because a cut ran past them
+    int embedded_images = 0;        ///< images carried inside the file rather than named
+
+    /// Texture slots that asked for something we do not do: a `texCoord` other than 0,
+    /// or a `KHR_texture_transform`. They are drawn, with the wrong coordinates, and
+    /// this is the number that says why.
+    int unsupported_texture_views = 0;
 
     // ---- Skins and animation (Lesson 7.7b) ---------------------------------
     int skins = 0;                  ///< `skins` entries
@@ -603,13 +679,16 @@ struct gltf_report
 /// routinely exceed it and a `.glb` from Blender may hold a single 200k-vertex
 /// primitive.
 ///
-/// **It is reported, never silently truncated**, and that distinction is the
-/// whole reason the constant is public. A loader that wraps the index around
-/// produces geometry that renders — as a spray of triangles connecting the wrong
-/// corners of the model — and there is no message anywhere saying what happened.
-/// Widening the index type is a real answer and it costs real bytes; splitting
-/// the primitive is the other real answer and it costs real code. Both are
-/// exercises, and neither is a thing to guess at inside a loader.
+/// **A primitive over it is CUT INTO PIECES that fit** (Lesson 6.19; until then it was
+/// refused, and counted in `skipped_too_large`). A file's indices may be 32-bit and all
+/// of them are honoured: what is limited to sixteen bits is a DRAW, not a model. The
+/// other answer is to widen the engine's index type, which costs every mesh twice the
+/// index memory for the sake of the few that need it; cutting costs the vertices on the
+/// cut, and 6.19 §9 measures both.
+///
+/// What must never happen is the third thing, wrapping the index round. That produces
+/// geometry that renders, as a spray of triangles between the wrong corners of the
+/// model, with no message anywhere saying what happened.
 inline constexpr int k_max_primitive_vertices = 65536;
 
 /// Parse glTF bytes into descriptions.

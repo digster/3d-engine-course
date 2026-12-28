@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scene/physics_scene.hpp · Engine API</title>
+<meta name="description" content="a level that one can walk about in, and things in it that fall.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="scene-live_reload.html"><span class="dir">← Previous</span><span class="ttl">scene/live_reload.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="scene-scene_file.html"><span class="dir">Next →</span><span class="ttl">scene/scene_file.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · scene</div>
+    <h1>scene/<wbr>physics_<wbr>scene.hpp</h1>
+  </div>
+<p class="deck">a level that one can walk about in, and things in it that fall.</p>
+<pre class="api-sig"><code>#include &lt;engine/scene/physics_scene.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#solid"><code>solid</code></a> A component: this is in the way, and it moves for nobody.</li><li><a href="#falling_form"><code>falling_form</code></a> What a <a href="scene-physics_scene.html#falling"><code>falling</code></a> thing is taken for.</li><li><a href="#falling"><code>falling</code></a> A component: this falls, rolls, piles up, and can be pushed.</li><li><a href="#add_physics_components"><code>add_physics_components</code></a> Tell a level's reader (<code>scene_file.hpp</code>) about the two: "solid" and "falling".</li><li><a href="#knock"><code>knock</code></a> Two things have hit each other in the last step, hard enough to be heard.</li><li><a href="#physics_scene"><code>physics_scene</code></a> The physics of one level.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-14-capstone.html">9.14</a>. Module 8 has built everything that is needed for this, and every program since has put it together again: the pairs of the grid, the contacts with the level, the impulses of the last step, the solver, and at the end everybody's new place. That is a hundred lines, and there is an order in them that one can get wrong. This is what <a href="gfx-world_renderer.html#world_renderer"><code>world_renderer</code></a> (<a href="../lessons/09-05-renderer-assembled.html">9.5</a>) is for pictures:</p>
+<pre class="api-as-is"><code>entity house  { model { file house.glb }; solid }                         in the level
+entity crate  { transform { ... }; renderable { ... }; falling { mass 12 } }
+
+engine::physics_scene physics(world, assets);
+physics.begin();                                  // when the level has been read and resolved
+const auto me = physics.add_walker({0, 0, 3});
+...
+physics.walk(me, wish, jump, h);                  // sixty times a second
+physics.step(h);
+...
+physics.place(alpha);                             // once for each picture, before `hierarchy` resolves it</code></pre>
+<p>Who wants joints, ragdolls or materials of their own takes the parts of <code>phys/</code> as before. Nothing here is hidden from them.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="solid">solid</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> solid</code></pre>
+<p>A component: this is in the way, and it moves for nobody. Its shape is its mesh, triangle by triangle, and so is that of everything that hangs on it. One can put a whole <code>model</code> into a level like this.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="solid-friction"><span class="api-k">float</span> friction = 0.6f</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="falling_form">falling_form</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> falling_form</code></pre>
+<p>What a <a href="scene-physics_scene.html#falling"><code>falling</code></a> thing is taken for.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="falling_form-box">box</span></code></pre><div class="api-doc"><p>the box round its mesh the ball in that box</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falling_form-ball">ball</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="falling">falling</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> falling</code></pre>
+<p>A component: this falls, rolls, piles up, and can be pushed. It must not hang on anything that moves.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="falling-form"><a href="scene-physics_scene.html#falling_form">falling_form</a> form = falling_form::box</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falling-mass"><span class="api-k">float</span> mass = 10.0f</span></code></pre><div class="api-doc"><p>kilograms</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falling-friction"><span class="api-k">float</span> friction = 0.6f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falling-bounce"><span class="api-k">float</span> bounce = 0.0f</span></code></pre><div class="api-doc"><p>0 stays down, 1 comes back up as high</p></div></div>
+</section>
+<section class="api-i"><h3 id="add_physics_components">add_physics_components</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> add_physics_components(<a href="scene-component_types.html#component_types">component_types</a>&amp; types)</code></pre>
+<p>Tell a level's reader (<code>scene_file.hpp</code>) about the two: "solid" and "falling".</p>
+</section>
+<section class="api-i"><h3 id="knock">knock</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> knock</code></pre>
+<p>Two things have hit each other in the last step, hard enough to be heard.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="knock-a"><a href="ecs-entity.html#entity">ecs::entity</a> a{}</span></code></pre><div class="api-doc"><p>something <a href="scene-physics_scene.html#falling"><code>falling</code></a></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="knock-b"><a href="ecs-entity.html#entity">ecs::entity</a> b{}</span></code></pre><div class="api-doc"><p>whatever it has met. Null if that is a walker</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="knock-at"><a href="math-vec3.html#vec3">vec3</a> at{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="knock-speed"><span class="api-k">float</span> speed = 0.0f</span></code></pre><div class="api-doc"><p>metres a second, along the line on which they met</p></div></div>
+</section>
+<section class="api-i"><h3 id="physics_scene">physics_scene</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> physics_scene</code></pre>
+<p>The physics of one level. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-physics_scene">physics_scene(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets)</span></code></pre><div class="api-doc"><p>Both must live longer than this.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-begin"><span class="api-k">void</span> begin()</span></code></pre><div class="api-doc"><p>Look at the level and make shapes of what is in it. It needs <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a> to be up to date. Whatever was here before, walkers too, is gone. A number of things that could not be used is in <code>ignored</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-step"><span class="api-k">void</span> step(<span class="api-k">float</span> h)</span></code></pre><div class="api-doc"><p>One step of <code>h</code> seconds: gravity, contacts, friction, and to rest.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-place"><span class="api-k">void</span> place(<span class="api-k">float</span> alpha)</span></code></pre><div class="api-doc"><p>Write into each <a href="scene-physics_scene.html#falling"><code>falling</code></a> thing's <a href="math-transform.html#transform"><code>transform</code></a> where it is between the last step and the one before (<a href="../lessons/01-04-fixed-timestep.html">1.4</a>).</p></div></div>
+<h4>Somebody who walks (8.13)</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-add_walker">std::size_t add_walker(<a href="math-vec3.html#vec3">vec3</a> feet, <span class="api-k">const</span> <a href="phys-character.html#character_config">phys::character_config</a>&amp; cfg = {})</span></code></pre><div class="api-doc"><p>Where they stand, by their feet. The number is what the functions below want.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-walk"><span class="api-k">void</span> walk(std::size_t walker, <a href="math-vec3.html#vec3">vec3</a> wish, <span class="api-k">float</span> jump, <span class="api-k">float</span> h)</span></code></pre><div class="api-doc"><p>Move with <code>wish</code> metres a second over the ground, for one step. Up and down is not the walker's business: they fall by themselves, and <code>jump</code> is a height in metres, which counts only while they stand on something.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-feet"><a href="math-vec3.html#vec3">vec3</a> feet(std::size_t walker, <span class="api-k">float</span> alpha = 1.0f) <span class="api-k">const</span></span>
+<span id="physics_scene-on_the_ground"><span class="api-k">bool</span> on_the_ground(std::size_t walker) <span class="api-k">const</span></span>
+<span id="physics_scene-put_walker"><span class="api-k">void</span> put_walker(std::size_t walker, <a href="math-vec3.html#vec3">vec3</a> feet)</span></code></pre></div>
+<h4>Questions</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-view"><a href="phys-query.html#query_world">phys::query_world</a> view() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>For <a href="phys-query.html#raycast"><code>phys::raycast</code></a>, <a href="phys-query.html#shapecast"><code>shapecast</code></a>, <a href="phys-query.html#overlap"><code>overlap</code></a> and <a href="phys-query.html#visible"><code>visible</code></a> (<a href="../lessons/08-14-scene-queries.html">8.14</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-entity_of"><a href="ecs-entity.html#entity">ecs::entity</a> entity_of(
+    std::uint32_t body,
+    std::uint32_t <a href="phys-triangle.html#triangle">triangle</a> = <a href="phys-mesh_collider.html#k_no_triangle">phys::k_no_triangle</a>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>What a hit has hit. <a href="phys-triangle.html#triangle"><code>triangle</code></a> is <a href="phys-query.html#query_hit"><code>query_hit::triangle</code></a>, for something <a href="scene-physics_scene.html#solid"><code>solid</code></a>. Null for a walker.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-body_of"><a href="phys-rigid_body.html#rigid_body">phys::rigid_body</a>* body_of(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre><div class="api-doc"><p>The body of something <a href="scene-physics_scene.html#falling"><code>falling</code></a>, to push it, or null. Do not keep the pointer.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-body_of_walker">std::uint32_t body_of_walker(std::size_t walker) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The number that <a href="phys-query.html#query_filter"><code>query_filter::ignore</code></a> wants, so that a ray from a walker's head does not hit the walker.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-knocks">std::span&lt;<span class="api-k">const</span> <a href="scene-physics_scene.html#knock">knock</a>&gt; knocks() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>What has met in the last step.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="physics_scene-triangles">std::size_t triangles() <span class="api-k">const</span></span>
+<span id="physics_scene-bodies">std::size_t bodies() <span class="api-k">const</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

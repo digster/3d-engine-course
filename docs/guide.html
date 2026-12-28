@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A First Game · Engine API</title>
+<meta name="description" content="From an empty file to a small game with this engine, in six steps, for somebody who has not read the course.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="index.html">Contents</a>
+    <a href="api/index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="idx-l" href="api/index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">Guide</div>
+    <h1>A First Game</h1>
+  </div>
+  <p class="deck">
+    From an empty file to a small game, in six steps. You do not need the course for it: only C++, and somebody who has built the engine once. At the end
+    there is a table with what comes next, and where it is described.
+  </p>
+
+  <figure class="api-shot"><img src="shared/first-game.jpg" width="960" height="540" alt="A glowing cube on a dark floor among golden rings; in the corner it says 1 of 7"></figure>
+
+  <h2 id="build">Before you start</h2>
+
+  <pre><code class="lang-bash">git clone https://github.com/digster/3d-engine-course
+cd 3d-engine-course
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/first_game</code></pre>
+
+  <p>
+    CMake fetches SDL and the other libraries by itself. You also need <code>shadercross</code>, which compiles the shaders (<a href="lessons/04-03-shader-toolchain.html">4.3</a>), and a graphics card with Vulkan, Direct3D 12 or Metal.
+    W, A, S and D move; collect the rings.
+  </p>
+  <p>
+    The whole game is one file, <code>demos/first_game/main.cpp</code>. What you see below is cut out of it when this page is made, so it is what you have just compiled. For a game of your own, copy the directory, and add five lines to
+    <code>demos/CMakeLists.txt</code> as there are for <code>first_game</code>.
+  </p>
+
+  <h2 id="level">1. A level</h2>
+
+  <p>
+    A world consists of <strong>entities</strong>, and an entity is nothing but a number. What it is, its <strong>components</strong> say: with a <code>transform</code> it is somewhere, with a <code>renderable</code> one sees it, with a <code>lamp</code> it shines. A level is a list of them, as text:
+  </p>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">const char* const k_level = R&quot;(scene 1
+
+entity moon {
+    sun { direction 0.5 -0.8 -0.35; colour 0.55 0.65 1; irradiance 0.5 }
+    sky { zenith 0.01 0.015 0.05; horizon 0.05 0.05 0.09; ground 0.01 0.01 0.01 }
+}
+entity floor {
+    transform { position 0 -0.1 0; scale 14 0.2 14 }
+    renderable { mesh cube; tint #6a6a78 }
+}
+entity player {
+    transform { position 0 0.25 0; scale 0.5 0.5 0.5 }
+    renderable { mesh cube; tint #ffce80; emissive 1.2 0.7 0.25 }
+    lamp { position 0 3 0; colour 1 0.7 0.4; intensity 14; range 9 }
+}
+entity eye {
+    transform { position 0 7 8 }
+    camera { fovy 42 }
+    active_camera
+}
+)&quot;;
+constexpr int k_rings = 7;
+constexpr float k_edge = 6.5f;</code></pre></figure>
+
+  <p>
+    One unit is one metre, y is up, and angles are in degrees. Usually this is a file in <code>assets/</code>, and you do not write it but build it with the mouse: start <code>world --edit</code> (<a href="lessons/09-10-editor.html">9.10</a>). Which components there are, and what their fields mean, is in
+    <a href="api/scene-component_types.html"><code>component_types.hpp</code></a>.
+  </p>
+
+  <h2 id="program">2. A program</h2>
+
+  <p>
+    A program is a class made from <a href="api/platform-app.html"><code>engine::app</code></a>. You do not write a loop. The engine has one, and it calls you: once at the start (<code>on_start</code>), sixty times in each second to calculate
+    (<code>on_fixed_step</code>), and once for every picture (<code>on_frame</code>).
+  </p>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">class first_game final : public engine::app
+{
+    engine::app_config configure(int, char*[]) override
+    {
+        return {.title = &quot;A First Game&quot;, .draw_to = engine::surface::gpu};
+    }
+
+    bool on_start() override
+    {
+        if (!view_.create(window())) { return false; }
+        settings_.sun.ambient = {0.02f, 0.02f, 0.04f};   // it is night
+
+        (void)assets_.insert_mesh(&quot;cube&quot;, engine::with_normals(engine::cube_mesh(), engine::normal_style::flat));
+        ring_ = assets_.insert_mesh(&quot;ring&quot;, engine::make_torus(48, 24, 0.35f, 0.1f));
+
+        engine::component_types types;
+        engine::add_engine_components(types);
+        if (!engine::read_scene(k_level, world_, assets_, types).ok()) { return false; }
+        player_ = ecs::find_named(world_, &quot;player&quot;);
+
+        begin_input();
+        begin_text();
+        put_rings();
+        return true;
+    }</code></pre></figure>
+
+  <p>
+    Three objects do the work here. The <a href="api/asset-asset_store.html"><code>asset_store</code></a> owns everything that is loaded or calculated, by name: the level says <code>mesh cube</code>, and that is the mesh we have put in under this name.
+    The <a href="api/ecs-registry.html"><code>registry</code></a> is the world. And the <a href="api/gfx-world_renderer.html"><code>world_renderer</code></a> draws it. At the very bottom of the file stands <code>ENGINE_MAIN(first_game)</code>, in place of <code>main</code>.
+  </p>
+
+  <h2 id="moving">3. Moving</h2>
+
+  <p>
+    Do not ask for keys in your game, but for what the player <em>means</em>. Then a second key, or a different one, is a line in one place:
+  </p>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">void begin_input()
+{
+    along_ = keys_.declare(&quot;along&quot;);
+    across_ = keys_.declare(&quot;across&quot;);
+    for (const SDL_Scancode k : {SDL_SCANCODE_W, SDL_SCANCODE_UP}) { keys_.bind_key(along_, k, -1.0f); }
+    for (const SDL_Scancode k : {SDL_SCANCODE_S, SDL_SCANCODE_DOWN}) { keys_.bind_key(along_, k, 1.0f); }
+    for (const SDL_Scancode k : {SDL_SCANCODE_A, SDL_SCANCODE_LEFT}) { keys_.bind_key(across_, k, -1.0f); }
+    for (const SDL_Scancode k : {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT}) { keys_.bind_key(across_, k, 1.0f); }
+}
+
+void on_input() override { keys_.update(in()); }
+
+void on_fixed_step(float h) override   // sixty times a second, on every computer
+{
+    const vec3 wish{keys_.value(across_), 0.0f, keys_.value(along_)};
+    speed_ = speed_ + (engine::normalised(wish) * 6.0f - speed_) * (1.0f - std::exp(-8.0f * h));
+
+    transform&amp; t = *world_.get&lt;transform&gt;(player_);
+    t.position = t.position + speed_ * h;
+    t.position.x = std::fmin(std::fmax(t.position.x, -k_edge), k_edge);
+    t.position.z = std::fmin(std::fmax(t.position.z, -k_edge), k_edge);
+
+    collect(t.position);
+    if (left_ &gt; 0) { seconds_ += h; }
+}</code></pre></figure>
+
+  <p>
+    <code>on_fixed_step</code> always gets the same <code>h</code>, a sixtieth of a second, whether the computer draws 30 pictures or 240. So a jump is as high everywhere (<a href="lessons/01-04-fixed-timestep.html">1.4</a>). Change the world only there.
+    The line with <code>exp</code> lets the speed approach what is wanted, and that feels better than a speed that is there at once.
+  </p>
+
+  <h2 id="todo">4. Something to do</h2>
+
+  <p>
+    A component of your own is any <code>struct</code>, even an empty one: here it only says “this is a ring”. <code>view&lt;transform, ring&gt;</code> goes through everybody who has both.
+  </p>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">struct ring
+{
+};
+
+void put_rings()
+{
+    left_ = k_rings;
+    seconds_ = 0.0f;
+    for (int i = 0; i &lt; k_rings; ++i)
+    {
+        const float a = 2.4f * static_cast&lt;float&gt;(i);   // never twice in the same direction
+        const float r = 2.0f + 0.65f * static_cast&lt;float&gt;(i);
+        const ecs::entity e = world_.create();
+        ecs::add_hierarchy_components(world_, e, {.position = {r * std::cos(a), 0.5f, r * std::sin(a)}});
+        world_.add(e, engine::renderable{.mesh = ring_, .mat = {.tint = 0xFFFFC05Au, .surface = {.roughness = 0.25f, .metallic = 1.0f}}});
+        world_.add(e, ring{});
+    }
+}
+
+void collect(vec3 from)
+{
+    ecs::entity found;
+    world_.view&lt;transform, ring&gt;().each([&amp;](ecs::entity e, transform&amp; t, ring&amp;) {
+        t.rotation = engine::normalised(engine::quat_y(0.03f) * t.rotation);
+        if (length(t.position - from) &lt; 0.75f) { found = e; }
+    });
+    if (found.valid())   // not inside the loop: it stands on what we would remove
+    {
+        world_.destroy(found);
+        if (--left_ == 0) { best_ = best_ &gt; 0.0f ? std::fmin(best_, seconds_) : seconds_; }
+    }
+    if (left_ == 0 &amp;&amp; in().key_pressed(SDL_SCANCODE_SPACE)) { put_rings(); }
+}</code></pre></figure>
+
+  <p>
+    One rule comes with it: while you go through a view, do not remove or add anything in it. Remember what you have found, and do it afterwards.
+  </p>
+
+  <h2 id="picture">5. A picture</h2>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">void begin_text()
+{
+    const engine::resolved_path file = assets_.paths().resolve(&quot;fonts/Karla-Regular.ttf&quot;);
+    if (engine::load_font(file.path.c_str(), {.pixel_height = 30.0f}, font_) == engine::font_status::ok) { view_.set_font(font_); }
+}
+
+void on_frame(float) override
+{
+    const vec3 p = world_.get&lt;transform&gt;(player_)-&gt;position;
+    const vec3 eye = vec3{0.0f, 7.0f, 8.0f} + p * 0.5f;
+    *world_.get&lt;transform&gt;(ecs::find_named(world_, &quot;eye&quot;)) = ecs::look_along(eye, p, {0.0f, 1.0f, 0.0f});
+    (void)tree_.rebuild_and_resolve(world_);   // from everybody&#x27;s own place to a place in the world
+
+    int w = 0;
+    int h = 0;
+    SDL_GetWindowSizeInPixels(window(), &amp;w, &amp;h);
+    hud_.begin(w, h);
+    const std::string text = left_ &gt; 0 ? std::to_string(k_rings - left_) + &quot; of &quot; + std::to_string(k_rings)
+                                       : &quot;All of them, in &quot; + std::to_string(static_cast&lt;int&gt;(best_)) + &quot; seconds. Space: again&quot;;
+    hud_.text_top_left(font_, text.c_str(), {24.0f, 20.0f}, 0xFFFFFFFFu);
+    view_.draw(world_, assets_, settings_, &amp;hud_);
+}</code></pre></figure>
+
+  <p>
+    <code>rebuild_and_resolve</code> has to come between the last change and the picture. A thing's <code>transform</code> says where it is seen from whatever it hangs on. Out of that, this line calculates where everybody is in the world. If something you have made is not to be seen, you have probably not given it what it needs for that:
+    use <a href="api/ecs-hierarchy.html"><code>add_hierarchy_components</code></a>, as above.
+  </p>
+
+  <h2 id="parts">6. What it consists of</h2>
+
+<figure class="listing nofold"><figcaption><span class="path">demos/first_game/main.cpp</span><span class="lang" data-lang="cpp">C++</span></figcaption><pre><code class="lang-cpp">ecs::registry world_;
+ecs::hierarchy tree_;
+engine::asset_store assets_;
+engine::world_renderer view_;
+engine::frame_settings settings_;
+engine::font_atlas font_;
+engine::overlay_batch hud_;
+engine::action_map keys_;
+engine::action_id along_, across_;
+engine::mesh_handle ring_;
+ecs::entity player_;
+vec3 speed_{};
+int left_ = 0;
+float seconds_ = 0.0f;
+float best_ = 0.0f;</code></pre></figure>
+
+  <p>
+    No <code>new</code>, no <code>delete</code>, no <code>shutdown()</code>. Everything here cleans up after itself, from the last to the first.
+  </p>
+
+  <h2 id="next">What next?</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>I would like…</th><th>What it is called</th><th>How it works</th></tr></thead>
+    <tbody>
+      <tr><td>…a model from Blender</td><td><code>model { file my.glb }</code> in the level</td><td><a href="lessons/06-06-gltf.html">6.6</a></td></tr>
+      <tr><td>…somebody who walks about</td><td><a href="api/anim-import.html"><code>anim/import</code></a>, <a href="api/anim-clip.html"><code>clip</code></a></td><td><a href="lessons/07-07-sampling-blending.html">7.7</a></td></tr>
+      <tr><td>…a sound</td><td><a href="api/audio-mixer.html"><code>audio::mixer</code></a></td><td><a href="lessons/07-08-audio.html">7.8</a></td></tr>
+      <tr><td>…to know what is in front of me</td><td><a href="api/phys-query.html"><code>phys/query</code></a>, <a href="api/phys-raycast.html"><code>raycast</code></a></td><td><a href="lessons/08-14-scene-queries.html">8.14</a></td></tr>
+      <tr><td>…things that fall and pile up</td><td><a href="api/phys-solver.html"><code>phys/solver</code></a>, <a href="api/phys-rigid_body.html"><code>body_world</code></a></td><td><a href="lessons/08-10-sequential-impulses.html">8.10</a></td></tr>
+      <tr><td>…a player on stairs and slopes</td><td><a href="api/phys-character.html"><code>phys/character</code></a></td><td><a href="lessons/08-13-character-controller.html">8.13</a></td></tr>
+      <tr><td>…sparks</td><td><code>world_renderer::step_sparks</code></td><td><a href="lessons/06-18b-compute-particles.html">6.18b</a></td></tr>
+      <tr><td>…to see what is slow</td><td><code>--timeline out.json</code>, for every program</td><td><a href="lessons/09-06-profiling.html">9.6</a></td></tr>
+      <tr><td>…to edit my level</td><td><a href="api/ui-world_editor.html"><code>world_editor</code></a>, as in <code>demos/world</code></td><td><a href="lessons/09-10-editor.html">9.10</a></td></tr>
+      <tr><td>…to give it to a friend</td><td><code>engine_package(…)</code></td><td><a href="lessons/09-12-packaging.html">9.12</a></td></tr>
+      <tr><td>…to look up a name</td><td><a href="api/index.html">every name of the engine</a></td><td><a href="lessons/09-13-documentation.html">9.13</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

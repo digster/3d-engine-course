@@ -637,6 +637,7 @@ void gpu_scene_renderer::bind_fragment_samplers(SDL_GPURenderPass* pass,
                                                 const frame_setup& frame,
                                                 SDL_GPUTexture* albedo,
                                                 SDL_GPUTexture* normal,
+                                                const gpu_surface_maps& maps,
                                                 SDL_GPUSampler* sampler)
 {
     // EIGHT SLOTS IN ONE CALL, and the reason is not the one this file used to
@@ -655,7 +656,7 @@ void gpu_scene_renderer::bind_fragment_samplers(SDL_GPURenderPass* pass,
     // rule would permit is binding slots 2-7 once per pass and 0-1 per draw;
     // Exercise 6.17b.3 does that and counts what it saves, which on this
     // engine's scenes is a few dozen redundant descriptor writes a frame.
-    SDL_GPUTextureSamplerBinding binds[8]{};
+    SDL_GPUTextureSamplerBinding binds[11]{};
     binds[0].texture = albedo;
     binds[0].sampler = sampler;
     binds[1].texture = normal;
@@ -675,18 +676,34 @@ void gpu_scene_renderer::bind_fragment_samplers(SDL_GPURenderPass* pass,
     binds[6].sampler = frame.local_sampler;
     binds[7].texture = frame.point_shadows;
     binds[7].sampler = frame.local_sampler;
-    SDL_BindGPUFragmentSamplers(pass, 0, binds, 8);
+    // LESSON 6.19: slots 8 to 10, resolved by the caller, so none of them is null here.
+    binds[8].texture = maps.metallic_roughness;
+    binds[8].sampler = sampler;
+    binds[9].texture = maps.occlusion;
+    binds[9].sampler = sampler;
+    binds[10].texture = maps.emissive;
+    binds[10].sampler = sampler;
+    SDL_BindGPUFragmentSamplers(pass, 0, binds, 11);
+}
+
+gpu_surface_maps gpu_scene_renderer::or_white(gpu_surface_maps maps) const
+{
+    if (maps.metallic_roughness == nullptr) { maps.metallic_roughness = white_.handle(); }
+    if (maps.occlusion == nullptr) { maps.occlusion = white_.handle(); }
+    if (maps.emissive == nullptr) { maps.emissive = white_.handle(); }
+    return maps;
 }
 
 void gpu_scene_renderer::bind_local_lights(SDL_GPURenderPass* pass, const frame_setup& frame,
                                            frame_log* log)
 {
-    // STORAGE SLOT 0, which the shader spells `register(t8, space2)` — and the
+    // STORAGE SLOT 0, which the shader spells `register(t11, space2)` — and the
     // two numbers disagree on purpose. SDL numbers each resource KIND from
     // zero on the C++ side, while HLSL puts sampled textures, then storage
     // textures, then storage buffers in ONE `t` sequence (SDL_gpu.h's resource
     // layout for `SDL_CreateGPUShader`). Eight sampled textures occupy t0-t7,
-    // so the first storage buffer is t8 in the shader and slot 0 here.
+    // so the first storage buffer is t11 in the shader and slot 0 here (t8 before
+    // 6.19 added three samplers in front of it; this side never noticed).
     SDL_GPUBuffer* buffers[1] = {frame.local_lights};
     SDL_BindGPUFragmentStorageBuffers(pass, 0, buffers, 1);
     if (log != nullptr)
@@ -724,6 +741,7 @@ draw_stats gpu_scene_renderer::render(SDL_GPUCommandBuffer* cb, SDL_GPURenderPas
     const gpu_pipeline* bound_pipeline = nullptr;
     SDL_GPUTexture* bound_texture = nullptr;
     SDL_GPUTexture* bound_normal = nullptr;   // 6.7
+    gpu_surface_maps bound_maps{};            // 6.19
 
     // 6.11: a matrix now, because the ideal bind count is one per distinct
     // (surface style, blend style) PAIR present — a solid opaque draw and a solid
@@ -758,7 +776,8 @@ draw_stats gpu_scene_renderer::render(SDL_GPUCommandBuffer* cb, SDL_GPURenderPas
         SDL_GPUTexture* tex = (item.texture != nullptr) ? item.texture : white_.handle();
         SDL_GPUTexture* nrm = (item.normal_map != nullptr) ? item.normal_map
                                                            : flat_normal_.handle();
-        if (tex != bound_texture || nrm != bound_normal)
+        const gpu_surface_maps maps = or_white(item.maps);
+        if (tex != bound_texture || nrm != bound_normal || !(maps == bound_maps))
         {
             // BOTH SLOTS IN ONE CALL — Lesson 6.7. `SDL_BindGPUFragmentSamplers`
             // takes an array and a count, so two bindings starting at slot 0 is
@@ -770,12 +789,13 @@ draw_stats gpu_scene_renderer::render(SDL_GPUCommandBuffer* cb, SDL_GPURenderPas
             // did not still costs a bind, and counting it as one is what keeps
             // `texture_binds` comparable with the number 4.8 measured.
             //
-            // EIGHT SLOTS SINCE 6.17b, all in `bind_fragment_samplers` — whose
+            // EIGHT SLOTS SINCE 6.17b AND ELEVEN SINCE 6.19, all in `bind_fragment_samplers` — whose
             // comment also corrects the reason this file gave from 6.8 to 6.16
             // for binding the frame-constant slots together with these two.
-            bind_fragment_samplers(pass, frame, tex, nrm, sampler);
+            bind_fragment_samplers(pass, frame, tex, nrm, maps, sampler);
             bound_texture = tex;
             bound_normal = nrm;
+            bound_maps = maps;
             ++stats.texture_binds;
             if (log != nullptr)
             {
@@ -895,6 +915,7 @@ draw_stats gpu_scene_renderer::render_batched(SDL_GPUCommandBuffer* cb,
 
     SDL_GPUTexture* bound_texture = nullptr;
     SDL_GPUTexture* bound_normal = nullptr;
+    gpu_surface_maps bound_maps{};
 
     for (int b = 0; b < count; ++b)
     {
@@ -917,15 +938,17 @@ draw_stats gpu_scene_renderer::render_batched(SDL_GPUCommandBuffer* cb,
                                                              : white_.handle();
         SDL_GPUTexture* nrm = (batch.key.normal_map != nullptr) ? batch.key.normal_map
                                                                 : flat_normal_.handle();
-        if (tex != bound_texture || nrm != bound_normal)
+        const gpu_surface_maps maps = or_white(batch.key.maps);
+        if (tex != bound_texture || nrm != bound_normal || !(maps == bound_maps))
         {
-            // The same eight-slot bind `render` performs, through the same
-            // function — see `bind_fragment_samplers` for why all eight travel
+            // The same eleven-slot bind `render` performs, through the same
+            // function — see `bind_fragment_samplers` for why all of them travel
             // together, and for the corrected reason (6.17b): a partial bind
             // does NOT unbind the slots it leaves out.
-            bind_fragment_samplers(pass, frame, tex, nrm, sampler);
+            bind_fragment_samplers(pass, frame, tex, nrm, maps, sampler);
             bound_texture = tex;
             bound_normal = nrm;
+            bound_maps = maps;
             ++stats.texture_binds;
         }
 

@@ -1,0 +1,173 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-12-packaging.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.12 — Packaging and Distribution</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-14-capstone.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.14 — Capstone: Lamplighter</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.13</div>
+    <h1>Documentation</h1>
+    <p class="deck">
+      Our headers have 27,000 lines of comments, and nobody can read them, because one has to know already in which file to look. In this lesson they become <a href="../api/index.html">pages</a>, without anybody writing a page. We build a small reader for our own style of C++, ask Doxygen whether it has understood everything, and turn what it finds into complaints: a type
+      without a word, a comment about something that is long gone. And for whoever does not want a reference but a beginning, there is <a href="../guide.html">a first game</a>, whose code cannot be out of date.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-01-the-refactor.html">5.1 — The Refactor</a>,
+          <a href="09-02-testing-strategy.html">9.2 — A Testing Strategy</a>,
+          <a href="09-05-renderer-assembled.html">9.5 — The Renderer, Assembled</a>,
+          <a href="09-08-scene-format.html">9.8 — Serialization and a Scene Format</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>tools/cpp_reader.py</code>, <code>tools/apidoc.py</code>, <code>tools/guide.in.html</code>, <code>demos/first_game/main.cpp</code> <em>(new)</em>,
+            <code>docs/api/</code>, <code>docs/guide.html</code> <em>(written by the tool)</em>, comments in 45 headers,
+            <code>scratch/verify_913.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>You type three letters and find each of 4,733 names, with its comment and the lesson that explains it.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…say which kinds of documentation there are, and which one is missing.</li>
+      <li>…keep a reference in one place only, next to the code it describes.</li>
+      <li>…write a reader for a small part of a big language, and know where it ends.</li>
+      <li>…check such a reader against another program, and explain each difference.</li>
+      <li>…let a build fail when a comment is missing, or speaks of something that does not exist.</li>
+      <li>…write a guide whose examples are compiled.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a novel without a table of contents</a></li>
+      <li><a href="#kinds">Four kinds, and one source</a></li>
+      <li><a href="#reader">Reading a header</a></li>
+      <li><a href="#pages">From a comment to a page</a></li>
+      <li><a href="#complaints">Complaints</a></li>
+      <li><a href="#guide">A guide that cannot be out of date</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: a novel without a table of contents</h2>
+
+  <p>
+    For this lesson I wrote a small game with our engine. I have written the engine, so I did not look anything up. The first line that made a golden ring did not compile. I had written <code>.material</code>, and the field is called <code>.mat</code>. Then I searched for its header, and there were 141 to choose from.
+  </p>
+
+  <p>
+    Everything is there. The public headers have 43,624 lines, and 27,397 of them are comments. They say why a function is called what it is called, in which lesson it was built, and what happens if you call it with zero. It is more text than most novels have. But a novel is read from the beginning, and nobody reads headers from the beginning. One wants to know <em>one</em> thing, now.
+  </p>
+
+  <h3>1.1 — Building intuition: the map and the diary</h3>
+
+  <p>
+    Somebody lives in a house for years and writes down what they do with it: today I moved the switch, because… That is a diary, and it is precious. A guest who is looking for the bathroom at night does not need it. They need a door with a sign on it. Our comments are the diary. This lesson makes the signs, <strong>out of the diary</strong>, so that they never point to a room that has moved.
+  </p>
+
+  <h2 id="kinds">2. Four kinds, and one source</h2>
+
+  <p>
+    People who say “this has no documentation” mean one of four things. It helps to ask which:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>kind</th><th>somebody says…</th><th>we have</th></tr></thead>
+    <tbody>
+      <tr><td>a lesson</td><td>“I would like to learn this.”</td><td>113 of them</td></tr>
+      <tr><td>an explanation</td><td>“Why is it like that?”</td><td><code>ARCHITECTURE.md</code>, the Math Toolbox, the comments</td></tr>
+      <tr><td>a reference</td><td>“What is the third parameter?”</td><td>only the headers themselves</td></tr>
+      <tr><td>a guide</td><td>“I want a game by tonight.”</td><td>nothing</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    (The four kinds are Daniele Procida's, see <a href="#reading">below</a>.) A course is full of the first kind, and so I did not notice for a long time that the last two were missing.
+  </p>
+
+  <p>
+    A reference that somebody types is wrong from the first change on. The function gets a fourth parameter, and the page has three. Not out of laziness: the two are simply in different places, and only one of them is read by the compiler. So there may be only <strong>one</strong> place, and that is the header. The rest is copied by a program.
+  </p>
+
+@@FIG_SOURCE@@
+
+  <h2 id="reader">3. Reading a header</h2>
+
+  <p>
+    There are programs for this. Doxygen is the best known, it is almost thirty years old, and it understands all of C++. Ours works with it as it is; try <code>INPUT = engine/include</code>. For most projects my advice is to use it and to go on to something else.
+  </p>
+
+  <p>
+    We write our own, for three reasons. The pages should look like the course and lead back into it: when a comment says “Lesson 8.14 §4”, that should be a link. I want to complain about things that Doxygen does not know, in §5. And it is a good exercise in something that you will need more often than a parser for C++: <strong>a reader for the part of a language that you really use</strong>. That is a different thing, and far smaller.
+  </p>
+
+  <h3>3.1 — Where does a declaration end?</h3>
+
+  <p>
+    It need not know what a type is. It has to find where one declaration ends and the next begins. There are only two ways: with a semicolon, or with a pair of braces that is a <em>body</em>. So it goes through the text once, from left to right, counts brackets, and at each end looks back at what stood there.
+  </p>
+
+@@FIG_WALK@@
+
+  <p>
+    All of the difficulty is in the word “body”. These four lines have braces, and each means something else:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">four kinds of braces</span><span class="lang" data-lang="cpp">C++</span></figcaption>
+    <pre><code class="lang-cpp">struct clip { ... };                       // go in, there are names inside
+float seconds() const { return end_; }     // a body: skip it, and there is no ; behind it
+vec3 up{0.0f, 1.0f, 0.0f};                 // a value: it goes on until the ;
+clip() : end_{1.0f}, name_("x") { go(); }  // two values, and then a body</code></pre>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> The last line, by counting. We blank out everything in brackets: <code>clip( )&nbsp;:&nbsp;end_</code>, and then comes a <code>{</code>. Is it the body? There is a <code>:</code> behind the closing round bracket, so we are in the list of initial values, and directly before the brace stands a name, <code>end_</code>. So it is a value. Skip it: depth 1, back to 0. Then
+    <code>,&nbsp;name_(&nbsp;)</code>, and again a <code>{</code>. Now a round bracket stands before it, and not a name. That is the body. Skip it, depth 1 and back to 0, and the declaration has ended, without a semicolon.
+  </p>
+
+@@SNIP:braces@@
+
+  <h3>3.2 — A second opinion</h3>
+
+  <p>
+    The first version found 4,629 names. That sounds like a lot. Was it all? One cannot see what is missing from a list. So I let Doxygen read the same headers and compared the two sets of names. (It writes XML if one asks for it, and that is easy to compare.) In mine, <code>dot</code>, <code>cross</code>, <code>length</code> and <code>normalised</code> did not exist.
+  </p>
+
+  <p>
+    The culprit was <code>operator+=</code>. My reader saw a <code>=</code> before the bracket, took the function for a value with an initial value, and looked for the next semicolon. That one was far below, and everything in between was gone, without a word. I would never have found it by looking at my own pages, for they looked complete.
+  </p>
+
+@@FIG_SECOND@@
+
+  <p>
+    Now each difference has a reason that I can write down. And that is the state that one wants: not “nearly the same”, but <strong>every difference explained</strong>. The case with <code>operator+=</code> is in <code>tools/test_cpp_reader.py</code>, together with eleven others on which it has stumbled.
+  </p>

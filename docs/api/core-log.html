@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/log.hpp · Engine API</title>
+<meta name="description" content="saying things, at a volume somebody chose.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-jobs.html"><span class="dir">← Previous</span><span class="ttl">core/jobs.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-poison.html"><span class="dir">Next →</span><span class="ttl">core/poison.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>log.hpp</h1>
+  </div>
+<p class="deck">saying things, at a volume somebody chose.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/log.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#log_category"><code>log_category</code></a> The engine's log categories.</li><li><a href="#name_of"><code>name_of</code></a> A category's short name, as it appears in a <code>--log</code> spec.</li><li><a href="#name_of-2"><code>name_of</code></a> A priority's short name: "trace", "debug", "info", "warn", "error", "critical", or "quiet" for SDL_LOG_PRIORITY_INVALID.</li><li><a href="#set_log_levels"><code>set_log_levels</code></a> Apply a filter spec like <code>&quot;gfx=debug,platform=warn,*=error&quot;</code>.</li><li><a href="#configure_logging"><code>configure_logging</code></a> Scan <code>argv</code> for <code>--log SPEC</code> and apply it.</li><li><a href="#set_log_file"><code>set_log_file</code></a> Also write every message to <code>path</code>, alongside wherever it was already going.</li><li><a href="#first_logged_error"><code>first_logged_error</code></a> The first message of level <code>error</code> or above since the log file was opened; empty if there was none.</li><li><a href="#compiled_log_floor"><code>compiled_log_floor</code></a> The lowest priority the macros below will emit, as an <code>SDL_LogPriority</code> value.</li><li><a href="#ENGINE_LOG_TRACE"><code>ENGINE_LOG_TRACE</code></a> Per-frame or per-item detail.</li><li><a href="#ENGINE_LOG_DEBUG"><code>ENGINE_LOG_DEBUG</code></a> What a subsystem did, once per operation.</li><li><a href="#ENGINE_LOG_INFO"><code>ENGINE_LOG_INFO</code></a> A fact somebody might want on a bug report: what device, what format, what file.</li><li><a href="#ENGINE_LOG_WARN"><code>ENGINE_LOG_WARN</code></a> Something is wrong and we carried on anyway.</li><li><a href="#ENGINE_LOG_ERROR"><code>ENGINE_LOG_ERROR</code></a> The operation did not happen.</li><li><a href="#ENGINE_LOG_CRITICAL"><code>ENGINE_LOG_CRITICAL</code></a> The program cannot continue.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>. Until today this engine had 197 logging calls and every single one of them was <code>SDL_Log(...)</code>. Not one used a priority; not one used a category. That is not sloppiness that accumulated — it is what happens when the first lesson to print anything (<a href="../lessons/00-05-first-window.html">0.5</a>) reaches for the obvious function and forty lessons follow the precedent.</p>
+<p>The cost is that the engine cannot be turned down. <a href="platform-platform.html#platform"><code>platform::start</code></a> alone emits four messages that are four different KINDS of statement:</p>
+<pre class="api-as-is"><code>&quot;SDL_Init failed: %s&quot;                       a fatal verdict
+&quot;vsync on refused: %s — continuing&quot;         a warning; we recovered
+&quot;platform: SDL 3.4.12, surface=headless&quot;    information
+&quot;SDL_SetAppMetadata failed — continuing&quot;    a curiosity</code></pre>
+<p>All four went to the same place at the same volume, so the only choices a user had were "all of it" and "none of it". A logging layer that cannot be turned down is a print statement with extra ceremony.</p>
+<p>WHY THIS FILE IS SO SHORT ---------------------------------------------------------------------------</p>
+<p>Because SDL3 already has a logging system, and it is a good one: priorities, categories, a per-category priority table, an env-var override, and a hook for redirecting output. Lesson <a href="../lessons/05-02-platform-layer.html">5.2</a> settled the policy — <em>a wrapper that hides a library you have no intention of replacing is cost with no benefit</em> — and the same reasoning applies here, so this header does not wrap SDL's logger. It adds the two things SDL cannot supply on our behalf:</p>
+<ol><li>NAMES FOR OUR OWN SUBSYSTEMS. SDL's categories are SDL's. Applications get everything from SDL_LOG_CATEGORY_CUSTOM upward, and <a href="core-log.html#log_category"><code>log_category</code></a> below is our slice of that.</li><li>A COMPILE-TIME FLOOR. SDL's filtering is a runtime comparison, so a trace call in a hot loop still costs a call and a branch in a shipping build. The macros here discard trace and debug at compile time.</li></ol>
+<p>THE PAYOFF IS FREE, AND IT IS WORTH KNOWING WHY ---------------------------------------------------------------------------</p>
+<p>SDL's default priorities — read out of src/SDL_log.c, not guessed — are:</p>
+<pre class="api-as-is"><code>app=info, assert=warn, test=verbose, *=error</code></pre>
+<p>Every category SDL does not know about, which is every category we invent, defaults to ERROR. So simply moving the engine's messages off SDL_LOG_CATEGORY_APPLICATION and onto our own categories makes the engine quiet by default, while <code>SDL_Log</code> in a demo — which IS the application — keeps printing. That behaviour costs no configuration and no filtering code. It is the thing a wrapper would have had to reimplement.</p>
+<p>Too quiet, as Lesson <a href="../lessons/09-08-scene-format.html">9.8</a> found: at ERROR nobody ever saw a warning of ours. So <a href="core-log.html#configure_logging"><code>configure_logging</code></a> begins by raising our categories to WARN, and INFO and below stay off.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="log_category">log_category</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> log_category : <span class="api-k">int</span></code></pre>
+<p>The engine's log categories.</p>
+<p><code>SDL_LOG_CATEGORY_CUSTOM</code> is where SDL stops and applications begin — the header says so in a comment, and everything below it is reserved. Basing the first value there and letting the rest follow means we never have to know what number SDL_LOG_CATEGORY_CUSTOM currently is, and a future SDL that adds a category cannot collide with us.</p>
+<p><strong>These are subsystems, not severities.</strong> A category answers "who is speaking"; a priority answers "how much does it matter". Conflating them is the classic mistake — a <code>log_error</code> <em>category</em> means you can never turn errors off for one subsystem without turning them off everywhere.</p>
+<p>Deliberately few. Five categories a person can hold in their head beats twenty nobody can, and the cost of merging two is one grep.</p>
+<p><strong>Lesson <a href="../lessons/07-08-audio.html">7.8</a> added the sixth, and it is the first since 5.3 wrote this list</strong>, so the sentence above is owed an argument rather than an exception. <code>audio</code> could have been folded into <code>core</code>, and the reason it is not comes down to what a category is FOR, which is deciding what to silence:</p>
+<ul><li>Audio is the one subsystem that routinely fails <strong>harmlessly</strong>. A machine with no sound card, a device that disappears when a headset is unplugged, a format the driver will not take — all of those are conditions a correct program continues through, and all of them log. Folded into <code>core</code> they would be un-silenceable without also silencing the clock and the profiler.</li><li>It is also the one subsystem with a thread that <strong>must not log at all</strong> (audio/mixer.hpp). Having its own category makes that rule checkable: any <code>log_audio</code> line arriving between two buffers came from somewhere it should not have.</li></ul>
+<p>The test for a new category is therefore not "is this a new subsystem" — the ECS is a subsystem and lives under <code>core</code> — it is "would somebody want to turn exactly this off". Two more subsystems arrive in Modules 8 and 9 and neither is expected to need one.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_core">log_core = SDL_LOG_CATEGORY_CUSTOM</span></code></pre><div class="api-doc"><p>clock, input, fixed_step, profiler</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_platform">log_platform</span></code></pre><div class="api-doc"><p>window, renderer, the app lifecycle</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_gfx">log_gfx</span></code></pre><div class="api-doc"><p>the CPU rasterizer, meshes, textures</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_gpu">log_gpu</span></code></pre><div class="api-doc"><p>SDL_GPU: devices, pipelines, uploads</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_asset">log_asset</span></code></pre><div class="api-doc"><p>files: images, OBJ, and Module 5's asset system</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_audio">log_audio</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/07-08-audio.html">7.8</a>: devices, sounds, the mixer not a category; the count, for iteration</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_category_count">log_category_count</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="core-log.html#log_category">log_category</a> c)</code></pre>
+<p>A category's short name, as it appears in a <code>--log</code> spec. Returns "?" for a value that is not one of ours (including SDL's own categories, which we do not presume to name).</p>
+</section>
+<section class="api-i"><h3 id="name_of-2">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(SDL_LogPriority p)</code></pre>
+<p>A priority's short name: "trace", "debug", "info", "warn", "error", "critical", or "quiet" for SDL_LOG_PRIORITY_INVALID.</p>
+</section>
+<section class="api-i"><h3 id="set_log_levels">set_log_levels</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> set_log_levels(<span class="api-k">const</span> <span class="api-k">char</span>* spec)</code></pre>
+<p>Apply a filter spec like <code>&quot;gfx=debug,platform=warn,*=error&quot;</code>.</p>
+<p>Grammar, deliberately the same shape as SDL's own <code>SDL_LOGGING</code> environment variable so that two things a user might type do not need two mental models:</p>
+<pre class="api-as-is"><code>spec     := entry (&quot;,&quot; entry)*
+entry    := (category &quot;=&quot;)? priority
+category := &quot;core&quot; | &quot;platform&quot; | &quot;gfx&quot; | &quot;gpu&quot; | &quot;asset&quot; | &quot;*&quot;
+priority := &quot;trace&quot; | &quot;debug&quot; | &quot;info&quot; | &quot;warn&quot; | &quot;error&quot;
+         |  &quot;critical&quot; | &quot;quiet&quot;</code></pre>
+<p>A bare priority with no category means <code>*</code>. <code>quiet</code> silences a category entirely. <code>*</code> applies to our categories only — it will not silence SDL's own diagnostics, which are not ours to hide.</p>
+<p>Returns false and logs the offending token if the spec does not parse. <strong>A rejected spec changes nothing</strong>: it is applied in two passes, so a typo in the last entry cannot leave you with the first three applied and no idea which took effect.</p>
+</section>
+<section class="api-i"><h3 id="configure_logging">configure_logging</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> configure_logging(<span class="api-k">int</span> argc, <span class="api-k">char</span>* argv[], <span class="api-k">const</span> <span class="api-k">char</span>* usual = &quot;warn&quot;)</code></pre>
+<p>Scan <code>argv</code> for <code>--log SPEC</code> and apply it. Returns false only if a spec was present and failed to parse; a command line with no <code>--log</code> is a success.</p>
+<p>Called for you by <a href="platform-platform.html#platform"><code>platform::start</code></a> before anything else it does, so every program built on the engine has the flag whether or not it thought about it. <code>usual</code> is what holds where the command line says nothing.</p>
+</section>
+<section class="api-i"><h3 id="set_log_file">set_log_file</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> set_log_file(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre>
+<p>Also write every message to <code>path</code>, alongside wherever it was already going. Pass <code>nullptr</code> to stop and close the file.</p>
+<p>Implemented with <code>SDL_SetLogOutputFunction</code>, chaining to the default handler rather than replacing it — so this ADDS a destination instead of moving one, which is what "also" has to mean if a redirect is not to lose your console.</p>
+<p>SDL holds a mutex across the output callback, so the file is written from one thread at a time even when Module 9's job system is pushing messages from several.</p>
+<p>Every line is with the system when the call returns, so it is in the file even if the program crashes at the next instruction. (Since Lesson <a href="../lessons/09-12-packaging.html">9.12</a>, which tried it.)</p>
+</section>
+<section class="api-i"><h3 id="first_logged_error">first_logged_error</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> std::string&amp; first_logged_error()</code></pre>
+<p>The first message of level <code>error</code> or above since the log file was opened; empty if there was none. The first, because one thing goes wrong and then five others do, which only repeat it.</p>
+</section>
+<section class="api-i"><h3 id="compiled_log_floor">compiled_log_floor</h3>
+<pre class="api-sig"><code>SDL_LogPriority compiled_log_floor()</code></pre>
+<p>The lowest priority the macros below will emit, as an <code>SDL_LogPriority</code> value. Anything below it is discarded at compile time and costs nothing.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_TRACE">ENGINE_LOG_TRACE</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_TRACE(category, ...)</code></pre>
+<p>Per-frame or per-item detail. Off in release, and off at runtime by default.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_DEBUG">ENGINE_LOG_DEBUG</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_DEBUG(category, ...)</code></pre>
+<p>What a subsystem did, once per operation. Off in release.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_INFO">ENGINE_LOG_INFO</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_INFO(category, ...)</code></pre>
+<p>A fact somebody might want on a bug report: what device, what format, what file.</p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_WARN">ENGINE_LOG_WARN</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_WARN(category, ...)</code></pre>
+<p>Something is wrong and we carried on anyway. <strong>If we recovered, it is a warning.</strong></p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_ERROR">ENGINE_LOG_ERROR</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_ERROR(category, ...)</code></pre>
+<p>The operation did not happen. <strong>If the caller gets a failure back, it is an error.</strong></p>
+</section>
+<section class="api-i"><h3 id="ENGINE_LOG_CRITICAL">ENGINE_LOG_CRITICAL</h3>
+<pre class="api-sig"><code>#define ENGINE_LOG_CRITICAL(category, ...)</code></pre>
+<p>The program cannot continue. Rare, and it should stay rare.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

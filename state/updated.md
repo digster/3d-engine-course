@@ -4,6 +4,105 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.14 Capstone: Lamplighter. )
+         REFUTED: that most shadow draws are for the player's lamp (32 of 101; the moon has 69); that a lantern can be lit as soon as
+         one is near (the ray hit the lantern's own iron); that remember_knock needed to know whether a contact is new (a mutant
+         survived: the threshold alone does it); that short taps were an oversight (1.2 §3.6 had named them and put them off).
+         NOT VERIFIED: that the game is fun, or fair. No person had played it when the page was written, and the page says so.
+
+updated: 2026-12-28 (9.13 Documentation. )
+         REFUTED: that a list which looks complete is complete (dot, cross and length were missing from the first one, because of
+         operator+=); that a good comment is attached to what it is about (texture_binding since 6.10, app_config since 9.12).
+
+updated: 2026-12-28 (9.12 Packaging and Distribution. )
+         REFUTED: that a log file is safe because "the platform buffers it" (5.3: 0 bytes after a crash); that linking the C++
+         library in only makes a program more portable (it wanted a newer C library than all the rest: --gc-sections); that a renderer
+         which compiles on Windows runs there (bloom's pipelines were refused by Direct3D 12 since 6.13).
+
+updated: 2026-12-28 (9.11 Transform Gizmos. )
+         REFUTED: that rounding errors add up when a drag is worked out from frame to frame (0.1 pixel after ten seconds; the steps
+         are what fails); that x rounded with round(x / 0.001f) * 0.001f prints as three decimals.
+
+updated: 2026-12-28 (9.10 The Editor: Hierarchy and Inspector. )
+         REFUTED: that shrink_to_fit shrinks (libstdc++ ignores it without exceptions); that a monkey test that passes has
+         tested anything (it had thrown the windows off the screen); that world's camera was no part of the level.
+
+updated: 2026-12-28 (9.9 Hot Reloading. )
+         REFUTED: that a pipeline notices a shader with other resources (it does not; we compare now); that the sparks'
+         clock must be reset with their buffers (a mutant survived, the lines are gone).
+
+updated: 2026-12-28 (9.8 Serialization and a Scene Format. )
+         REFUTED: that SDL_SaveFile's answer can be trusted; that "quiet by default" (5.3) was a gift; that six digits
+         are enough because the picture looks the same.
+
+updated: 2026-12-28 (9.7 Custom Allocators: Arena and Pool. )
+         REFUTED: that our frames would profit from a frame allocator (they allocate nothing); that the OBJ loader's hash
+         map, the ideal customer, would (4 %, taken out again); that `mallinfo` says what a process holds (it says address
+         space; resident pages are what was meant).
+
+updated: 2026-12-28 (9.6 CPU and GPU Profiling: Case Studies. )
+         SOLVED: 9.4's thread with two speeds. The stack's place in a cache line HAD been the clue; 9.4 ruled it out
+         wrongly. REFUTED: that the courtyard's 219 shadow draws matter (2 ms of 80); that sub-stepping raises
+         phys.five_crates_stand at the price we pay (8 steps x 1 sweep hold 4 crates for 205 us, 1 x 32 hold 7 for
+         130; but 16 x 1 hold 14 for 396, where 1 x 200 hold 8 for 431).
+
+updated: 2026-12-28 (9.5 The Renderer, Assembled. )
+         REFUTED: that 6.15's cube maps were right on the GPU (they were right on the CPU, and nothing drew one on the
+         card); that a picture that looks right is; that five shadowed point lamps simply lose a shadow (the last pass
+         did not fit, and the picture stood still while draw reported success); that a hand-written release list is
+         needed when one object owns everything (scope does it, and 9.4 fixed the app's own order).
+         FOUND IN MESA, NOT IN US: LP_NATIVE_VECTOR_WIDTH=128 corrupts lavapipe 25.2.8's heap, `particles` included.
+
+updated: 2026-12-28 (9.4 A Job System. )
+         REFUTED: that copying memory does not scale (2.8 times on four threads of this server); that one look at the
+         clock is enough (the first band of a picture is empty sky, so nobody was woken; --show-threads showed it).
+         UNEXPLAINED, FOR 9.6: a program's main thread runs at one of two speeds here, a third apart, decided at each
+         start; workers in the same process never do; always slow with address randomisation off. Ruled out: the
+         stack's place in a cache line, dirty upper vector halves, glibc's AVX-512 memcpy, the virtual core.
+
+updated: 2026-12-28 (9.3 Multithreading: Data Hazards and Safety Rules. )
+         FOUND: component_id_counter was a plain int (two new types on two threads could share an id); priority
+         inversion in the 7.8 mixer; mutate.py's four parallel copies raced for one temporary directory (no published
+         result depended on it). REFUTED: that `while (!flag) {}` becomes an endless loop (GCC and Clang delete it; with
+         a body GCC loops for ever and Clang deletes it too); that ThreadSanitizer finds everything (not the store-buffer
+         mistake); that obey() must compare generations (the queue's order guarantees it).
+
+updated: 2026-12-28 (9.2 A Testing Strategy for Engine Code. )
+         FOUND BY THE TESTS: rays falling between two triangles on every ARM machine (fused multiply-add); an empty
+         visible list drew everything; a dead line in the character controller; SDL3.dll beside no program on Windows,
+         since Lesson 0.4 (0.4 and 5.1 have a note now). REFUTED: "34 harnesses exist only on
+         the author's machine" (53 pins are tracked; 40 build); "2 of verify_813's checks fail here" is chaos, not a
+         bug; my own first suite was good (27 of 50). scratch/verify_review.cpp is superseded: its checks are in
+         tests/unit/{assets,audio}.cpp, and CI no longer runs it.
+
+updated: 2026-12-28 (9.1 Hardening the Build. )
+         REFUTED BY MEASUREMENT: -fno-exceptions stops a passing exception (it does not, and disables noexcept);
+         exceptions are slow (level or faster when nothing fails, ~1 us when something does); RTTI costs
+         something (30 bytes here); CI's Windows warning count of 0 (two messages about four of our lines,
+         attributed to xutility). FOUND BY THE NEW TESTS: Apple Clang's -Wconversion lacks int-to-float. The
+         style guide's claims about SYSTEM headers, -Werror and RTTI were all false and are now true.
+
+updated: 2026-12-28 (6.19 The Rest of a Material. 101 of 115 published, ~812 h; Modules 0-8 complete.)
+         Changed: gltf.*, image.*, material.hpp, gpu_uniform.hpp, raster.*, gpu_scene.*, instancing.*,
+         asset_store.*, scene.frag.hlsl, gltf_view. New: assets/lantern.glb. No new engine files. 6
+         figures, three with real renders in them (JPEG data URIs in the SVG). REFUSED: 32-bit indices
+         (twice the memory for every mesh, against a third of a per cent on the ones that need it);
+         shader flags for the new maps; tint multiplying the image (it would change every material since
+         Module 3). FOUND BY THE HARNESS: a CPU-GPU check at 2e-3 failed, and the cause was Mesa's
+         approximate sRGB decode (1.8e-2 at worst), not the shading (1.5e-4): the check now takes the
+         curve out instead of widening the tolerance.
+
+updated: 2026-12-28 (8.14 Scene Queries and a Static Mesh Collider. 100 of 115 published, ~809 h.)
+         New engine files: math/ray.hpp, phys/{raycast,triangle,mesh_collider,query}.{hpp,cpp}. Changed:
+         broadphase.* (three queries, make_pairs), character.* (sweep is a shapecast; meshes; a grid).
+         demos/queries; assets/courtyard.glb from Blender; 9 figures, 90 checks. Measured on x86-64
+         Linux, the first Module 8 lesson that was. REFUSED BY MEASUREMENT: a grid is hopeless for a
+         level (the tree wins by half on two of four meshes, loses on one teapot, wins 33x on twelve);
+         stopping the walk at the first hit is often wrong (1 in 200, by up to 2.65 m); a sharp-edge
+         flag is a reasonable half-measure (worse than nothing at 8.7 degrees); testing the level first
+         matters (6%). docs/_template/estimate-hours.py read git's output as strict UTF-8 and crashed on
+         a byte in a patch; it replaces bad bytes now.
+
 updated: 2026-12-28 (the December 2026 review and its fixes; NO LESSON. 99 of 115 published, ~805 h.)
          Eleven defects found by running on Linux, Vulkan and DXC, listed under decisions:
          found-by-linux. New: scratch/verify_review.cpp (16 checks), .github/scripts/ (3), CI jobs

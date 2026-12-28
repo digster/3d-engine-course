@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecs/entity.hpp · Engine API</title>
+<meta name="description" content="the id every pool is keyed by.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ecs-camera.html"><span class="dir">← Previous</span><span class="ttl">ecs/camera.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ecs-hierarchy.html"><span class="dir">Next →</span><span class="ttl">ecs/hierarchy.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ecs</div>
+    <h1>ecs/<wbr>entity.hpp</h1>
+  </div>
+<p class="deck">the id every pool is keyed by.</p>
+<pre class="api-sig"><code>#include &lt;engine/ecs/entity.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#entity"><code>entity</code></a> A thing in the world: an index, a generation, and no data whatsoever.</li><li><a href="#null_entity"><code>null_entity</code></a> The entity that names nothing.</li><li><a href="#make_entity"><code>make_entity</code></a> Assemble an entity from its two fields.</li><li><a href="#entity_allocator"><code>entity_allocator</code></a> Mints entity ids, retires them, and answers "is this one still live?".</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>. Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> chose the sparse set by measurement and left four rules behind; this file is RULE 2, and it is the only thing the engine did not already own.</p>
+<pre class="api-as-is"><code>ONE SHARED ID SPACE.</code></pre>
+<p>That sentence is the entire difference between what <code>core/pool.hpp</code> has been doing since Lesson <a href="../lessons/05-04-handles.html">5.4</a> and what an ECS does. Read 5.4's pool again with the right eyes and it IS a sparse set — <code>slots_</code> is the sparse array, <code>items_</code> is the dense data, <code>owners_</code> is the dense-to-sparse way back. It has generations, it has swap-and-pop removal, it has O(1) everything. What it does not have is an id anyone else can use:</p>
+<pre class="api-as-is"><code>mesh_pool.insert(...)     -&gt;  handle&lt;mesh_data&gt;{ index 7, generation 1 }
+texture_pool.insert(...)  -&gt;  handle&lt;texture&gt;  { index 7, generation 1 }</code></pre>
+<p>Two sevens that mean nothing to each other, because each pool mints its own keys off its own free list. Ask "does the thing in mesh slot 7 also have a texture?" and there is no answer — not a slow answer, no answer, because the question is not well formed. An ECS is exactly the arrangement in which it IS: the id is minted ONCE, by the allocator below, and every component pool is then a map from that id to a value.</p>
+<p>So this file mints ids and nothing else. It stores no components, knows about no pools, and could not tell you whether an entity has a transform. It knows which ids are live, which are dead, and — this is the part that has to be got right — which dead ones are safe to hand out again.</p>
+<p>WHY NOT JUST REUSE handle&lt;T&gt;?</p>
+<p>It was the first thing tried, and the reason it is not here is worth a minute, because it is not "handles are wrong". Everything <code>handle&lt;T&gt;</code> argues in core/handle.hpp is argued again here: an index plus a generation, twenty bits and twelve, generation zero reserved so the null value is all-bits-zero, the generation bumped on removal so a stale id can never match. Those constants are literally included from that header rather than restated, so the bit budget has one home.</p>
+<p>What differs is what the type MEANS, and a type that means something different should be a different type:</p>
+<pre class="api-as-is"><code>handle&lt;mesh_data&gt;   names an item IN a pool&lt;mesh_data&gt;.  One container.
+entity              names a row ACROSS every pool there is. No container
+                    owns it, and the thing it names may not exist anywhere.</code></pre>
+<p>Making <a href="ecs-entity.html#entity"><code>entity</code></a> an alias for <code>handle&lt;entity_tag&gt;</code> would have compiled, and then <code>pool&lt;T&gt;::get(handle&lt;T&gt;)</code> and a component lookup would be spelled the same way while meaning opposite things. The phantom-parameter trick in handle.hpp exists precisely so that two ids which must not mix cannot mix; using it to make them mix would be an odd way to spend it.</p>
+<p>See docs/lessons/05-08-ecs-runtime.html for the derivation.</p></div>
+<h2 id="part-1">The id</h2>
+
+<section class="api-i"><h3 id="entity">entity</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> entity</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>A thing in the world: an index, a generation, and no data whatsoever.</p>
+<p>Four bytes. Trivially copyable, comparable, hashable by its <code>bits</code>, and meaningful only in the <a href="ecs-registry.html#registry"><code>registry</code></a> that minted it. An entity is not an object and does not own its components — it is the <em>key</em> under which components are filed, and a world in which nothing has been added to it is a perfectly legitimate live entity with nothing in it.</p>
+<p>The bit layout is <code>handle&lt;T&gt;</code>'s, from <code>core/handle.hpp</code>, for the reasons argued there and not restated here: 20 bits of index (1,048,576 slots), 12 of generation (4,095 usable, generation 0 reserved so a value-initialised <a href="ecs-entity.html#entity"><code>entity</code></a> is null for free).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-bits">std::uint32_t bits = 0</span></code></pre><div class="api-doc"><p>Generation in the high 12 bits, index in the low 20. Public because an entity is a value, and because serialization (Module 9) wants this word.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-index"><span class="api-k">constexpr</span> std::uint32_t index() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which slot of the allocator this entity occupies. Meaningless when <code>!valid()</code>, and — this is the one that matters — it is also the index into every component pool's sparse array.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-generation"><span class="api-k">constexpr</span> std::uint32_t generation() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which occupant of that slot. Zero means "no occupant, ever".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-valid"><span class="api-k">constexpr</span> <span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is this anything at all?</p>
+<p>**Not the same question as <a href="ecs-registry.html#registry"><code>registry::alive()</code></a>.** A well-formed entity can name something destroyed three seconds ago; only the allocator knows. The names differ on purpose — see the identical warning in <a href="core-handle.html#handle"><code>handle::valid()</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-op-b-o-o-l"><span class="api-k">explicit</span> <span class="api-k">constexpr</span> <span class="api-k">operator</span> <span class="api-k">bool</span>() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>if (e)</code> — the same question as <code>valid()</code>. <code>explicit</code>, so an entity cannot decay into an integer in arithmetic.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="ecs-entity.html#entity">entity</a>, <a href="ecs-entity.html#entity">entity</a>)= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Two entities are equal when they are the same occupant of the same slot. One 32-bit compare, which is what makes the pool's staleness check free.</p></div></div>
+</section>
+<section class="api-i"><h3 id="null_entity">null_entity</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> null_entity{}</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>The entity that names nothing. All bits zero, so this is also what you get from <code>entity{}</code>, from a default-constructed vector element, and from a <code>memset</code> — see <a href="core-handle.html#k_handle_first_generation"><code>k_handle_first_generation</code></a> for why that is free.</p>
+</section>
+<section class="api-i"><h3 id="make_entity">make_entity</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> make_entity(std::uint32_t index, std::uint32_t generation)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>Assemble an entity from its two fields.</p>
+<p>Normally only <a href="ecs-entity.html#entity_allocator"><code>entity_allocator</code></a> calls this. Tests call it to fabricate stale or foreign ids on purpose, which is the only honest way to check that the staleness machinery works — a test that cannot construct a bad id cannot prove the good ones are being told apart.</p>
+</section>
+<h2 id="part-2">The allocator</h2>
+
+<section class="api-i"><h3 id="entity_allocator">entity_allocator</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> entity_allocator</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>Mints entity ids, retires them, and answers "is this one still live?".</p>
+<p>This is <code>core/pool.hpp</code>'s slot machinery with the payload removed. There is no <code>items_</code> here and no <code>owners_</code>, because an entity has no value — the value is spread across however many component pools happen to hold a row for it, and this class deliberately knows about none of them. <a href="ecs-registry.html#registry"><code>registry</code></a> is what ties the two halves together; keeping them apart is what makes each testable on its own.</p>
+<p>Complexity: <code>create</code>, <code>destroy</code> and <code>alive</code> are O(1) with no allocation once the slot vector has reached its high-water mark.</p>
+<p><strong>Not thread-safe</strong>, exactly as <a href="core-pool.html#pool"><code>engine::pool</code></a> is not. Module 9's job system revisits every shared container in the engine at once.</p>
+<h4>Minting and retiring</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-create"><a href="ecs-entity.html#entity">entity</a> create()</span></code></pre><div class="api-doc"><p>Hand out an id, reusing a retired slot when one is available.</p>
+<p>Reuse is LIFO — the most recently destroyed slot comes back first — which is <a href="core-pool.html#pool"><code>engine::pool</code></a>'s policy for <a href="core-pool.html#pool"><code>engine::pool</code></a>'s reason: the warmest slot is the one just touched. It also has a consequence that Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> leaned on when it ruled out paged sparse arrays: because a freed slot is reused before a new one is created, the id space's high-water mark is <em>peak live entities</em>, not <em>entities ever created</em>. A game that spawns and kills a thousand bullets a second for an hour still has an id space the size of the most bullets that were ever alive at one instant, and every component pool's sparse array is sized by that number.</p>
+<p>Returns <a href="ecs-entity.html#null_entity"><code>null_entity</code></a> if the id space is exhausted at 1,048,576 live entities. That is an ERROR rather than an assertion by Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>'s test: a correct program on a working machine CAN meet it, by loading a scene with too much in it, so it is the world's doing and it ships.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-destroy"><span class="api-k">bool</span> destroy(<a href="ecs-entity.html#entity">entity</a> e)</span></code></pre><div class="api-doc"><p>Retire <code>e</code>. Returns false if it was already null or stale.</p>
+<p><strong>This does not touch a single component</strong>, and it cannot — the allocator has never heard of a component. <a href="ecs-registry.html#registry"><code>registry::destroy</code></a> is the operation that erases an entity's rows from every pool and then calls this; calling this one directly on an entity that still has components leaves those rows filed under an id nothing will ever look up again, which is a leak with no symptom. The registry is the public door for exactly that reason.</p>
+<p>The generation is bumped HERE, on removal, never on creation. That is the rule <code>core/handle.hpp</code> derives: a retired slot immediately holds a value no outstanding id carries, so "is this slot free?" needs no separate question and no window exists in which a stale id matches.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Retire every id. Generations are KEPT, so every outstanding entity goes stale rather than silently starting to resolve again — the same argument <code>engine::pool::clear()</code> makes, for the same reason.</p></div></div>
+<h4>Asking</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-alive"><span class="api-k">bool</span> alive(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is <code>e</code> a live id in THIS allocator?</p>
+<p>Three tests, one per failure mode from Lesson <a href="../lessons/05-04-handles.html">5.4</a> §2. The range test rejects a foreign or fabricated id; the <code>live</code> flag rejects a slot that is currently retired; the generation test rejects the interesting one — a slot that is live again with a <em>different</em> occupant. A null entity fails the generation test everywhere, since no live slot ever carries zero.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-size">std::size_t size() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many ids are live right now.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-slot_count">std::size_t slot_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many slots have ever existed — the high-water mark of peak live entities, and therefore the length every component pool's sparse array grows to. This is the number Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §5.4 budgeted against when it ruled that paging the sparse arrays can wait.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-free_count">std::size_t free_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Slots retired and awaiting reuse.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-generation_wraps">std::size_t generation_wraps() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many times a slot's generation has run past 4,095. Zero forever in a healthy program; if it is not, <code>core/handle.hpp</code>'s bit budget needs revisiting for this world's churn rate.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="entity_allocator-generation_of">std::uint32_t generation_of(std::uint32_t i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The generation slot <code>i</code> currently carries — diagnostics, and tests that need to fabricate a stale id deliberately. Zero for an out-of-range slot, which is never a live generation.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

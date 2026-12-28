@@ -409,7 +409,7 @@ static_assert(offsetof(scene_light_uniforms, eye_world) == packed_offset(48, 3),
 static_assert(offsetof(scene_light_uniforms, spec_model) == packed_offset(60, 1), "");
 
 /// **One local light, as the fragment shader's storage buffer holds it** —
-/// Lesson 6.17b, `StructuredBuffer<LocalLight>` at `register(t8, space2)`.
+/// Lesson 6.17b, `StructuredBuffer<LocalLight>` at `register(t11, space2)` (t8 until 6.19).
 ///
 /// **A STORAGE BUFFER AND NOT A UNIFORM PUSH**, and the reason is a number
 /// Lesson 4.6 measured (and corrected after Module 8): SDL copies every push
@@ -550,9 +550,19 @@ struct material_uniforms
     /// normal's variation across the pixel; see `antialias.hpp`.
     float specular_aa;
     float alpha_pad1;
+
+    // ---- Lesson 6.19: two registers -----------------------------------------
+    //
+    // INITIALISED, where nothing above is. This struct is built with designators and by
+    // hand in a dozen places that predate these fields; a zero `albedo_factor` would turn
+    // every textured surface among them black, and a zero `normal_scale` would flatten it.
+    vec3  emissive{0.0f, 0.0f, 0.0f};      ///< 48 — linear, and may exceed 1
+    float occlusion_strength = 1.0f;       ///< 60
+    vec3  albedo_factor{1.0f, 1.0f, 1.0f}; ///< 64 — multiplies the albedo image
+    float normal_scale = 1.0f;             ///< 76
 };
 
-static_assert(sizeof(material_uniforms) == 48, "three registers — 6.11 bought the third");
+static_assert(sizeof(material_uniforms) == 80, "five registers — 6.19 bought the last two");
 static_assert(offsetof(material_uniforms, albedo) == packed_offset(0, 3), "");
 static_assert(offsetof(material_uniforms, roughness) == packed_offset(12, 1), "");
 static_assert(offsetof(material_uniforms, metallic) == packed_offset(16, 1), "");
@@ -562,6 +572,10 @@ static_assert(offsetof(material_uniforms, normal_mapped) == packed_offset(28, 1)
 static_assert(offsetof(material_uniforms, alpha) == packed_offset(32, 1), "");
 static_assert(offsetof(material_uniforms, alpha_cutoff) == packed_offset(36, 1), "");
 static_assert(offsetof(material_uniforms, specular_aa) == packed_offset(40, 1), "");
+static_assert(offsetof(material_uniforms, emissive) == packed_offset(48, 3), "");
+static_assert(offsetof(material_uniforms, occlusion_strength) == packed_offset(60, 1), "");
+static_assert(offsetof(material_uniforms, albedo_factor) == packed_offset(64, 3), "");
+static_assert(offsetof(material_uniforms, normal_scale) == packed_offset(76, 1), "");
 
 /// What the resolve pass reads — Lesson 6.12.
 ///
@@ -754,7 +768,13 @@ static_assert(sizeof(bloom_filter_uniforms) == 16, "one register, exactly filled
             // the way `roughness` is. It is a render setting that happens to
             // arrive through the material's block.
             .specular_aa = specular_aa ? 1.0f : 0.0f,
-            .alpha_pad1 = 0.0f};
+            .alpha_pad1 = 0.0f,
+            // 6.19. Each of these multiplies a picture, and the picture of an absent map
+            // is white, so there is no flag to keep in step with a pointer.
+            .emissive = vec3{m.emissive.r, m.emissive.g, m.emissive.b},
+            .occlusion_strength = m.occlusion_strength,
+            .albedo_factor = vec3{m.albedo_factor.r, m.albedo_factor.g, m.albedo_factor.b},
+            .normal_scale = m.normal_scale};
 }
 
 } // namespace engine

@@ -45,9 +45,9 @@
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="07-01-euler-angles.html">
+    <a class="next-l" href="06-19-rest-of-a-material.html">
       <span class="dir">Next →</span>
-      <span class="ttl">7.1 — Euler Angles and Their Pathologies</span>
+      <span class="ttl">6.19 — The Rest of a Material</span>
     </a>
   </nav>
 
@@ -166,7 +166,7 @@
       <li><a href="#run">Build &amp; run</a></li>
       <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
       <li><a href="#exercises">Exercises</a></li>
-      <li><a href="#recap">Recap &amp; next — and Module 6's project tree</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
       <li><a href="#reading">Further reading</a></li>
     </ol>
   </nav>
@@ -2744,7 +2744,8 @@ void record_draw   (cb, render_pass, const particle_draw_uniforms&amp;, SDL_GPUB
       because members outlive the window and the device must release the window first. So the
       shaders are no longer members. A pipeline keeps what it needs of a shader, which makes the
       shader scaffolding: <code>shader_set</code> is a local in <code>on_start</code>, gone at the
-      closing brace while the device is very much alive.
+      closing brace while the device is very much alive. (Lesson 9.4 lets an <code>app</code>'s members
+      go before its window, and from then on their order is enough here as well.)
     </p>
   </div>
 
@@ -17740,7 +17741,7 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
   <!-- =================================================================
        19 — RECAP
        ================================================================= -->
-  <h2 id="recap"><span class="num">19</span>Recap &amp; next — and Module 6's project tree</h2>
+  <h2 id="recap"><span class="num">19</span>Recap &amp; next</h2>
 
   <p>
     The engine can compute. A compute pipeline is loaded from code and a nine-number reflection, run as
@@ -17766,139 +17767,10 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
     builds.
   </p>
 
-  <h3>Module 6, complete</h3>
-
   <p>
-    This lesson was inserted after the post-Module 8 review, and it is now the last lesson of Module 6
-    — so the module's summary and project tree, which CLAUDE.md §8 asks every module to end with and
-    which Module 6 never had, are here.
-  </p>
-
-  <div class="tbl-scroll">
-  <table>
-    <caption class="visually-hidden">What each lesson of Module 6 added to the engine</caption>
-    <thead>
-      <tr><th>lesson</th><th>the engine gained</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><a href="06-01-linear-and-srgb.html">6.1</a></td><td>linear light end to end: decode at the input edge, encode once at the output</td></tr>
-      <tr><td><a href="06-02-what-a-brdf-is.html">6.2</a></td><td>radiometry, and Lambert re-understood as a BRDF</td></tr>
-      <tr><td><a href="06-03-microfacet-theory.html">6.3</a></td><td>the microfacet model: distribution, masking–shadowing and Fresnel, each visualised</td></tr>
-      <tr><td><a href="06-04-cook-torrance.html">6.4</a></td><td>Cook–Torrance, assembled from those three terms</td></tr>
-      <tr><td><a href="06-05-material-system.html">6.5</a></td><td>materials that refer to textures by handle, and the per-draw material block</td></tr>
-      <tr><td><a href="06-06-gltf.html">6.6</a></td><td>glTF 2.0 through cgltf, behind the engine's own types</td></tr>
-      <tr><td><a href="06-07-normal-mapping.html">6.7</a></td><td>normal maps and the tangent frame</td></tr>
-      <tr><td><a href="06-08-shadow-mapping.html">6.8</a></td><td>shadow maps on both renderers: bias, acne, PCF</td></tr>
-      <tr><td><a href="06-09-cascaded-shadows.html">6.9</a></td><td>cascades fitted to the camera's frustum</td></tr>
-      <tr><td><a href="06-10-mipmaps.html">6.10</a></td><td>mip chains, level selection, trilinear and anisotropic filtering</td></tr>
-      <tr><td><a href="06-11-transparency.html">6.11</a></td><td>alpha modes, premultiplied blending and draw order</td></tr>
-      <tr><td><a href="06-12-hdr-tonemapping.html">6.12</a></td><td>the float target, exposure and tonemapping</td></tr>
-      <tr><td><a href="06-13-bloom-post-stack.html">6.13</a></td><td>bloom, and the post-processing stack</td></tr>
-      <tr><td><a href="06-14-antialiasing.html">6.14</a></td><td>geometric and shading antialiasing</td></tr>
-      <tr><td><a href="06-15-skybox-ibl.html">6.15</a></td><td>the skybox and image-based lighting</td></tr>
-      <tr><td><a href="06-16-frustum-culling.html">6.16</a></td><td>frustum culling and instanced submission</td></tr>
-      <tr><td><a href="06-17-frame-graph.html">6.17</a></td><td>the frame graph: order, load and store ops, lifetimes, derived</td></tr>
-      <tr><td><a href="06-17b-local-lights.html">6.17b</a></td><td>point and spot lights and their shadows, on both renderers</td></tr>
-      <tr><td><a href="06-18-text-overlay.html">6.18</a></td><td>text: a font atlas and an overlay, on both renderers</td></tr>
-      <tr><td>6.18b</td><td>compute pipelines, a GPU particle system, and buffers in the frame graph</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <p>
-    That is the renderer the course set out to build: an SDL_GPU forward PBR renderer with shadow-mapped
-    directional, point and spot lights, HDR, tonemapping, bloom in a post-processing stack, a skybox and
-    image-based lighting, antialiasing, culling and instancing, text, and now a compute path — every
-    piece of it held to the software rasterizer the first three modules built, which still draws every
-    picture Module 6 drew. The repository at the end of Module 6, in course order: directories outside
-    Module 6 compactly, and <code>gfx/</code>'s Module 6 files a line each with the lesson that added
-    them.
-  </p>
-
-  <div class="listing">
-    <figcaption><span class="path">the repository after Module 6</span>
-      <span class="lang" data-lang="text">tree</span></figcaption>
-<pre><code class="lang-text">3d-engine-course/
-├── CMakeLists.txt              top level: engine, demos, shaders (0.4, 5.1)
-├── cmake/                      EngineHelpers.cmake  Shaders.cmake
-├── shaders/                    HLSL, cross-compiled by SDL_shadercross (4.3) — 32 files
-│   Module 6 added:             shadow.vert/.frag (6.8)  fullscreen.vert  tonemap.frag (6.12)
-│                               bloom_bright/_down/_up.frag (6.13)  skybox.vert/.frag (6.15)
-│                               scene_instanced.vert (6.16)  overlay.vert/.frag (6.18)
-│                               particles_step/_clear/_compact/_probe.comp  particle.vert/.frag (6.18b)
-├── assets/                     meshes, a texture and a font the demos load
-│   cube.bin  cube.gltf  cube.obj  fonts/Karla-Regular.ttf  fonts/OFL.txt
-│   quirks.obj  shapes.glb  torus.obj  twisted.obj  uv_grid.png
-├── engine/                     the static library (5.1)
-│   ├── CMakeLists.txt          sources and warnings
-│   ├── include/engine/         the public API — the only thing demos may include
-│   │   ├── engine.hpp          the umbrella
-│   │   ├── asset/              5.5  (2)  asset_store.hpp  search_path.hpp
-│   │   ├── core/               Modules 1 and 5  (10)  actions.hpp  assert.hpp  bench.hpp
-│   │   │                       clock.hpp  fixed_step.hpp  handle.hpp  input.hpp  log.hpp
-│   │   │                       pool.hpp  profile.hpp
-│   │   ├── ecs/                5.6–5.9  (6)  camera.hpp  entity.hpp  hierarchy.hpp  pool.hpp
-│   │   │                       registry.hpp  view.hpp
-│   │   ├── gfx/                Modules 2–6  (51)
-│   │   │   microfacet.hpp      6.3   the surface as a distribution of mirrors
-│   │   │   material.hpp        6.5   what a surface is, textures by handle
-│   │   │   cull.hpp            6.5   which faces to throw away
-│   │   │   gltf.hpp            6.6   glTF 2.0, behind the engine's own types
-│   │   │   bounds.hpp          6.8   an axis-aligned box (Module 8 moves it to math/)
-│   │   │   shadow.hpp          6.8   the shadow map; 6.17b the lamps' maps and bias
-│   │   │   gpu_shadow.hpp      6.8   the depth pass on the GPU; 6.17b local shadows
-│   │   │   cascade.hpp         6.9   cascades fitted to the camera
-│   │   │   mipmap.hpp          6.10  mip chains and level selection
-│   │   │   blend.hpp           6.11  what alpha means, and over
-│   │   │   draw_order.hpp      6.11  buckets and back-to-front sorting
-│   │   │   hdr.hpp             6.12  exposure, the tonemap curves, the CPU resolve
-│   │   │   gpu_post.hpp        6.12  the resolve pass; 6.13 the post stack
-│   │   │   bloom.hpp           6.13  the bloom's filters and chain
-│   │   │   antialias.hpp       6.14  coverage and shading prefilters
-│   │   │   cubemap.hpp         6.15  environment maps, irradiance, the split sum
-│   │   │   frustum.hpp         6.16  six planes from clip_from_world
-│   │   │   instancing.hpp      6.16  a culled set grouped into instanced draws
-│   │   │   frame_graph.hpp     6.17  the frame, declared; 6.18b buffers and compute passes
-│   │   │   font.hpp            6.18  stb_truetype, baked to an atlas
-│   │   │   overlay.hpp         6.18  quads for text, composited on the CPU
-│   │   │   gpu_overlay.hpp     6.18  the same quads on the GPU
-│   │   │   particles.hpp       6.18b the particle system's specification, on the CPU
-│   │   │   gpu_compute.hpp     6.18b compute pipelines and group arithmetic
-│   │   │   gpu_particles.hpp   6.18b the particle system on the GPU
-│   │   │   and from Modules 2–5: clip  colour  debug_draw  debug_lines  depth_buffer
-│   │   │   framebuffer  gpu_buffer  gpu_debug  gpu_device  gpu_mesh  gpu_pipeline
-│   │   │   gpu_present  gpu_scene  gpu_shader  gpu_texture  gpu_uniform  image  light
-│   │   │   mesh  obj  projector  raster  renderable  scene  soft_renderer  texture
-│   │   │   viewport  (.hpp)
-│   │   ├── math/               Modules 1–5, header-only  (7)  mat2.hpp  mat3.hpp  mat4.hpp
-│   │   │                       transform.hpp  vec2.hpp  vec3.hpp  vec4.hpp
-│   │   ├── platform/           5.2  (3)  app.hpp  main.hpp  platform.hpp
-│   │   └── ui/                 5.11  (1)  debug_ui.hpp
-│   └── src/                    one .cpp per header that is not header-only
-│       asset/ (2)  core/ (6)  gfx/ (43)  platform/ (2)  ui/ (1)
-├── demos/                      executables: the public API only (5.1)
-│   ├── CMakeLists.txt
-│   ├── collector/              5.12  the Module 5 checkpoint game
-│   ├── common/                 4.6   shared content (demo_scene, pong)
-│   ├── ecs_swarm/              5.8   a world built of components
-│   ├── gltf_view/              6.6   the asset system's acceptance test; the CPU renderer's showcase
-│   ├── hello_cube/             5.1   the smallest program past the boundary
-│   ├── particles/              6.18b sparks the CPU never touches; the first frame declared
-│   ├── pong/                   1.8   the Module 1 checkpoint
-│   └── sandbox/                2.1   every rasterizer demo, and the GPU scene of Modules 4–6
-├── docs/                       this course: index, conventions, math toolbox, lessons (no build step)
-├── scratch/                    harnesses, builders, figures, pins
-├── memory/                     a summary of each session's work
-└── ARCHITECTURE.md  README.md  STATE.md  LEARNINGS.md  PROMPT.md  CLAUDE.md  LICENSE</code></pre>
-  </div>
-
-  <p>
-    <strong>Next: <a href="07-01-euler-angles.html">7.1 — Euler Angles and Their Pathologies</a>.</strong>
-    Module 6 ends here with a renderer that lights, shadows, blooms, writes text and now computes.
-    Everything it has rotated so far — the camera's orbit, the torus standing on edge, a light's cone
-    axis — was rotated by a matrix written down whole or by <code>look_at</code>. Module 7 asks what a
-    rotation <em>is</em>, starting with the three angles everyone reaches for first and the way they
-    fail: two axes that line up, a degree of freedom that disappears, and a camera that cannot turn.
+    <strong>Next: <a href="06-19-rest-of-a-material.html">6.19 — The Rest of a Material</a>.</strong> Every asset this
+    module has drawn was made for it. The next one is made in Blender and written by Blender's own exporter, and what
+    this engine draws of it is a black lump. Lesson 6.19 finds the pictures it is not reading, and closes the module.
   </p>
 
   <!-- =================================================================
@@ -17955,9 +17827,9 @@ ENGINE_BUILD=build-rel ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_618b
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="07-01-euler-angles.html">
+    <a class="next-l" href="06-19-rest-of-a-material.html">
       <span class="dir">Next →</span>
-      <span class="ttl">7.1 — Euler Angles and Their Pathologies</span>
+      <span class="ttl">6.19 — The Rest of a Material</span>
     </a>
   </nav>
 

@@ -5,6 +5,165 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.14 A GAME ON THE PUBLIC API: LAMPLIGHTER. AND physics_scene, figure, SHORT TAPS.
+    scene/physics_scene.hpp (solid, falling, add_physics_components, begin, step, place, add_walker, walk, knocks, entity_of),
+    scene/figure.hpp (dress, clip, pose, blend, show); core/input remembers short taps. demos/lamplighter: game.{hpp,cpp} (rules,
+    wick, balance, pilot; library lamplighter_game), main.cpp (camera boom, synthesised sounds, HUD, morning, best time); --bot,
+    --shot FILE --at SECONDS, --scene FILE; assets/lamplighter.scene; package_lamplighter.
+    MEASURED: 749 lines of code, 29 public headers, 157 public names. The pilot wins in 25.0 s, flame never below 78 %; the
+    shortest flame that is enough is 5 s, ours is 22. A step 20 us, p99 311; 39,341 solid triangles; a picture 21 draws and 101
+    for shadows (32 of them for the player's lamp). A tap of 60 ms is lost in 40 % of cases at 100 ms a frame without the memory,
+    in none with it. scratch/verify_914.py: 8 checks in seven parts.
+    Tests: 159 unit, 7 that play, 26 GPU, 16 golden pictures; the package is tested on three systems.
+
+  - 9.13 A REFERENCE OF EVERY PUBLIC NAME, MADE FROM THE HEADERS, AND A GUIDE FOR NEWCOMERS.
+    tools/cpp_reader.py (read_header, everything), tools/apidoc.py (--check), tools/test_cpp_reader.py, tools/guide.in.html;
+    docs/api/ (142 pages, 3.7 MB, search by name), docs/guide.html, docs/shared/api.css; demos/first_game (177 lines).
+    MEASURED: 141 headers, 43,624 lines, 27,397 of them comments; 4,733 names, 4,713 of 4,728 the same as Doxygen's and every
+    difference explained; 13,681 links; one second. scratch/verify_913.py: 11 checks in six parts (A wants Doxygen).
+    Tests: 150 unit, 26 GPU, 96 mutants and 19 for the card, 12 for the reader; ctest docs.*.
+
+  - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
+    cmake/Package.cmake (engine_package, engine_license, ENGINE_SHIP, target package_world), packaging/ (split_symbols.cmake,
+    README.txt.in, Info.plist.in, old-linux.Dockerfile), ENGINE_PREBUILT_SHADERS, tests/package.py, tests/shader_linkage.py,
+    engine/core/user_files (user_directory, user_file), log: every line at once, first_logged_error; app_identity;
+    app_runner shows the first error in a window. CI: jobs `shaders` and `package` (Debian 12, Windows, macOS); archives to download.
+    MEASURED: world 30.3 MB as built, 2.2 stripped; archive 3.6 MB; needs glibc 2.38 built on Ubuntu 24.04 and 2.35 built on
+    Debian 12; a log line 0.24 us unbuffered, 109 with fsync. Pictures of Vulkan, Direct3D 12 (WARP) and Metal 0.04 % apart.
+    scratch/verify_912.py: 8 checks in six parts (B wants Docker). Tests: 150 unit, 26 GPU, 96 mutants and 19 for the card.
+
+  - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
+    engine/ui/pick (pick, bounds_in_world), engine/ui/gizmo (nearest, meets_plane, gizmo: update, finished, turned, draw; modes, own
+    axes, steps), engine/ui/world_hands (both with an edit_session), engine/gfx/lens.hpp (lens_of, through, project, pixel_at),
+    engine/gfx/gpu_lines + shaders/lines.* (world_renderer::draw(..., lines)), debug_lines::ellipse and pen, inverse_affine.
+    demos/world: click, W E R X, Ctrl, Esc; what was not saved goes to <level>.unsaved when the window closes.
+    MEASURED: a click against 17,030 triangles 0.012 ms (0.1 at the worst); a gizmo is 39 lines, not visible in the time of the
+    pass; 7,000 lines 4 ms on lavapipe. scratch/verify_911.py: 7 checks in seven parts.
+    Tests: 148 unit (group `gizmo`), 26 GPU, 94 mutants and 19 for the card.
+
+  - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
+    engine/ui/edit_session (begin, select, create, remove, duplicate, hang, add/remove_component, model_changed, copy, paste,
+    commit, undo, redo, play, stop, save, unsaved, problems, on_new_world), engine/ui/world_editor (draw(file), message),
+    debug_ui::start(window, device, format)/send/record. write_scene(…, only), read_scene(…, below), scene_report::order,
+    field_type::copy, asset_store::each_mesh/each_texture, remove_model_parts. demos/world: F1, --edit.
+    MEASURED: 8 component types, 52 fields, 14 widgets; a step 19 KB and 0.21 ms (3.2 MB and 23 ms for 20,000 things);
+    the panels 0.61 ms a frame with 20,000 things. scratch/verify_910.py: 9 checks in seven parts.
+    Tests: 138 unit (group `editor`, with a monkey of 120,000 frames), 25 GPU, 88 mutants and 18 for the card.
+
+  - 9.9 LEVELS, MODELS, PICTURES AND SHADERS CHANGE WHILE THE PROGRAM RUNS.
+    engine/core/file_watcher (watch, update(now), 250 ms round, 100 ms rest), engine/core/build_tree (this_build),
+    engine/scene/live_reload (start, watch, update -> live_news; runs `cmake --build --target shaders_of_X` as a process),
+    asset_store::files/reload/edit_texture, refresh_model, world_renderer::reload_shaders. demos/world is live.
+    MEASURED: a question 0.31 us, the watcher 1.1 us a frame; reading at the first sign gets half a file 120 times of 180,
+    after a rest never; from saving to the world 243 ms (356 at the worst), of which reading 0.3 to 17; a shader
+    about 0.9 s: build 92 ms, nine passes made again 294 (lavapipe). scratch/verify_99.py: 9 checks in six parts.
+    Tests: 130 unit, 25 GPU, 83 mutants and 18 for the card.
+
+  - 9.8 A WORLD AS A TEXT FILE, COMPONENTS DESCRIBED AS DATA, AND A SAVE THAT NEVER LOSES THE OLD FILE.
+    engine/core/text_tree (parse_text into an arena, text_writer, read_number), engine/core/save_file, engine/ecs/name
+    (name, find_named), engine/scene/component_types (field, angle_field, choice_field, map_field, component_types::add/skip),
+    engine/scene/scene_file (write_scene, read_scene, save_scene, load_scene, unread_components). registry::each_pool,
+    pool_base::type_name. model_instance, generated, add_model_parts. assets/world.scene; world --scene, --save.
+    FIXED: load_model gave a cached model without places and materials; the engine's warnings were invisible; assets were
+    copied only when a program was linked; save_obj trusted SDL_SaveFile.
+    MEASURED: 6 digits keep 4.8 % of floats, 7 48.4, 8 99.9, 9 all; one ulp of fovy changes 499 bytes of the picture; the
+    courtyard is 989 lines, 19,436 bytes, read in 0.11 ms; 20,000 things written in 53 ms and read in 27; one wrong
+    character in 10,000 files: 941 refused, 8,434 reported, 119 harmless, 506 unnoticed. scratch/verify_98.py: 12 checks.
+    Tests: 126 unit, 77 mutants.
+
+  - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
+    engine/core/arena.{hpp,cpp}: allocate, make, make_array, reset, here/back_to, arena_scope, arena_allocator,
+    arena_vector, most_used. block_pool.hpp: create, destroy, living. poison.hpp. job_system::submit takes any
+    callable up to 64 bytes. batch_instances(…, arena* scratch); world_renderer owns one.
+    MEASURED: requests a frame 0 to 2.2 in every program; malloc+free 6.7 ns, 171 across threads; pool 2.3, arena
+    2.5; 100,000 nodes 4.6 ms on the heap and 2.7 in an arena; a job 0.91 to 0.58 us; import_rig 3,757 to 387
+    requests and 550 to 522 us; a level of 47.3 MB freed but for 1 % of its things stays whole (8.1 after malloc_trim),
+    0 with an arena. scratch/verify_97.py: 14 checks in eight parts. Tests: 108 unit, 68 mutants.
+
+  - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
+    engine/core/timeline.{hpp,cpp}: ENGINE_ZONE, start, stop, lanes, totals (self time), save, add,
+    name_this_thread. engine/core/denormals.{hpp,cpp}. frame_graph::execute_one_by_one, a debug group for each
+    pass. gpu_instanced_depth and depth_batch. batch_instances groups by hash and sorts only the groups (same
+    batches). world --passes, --many, --shadow-size. FIXED: gltf_view measured every HDR frame for nobody.
+    MEASURED: lantern 18.7 to 15.1 ms (one thread, draw), post 4.7 to 3.8; 4,000 things more 237 to 121 ms and
+    12,610 shadow draws to 28; 20,000 things crashed the driver and take 241 ms; choose 3.1 to 1.6 ms; grouping
+    10,000 things 1,722 to 528 us. scratch/verify_96.py: 16 checks in eight parts. Tests: 102 unit, 21 on the card,
+    63 mutants and 16 for the card.
+
+  - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
+    engine/gfx/world_renderer.{hpp,cpp}: create(window or none, config), set_sky, set_font, draw(world, assets,
+    settings, hud, on_top) -> frame_report, step_sparks, changed, forget_unloaded, read_back, log_next_frame.
+    gpu_assets (handle -> gpu_mesh/gpu_texture with bounds), gpu_skybox, fit_cascades and
+    fill_cascade_uniforms(fit), local_light::clear, spawn_model, asset_store::edit_mesh, gpu_particles with
+    samples. demos/world: --without, --graph, --shot, --bench. tests/gpu (19), golden.world, 14 GPU mutants
+    (tests/mutate.py --gpu; 58 others). FIXED: gpu_texture::create_cube.
+    MEASURED: 83 things, 49 visible, 13 draw calls (49 without instancing), 219 shadow draws (800 without
+    culling), 31 passes; largest allowed 47 of 48. On lavapipe about 90 ms at 1280x720, 40 of them shadows and
+    lamps. scratch/verify_95.py: 13 checks in six parts.
+
+  - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
+    engine/core/jobs.{hpp,cpp}: job_system, job_group, parallel_for, parallel_each, parallel_reduce, submit,
+    finished, wait, this_thread. draw_triangles, bake_environment (and its three parts), bright_pass,
+    downsample, upsample_add, compute_bloom and resolve take one. gltf_view --threads, --show-threads,
+    --bench. Nine tests, three mutants (56 now).
+    MEASURED (4 threads): frame 53.5 to 20.2 ms (2.65), bake 1.11 to 0.35 s, rasterizer alone 3.39 in bands and
+    2.75 in four equal shares; Amdahl 1.96 predicted and 1.88 measured before post was shared.
+    scratch/verify_94.py: 12 checks in seven parts.
+
+  - 9.3 A MIXER IN WHICH NEITHER THREAD WAITS, AND A RULE FOR EVERY OTHER PART OF THE ENGINE.
+    engine/core/spsc_queue.hpp (2.5 ns an item of 48 bytes; 138 for a deque under a mutex), thread_owner.hpp;
+    mixer.cpp split into the main thread's pool<voice> and the audio thread's channels; ecs component ids from
+    an atomic. demos/races: five experiments on the machine it runs on. tests/unit/threads.cpp, nine tests, and
+    CI runs every unit test under ThreadSanitizer. 53 mutants.
+    MEASURED (4 threads, x86-64 VM): volatile ++ from two threads loses 49 %; store buffering 10-18 % of a million
+    rounds with relaxed or release/acquire, 0 with seq_cst; message passing relaxed 0 here and 93 in 100,000 on
+    CI's ARM Mac; false sharing 96 ns against 4.7; a condition variable wakes in 19 us; the mixer under fire with
+    the lock 125 of 1,875 buffers late, worst 16.0 ms, with the queue none, worst 0.21 ms.
+    scratch/verify_93.py: 18 checks in five parts. Output identical to 7.8's harness but for live_voices, which
+    counts a stopped voice until the next mix.
+
+  - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
+    tests/unit/ (check.hpp: TEST, CHECK, CHECK_EQ, CHECK_NEAR, rng, for_random; main.cpp: groups, names, --seed,
+    --shuffle, --list; eight groups); tests/golden/ (compare.cpp, run.cmake, twelve .ppm, `bless`);
+    tests/mutate.py. ctest: 27 tests in 1.3 s; unit tests on four toolchains and under ASan and UBSan.
+    50 mutants: 27 caught by the first 45 tests, 49 now, one known to be harmless. Coverage 31 % of engine/src,
+    39 % without GPU, window and UI.
+    ENGINE CHANGES: batch_instances' empty list means none, and an overload means all; character.cpp loses
+    `stepped`, which did nothing; -ffp-contract=off; compile_commands.json on; engine_copy_dlls.
+    scratch/verify_92.py: eight parts (--suite --census --mutants --coverage --golden --pictures --fused --elsewhere).
+
+  - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
+    cmake/BuildRules.cmake (new); engine_set_warnings STRICT, engine_system_headers; ENGINE_WERROR;
+    tests/ (new) with six build-rule tests, `ctest --test-dir build`; .clang-format fitted to the code (2.2 % of
+    lines differ, against 78 % for Google's or LLVM's style); .github/scripts/check-format.sh; CI builds
+    with warnings as errors on GCC, Clang, Apple Clang and MSVC and runs ctest on all four.
+    94 GCC warnings in 11 engine files fixed, and 4 statements in actions.cpp that only MSVC objected to;
+    none was a bug; all 42 demo shots byte-identical. frame_graph.cpp's `pass` parameters hid the type.
+    scratch/verify_91.py: 27 checks (24 without --engine). scratch/pin.py N writes a lesson's pins.
+
+  - 8.14 THE WORLD CAN BE ASKED — RAY, SWEPT SHAPE, OVERLAP — AND THE LEVEL CAN BE A
+    TRIANGLE MESH. MODULE 8 IS COMPLETE.
+    math/ray.hpp (new): ray {origin, displacement, at, length}; ray_between; ray_through (a pixel's
+    ray, 2.10 read backwards, no matrix inverse); slab_ray; ray_hits_box; k_slab_slack.
+    phys/raycast.hpp (new): ray_hit {status, t, normal}; raycast(ray, sphere | obb | capsule |
+    placed_shape | convex); triangle_ray, triangle_hit, raycast(triangle_ray, triangle) — Woop's
+    watertight test, two-sided, `front` says which.
+    phys/triangle.hpp (new): triangle; support_local, support_face, as_convex, bounds_of; and
+    bounds_of(const convex&), six support calls.
+    phys/mesh_collider.hpp (new): mesh_build_config {weld, split, max_leaf}; mesh_report; mesh_hit;
+    mesh_collider {build (32- and 16-bit), raycast, cast, for_each_in, contact, clamp_normal, face,
+    normal, source, neighbour, bounds}; collide_mesh; mesh_contact; mesh_pair_key.
+    phys/query.hpp (new): k_no_body (moved from character.hpp), no_shape, static_mesh, query_world
+    {bodies, shapes, meshes, grid, grid_slack}, query_filter {ignore, accept, meshes, any},
+    query_stats, query_hit; raycast, shapecast, overlap (sorted), visible, for_each_near.
+    phys/broadphase.hpp: uniform_grid::for_each_in, walk, sweep; broadphase_config::make_pairs;
+    grid_query_stats. phys/character.*: character_world gains meshes, grid, grid_slack, as_query();
+    character_hit gains triangle; sweep is a shapecast; recover handles meshes.
+    demos/queries: [1] a courtyard from Blender with a camera boom, a sentry, a fan of rays and a
+    shoving cursor; [2] the same view with one ray per pixel, [H] boxes per ray; [3] seams.
+    assets/courtyard.glb (429,292 bytes, scratch/make_level.py). scratch/verify_814.cpp: 90 checks.
+    NOT DONE: continuous bodies (ex. 4), merged manifolds (ex. 5), instanced meshes (ex. 3).
+
   - 8.13 THE ENGINE HAS A CHARACTER CONTROLLER, AND A SHAPE CAST ANY GAMEPLAY
     CODE CAN USE. MODULE 8 IS COMPLETE.
     phys/cast.hpp (new): cast_status {clear, hit, started_inside,
@@ -392,6 +551,24 @@ capabilities:
     a counter. `stop_sound()` before releasing one. It is a raw pointer on
     purpose — a shared_ptr would put a refcount decrement, and therefore possibly
     a free, on the audio thread.
+
+  - 6.19 A MODEL SOMEBODY ELSE MADE LOOKS THE WAY THEY MADE IT, AT ANY SIZE. MODULE 6 IS COMPLETE.
+    gfx/gltf.hpp: gltf_image_desc {name, uri, mime, bytes}, gltf_texture_ref {image, samp, wants_mips,
+    tex_coord}; gltf_material_desc gains five references, occlusion_strength, emissive_factor (strength
+    extension included); gltf_scene_data::images; report: split_primitives, repeated_vertices,
+    embedded_images, unsupported_texture_views; skipped_too_large is always 0 and too_many_vertices is
+    never returned. gfx/image.hpp: load_image(span<const byte>, label, out). gfx/material.hpp:
+    albedo_factor, normal_scale, metallic_roughness_map, occlusion_map, occlusion_strength, emissive,
+    emissive_map (108 bytes); surface_bindings, bind_surface_maps. gfx/raster.hpp: fill_style gains the
+    same, at the end. gfx/gpu_scene.hpp: gpu_surface_maps on gpu_draw_item and batch_key; eleven
+    samplers in one bind. material_uniforms is 80 bytes. asset_store: model_load counts three more maps.
+    demos/gltf_view --without mr|occlusion|emissive|normal|factors. assets/lantern.glb (980,608 bytes,
+    scratch/make_lantern.py: Blender models it, Cycles bakes it, the exporter packs it).
+    scratch/verify_619.cpp: 58 checks (56 in course order without --big), CPU against GPU included.
+    Every earlier picture is byte-identical (42 demo shots; stack's differs in a printed time).
+    FIXED: 16-bit indices wrapped when flat normals un-shared more than 21,845 triangles (since 6.6);
+    "%20" in a path; a texture path resolved against the asset root and not the model; the mip half of
+    minFilter; baseColorFactor dropped when there was an image.
 
   - 7.7b THE ENGINE CAN PLAY A CHARACTER IT DID NOT BUILD.
     108 -> 109 public headers, 74 -> 75 sources (anim/import), one demo (mannequin), one

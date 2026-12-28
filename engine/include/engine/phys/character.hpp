@@ -87,8 +87,10 @@
 // the one-way coupling every kinematic controller has, and 8.13's exercise 4
 // reads the proxy's contact impulses back as a knockback.
 //
-// It culls candidates by AABB over the WHOLE scene, linearly. §12 prices that,
-// and a region query on 8.8's grid is exercise 5.
+// It culled candidates by AABB over the WHOLE scene, linearly, until Lesson 8.14:
+// give `character_world` a grid and it asks that instead. `sweep` is now
+// `query.hpp`'s `shapecast` with this file's filter, so the character walks on
+// everything a query can hit, static meshes included.
 
 #pragma once
 
@@ -96,6 +98,7 @@
 #include <engine/math/vec3.hpp>
 #include <engine/phys/cast.hpp>
 #include <engine/phys/integrate.hpp>
+#include <engine/phys/query.hpp>   // 8.14: the world, and `k_no_body`
 #include <engine/phys/rigid_body.hpp>
 #include <engine/phys/shape.hpp>
 
@@ -104,10 +107,6 @@
 
 namespace engine::phys
 {
-
-/// No body. A `character::ground_body` when the ground is nothing, and a
-/// `character_world::self` when there is no proxy to skip.
-inline constexpr std::uint32_t k_no_body = 0xFFFFFFFFu;
 
 // ---------------------------------------------------------------------------
 // Configuration and state
@@ -262,6 +261,18 @@ struct character_world
     /// The world's spin rule, so that `step_motion` turns a platform the way
     /// `integrate_positions` did. `body_world::spin()`.
     spin_rule spin = spin_rule::linearised;
+
+    /// The level, if it is made of triangles (8.14). One-sided, like every mesh.
+    std::span<const static_mesh> meshes{};
+
+    /// 8.8's grid over `bodies`, or null to test them all. Built at the end of the
+    /// physics step it is up to date when the character moves; otherwise say how
+    /// far anything may have gone since. See `query.hpp`.
+    const uniform_grid* grid = nullptr;
+    float grid_slack = 0.0f;
+
+    /// The same world, as `query.hpp` takes it.
+    [[nodiscard]] query_world as_query() const { return {bodies, shapes, meshes, grid, grid_slack}; }
 };
 
 // ---------------------------------------------------------------------------
@@ -283,6 +294,7 @@ struct character_hit
     vec3 normal{};                      ///< Surface normal, obstacle → character. Unit.
     vec3 point{};                       ///< On the obstacle, world space.
     std::uint32_t body = k_no_body;     ///< Which body.
+    std::uint32_t triangle = k_no_triangle;   ///< Which triangle of it, if it is a mesh (8.14).
 };
 
 /// What one `move_character` call did, for the demo's panel and the harness.
@@ -290,7 +302,7 @@ struct move_report
 {
     int sweeps = 0;            ///< Calls to `sweep`.
     int candidates = 0;        ///< Obstacles that survived the AABB cull, summed.
-    int casts = 0;             ///< Capsule-against-obstacle casts, summed.
+    int casts = 0;             ///< Capsule-against-obstacle casts, summed. A mesh's triangles count.
     int cast_iterations = 0;   ///< Newton steps, summed over every cast.
     int gjk_iterations = 0;    ///< GJK iterations, summed over every Newton step.
     int slides = 0;            ///< Surfaces hit in the sideways pass.

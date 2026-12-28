@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/input.hpp · Engine API</title>
+<meta name="description" content="a frame-coherent view of the keyboard and mouse.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-handle.html"><span class="dir">← Previous</span><span class="ttl">core/handle.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-jobs.html"><span class="dir">Next →</span><span class="ttl">core/jobs.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>input.hpp</h1>
+  </div>
+<p class="deck">a frame-coherent view of the keyboard and mouse.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/input.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#input"><code>input</code></a> A frame-coherent snapshot of the keyboard and mouse.</li></ul></details>
+<div class="api-about"><p>This is the engine's first real subsystem, and the first file that is not main.cpp. It exists because gameplay code asks two different questions about the same key, and answering them from raw events at every call site produces two different bugs.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="input">input</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> input</code></pre>
+<p>A frame-coherent snapshot of the keyboard and mouse.</p>
+<p>Gameplay asks two questions that sound alike and are not:</p>
+<ul><li>"Is W down <em>right now</em>?"        -&gt; key_down()     — a <strong>level</strong>: true for as long as the key is held.</li><li>"Did Space go down <em>this frame</em>?" -&gt; key_pressed() — an <strong>edge</strong>: true for exactly one frame per physical press.</li></ul>
+<p>Movement wants the level (hold to keep walking). Jumping, firing, and toggling want the edge (one press, one jump, however long you hold it).</p>
+<p>Both answers come from a single source of truth — the state snapshot — with edges <em>derived</em> by comparing this frame's snapshot against last frame's. Two independently maintained sources would eventually disagree; one cannot.</p>
+<p>The per-frame contract, in this order, no exceptions:</p>
+<ol><li>Drain the SDL event queue, passing each event to feed_event().</li><li>Call update() exactly once.</li><li>Query as much as you like. The answers are frozen until the next update().</li></ol>
+<p>Step 1 must precede step 2 because SDL's internal state is only refreshed by pumping the event queue (SDL_PollEvent pumps), so sampling before the drain reads state that is one frame stale.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="input-feed_event"><span class="api-k">void</span> feed_event(<span class="api-k">const</span> SDL_Event&amp; <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>Consume one event drained from the queue.</p>
+<p>Most input needs nothing here: SDL already tracks keys and mouse buttons internally, and update() samples that. What exists <em>solely</em> as events must be caught as it goes past: the wheel, which has no "current position" to ask for, and a key that goes down AND up between two frames. When update() asks, it is up again, as if nothing had been (Lesson <a href="../lessons/09-14-capstone.html">9.14</a>). Somebody who taps a key while a frame takes long has tapped it all the same.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input-update"><span class="api-k">void</span> update()</span></code></pre><div class="api-doc"><p>Publish one frame of input. Call once per frame, AFTER the event drain.</p></div></div>
+<h4>Keyboard</h4><p>Addressed by SDL_Scancode (physical key position), never SDL_Keycode (the symbol the layout produces). SDL_SCANCODE_W is "the key where W sits on a US QWERTY board" on every keyboard on earth; SDLK_W is 'z' on French AZERTY. Movement is about positions, so movement uses scancodes.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="input-key_down"><span class="api-k">bool</span> key_down(SDL_Scancode key) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True while the key is held. The level.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input-key_pressed"><span class="api-k">bool</span> key_pressed(SDL_Scancode key) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True for exactly one frame, on the frame the key went down. The rising edge.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input-key_released"><span class="api-k">bool</span> key_released(SDL_Scancode key) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True for exactly one frame, on the frame the key came up. The falling edge.</p></div></div>
+<h4>Mouse</h4><p><code>button</code> is an SDL button index: SDL_BUTTON_LEFT, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT, SDL_BUTTON_X1, SDL_BUTTON_X2 (1..5, not 0-based).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="input-mouse_down"><span class="api-k">bool</span> mouse_down(<span class="api-k">int</span> button) <span class="api-k">const</span></span>
+<span id="input-mouse_pressed"><span class="api-k">bool</span> mouse_pressed(<span class="api-k">int</span> button) <span class="api-k">const</span></span>
+<span id="input-mouse_released"><span class="api-k">bool</span> mouse_released(<span class="api-k">int</span> button) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input-mouse_x"><span class="api-k">float</span> mouse_x() <span class="api-k">const</span></span>
+<span id="input-mouse_y"><span class="api-k">float</span> mouse_y() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Cursor position in window coordinates: (0,0) is the top-left pixel, +Y down.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input-wheel_x"><span class="api-k">float</span> wheel_x() <span class="api-k">const</span></span>
+<span id="input-wheel_y"><span class="api-k">float</span> wheel_y() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Wheel movement accumulated during this frame, in notches. Positive Y is away from the user, positive X is to the right — already corrected for "natural"/flipped scrolling, so these directions hold on every platform.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

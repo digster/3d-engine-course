@@ -1,0 +1,66 @@
+  <h2 id="listings">9. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.13</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>tools/cpp_reader.py</code></td><td>new</td><td>what a header offers, and what its comments say</td></tr>
+      <tr><td><code>tools/apidoc.py</code></td><td>new</td><td>the pages, and the complaints</td></tr>
+      <tr><td><code>tools/test_cpp_reader.py</code></td><td>new</td><td>twelve places on which it has stumbled</td></tr>
+      <tr><td><code>tools/guide.in.html</code></td><td>new</td><td>the text of the guide</td></tr>
+      <tr><td><code>demos/first_game/main.cpp</code></td><td>new</td><td>the game in it</td></tr>
+      <tr><td><code>docs/shared/api.css</code></td><td>new</td><td>what the pages look like</td></tr>
+      <tr><td><code>demos/CMakeLists.txt</code>, <code>tests/CMakeLists.txt</code>, <code>CMakeLists.txt</code></td><td>modified</td><td>the game, and two tests</td></tr>
+      <tr><td>45 headers of the engine, and <code>engine/src/gfx/renderable.cpp</code></td><td>modified</td><td>only comments: what was missing, and names that exist</td></tr>
+      <tr><td><code>scratch/verify_913.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in six parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    In the 45 headers no line of code has changed, only comments (<code>mip_chain</code> is declared a few lines further up). If you would like to write them yourself, and that is the better exercise, then copy only the new files, run <code>python3 tools/apidoc.py</code>, and work through what it complains about.
+  </p>
+
+@@LISTINGS@@
+
+  <h2 id="build">10. Build &amp; run</h2>
+
+  <p>On all systems, from the root of the project:</p>
+
+  <pre><code class="lang-bash">python3 tools/apidoc.py             # write docs/api/ and docs/guide.html
+python3 tools/apidoc.py --check     # what the tests and CI do
+python3 -m unittest discover tools  # the reader's own tests</code></pre>
+
+  <p>On Windows it is <code>python</code>. Then open <code>docs/api/index.html</code> with a double click. And the game:</p>
+
+  <pre><code class="lang-bash">cmake --build build --target first_game
+./build/demos/first_game            # Windows: .\build\demos\RelWithDebInfo\first_game.exe</code></pre>
+
+  <h3>Expected result</h3>
+
+  <pre><code class="lang-text">apidoc: 141 headers, 4733 names, no complaints</code></pre>
+
+  <p>
+    Type <code>ray</code> into the field on the index page, and you see everything that has to do with rays. Follow one, and from there the number of a lesson. Then take a comment out of a header and run the tool with <code>--check</code>. The harness ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>; part A needs Doxygen, and is skipped without it.
+  </p>
+
+  <h2 id="recap">11. Recap &amp; next</h2>
+
+  <p>
+    The engine can be looked up. Its reference is a print of its headers, its guide is a print of a program, and both are checked with every commit. The tool behind it understands less of C++ than any compiler, and just enough of ours. What it cannot do we have said too: it knows whether a name exists, and not whether a sentence is true.
+  </p>
+
+  <p>
+    <strong>Next: 9.14 — Capstone.</strong> The last lesson. Everything that this course has built, in one game: with a level from the editor, a figure that walks, physics, sound, and a package at the end. And with a rule that makes it difficult: only through the door that everybody else has to use.
+  </p>
+
+  <h2 id="reading">12. Further reading</h2>
+
+  <ul class="reading">
+    <li>Daniele Procida, <a href="https://diataxis.fr/">Diátaxis</a>: the four kinds of documentation, and what goes wrong if one mixes them.</li>
+    <li><a href="https://www.doxygen.nl/manual/">Doxygen's manual</a>, above all “Documenting the code”: what others write into their comments.</li>
+    <li>Rust's <a href="https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html">documentation tests</a>: there every example in a comment is compiled <em>and run</em>.</li>
+    <li>Titus Winters, Tom Manshreck, Hyrum Wright (eds.), <em>Software Engineering at Google</em>, chapter 10, “Documentation”: treat it like code, with owners, reviews and tests.</li>
+    <li>The <a href="https://wiki.libsdl.org/SDL3/FrontPage">wiki of SDL3</a>: it and SDL's headers are kept the same by a script, in both directions.</li>
+  </ul>

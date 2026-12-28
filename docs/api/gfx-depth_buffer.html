@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/depth_buffer.hpp · Engine API</title>
+<meta name="description" content="one number per pixel: how far away the thing we">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-debug_lines.html"><span class="dir">← Previous</span><span class="ttl">gfx/debug_lines.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-draw_order.html"><span class="dir">Next →</span><span class="ttl">gfx/draw_order.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>depth_<wbr>buffer.hpp</h1>
+  </div>
+<p class="deck">one number per pixel: how far away the thing we</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/depth_buffer.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#depth_format"><code>depth_format</code></a> The precision the buffer stores depth at.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#depth_buffer"><code>depth_buffer</code></a> A CPU-side depth attachment</li></ul></details>
+<div class="api-about"><p>have already drawn there is.</p>
+<p>The framebuffer answers "what colour is this pixel". This answers "and how far away was whatever put it there", and those two answers together are enough to solve hidden-surface removal for <em>any</em> geometry, in any order, without sorting anything. Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>.</p>
+<p>WHY THIS IS ITS OWN TYPE AND NOT A FIELD OF framebuffer</p>
+<p>It is tempting to bolt a <code>std::vector&lt;float&gt;</code> onto <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> and be done. Three reasons not to, and the third is the one that settles it:</p>
+<ol><li>Not every framebuffer wants depth. The 2-D demos, Pong, the HUD overlay, and Module 6's post-processing intermediates are colour-only. Fusing the two would make every one of them allocate a depth buffer it never reads — at 1920x1080 that is 8 MB of nothing.</li><li>They are different formats. Colour is four 8-bit channels, packed; depth is a single value with its own precision story (see <a href="gfx-depth_buffer.html#depth_format"><code>depth_format</code></a>). Their clear values are unrelated: a background colour, and <em>far</em>.</li><li><strong>The hardware keeps them separate.</strong> SDL_GPU's <code>SDL_BeginGPURenderPass</code> takes an array of <code>SDL_GPUColorTargetInfo</code> and, as a <em>separate</em> parameter, a <code>SDL_GPUDepthStencilTargetInfo*</code> — which "may be NULL". Colour and depth are two attachments, bound independently, each with its own load and store operations. Modelling that split now means Module 4 is a rename, not a redesign. (Verified against SDL3/SDL_gpu.h.)</li></ol>
+<p>WHY THE DEPTH <em>TEST</em> IS NOT A MEMBER OF THIS CLASS</p>
+<p>Because the comparison is not a property of the storage. On real hardware it is pipeline state: <code>SDL_GPUDepthStencilState</code> carries a <code>compare_op</code> (<code>SDL_GPU_COMPAREOP_LESS</code> and friends), an <code>enable_depth_test</code> and an <code>enable_depth_write</code> — three independent knobs that different passes set differently. A shadow pass writes depth and no colour; a transparent pass tests depth and does not write it. Baking <code>less-than, always write</code> into the buffer would make those unexpressible. So this class stores and clears; the rasterizer compares.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="depth_format">depth_format</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> depth_format</code></pre>
+<p>The precision the buffer stores depth at.</p>
+<p>A real GPU depth attachment has a <em>format</em> — <code>SDL_GPU_TEXTUREFORMAT_D16_UNORM</code>, <code>D24_UNORM</code>, <code>D32_FLOAT</code> — and that choice is one of the more consequential ones in a renderer, because it decides how far apart two surfaces must be before the buffer can tell them apart at all. Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> §3.6.</p>
+<p><strong>What we model and what we do not.</strong> We keep the storage <code>float</code> in every case and <em>round to the format's grid</em> on write. The visible behaviour — which is what z-fighting is — is therefore exactly right, while the memory saving of a genuine 16-bit buffer is the part we are not modelling. That is a deliberate simplification: it costs one multiply and one round per pixel and buys a single code path, and the failure it exists to demonstrate is unaffected.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_format-f32">f32</span></code></pre><div class="api-doc"><p>full float precision — no quantisation at all</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_format-unorm24">unorm24</span></code></pre><div class="api-doc"><p>2^24 - 1 evenly spaced codes in [0, 1] 2^16 - 1 codes. Enough to see z-fighting on demand.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_format-unorm16">unorm16</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-depth_buffer.html#depth_format">depth_format</a> format)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="depth_buffer">depth_buffer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> depth_buffer</code></pre>
+<p>A CPU-side depth attachment: <code>width × height</code> floats, row-major, same layout rule as <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a>:</p>
+<pre class="api-as-is"><code>index = y * width + x</code></pre>
+<p>Depth is in the **device range <code>[0, 1]</code>**, <code>0</code> at the near plane and <code>1</code> at the far plane, matching SDL_GPU's NDC (conventions.html §4). <em>Smaller is nearer</em>, which is why the test is a <code>&lt;</code> and why a cleared buffer is full of <code>1.0</code>.</p>
+<p>The value stored here is the third component of the viewport transform's output (<a href="gfx-viewport.html#viewport"><code>viewport::to_screen</code></a>, Lesson <a href="../lessons/02-11-viewport.html">2.11</a>) — the one that has been computed and thrown away since 2.11 for want of somewhere to put it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-k_far"><span class="api-k">static</span> <span class="api-k">constexpr</span> <span class="api-k">float</span> k_far = 1.0f</span></code></pre><div class="api-doc"><p>The far value. A cleared buffer holds this, so the first triangle to cover a pixel always wins.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-depth_buffer">depth_buffer(<span class="api-k">int</span> width, <span class="api-k">int</span> height, <a href="gfx-depth_buffer.html#depth_format">depth_format</a> format = depth_format::f32)</span></code></pre><div class="api-doc"><p>Allocates <code>width * height</code> depths, all <code>k_far</code>. Dimensions below 1 are clamped, exactly as in <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a>.</p></div></div>
+<h4>Per-frame</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-clear"><span class="api-k">void</span> clear(<span class="api-k">float</span> depth = k_far)</span></code></pre><div class="api-doc"><p>Set every depth. Defaults to <code>k_far</code> — "nothing has been drawn here yet".</p>
+<p><strong>This must happen every frame</strong>, and forgetting it is the single most common z-buffer bug: last frame's depths survive, so this frame's geometry loses the test against surfaces that are no longer on screen and the image slowly eats itself. Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> §7.</p></div></div>
+<h4>Access</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-depth_at"><span class="api-k">float</span> depth_at(<span class="api-k">int</span> x, <span class="api-k">int</span> y) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Read one depth. Returns <code>k_far</code> for out-of-bounds coordinates — the answer that makes a stray read behave like empty space rather than like an occluder.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-quantise"><span class="api-k">float</span> quantise(<span class="api-k">float</span> depth) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Round a depth to the grid this buffer's format can actually represent.</p>
+<p>Applied by the rasterizer <strong>before</strong> the comparison, not after, because that is the order the hardware uses: the incoming fragment's depth is converted to the attachment's format and then compared against a stored value already in that format. Comparing at full precision and <em>then</em> rounding would let two surfaces that store identically still order themselves, which is precisely the flicker we want to be able to reproduce.</p>
+<p>For <a href="gfx-depth_buffer.html#depth_format"><code>depth_format::f32</code></a> this returns its argument unchanged.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-width"><span class="api-k">int</span> width() <span class="api-k">const</span></span>
+<span id="depth_buffer-height"><span class="api-k">int</span> height() <span class="api-k">const</span></span>
+<span id="depth_buffer-format"><a href="gfx-depth_buffer.html#depth_format">depth_format</a> format() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-set_format"><span class="api-k">void</span> set_format(<a href="gfx-depth_buffer.html#depth_format">depth_format</a> format)</span></code></pre><div class="api-doc"><p>Change the storage precision. Existing contents are left alone; the next <code>clear</code> and every subsequent write use the new grid.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_buffer-row"><span class="api-k">float</span>* row(<span class="api-k">int</span> y)</span>
+<span id="depth_buffer-row-2"><span class="api-k">const</span> <span class="api-k">float</span>* row(<span class="api-k">int</span> y) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Pointer to the first depth of row <code>y</code> — the same escape hatch <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer::row</code></a> provides, for the same reason.</p>
+<p>A triangle fill has already clipped its bounding box to the buffer, so it knows its indices are valid and should not pay to be told so again. The row index is still clamped, so the worst a caller can do is scribble within one row.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

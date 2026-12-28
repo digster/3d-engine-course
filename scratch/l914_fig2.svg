@@ -1,0 +1,57 @@
+<svg viewBox="0 0 860 272" role="img" aria-labelledby="g2-t g2-d">
+  <title id="g2-t">Who knows whom</title>
+  <desc id="g2-d">In the middle the rules of the game, which read a level. On the left the window with keys, camera and sound, on the right a test; both send wishes and hear what happens. All three stand on the engine's public headers: physics_scene and figure, which are new, and scene_file, world_renderer, mixer, actions and overlay.</desc>
+  <defs>
+    <marker id="e-i-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-amber-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-grey-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<defs><marker id="e-green-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker></defs>
+<defs><marker id="e-red-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<rect x="300" y="66" width="260" height="96" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.28"/>
+<text x="430" y="94" class="sm" text-anchor="middle">game.cpp: the rules</text>
+<text x="430" y="114" class="xs muted" text-anchor="middle">knows no key, no camera, no speaker</text>
+<text x="430" y="142" class="xs mono" text-anchor="middle">step(controls, 1/60 s)</text>
+<rect x="20" y="66" width="200" height="96" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.12"/>
+<text x="120" y="94" class="sm mono" text-anchor="middle">main.cpp</text>
+<text x="120" y="114" class="xs" text-anchor="middle">hands, eyes, ears</text>
+<text x="120" y="142" class="xs muted" text-anchor="middle">a window</text>
+<rect x="640" y="66" width="200" height="96" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.12"/>
+<text x="740" y="94" class="sm mono" text-anchor="middle">tests/game</text>
+<text x="740" y="114" class="xs" text-anchor="middle">the pilot</text>
+<text x="740" y="142" class="xs muted" text-anchor="middle">no window</text>
+<line x1="222.00" y1="100.00" x2="298.00" y2="100.00" stroke="#5ac878" stroke-width="1.6" marker-end="url(#e-green-g2)"/>
+<text x="260" y="92" class="xs" text-anchor="middle">wishes</text>
+<line x1="298.00" y1="136.00" x2="222.00" y2="136.00" stroke="#f0961e" stroke-width="1.6" marker-end="url(#e-amber-g2)"/>
+<text x="260" y="154" class="xs" text-anchor="middle">what is heard</text>
+<line x1="638.00" y1="100.00" x2="562.00" y2="100.00" stroke="#5ac878" stroke-width="1.6" marker-end="url(#e-green-g2)"/>
+<text x="600" y="92" class="xs" text-anchor="middle">wishes</text>
+<rect x="300" y="8" width="260" height="34" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.2"/>
+<text x="430" y="30" class="xs mono" text-anchor="middle">lamplighter.scene</text>
+<line x1="430.00" y1="42.00" x2="430.00" y2="64.00" stroke="#f0961e" stroke-width="1.4" marker-end="url(#e-amber-g2)"/>
+<line x1="20.0" y1="194.0" x2="840.0" y2="194.0" stroke="#8f918a" stroke-width="1.4" fill="none" stroke-dasharray="6 4"/>
+<text x="452" y="187" class="xs muted" text-anchor="start">above this line the game, below it only what is public</text>
+<rect x="20" y="208" width="128" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.34"/>
+<text x="84.0" y="230" class="xs mono" text-anchor="middle">physics_scene</text>
+<rect x="168" y="208" width="84" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.34"/>
+<text x="210.0" y="230" class="xs mono" text-anchor="middle">figure</text>
+<rect x="272" y="208" width="104" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.14"/>
+<text x="324.0" y="230" class="xs mono" text-anchor="middle">scene_file</text>
+<rect x="396" y="208" width="134" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.14"/>
+<text x="463.0" y="230" class="xs mono" text-anchor="middle">world_renderer</text>
+<rect x="550" y="208" width="80" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.14"/>
+<text x="590.0" y="230" class="xs mono" text-anchor="middle">mixer</text>
+<rect x="650" y="208" width="84" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.14"/>
+<text x="692.0" y="230" class="xs mono" text-anchor="middle">actions</text>
+<rect x="754" y="208" width="84" height="34" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.14"/>
+<text x="796.0" y="230" class="xs mono" text-anchor="middle">overlay</text>
+<line x1="120.0" y1="164.0" x2="120.0" y2="206.0" stroke="#5082e6" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+<line x1="430.0" y1="164.0" x2="430.0" y2="206.0" stroke="#5082e6" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+<line x1="740.0" y1="164.0" x2="740.0" y2="206.0" stroke="#5082e6" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+<text x="20" y="262" class="xs muted" text-anchor="start">dark: new in this lesson</text>
+</svg>

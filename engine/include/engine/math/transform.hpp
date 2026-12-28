@@ -177,6 +177,15 @@ struct transform
     return affine(axes, t.position);
 }
 
+/// The way back through a matrix that turns, stretches and moves: `inverse_affine(m) * m` is the
+/// identity. First take off the place, then undo the rest. If `m` is flat in some direction there
+/// is no way back, and the 3x3 part comes out as zeros (`inverse(mat3)`). Lesson 9.11.
+[[nodiscard]] inline mat4 inverse_affine(const mat4& m)
+{
+    const mat3 back = inverse(linear_of(m));
+    return affine(back, -(back * translation_of(m)));
+}
+
 /// What `transform_from_affine` recovered, and what it could not.
 ///
 /// The same shape as `axis_angle_extraction` (Lesson 7.2) and `euler_extraction`

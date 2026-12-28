@@ -36,9 +36,11 @@
 #include <engine/ecs/pool.hpp>
 #include <engine/ecs/view.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace engine::ecs
@@ -52,9 +54,14 @@ namespace detail
 
 /// The counter behind `component_id_of`. One per PROGRAM, not one per registry —
 /// see the note there.
-[[nodiscard]] inline component_id& component_id_counter()
+///
+/// Atomic since Lesson 9.3. The language makes the `static` in `component_id_of<T>` safe
+/// against two threads asking for the same T first. It says nothing about two threads asking
+/// for two DIFFERENT types first, and both of those come here. With a plain integer they could
+/// be given the same number, and then two component types share a pool.
+[[nodiscard]] inline std::atomic<component_id>& component_id_counter()
 {
-    static component_id next = 0;
+    static std::atomic<component_id> next{0};
     return next;
 }
 
@@ -279,6 +286,17 @@ public:
     [[nodiscard]] engine::ecs::view<Ts...> view()
     {
         return engine::ecs::view<Ts...>{storage_if<Ts>()...};
+    }
+
+    /// Call `f(id, pool)` for every type of component that this world has a pool for. For tools
+    /// that must not forget one: the writer of a scene (9.8), an editor.
+    template <typename F>
+    void each_pool(F&& f) const
+    {
+        for (std::size_t i = 0; i < pools_.size(); ++i)
+        {
+            if (pools_[i]) { f(static_cast<component_id>(i), std::as_const(*pools_[i])); }
+        }
     }
 
     /// How many component types this world has actually created a pool for.

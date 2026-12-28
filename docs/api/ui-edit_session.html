@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui/edit_session.hpp · Engine API</title>
+<meta name="description" content="changing a world, and changing one&#x27;s mind.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ui-debug_ui.html"><span class="dir">← Previous</span><span class="ttl">ui/debug_ui.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ui-gizmo.html"><span class="dir">Next →</span><span class="ttl">ui/gizmo.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ui</div>
+    <h1>ui/<wbr>edit_<wbr>session.hpp</h1>
+  </div>
+<p class="deck">changing a world, and changing one's mind.</p>
+<pre class="api-sig"><code>#include &lt;engine/ui/edit_session.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#edit_session"><code>edit_session</code></a> Everything that an editor does, without a window (Lesson <a href="../lessons/09-10-editor.html">9.10</a>): select, create, remove, copy, undo, play, save.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-10-editor.html">9.10</a>. Everything an editor does that is not a widget: what is selected, the changes that people make, undo and redo, playing and stopping, saving. No ImGui here, so all of it is tested like the rest of the engine; <a href="ui-world_editor.html#world_editor"><code>world_editor</code></a> puts the buttons on it.</p>
+<p>UNDO IS THE TEXT OF THE LEVEL. Each step is the whole world as <a href="scene-scene_file.html#write_scene"><code>write_scene</code></a> gives it (<a href="../lessons/09-08-scene-format.html">9.8</a>), and to go back is to read an older one. There is no class for each kind of change with a function that takes it back, and so no change that somebody forgot to write one for. What it costs is memory, 19 KB a step for our courtyard, and entities that have other numbers afterwards.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="edit_session">edit_session</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> edit_session</code></pre>
+<p>Everything that an editor does, without a window (Lesson <a href="../lessons/09-10-editor.html">9.10</a>): select, create, remove, copy, undo, play, save. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-edit_session">edit_session(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets, <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types)</span></code></pre><div class="api-doc"><p>All three must live longer than this.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-on_new_world">std::function&lt;<span class="api-k">void</span>()&gt; on_new_world</span></code></pre><div class="api-doc"><p>Called when <code>world</code> has been filled anew, after undo, redo and stop: for a program that adds something of its own to a level (<a href="gfx-renderable.html#generated"><code>generated</code></a>), or keeps an entity in a variable.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-begin"><span class="api-k">void</span> begin(std::vector&lt;<a href="scene-scene_file.html#scene_problem">scene_problem</a>&gt; problems = {})</span></code></pre><div class="api-doc"><p>The world has just been read from a file. This is where undo ends, and what "saved" means.</p></div></div>
+<h4>What is selected</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-selected"><a href="ecs-entity.html#entity">ecs::entity</a> selected() <span class="api-k">const</span></span>
+<span id="edit_session-select"><span class="api-k">void</span> select(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre></div>
+<h4>Changes, each of them one step</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-create"><a href="ecs-entity.html#entity">ecs::entity</a> create(<a href="ecs-entity.html#entity">ecs::entity</a> below = <a href="ecs-entity.html#null_entity">ecs::null_entity</a>)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-remove"><span class="api-k">void</span> remove(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre><div class="api-doc"><p>and everything below it</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-duplicate"><a href="ecs-entity.html#entity">ecs::entity</a> duplicate(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-hang"><span class="api-k">bool</span> hang(<a href="ecs-entity.html#entity">ecs::entity</a> child, <a href="ecs-entity.html#entity">ecs::entity</a> below)</span>
+<span id="edit_session-add_component"><span class="api-k">void</span> add_component(<a href="ecs-entity.html#entity">ecs::entity</a> e, <span class="api-k">const</span> <a href="scene-component_types.html#component_type">component_type</a>&amp; type)</span>
+<span id="edit_session-remove_component"><span class="api-k">void</span> remove_component(<a href="ecs-entity.html#entity">ecs::entity</a> e, <span class="api-k">const</span> <a href="scene-component_types.html#component_type">component_type</a>&amp; type)</span></code></pre><div class="api-doc"><p>Hang <code>child</code> on <code>below</code>, or on nothing. It stays where it is in the world, as far as a <a href="math-transform.html#transform"><code>transform</code></a> can say that (<a href="../lessons/06-06-gltf.html">6.6</a>). False if that would make a circle.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-model_changed"><span class="api-k">void</span> model_changed(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre><div class="api-doc"><p>it names another file now: new parts</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-copy">std::string copy(<a href="ecs-entity.html#entity">ecs::entity</a> e)</span></code></pre><div class="api-doc"><p>as text, for the clipboard</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-paste"><a href="ecs-entity.html#entity">ecs::entity</a> paste(std::string_view text, <a href="ecs-entity.html#entity">ecs::entity</a> below = <a href="ecs-entity.html#null_entity">ecs::null_entity</a>)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-commit"><span class="api-k">void</span> commit(std::string_view what)</span></code></pre><div class="api-doc"><p>Somebody has written to a component or a name. Call it when they have FINISHED: at the end of a drag and not for each pixel of it. If nothing is different, nothing happens.</p></div></div>
+<h4>One&#x27;s mind</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-can_undo"><span class="api-k">bool</span> can_undo() <span class="api-k">const</span></span>
+<span id="edit_session-can_redo"><span class="api-k">bool</span> can_redo() <span class="api-k">const</span></span>
+<span id="edit_session-undo"><span class="api-k">void</span> undo()</span>
+<span id="edit_session-redo"><span class="api-k">void</span> redo()</span>
+<span id="edit_session-undo_name">std::string_view undo_name() <span class="api-k">const</span></span>
+<span id="edit_session-redo_name">std::string_view redo_name() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-memory">std::size_t memory() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>bytes, for all steps</p></div></div>
+<h4>Playing</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-play"><span class="api-k">void</span> play()</span>
+<span id="edit_session-stop"><span class="api-k">void</span> stop()</span>
+<span id="edit_session-playing"><span class="api-k">bool</span> playing() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Let the world live. What happens now is state and not data (<a href="../lessons/09-09-hot-reloading.html">9.9</a>): <a href="core-timeline.html#stop"><code>stop</code></a> brings the level back as it was, and changes made meanwhile are gone.</p></div></div>
+<h4>The file</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-unsaved"><span class="api-k">bool</span> unsaved() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-problems"><span class="api-k">const</span> std::vector&lt;<a href="scene-scene_file.html#scene_problem">scene_problem</a>&gt;&amp; problems() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Lines of the file that could not be understood. They are lost when it is saved: ask first.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-save"><span class="api-k">bool</span> save(<span class="api-k">const</span> <span class="api-k">char</span>* path)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="edit_session-is_saved"><span class="api-k">bool</span> is_saved(std::string_view text) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Whether this is what we have saved: for a program that is told that the file has changed (<a href="../lessons/09-09-hot-reloading.html">9.9</a>).</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

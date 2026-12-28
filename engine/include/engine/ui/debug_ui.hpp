@@ -74,7 +74,7 @@
 
 namespace engine {
 
-/// The Dear ImGui lifecycle, bound to one window and one SDL_Renderer.
+/// The Dear ImGui lifecycle, bound to one window and one SDL_Renderer, or one graphics card.
 ///
 /// ---------------------------------------------------------------------------
 /// WHERE EACH CALL GOES IN THE FRAME, AND WHY IT IS NOT NEGOTIABLE
@@ -103,7 +103,7 @@ namespace engine {
 /// reads it. That is exactly the property this needs, so 5.11 adds no hook.
 ///
 /// **On a surface with no renderer this class does nothing, safely.** `start()`
-/// returns false under `surface::headless` and `surface::gpu`, `running()` then
+/// returns false without a window, `running()` then
 /// answers false, and every other call is a no-op. A `--shot` run therefore
 /// produces byte-identical output whether or not this file exists — which is
 /// what lets Lesson 5.1's reference image survive an eleventh lesson.
@@ -133,6 +133,16 @@ public:
     /// the singleton note at the top of this file.
     [[nodiscard]] bool start(SDL_Window* window, SDL_Renderer* renderer);
 
+    /// The same for a program that draws with the graphics card (Lesson 9.10). `format` is that of
+    /// the texture which the panels are drawn into: `world_renderer::display_format`.
+    ///
+    /// Then `render()` does nothing, and there are two calls instead, because the card wants to
+    /// have the triangles before a pass begins, and the pass belongs to somebody else:
+    ///
+    ///     ui.send();                                                 // before `world_renderer::draw`
+    ///     view.draw(…, [&](auto* cb, auto* pass) { ui.record(cb, pass); });
+    [[nodiscard]] bool start(SDL_Window* window, SDL_GPUDevice* device, SDL_GPUTextureFormat format);
+
     /// Shut the backends down and destroy the context. Idempotent.
     void stop();
 
@@ -159,6 +169,12 @@ public:
     /// — after the framebuffer has been blitted, before the frame is presented.
     /// No-op when not running, or when no frame is open.
     void render();
+
+    /// Send the panels built since `begin_frame()` to the card, in a command buffer of their own.
+    void send();
+
+    /// Draw what `send` has sent. Call it last in a pass that draws to the screen.
+    void record(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) const;
 
     // ---- Who owns the input right now ---------------------------------------
     //
@@ -187,7 +203,11 @@ public:
 private:
     bool running_ = false;
     bool frame_open_ = false;
-    SDL_Renderer* renderer_ = nullptr;
+    [[nodiscard]] bool make_context(SDL_Window* window, const char* kind);
+
+    bool sent_ = false;
+    SDL_Renderer* renderer_ = nullptr;     ///< one of these two
+    SDL_GPUDevice* device_ = nullptr;
 };
 
 }   // namespace engine

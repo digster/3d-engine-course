@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/renderable.hpp · Engine API</title>
+<meta name="description" content="what the ECS hands the renderer.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-raster.html"><span class="dir">← Previous</span><span class="ttl">gfx/raster.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-scene.html"><span class="dir">Next →</span><span class="ttl">gfx/scene.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>renderable.hpp</h1>
+  </div>
+<p class="deck">what the ECS hands the renderer.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/renderable.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#renderable"><code>renderable</code></a> <strong>"This entity has a shape and a surface."</strong> The component half of Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>'s <a href="gfx-scene.html#scene_object"><code>scene_object</code></a>.</li><li><a href="#renderable_report"><code>renderable_report</code></a> What <a href="gfx-renderable.html#collect_renderables"><code>collect_renderables</code></a> found.</li><li><a href="#collect_renderables"><code>collect_renderables</code></a> Walk the registry and produce the <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> list both renderers consume.</li><li><a href="#model_instance"><code>model_instance</code></a> "Here stands the whole of this file." Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>.</li><li><a href="#generated"><code>generated</code></a> The program made this entity, from something else or by itself, and will make it again when it needs it.</li><li><a href="#spawn_model"><code>spawn_model</code></a> Put a loaded model into the world: an entity for the whole of it at <code>at</code>, and one below it for each of its meshes, where the file says it goes (<a href="../lessons/06-06-gltf.html">6.6</a>).</li><li><a href="#add_model_parts"><code>add_model_parts</code></a> Only the parts, below an entity that is there already.</li><li><a href="#remove_model_parts"><code>remove_model_parts</code></a> Take the parts away again.</li><li><a href="#refresh_model"><code>refresh_model</code></a> The model <a href="ecs-name.html#name"><code>name</code></a> has been read again (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>): give every instance of it new parts.</li></ul></details>
+<div class="api-about"><p>A PROMISE MADE IN LESSON <a href="../lessons/05-01-the-refactor.html">5.1</a> AND KEPT HERE. <code>gfx/scene.hpp</code> opens by saying of <a href="gfx-scene.html#scene_object"><code>scene_object</code></a>: <em>"It is deliberately NOT the final answer. Module 5's ECS replaces the struct with components, and Module 6 pulls the surface fields out into a material."</em> Module 5 built the ECS in 5.8, the hierarchy in 5.9 — and never took the second step. <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> is still a struct, and every program that wants to draw from a registry has written the same loop to build one.</p>
+<p class="api-sub">And it is only the second caller, which needs an argument</p>
+<p>The loop exists once today, in <code>ecs_swarm</code>'s <code>render_system</code> (<a href="../lessons/05-08-ecs-runtime.html">5.8</a>), and <code>demos/collector</code> was about to write the second. This engine's own stated rule — written twice in <code>gfx/scene.hpp</code> — is that <em>a type invented before three callers have asked for one is a guess</em>, so hoisting at two is a deviation and is owed a reason.</p>
+<p>The reason is that <strong>what is duplicated is not an idiom, it is a known-broken workaround.</strong> The last four lines of <code>render_system</code> convert a <a href="math-mat4.html#mat4"><code>mat4</code></a> back into a <a href="math-transform.html#transform"><code>transform</code></a> by putting the matrix's whole linear part into a field named <a href="math-mat2.html#rotation"><code>rotation</code></a>, which works only because that field is a general <a href="math-mat3.html#mat3"><code>mat3</code></a>. ecs_swarm's own comment says so and predicts its end: <em>"Module 6 gives the renderer a matrix directly and this function loses its last four lines."</em></p>
+<p>Module 6 has now been written. <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> still holds a <a href="math-transform.html#transform"><code>transform</code></a> (gfx/scene.hpp, line 104), so the prediction did not come true and the trick is still load-bearing. A stable idiom repeated twice is a coincidence; a workaround repeated twice is two places to fix on the day somebody finally changes <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> — and one of them will be in a demo nobody thinks of as engine code.</p>
+<p>So: hoisted at two, against the rule, because the rule is about speculative TYPES and this is a known-temporary CONVERSION. <a href="gfx-renderable.html#renderable"><code>renderable</code></a> itself is not speculative: it is <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> minus the placement, which is a struct that has existed since Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>.</p>
+<p class="api-sub">Why the engine defines a component, which is not obvious</p>
+<p>Publishing a <em>system</em> is uncontroversial. Publishing a <em>component</em> is a real commitment: every program that wants this loop must now store its mesh handle in the engine's struct rather than its own, and an engine that publishes components is taking a position on how a game is laid out.</p>
+<p>The precedent is already set, and by this same module. <code>ecs/hierarchy.hpp</code> defines <a href="ecs-hierarchy.html#parent"><code>parent</code></a> and <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, for exactly one reason: a system the ENGINE owns has to name the data it reads, or it cannot be compiled at all. <a href="ecs-hierarchy.html#hierarchy"><code>hierarchy::resolve</code></a> cannot be written against "whatever component you happen to call parent". Neither can this. The rule that falls out is narrow and worth keeping:</p>
+<pre class="api-as-is"><code>The engine defines a component when, and only when, an engine system
+reads it. Everything else is the game&#x27;s.</code></pre>
+<p>So <a href="gfx-renderable.html#renderable"><code>renderable</code></a> is the engine's, and <code>collectible</code>, <code>rover</code> and <code>carousel</code> in demos/collector are not — nothing in <code>engine/</code> will ever look at them.</p>
+<p class="api-sub">WHY IT LIVES IN gfx/ AND NOT ecs/</p>
+<p>Because of the direction of the arrow. A dependency should point towards the more general and the more stable, and the ECS is both: a registry has no opinion about meshes, and a great deal of simulation code wants entities and will never want a <a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a>. Putting <a href="gfx-renderable.html#renderable"><code>renderable</code></a> under <code>ecs/</code> would make every program that includes the ECS compile <code>mesh.hpp</code>, <code>light.hpp</code> and their transitive closure — to store a component the simulation never reads.</p>
+<p>So graphics knows about entities; entities know nothing about graphics.</p>
+<p class="api-sub">And why the registry is forward-declared</p>
+<p>Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>'s rule: a header's include list is its interface. This one names <a href="ecs-registry.html#registry"><code>ecs::registry</code></a> in a signature and never dereferences it, so a FORWARD DECLARATION is enough — and the difference is not cosmetic. Including <code>ecs/registry.hpp</code> here would drag the pools, the views and the type-erasure machinery into every translation unit that so much as stores a <a href="gfx-renderable.html#renderable"><code>renderable</code></a>. Lesson <a href="../lessons/05-12-checkpoint-game.html">5.12</a> §3.2 measures where this engine's compile time actually lives, and it is the templated ECS headers: a translation unit that includes them costs 0.37 s against 0.01 s for an empty file. That is the bill every file which merely DECLARES a <a href="gfx-renderable.html#renderable"><code>renderable</code></a> would otherwise pay.</p>
+<p>The same trick <code>gpu_scene.hpp</code> uses for <a href="gfx-instancing.html#instance_batch"><code>instance_batch</code></a>, for the same reason.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="renderable">renderable</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> renderable</code></pre>
+<p><strong>"This entity has a shape and a surface."</strong> The component half of Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>'s <a href="gfx-scene.html#scene_object"><code>scene_object</code></a>.</p>
+<p>Compare the two structs side by side and note what is missing here: the <a href="math-transform.html#transform"><code>transform</code></a>. A <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> carries where it is; a <a href="gfx-renderable.html#renderable"><code>renderable</code></a> does not, because Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a> already answered that question with <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, and two components that both claim to say where something is would be a bug waiting for its first disagreement. That is the whole of what the split buys — each fact has exactly one home, and an entity is what it has.</p>
+<p>**There is no <a href="phys-query.html#visible"><code>visible</code></a> flag, deliberately.** It is the first field anybody adds, and Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a> spent a demo arguing against it: twenty-four of that swarm's entities are invisible *because they lack a <code>geometry</code> component*, not because a bool hid them. <code>remove&lt;renderable&gt;(e)</code> is how you hide something, it costs one structural change (~4 ns, measured in 5.7), and it makes the invisible entity genuinely cheaper rather than merely skipped. A bool would have put the branch back in the loop this header exists to remove.</p>
+<p>**There is no <a href="ecs-name.html#name"><code>name</code></a>, for a different reason.** Naming an entity is a real need and a separate concern — it wants to serve the editor, the log and the save file, not just the renderer — and this engine's own stated rule is that a type invented before three callers have asked for one is a guess (<code>gfx/scene.hpp</code>, twice). One caller has asked. <a href="gfx-renderable.html#collect_renderables"><code>collect_renderables</code></a> writes a constant into <a href="gfx-scene.html#scene_object"><code>scene_object::name</code></a> and says so below.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable-mesh"><a href="gfx-mesh.html#mesh_handle">mesh_handle</a> mesh</span></code></pre><div class="api-doc"><p>The geometry, by handle — Lesson <a href="../lessons/05-04-handles.html">5.4</a>. A stale handle resolves to null and the object is skipped, which is the property that makes it safe to unload a mesh out from under a live scene (Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable-mat"><a href="gfx-material.html#material">material</a> mat{}</span></code></pre><div class="api-doc"><p>What the surface looks like — Lesson <a href="../lessons/06-05-material-system.html">6.5</a>'s <a href="gfx-material.html#material"><code>material</code></a>.</p>
+<p><strong>This is the one field Module 6 changed.</strong> Lesson <a href="../lessons/05-12-checkpoint-game.html">5.12</a> shipped it as a loose <code>Uint32 tint</code> beside a <code>specular surface</code>, mirroring <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> exactly; 6.5 folded both into a material, on this struct for the same reason it did on that one. By value, not by handle: a renderable has one material, and a handle would add a lookup to save nothing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable-closed"><span class="api-k">bool</span> closed = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Is this a <strong>closed surface</strong>, so back-face culling is valid on it? Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>. A ground plane is not; a cube is.</p></div></div>
+</section>
+<section class="api-i"><h3 id="renderable_report">renderable_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> renderable_report</code></pre>
+<p>What <a href="gfx-renderable.html#collect_renderables"><code>collect_renderables</code></a> found.</p>
+<p>The shape Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> settled on for an operation that cannot fail but has diagnostics worth having: no status, just counts. Both numbers exist because both describe a way an entity can be <em>absent from the picture while looking perfectly correct in the registry</em>, which is the class of bug that costs an afternoon.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable_report-drawn">std::size_t drawn = 0</span></code></pre><div class="api-doc"><p>Entities written into <code>out</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable_report-unresolved">std::size_t unresolved = 0</span></code></pre><div class="api-doc"><p>Entities with a <a href="gfx-renderable.html#renderable"><code>renderable</code></a> and **no <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>** — so the hierarchy has never resolved them and there is nowhere to put them.</p>
+<p>This is not a hypothetical. <a href="ecs-hierarchy.html#hierarchy"><code>hierarchy::resolve</code></a> deliberately never creates components (<a href="../lessons/05-09-transform-hierarchy.html">5.9</a>), so an entity built with <code>add&lt;renderable&gt;</code> and without <a href="ecs-hierarchy.html#add_hierarchy_components"><code>add_hierarchy_components</code></a> is silently invisible. Before this counter existed the only symptom was "the orb is not there".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable_report-missing_mesh">std::size_t missing_mesh = 0</span></code></pre><div class="api-doc"><p>Entities whose <a href="gfx-mesh.html#mesh"><code>mesh</code></a> handle did not resolve — unloaded, or never loaded. Lesson <a href="../lessons/05-05-asset-system.html">5.5</a> made this survivable; this makes it <em>countable</em>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="renderable_report-skewed">std::size_t skewed = 0</span></code></pre><div class="api-doc"><p>Entities whose world matrix carries <strong>shear</strong>, and whose placement in <code>out</code> is therefore an approximation rather than the matrix.</p>
+<p><strong>Lesson <a href="../lessons/07-05-slerp.html">7.5</a>, and this counter exists because a type got narrower.</strong> A <a href="math-transform.html#transform"><code>transform</code></a> is (position, rotation, scale) and a rotation is now a <a href="math-quat.html#quat"><code>quat</code></a>, so the set of matrices it can hold is exactly {rotate, then scale along the object's own axes, then translate}. Shear is outside it, and the hierarchy can produce shear from perfectly reasonable inputs: give a parent a non-uniform scale and rotate the child, and the product of the two matrices has columns that are no longer perpendicular.</p>
+<p>Nothing is dropped and nothing goes NaN — the object still draws, in the nearest placement the struct can express. What this counter buys is that "the crate looks subtly wrong and I cannot see why" becomes a number in a warning line. Before the swap the same scenes had the same defect and there was nothing to count, because <a href="math-mat2.html#rotation"><code>rotation</code></a> was a <a href="math-mat3.html#mat3"><code>mat3</code></a> and a <a href="math-mat3.html#mat3"><code>mat3</code></a> holds shear without comment.</p></div></div>
+</section>
+<section class="api-i"><h3 id="collect_renderables">collect_renderables</h3>
+<pre class="api-sig"><code><a href="gfx-renderable.html#renderable_report">renderable_report</a> collect_renderables(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <span class="api-k">const</span> <a href="gfx-mesh.html#mesh_pool">mesh_pool</a>&amp; meshes,
+    std::vector&lt;<a href="gfx-scene.html#scene_object">scene_object</a>&gt;&amp; out)</code></pre>
+<p>Walk the registry and produce the <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> list both renderers consume.</p>
+<p><code>out</code> is cleared and refilled. Pass the same vector every frame: it keeps its capacity, so a steady-state frame allocates nothing — the same reason every demo in this course owns its <code>std::vector&lt;raster_triangle&gt;</code> as a member.</p>
+<p>**The conversion from <a href="math-mat4.html#mat4"><code>mat4</code></a> back to a <a href="math-transform.html#transform"><code>transform</code></a> used to be exact, and it was a trick rather than a design.** Until Lesson <a href="../lessons/07-05-slerp.html">7.5</a> this function put the matrix's whole linear part into <a href="math-transform.html#transform"><code>transform::rotation</code></a> and left <a href="math-mat2.html#scale"><code>scale</code></a> at 1, which reproduced any affine matrix bit for bit — because the field was <em>named</em> <a href="math-mat2.html#rotation"><code>rotation</code></a> and <em>typed</em> <a href="math-mat3.html#mat3"><code>mat3</code></a>, and a <a href="math-mat3.html#mat3"><code>mat3</code></a> will hold anything, including the scale that came down the hierarchy from a parent.</p>
+<p><a href="math-mat2.html#rotation"><code>rotation</code></a> is a <a href="math-quat.html#quat"><code>quat</code></a> now. A quaternion will not hold a scale, so that line stopped compiling and the trick had to become the decomposition it was always pretending to be: scale off as the three column lengths, sign of the determinant handed back so a mirrored object stays mirrored, then extract. <a href="math-transform.html#transform_from_affine"><code>transform_from_affine</code></a> (math/transform.hpp) is the whole of it and carries the derivation.</p>
+<p>**One case is genuinely outside the struct now, and <code>skewed</code> counts it.** A non-uniformly scaled parent with a rotated child produces a world matrix with shear, which is not (rotation × scale) in any decomposition. The object still draws, in the nearest placement a <a href="math-transform.html#transform"><code>transform</code></a> can express, and the count says how many frames are being approximated. The honest fix is unchanged and unmade: <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> should hold a matrix, which is what Module 6's GPU path already does with <a href="gfx-gpu_scene.html#gpu_draw_item"><code>gpu_draw_item::world_from_model</code></a>. Until the software renderer follows, this function is where the seam is, and having exactly one seam is most of the value of hoisting the loop here.</p>
+<dl class="api-params"><dt><code>meshes</code></dt><dd>the pool to resolve handles against — normally <code>store.meshes()</code>. It is a parameter rather than something fetched from the registry because an asset store is not ECS data and putting one in the registry to shorten this signature would be the tail wagging the dog.</dd><dt><code>world</code></dt><dd><strong>takes a mutable reference, and reads nothing.</strong> That is not a style slip, it is a defect this function found and does not fix: <a href="ecs-registry.html#registry"><code>registry::view()</code></a> has no <code>const</code> overload, and <a href="ecs-view.html#view"><code>ecs::view</code></a> hands out <code>Ts&amp;</code>, so there is no way to spell "I am going to walk this registry and change nothing". Every read-only system in this engine — this one, <code>hierarchy_debug_system</code>, anything Module 8's broadphase will want — has to ask for write access it will not use, and <code>const</code> stops being able to tell a reader anything.</dd></dl>
+<pre class="api-as-is"><code>   The fix is the one EnTT reaches for: allow `view&lt;const renderable&gt;`
+   and propagate the constness into `each`&#x27;s parameters. It is a genuine
+   change to two published headers, so Lesson 5.12 reports it rather than
+   smuggling it in, and Exercise 4 is to make it. The signature is left
+   looking wrong ON PURPOSE — a comment nobody reads is a worse bug
+   report than a parameter everybody trips over.</code></pre>
+</section>
+<section class="api-i"><h3 id="model_instance">model_instance</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> model_instance</code></pre>
+<p>"Here stands the whole of this file." Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="model_instance-file">std::string file</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="generated">generated</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> generated</code></pre>
+<p>The program made this entity, from something else or by itself, and will make it again when it needs it. So it is not saved, nor is anything that hangs on it. Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>.</p>
+</section>
+<section class="api-i"><h3 id="spawn_model">spawn_model</h3>
+<pre class="api-sig"><code><a href="ecs-entity.html#entity">ecs::entity</a> spawn_model(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#model_load">model_load</a>&amp; model,
+    <span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&amp; at = {})</code></pre>
+<p>Put a loaded model into the world: an entity for the whole of it at <code>at</code>, and one below it for each of its meshes, where the file says it goes (<a href="../lessons/06-06-gltf.html">6.6</a>). Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>.</p>
+<p>Returns the one for the whole. Move that and the rest follows; <a href="ecs-hierarchy.html#destroy_subtree"><code>ecs::destroy_subtree</code></a> removes it all. The meshes and materials stay in the store, however many copies there are.</p>
+<p>Since Lesson <a href="../lessons/09-08-scene-format.html">9.8</a> the whole has a <a href="gfx-renderable.html#model_instance"><code>model_instance</code></a> and the parts are <a href="gfx-renderable.html#generated"><code>generated</code></a>, so that a scene file names the model and does not copy it.</p>
+</section>
+<section class="api-i"><h3 id="add_model_parts">add_model_parts</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> add_model_parts(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <a href="ecs-entity.html#entity">ecs::entity</a> whole,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#model_load">model_load</a>&amp; model)</code></pre>
+<p>Only the parts, below an entity that is there already.</p>
+</section>
+<section class="api-i"><h3 id="remove_model_parts">remove_model_parts</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> remove_model_parts(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <a href="ecs-entity.html#entity">ecs::entity</a> whole)</code></pre>
+<p>Take the parts away again. Whatever hung on one of them goes with it. Lesson <a href="../lessons/09-10-editor.html">9.10</a>.</p>
+</section>
+<section class="api-i"><h3 id="refresh_model">refresh_model</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> refresh_model(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets, std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
+<p>The model <a href="ecs-name.html#name"><code>name</code></a> has been read again (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>): give every instance of it new parts. Returns how many there were. Whatever hung on an old part goes with it.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -6,6 +6,7 @@
 
 #include <engine/gfx/renderable.hpp>
 
+#include <engine/asset/asset_store.hpp>
 #include <engine/core/log.hpp>
 #include <engine/ecs/hierarchy.hpp>
 #include <engine/ecs/registry.hpp>
@@ -58,7 +59,7 @@ renderable_report collect_renderables(ecs::registry& world, const mesh_pool& mes
             out.push_back(scene_object{
                 // The matrix -> transform conversion the header explains, and as
                 // of Lesson 7.5 a real decomposition rather than the one-line
-                // trick a `mat3` field allowed. See `placement_of` above.
+                // trick a `mat3` field allowed. See `transform_from_affine`.
                 // **THE DECOMPOSITION, AND IT IS ONE CALL BECAUSE LESSON 7.5
                 // PUT IT IN `math/transform.hpp`.** Until that lesson this was
                 // `rotation = linear_of(w.matrix)` with `scale = {1,1,1}`, which
@@ -116,6 +117,60 @@ renderable_report collect_renderables(ecs::registry& world, const mesh_pool& mes
     }
 
     return report;
+}
+
+ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const model_load& model, const transform& at)
+{
+    const ecs::entity whole = world.create();
+    ecs::add_hierarchy_components(world, whole, at);
+    world.add(whole, model_instance{model.name});
+    add_model_parts(world, whole, assets, model);
+    return whole;
+}
+
+void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model)
+{
+    for (std::size_t i = 0; i < model.meshes.size(); ++i)
+    {
+        const ecs::entity part = world.create();
+        const transform_extraction place = transform_from_affine(model.placements[i]);
+        if (place.out_of_square > k_transform_square_tolerance)
+        {
+            ENGINE_LOG_WARN(log_gfx, "spawn_model: mesh %zu is sheared, which a transform cannot hold; it will look wrong", i);
+        }
+        ecs::add_hierarchy_components(world, part, place.value);
+        (void)ecs::set_parent(world, part, whole);
+        renderable r;
+        r.mesh = model.meshes[i];
+        if (const material* m = assets.materials().get(model.mesh_material[i])) { r.mat = *m; }
+        world.add(part, r);
+        world.add(part, generated{});
+    }
+}
+
+void remove_model_parts(ecs::registry& world, ecs::entity whole)
+{
+    std::vector<ecs::entity> parts;
+    world.view<ecs::parent, generated, renderable>().each([&](ecs::entity e, const ecs::parent& p, const generated&, const renderable&) {
+        if (p.value == whole) { parts.push_back(e); }
+    });
+    for (const ecs::entity e : parts) { (void)ecs::destroy_subtree(world, e); }
+}
+
+int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name)
+{
+    std::vector<ecs::entity> instances;
+    world.view<model_instance>().each([&](ecs::entity e, const model_instance& m) {
+        if (m.file == name) { instances.push_back(e); }
+    });
+    if (instances.empty()) { return 0; }
+    const model_load model = assets.load_model(name);
+    for (const ecs::entity whole : instances)
+    {
+        remove_model_parts(world, whole);
+        add_model_parts(world, whole, assets, model);
+    }
+    return static_cast<int>(instances.size());
 }
 
 }   // namespace engine

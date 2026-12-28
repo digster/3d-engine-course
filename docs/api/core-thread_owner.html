@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/thread_owner.hpp · Engine API</title>
+<meta name="description" content="&quot;this belongs to one thread&quot;, said so that a">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-text_tree.html"><span class="dir">← Previous</span><span class="ttl">core/text_tree.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-timeline.html"><span class="dir">Next →</span><span class="ttl">core/timeline.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>thread_<wbr>owner.hpp</h1>
+  </div>
+<p class="deck">"this belongs to one thread", said so that a</p>
+<pre class="api-sig"><code>#include &lt;engine/core/thread_owner.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#thread_owner"><code>thread_owner</code></a> Something that belongs to one thread, and can say whether this is the one.</li></ul></details>
+<div class="api-about"><p>machine can check it.</p>
+<p>Lesson <a href="../lessons/09-03-multithreading.html">9.3</a>. Most of an engine needs no locks, because most of it is used from one thread. That is a rule, and a rule nobody checks is broken the day somebody moves a call into a callback. Give such an object a <a href="core-thread_owner.html#thread_owner"><code>thread_owner</code></a> and start its functions with</p>
+<pre class="api-as-is"><code>ENGINE_ASSERT(owner_.here());</code></pre>
+<p>It costs one comparison in a debug build and nothing in others.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="thread_owner">thread_owner</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> thread_owner</code></pre>
+<p>Something that belongs to one thread, and can say whether this is the one.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="thread_owner-thread_owner">thread_owner()</span></code></pre><div class="api-doc"><p>Owned by whoever constructs it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="thread_owner-here"><span class="api-k">bool</span> here() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is this the thread it belongs to?</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="thread_owner-take"><span class="api-k">void</span> take()</span></code></pre><div class="api-doc"><p>Hand it over: from now on it belongs to the thread that calls this. The old owner must have finished with it, and something must have told you so: a join, a queue, a lock.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

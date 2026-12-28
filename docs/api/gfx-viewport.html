@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/viewport.hpp · Engine API</title>
+<meta name="description" content="the last coordinate transform: NDC to framebuffer pixels.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-texture.html"><span class="dir">← Previous</span><span class="ttl">gfx/texture.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-world_renderer.html"><span class="dir">Next →</span><span class="ttl">gfx/world_renderer.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>viewport.hpp</h1>
+  </div>
+<p class="deck">the last coordinate transform: NDC to framebuffer pixels.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/viewport.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#viewport"><code>viewport</code></a> A rectangle of the framebuffer, and the depth range mapped onto it.</li></ul></details>
+<div class="api-about"><p>After the perspective divide (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>) a vertex is in normalized device coordinates: x and y in [-1, 1], z in [0, 1], with +y pointing UP. That range is device-independent — it says nothing about how big the window is or which corner is the origin. The VIEWPORT TRANSFORM is what nails it to an actual rectangle of pixels: it stretches the [-1, 1] square onto a w-by-h rectangle at some offset, and — the one subtlety — FLIPS Y, because the framebuffer counts rows downward from the top while NDC counts upward. Lesson <a href="../lessons/02-11-viewport.html">2.11</a>.</p>
+<p>This is the final link of the chain the whole module has been building:</p>
+<pre class="api-as-is"><code>model -&gt; world -&gt; view -&gt; clip -&gt; NDC -&gt; SCREEN
+                                          ^ here</code></pre>
+<p>The struct mirrors SDL_GPU's own <code>SDL_GPUViewport</code> field-for-field (x, y, w, h, min_depth, max_depth), verified against SDL3/SDL_gpu.h, so Module 4 configures the GPU's viewport with the same numbers this one uses — the transform moves from our code onto the hardware without a translation step.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="viewport">viewport</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> viewport</code></pre>
+<p>A rectangle of the framebuffer, and the depth range mapped onto it.</p>
+<p>Field names and meanings match <code>SDL_GPUViewport</code> exactly:</p>
+<ul><li><code>x</code>, <code>y</code>         the TOP-LEFT offset of the rectangle, in pixels</li><li><code>w</code>, <code>h</code>         its width and height, in pixels</li><li><code>min_depth</code>,     the depth range NDC's z (which is [0, 1]) maps onto — <code>max_depth</code>      almost always [0, 1], but the GPU lets you narrow it, e.g. to pin a HUD in front of the scene without a separate pass.</li></ul>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-x"><span class="api-k">float</span> x = 0.0f</span></code></pre><div class="api-doc"><p>left offset in pixels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-y"><span class="api-k">float</span> y = 0.0f</span></code></pre><div class="api-doc"><p>top offset in pixels  (top, not bottom — see to_screen)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-w"><span class="api-k">float</span> w = 0.0f</span></code></pre><div class="api-doc"><p>width in pixels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-h"><span class="api-k">float</span> h = 0.0f</span></code></pre><div class="api-doc"><p>height in pixels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-min_depth"><span class="api-k">float</span> min_depth = 0.0f</span></code></pre><div class="api-doc"><p>NDC z = 0 maps here</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-max_depth"><span class="api-k">float</span> max_depth = 1.0f</span></code></pre><div class="api-doc"><p>NDC z = 1 maps here</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="viewport-to_screen"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> to_screen(<a href="math-vec3.html#vec3">vec3</a> ndc) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Map a point from NDC to framebuffer pixels (x, y) plus a device depth (z).</p>
+<p>Each axis is an independent affine map — a scale and an offset — which is all the viewport transform is. Reading them out (Lesson <a href="../lessons/02-11-viewport.html">2.11</a> §3):</p>
+<p>x:  ndc.x in [-1, 1]  -&gt;  [x, x + w]         left edge to right edge y:  ndc.y in [-1, 1]  -&gt;  [y + h, y]         <strong>flipped</strong>: +1 (up) -&gt; top row z:  ndc.z in [0, 1]   -&gt;  [min_depth, max_depth]</p>
+<p>The y map is the only one that reverses, and that reversal is the +y-up (NDC, SDL_GPU clip space) to +y-down (framebuffer, texture memory) boundary — a single sign that has hidden in one place or another since Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s <code>to_screen</code>. Here it finally has a name and a home.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

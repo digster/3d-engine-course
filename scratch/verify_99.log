@@ -1,0 +1,43 @@
+
+A. WHAT IT COSTS TO ASK
+------------------------------------------------------------------------------
+  46 files; the time and the size of one: 0.31 us
+  the watcher, in a frame: 3.1 questions, 1.1 us, and 21 at the worst
+  [PASS] that is 0.01 % of a frame at 60 Hz
+
+B. HALF A FILE
+------------------------------------------------------------------------------
+  60 times a program saves a level, in five steps. Read as soon as its time changes: 180 readings, 120 of them of half a level
+  read when it has been still for 100 ms: 60 readings, 0 of half a level
+  [PASS] whoever is quick reads what is not there yet
+  [PASS] whoever waits reads each of them once, and whole
+
+C. WHO HAS TO BE TOLD
+------------------------------------------------------------------------------
+  the mesh 'cube' is drawn by 74 things, and each of them has a handle
+  [PASS] new data behind the handle: one entry changes, and none of them
+
+D. FROM SAVING TO SEEING
+------------------------------------------------------------------------------
+  file             until the world has it    at the worst    of which the reading
+  world.scene                   243 ms          356 ms               0.31 ms
+  torus.obj                     243 ms          341 ms               1.23 ms
+  uv_grid.png                   243 ms          340 ms               0.46 ms
+  lantern.glb                   244 ms          358 ms              17.26 ms
+  [PASS] never half a second
+  [PASS] and the handles are the same as before the first of them
+
+E. A SHADER
+------------------------------------------------------------------------------
+  everything that comes from shaders made again, and swapped: 294 ms
+  [PASS] with the same shaders the picture is the same, to the last bit
+  the build, for one shader in all formats: 92 ms
+  [PASS] and it compiles that one
+
+F. THE WAY IT WAS
+------------------------------------------------------------------------------
+  the build, with nothing to do: 30 ms; from the start of the program to its first picture: 550 ms
+  and then: walk to the lantern, and remember what it looked like before
+  [PASS] a program that starts anew loads, compiles and bakes everything anew
+
+PASS: 9 checks, 0 failures

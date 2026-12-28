@@ -39,6 +39,31 @@ set(ENGINE_SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
 set(ENGINE_SHADER_OUTPUT_DIR "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${ENGINE_SHADER_OUTPUT_DIR}")
 
+# ---- Or somebody else has compiled them (Lesson 9.12) --------------------------
+#
+# SPIR-V, DXIL and MSL come out of one tool on any system, so a machine that has it can compile for all
+# the others. CI does that: Linux compiles, and the Windows and Mac machines are given the results.
+set(ENGINE_PREBUILT_SHADERS "" CACHE PATH "A directory with compiled shaders, instead of compiling them")
+if(ENGINE_PREBUILT_SHADERS)
+    file(GLOB _prebuilt "${ENGINE_PREBUILT_SHADERS}/*.json" "${ENGINE_PREBUILT_SHADERS}/*.spv"
+                        "${ENGINE_PREBUILT_SHADERS}/*.dxil" "${ENGINE_PREBUILT_SHADERS}/*.msl")
+    if(NOT _prebuilt)
+        message(FATAL_ERROR "ENGINE_PREBUILT_SHADERS: there are no compiled shaders in ${ENGINE_PREBUILT_SHADERS}")
+    endif()
+    file(COPY ${_prebuilt} DESTINATION "${ENGINE_SHADER_OUTPUT_DIR}")
+    message(STATUS "Shaders: already compiled, from ${ENGINE_PREBUILT_SHADERS}")
+    function(add_hlsl_shader name stage)
+        foreach(kind json spv dxil msl)
+            if(EXISTS "${ENGINE_PREBUILT_SHADERS}/${name}.${kind}")
+                set_property(GLOBAL APPEND PROPERTY ENGINE_SHADER_OUTPUTS "${ENGINE_SHADER_OUTPUT_DIR}/${name}.${kind}")
+            elseif(kind STREQUAL "json")
+                message(FATAL_ERROR "ENGINE_PREBUILT_SHADERS: ${name} is missing. Compile again, with the shaders of today.")
+            endif()
+        endforeach()
+    endfunction()
+    return()
+endif()
+
 # ---- Finding the tools -------------------------------------------------------
 
 find_program(SHADERCROSS_EXE

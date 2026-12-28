@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/profile.hpp · Engine API</title>
+<meta name="description" content="measuring the engine, rather than guessing about it.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-pool.html"><span class="dir">← Previous</span><span class="ttl">core/pool.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-save_file.html"><span class="dir">Next →</span><span class="ttl">core/save_file.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>profile.hpp</h1>
+  </div>
+<p class="deck">measuring the engine, rather than guessing about it.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/profile.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#zone"><code>zone</code></a> The phases a frame is divided into.</li><li><a href="#k_zone_count"><code>k_zone_count</code></a> How many real zones there are.</li><li><a href="#zone_name"><code>zone_name</code></a> A short label for a zone, for HUDs and logs.</li><li><a href="#profiler"><code>profiler</code></a> Per-frame timings for a fixed set of phases, with a short history.</li><li><a href="#scope_timer"><code>scope_timer</code></a> Times the scope it lives in and adds the result to one zone.</li></ul></details>
+<div class="api-about"><p>Every lesson since 3.1 has produced one number on demand: 75x for the bounding box, 31.6% for back-face culling, 1.26x for bilinear over nearest. Each of those was a one-off answer to a one-off question. This file is the habit turned into a tool.</p>
+<p>It answers exactly one question — <strong>where does a frame go?</strong> — and it is worth being clear about what it therefore cannot answer, because reaching for the wrong instrument is how people spend a week optimising 3% of a frame:</p>
+<p>THE FRAME BUDGET (this file).       Which PHASE costs what. Always on, coarse, cheap enough to leave in a shipping build. THE DIFFERENTIAL BENCHMARK.         What one LINE costs. Two builds that differ only in the line under test, run offline, thousands of iterations. Lives in scratch/verify_310.cpp, not here. THE COUNTER.                        How much WORK there is — pixels, triangles, texels. Free, and it is what explains the other two. Lessons <a href="../lessons/03-04-back-face-culling.html">3.4</a> and 3.9 already ship several.</p>
+<p>The instrument you must not build is the fourth one everybody tries first: a timer inside the pixel loop. Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a> §4.2 measures what that does, and the answer is that the measurement becomes larger than the thing measured.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="zone">zone</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> zone</code></pre>
+<p>The phases a frame is divided into.</p>
+<p><strong>These are chosen to be disjoint and to cover the frame</strong>, which is the only property that makes the numbers add up to something. They are also chosen to be <em>coarse</em>: each one is tens of microseconds at least, so the cost of reading the clock twice (measured — see <a href="core-profile.html#profiler"><code>profiler::overhead_ns</code></a>) is a rounding error rather than the measurement.</p>
+<p>The order is the order they happen in, so a bar chart drawn straight from this enum reads as a timeline.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-build">build</span></code></pre><div class="api-doc"><p>Placing objects: transforms, the scene graph such as it is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-collect">collect</span></code></pre><div class="api-doc"><p>Model -&gt; world -&gt; view -&gt; clip -&gt; NDC -&gt; screen, plus clipping and per-vertex lighting. The "vertex stage".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-sort">sort</span></code></pre><div class="api-doc"><p>The painter's-algorithm depth sort, when it is running at all.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-fill">fill</span></code></pre><div class="api-doc"><p>Rasterization. The "fragment stage".</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-overlay">overlay</span></code></pre><div class="api-doc"><p>HUD, debug draw, the profiler's own bars.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-present">present</span></code></pre><div class="api-doc"><p>Locking the streaming texture, copying, and SDL_RenderPresent. Not a zone: the number of them. Must stay last.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-count">count</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="k_zone_count">k_zone_count</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_zone_count = static_cast&lt;<span class="api-k">int</span>&gt;(zone::count)</code></pre>
+<p>How many real zones there are. <code>zone::count</code> is the sentinel, never a slot.</p>
+</section>
+<section class="api-i"><h3 id="zone_name">zone_name</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* zone_name(zone z)</code></pre>
+<p>A short label for a zone, for HUDs and logs.</p>
+</section>
+<section class="api-i"><h3 id="profiler">profiler</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> profiler</code></pre>
+<p>Per-frame timings for a fixed set of phases, with a short history.</p>
+<p>Usage is three calls:</p>
+<pre class="api-as-is"><code>prof.begin_frame();
+{ const scope_timer t{prof, zone::fill}; draw_everything(); }
+prof.end_frame();</code></pre>
+<p>and then <code>prof.median_ns(zone::fill)</code> for a number that does not flicker.</p>
+<p class="api-sub">Why a MEDIAN and not a mean</p>
+<p>A frame time is not a measurement of the renderer. It is a measurement of the renderer <em>plus</em> whatever else the machine decided to do during those sixteen milliseconds — a page fault, a scheduler decision, another process waking up, the display server compositing. Those events are rare and enormous, which is precisely the shape that ruins a mean: one 40 ms hitch moves the mean of 120 frames by a third of a millisecond and moves the median by nothing at all.</p>
+<p>The median is answering the question you actually asked ("what does a typical frame cost?"). The mean answers a different one ("what is the total cost divided by the count?"), which is the right question for a battery budget and the wrong one for finding a hotspot. Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a> §2.4.</p>
+<p class="api-sub">Why the history is bounded</p>
+<p><code>k_history</code> frames, in a ring. Two seconds at 60 Hz: long enough that the median is stable, short enough that it responds when you press a key and the cost genuinely changes. An unbounded history would take a minute to notice that you switched to nearest filtering, which makes it useless as a tool you steer with.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-k_history"><span class="api-k">static</span> <span class="api-k">constexpr</span> <span class="api-k">int</span> k_history = 120</span></code></pre><div class="api-doc"><p>Frames kept for the median. 120 = about two seconds at 60 Hz.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-profiler">profiler()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-begin_frame"><span class="api-k">void</span> begin_frame()</span></code></pre><div class="api-doc"><p>Start a frame. Clears this frame's accumulators and starts the total.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-end_frame"><span class="api-k">void</span> end_frame()</span></code></pre><div class="api-doc"><p>End a frame and commit it to the history.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-add"><span class="api-k">void</span> add(zone z, Uint64 ns)</span></code></pre><div class="api-doc"><p>Add a measured interval to a zone. Called by <a href="core-profile.html#scope_timer"><code>scope_timer</code></a>; public because a phase that is not a lexical scope (a loop body split across functions) still deserves to be measured.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-frame_ns">Uint64 frame_ns() <span class="api-k">const</span></span>
+<span id="profiler-last_ns">Uint64 last_ns(zone z) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>This frame's total, and this frame's cost for one zone.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-median_ns">Uint64 median_ns(zone z) <span class="api-k">const</span></span>
+<span id="profiler-median_frame_ns">Uint64 median_frame_ns() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The median over the history — the number to read and to quote.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-other_ns">Uint64 other_ns() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Time inside the frame that no zone claimed.</p>
+<p><strong>This is the most important number here and it is the one everybody forgets to display.</strong> If the zones sum to 60% of the frame, then the largest single item in your budget is the 40% you are not looking at, and every optimisation you make to the other 60% is bounded by Amdahl's law before you start. Showing the remainder is what turns a list of timings into a budget.</p>
+<p>Clamped at zero: it can only go negative if two zones overlapped, which is a programming error rather than a measurement, and <code>zones_overlapped()</code> reports it separately rather than hiding it in a negative bar.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-zones_overlapped"><span class="api-k">bool</span> zones_overlapped() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True if this frame's zones summed to more than the frame itself — i.e. two <a href="core-profile.html#scope_timer"><code>scope_timer</code></a>s were alive at once. Zones must be disjoint; nesting them double-counts, and a budget that double-counts is worse than no budget.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-frames">Uint64 frames() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Frames committed since construction.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-resolution_ns"><span class="api-k">double</span> resolution_ns() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The clock's own granularity, in nanoseconds — <code>1e9 / SDL_GetPerformanceFrequency()</code>.</p>
+<p><strong>Read this before believing any small number.</strong> A counter ticking at 24 MHz cannot resolve anything shorter than 42 ns, and a zone reported as 20 ns from such a clock is not a fast zone, it is a quantisation artifact.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-overhead_ns"><span class="api-k">double</span> overhead_ns() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The measured cost of one <a href="core-profile.html#scope_timer"><code>scope_timer</code></a> — two counter reads and an add.</p>
+<p>Measured at construction, not assumed, and exposed so a reader can apply the one rule that keeps instrumentation honest: <strong>never instrument anything whose cost is within an order of magnitude of this number.</strong></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-to_ns">Uint64 to_ns(Uint64 ticks) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Raw counter ticks -&gt; nanoseconds, using this machine's frequency.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="profiler-now_ticks"><span class="api-k">static</span> Uint64 now_ticks()</span></code></pre><div class="api-doc"><p>Read the counter. Public so a caller can time something by hand.</p></div></div>
+</section>
+<section class="api-i"><h3 id="scope_timer">scope_timer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> scope_timer</code></pre>
+<p>Times the scope it lives in and adds the result to one zone. RAII, Lesson <a href="../lessons/00-05-first-window.html">0.5</a>.</p>
+<p>The constructor reads the clock, the destructor reads it again and adds the difference. That is the whole class, and the reason it is a class rather than a matched pair of calls is the reason RAII exists at all: an early <code>return</code> in the middle of a phase would skip the closing call and silently lose the measurement, whereas a destructor runs on every path out of a scope including the ones you did not think of.</p>
+<p>Non-copyable and non-movable: two copies would each report the interval, so the zone would count it twice. Deleting the operations makes that unwritable rather than merely discouraged.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="scope_timer-scope_timer">scope_timer(<a href="core-profile.html#profiler">profiler</a>&amp; p, zone z)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scope_timer-not-scope_timer">~<a href="core-profile.html#scope_timer">scope_timer</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scope_timer-scope_timer-2">scope_timer(<span class="api-k">const</span> scope_timer&amp;)= <span class="api-k">delete</span></span>
+<span id="scope_timer-op-eq"><a href="core-profile.html#scope_timer">scope_timer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-profile.html#scope_timer">scope_timer</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="scope_timer-scope_timer-3">scope_timer(scope_timer&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="scope_timer-op-eq-2"><a href="core-profile.html#scope_timer">scope_timer</a>&amp; <span class="api-k">operator</span>=(<a href="core-profile.html#scope_timer">scope_timer</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

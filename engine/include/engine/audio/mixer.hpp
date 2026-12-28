@@ -24,9 +24,10 @@
 // difference between those two sentences is the entire design below:
 //
 //   * the mix happens in a callback SDL runs on its own thread;
-//   * that callback allocates nothing, opens nothing, locks one mutex for a
-//     bounded time, and logs NOTHING — §8 measures why the last one is not
-//     paranoia;
+//   * that callback allocates nothing, opens nothing, waits for nobody, and logs
+//     NOTHING — §8 measures why the last one is not paranoia;
+//   * what the game wants done goes into a queue, and the callback reads the queue
+//     before each buffer (Lesson 9.3);
 //   * everything it wants to tell you it tells you by incrementing a counter,
 //     which the main thread reads through `report()`.
 //
@@ -63,7 +64,7 @@
 // callback SDL runs is a member of this class, and its declaration needs SDL's
 // calling convention macro. SDL is already a PUBLIC dependency of the engine
 // target (engine/CMakeLists.txt), so this costs nothing new — but note what is
-// NOT here. The mutex, the voice pool and the scratch buffer all live in `state`
+// NOT here. The queue, the voice pool and the scratch buffer all live in `state`
 // below, which is an incomplete type, so the only SDL name this header exposes
 // is the stream it is holding.
 #include <SDL3/SDL_audio.h>
@@ -159,6 +160,10 @@ struct mixer_report
     /// mean anything was audibly lost (§3).
     std::uint64_t voices_rejected = 0;
 
+    /// Changes of gain or pitch that did not fit in the queue to the audio thread. Zero
+    /// unless the device has stopped asking for sound (Lesson 9.3).
+    std::uint64_t commands_refused = 0;
+
     /// Attempts to pan a stereo sound, or to spatialise one. Counted rather than
     /// asserted because it is a CONTENT mistake — somebody exported a footstep in
     /// stereo — and content mistakes must not stop the program.
@@ -224,8 +229,7 @@ struct mixer_report
 ///
 /// **It is useful without a device**, and that is a deliberate design property
 /// rather than a side effect. `mix_into` is a pure function of the voice table —
-/// call it yourself, into your own buffer, on any thread, with no audio hardware
-/// anywhere — which is what makes every number in this lesson reproducible on a
+/// call it yourself, into your own buffer, with no audio hardware anywhere — which is what makes every number in this lesson reproducible on a
 /// build machine with no sound card, and what let this file be tested before it
 /// ever made a noise. **Real-time code you cannot call from a test is real-time
 /// code you cannot debug.**
@@ -237,6 +241,12 @@ struct mixer_report
 ///     const engine::audio::voice_id v = mix.play(step, {.gain = 0.8f});
 ///     ...
 ///     mix.update();   // once a frame, on the main thread
+///
+/// **TWO THREADS, AND EACH FUNCTION BELONGS TO ONE** (Lesson 9.3). `mix_into` belongs to
+/// whichever thread mixes: SDL's, when a device is open. Everything else belongs to the
+/// thread that opened the mixer, and a debug build asserts it. The two never wait for each
+/// other, with one exception that says so: `stop_sound` and `stop_all` may wait for the
+/// buffer being mixed.
 class mixer
 {
 public:
@@ -264,7 +274,7 @@ public:
     ///
     /// Everything works afterwards except making a noise: `play`, `set_gain`,
     /// `update`, `report` and above all `mix_into`, which you now call yourself,
-    /// into your own buffer, on whatever thread you like. Nothing is asynchronous
+    /// into your own buffer, on this thread or one other. Nothing is asynchronous
     /// and nothing is timed by hardware.
     ///
     /// **This is not a testing convenience bolted on afterwards; it is what makes
@@ -332,8 +342,8 @@ public:
 
     bool set_pitch(voice_id id, float pitch);
 
-    /// True while the voice is still in the table. A non-looping voice becomes
-    /// false on its own, one `update()` after it reaches its end.
+    /// True until the voice ends or is stopped. A non-looping voice becomes false on its
+    /// own, as soon as the buffer in which it ended has been mixed.
     [[nodiscard]] bool playing(voice_id id) const;
 
     /// Stop one voice. Returns false for a stale id, which is the normal outcome
@@ -345,16 +355,18 @@ public:
     bool stop(voice_id id);
 
     /// Stop every voice reading `s`. **Call this before releasing any sound**;
-    /// see `play`.
+    /// see `play`. When it returns nobody is reading `s`, and nobody will: if a buffer is
+    /// being mixed at that moment, this waits for it.
     void stop_sound(const sound& s);
 
+    /// Stop everything, with the same promise about every sound.
     void stop_all();
 
     // ---- Per-frame ---------------------------------------------------------
 
-    /// Retire voices that finished on the audio thread, and publish counters.
-    /// Call once a frame from the main thread; nothing breaks if you forget
-    /// except that finished voices keep their table slots.
+    /// Give back the slots of voices that have ended, or that the audio thread has stopped
+    /// at our request. Call once a frame from the main thread; nothing breaks if you forget
+    /// except that ended voices keep their table slots.
     void update();
 
     [[nodiscard]] mixer_report report() const;
@@ -371,9 +383,8 @@ public:
     /// **This is the real-time path, and it is public so that it can be
     /// measured.** It is what SDL's callback calls; it is also what
     /// `scratch/verify_78.cpp` calls, with no device open, to produce every
-    /// waveform in this lesson. Calling it yourself while a device is open means
-    /// two threads mixing at once — the mutex makes that safe and the result
-    /// interleaved nonsense, so do one or the other.
+    /// waveform in this lesson. **One thread at a time.** Calling it yourself while a device
+    /// is open would be two, and a debug build stops you.
     void mix_into(float* out, int frames);
 
 private:
@@ -386,15 +397,17 @@ private:
     /// to the audio thread" right.
     [[nodiscard]] voice_id start(const sound& s, const voice_params& p, stereo_gain g);
 
+    /// Send a change of gains or of step for a voice that is known to be playing.
+    bool adjust(voice_id id, stereo_gain g, double step, bool gains);
+
     struct state;
 
     mixer_config cfg_{};
     SDL_AudioStream* stream_ = nullptr;
 
-    /// The mutex, the voice pool, the scratch buffer and the counters, in one
+    /// The voice pool, the channels, the queue between them and the counters, in one
     /// heap allocation. A pimpl here is not about compile time: it is so that
-    /// this header does not have to name `pool<voice>`, `std::atomic` or
-    /// `SDL_Mutex`, and so that `voice` can stay an incomplete type for the
+    /// this header does not have to name `pool<voice>` or `std::atomic`, and so that `voice` can stay an incomplete type for the
     /// handle's sake.
     state* st_ = nullptr;
 };

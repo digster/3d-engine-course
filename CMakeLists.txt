@@ -8,7 +8,7 @@
 #
 #     engine/   the library. Public headers under engine/include/engine/.
 #     demos/    executables that link it and may include only those headers.
-#     tools/    (Module 9) the editor and the asset pipeline.
+#     tools/    what works on this project and is not a part of it: the API pages (Lesson 9.13).
 #
 # Read this file, then engine/CMakeLists.txt, then demos/CMakeLists.txt. Together
 # they are about a hundred lines of actual instruction, and the boundary the whole
@@ -19,7 +19,14 @@
 # is what we want — a clear failure, not a subtle one.
 cmake_minimum_required(VERSION 3.24)
 
-project(engine LANGUAGES CXX)
+# The oldest macOS that a program of ours starts on. Unless it is told, the compiler takes the one it
+# runs on, and then a program made on a new Mac does not start on last year's (Lesson 9.12). It has to
+# be said before `project`.
+if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "The oldest macOS")
+endif()
+
+project(engine VERSION 1.0.0 LANGUAGES CXX)
 
 # The C++ standard, set once for every target in the project. STANDARD_REQUIRED
 # makes a compiler that cannot do C++20 an error rather than a silent downgrade;
@@ -27,6 +34,10 @@ project(engine LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# compile_commands.json: how every file is compiled, for tools that need to know. Editors read
+# it (clangd), and so does tests/mutate.py (Lesson 9.2). Makefiles and Ninja only.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # AN EMPTY BUILD TYPE MEANS NO OPTIMISATION AT ALL. Makefiles and Ninja build one
 # configuration, chosen here, and with none chosen CMake passes no -O flag. That is
@@ -39,6 +50,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     message(STATUS "No CMAKE_BUILD_TYPE: building with no optimisation. "
                    "For speed: -DCMAKE_BUILD_TYPE=RelWithDebInfo")
 endif()
+
+# Lesson 9.1. CI configures with -DENGINE_WERROR=ON; see engine_set_warnings for why you
+# probably should not.
+option(ENGINE_WERROR "Treat a warning in our own code as an error" OFF)
 
 # ---- Dependencies ----------------------------------------------------------
 # FetchContent acquires SDL3 at configure time and adds it to our build. We pin
@@ -123,14 +138,16 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
-# The core, plus exactly ONE backend pair. ImGui separates "what a window looks
-# like" (the core) from "how events get in and triangles get out" (a platform
-# backend and a renderer backend), and you pick one of each.
+# The core, one platform backend, and since Lesson 9.10 both renderer backends, for the programs
+# that draw with SDL_Renderer and for those that draw with the card. ImGui separates "what a
+# window looks like" (the core) from "how events get in and triangles get out" (a platform backend
+# and a renderer backend), and a program picks one of each.
 #
 #   imgui_impl_sdl3         the PLATFORM backend: SDL_Event in, mouse/keyboard/
 #                           text/focus out. Independent of how we draw.
 #   imgui_impl_sdlrenderer3 the RENDERER backend: ImGui's vertex+index draw
 #                           lists out through an SDL_Renderer.
+#   imgui_impl_sdlgpu3      the same through SDL_GPU (Lesson 9.10).
 #
 # Lesson 5.11 §5 explains why the SDL_Renderer pair goes first and what the
 # SDL_GPU one (imgui_impl_sdlgpu3) would need instead. The platform half is
@@ -147,6 +164,8 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui_demo.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp
+    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp       # text fields for std::string (9.10)
 )
 add_library(imgui::imgui ALIAS imgui)
 
@@ -157,7 +176,8 @@ add_library(imgui::imgui ALIAS imgui)
 # links this target.
 target_include_directories(imgui PUBLIC
     ${imgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}/backends)
+    ${imgui_SOURCE_DIR}/backends
+    ${imgui_SOURCE_DIR}/misc/cpp)
 
 # Both backends include SDL3 headers, and imgui_impl_sdlrenderer3 calls into it.
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
@@ -208,12 +228,22 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(cgltf)
 
 # ---- Shared build rules ----------------------------------------------------
-# Two modules, both of ours. EngineHelpers defines the three functions every
-# target calls; Shaders defines the HLSL toolchain and probes it once, here, at
-# configure time.
+# Three modules, all of ours. EngineHelpers defines the functions every target
+# calls; Shaders defines the HLSL toolchain and probes it once, here, at
+# configure time; BuildRules (Lesson 9.1) switches exceptions and RTTI off for
+# everything created after it, which is why it is here and not at the top.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(EngineHelpers)
+include(Package)                # Lesson 9.12
+engine_license(SDL3 "${SDL3_SOURCE_DIR}/LICENSE.txt")
+engine_license(stb "${stb_SOURCE_DIR}/LICENSE")
+engine_license(DearImGui "${imgui_SOURCE_DIR}/LICENSE.txt")
+engine_license(cgltf "${cgltf_SOURCE_DIR}/LICENSE")
+engine_license(Karla "${PROJECT_SOURCE_DIR}/assets/fonts/OFL.txt")   # the font
+engine_license(engine "${PROJECT_SOURCE_DIR}/LICENSE")
 include(Shaders)
+engine_system_headers(SDL3::SDL3 SDL3::Headers imgui)
+include(BuildRules)
 
 # ---- Shaders ---------------------------------------------------------------
 # Lesson 4.3. One HLSL source per stage, compiled to every format this machine's
@@ -272,6 +302,10 @@ add_hlsl_shader(scene_instanced.vert vertex)
 add_hlsl_shader(overlay.vert vertex)
 add_hlsl_shader(overlay.frag fragment)
 
+# Lesson 9.11: lines in the world, as wide on the screen as one likes.
+add_hlsl_shader(lines.vert vertex)
+add_hlsl_shader(lines.frag fragment)
+
 # Lesson 6.18b — the first COMPUTE shaders, and `add_hlsl_shader` has accepted
 # the stage since Lesson 4.3 wrote "vertex | fragment | compute" in its comment
 # without anything ever passing the third. Three kernels for the particle system
@@ -295,3 +329,7 @@ add_hlsl_shader(particle.frag fragment)
 # and is the cheapest such enforcement you will ever get.
 add_subdirectory(engine)
 add_subdirectory(demos)
+
+# Lesson 9.1: `ctest --test-dir build`. Nothing in tests/ is part of the ordinary build.
+enable_testing()
+add_subdirectory(tests)

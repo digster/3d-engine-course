@@ -114,6 +114,12 @@
       <li><a href="#rows">Constraints as rows</a></li>
       <li><a href="#swing-twist">Swing and twist</a></li>
       <li><a href="#casting">Casting, and a character that is not a body</a></li>
+      <li><a href="#rays">Rays, trees, and the wedge at an edge</a></li>
+      <li><a href="#amdahl">What another processor is worth</a></li>
+      <li><a href="#sampling">How far to trust a sample</a></li>
+      <li><a href="#alignment">The next multiple of a power of two</a></li>
+      <li><a href="#nine-digits">How many digits a float needs</a></li>
+      <li><a href="#nearest-lines">Where two lines are nearest</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -2357,6 +2363,45 @@
         specification&rsquo;s own text requires a physically accurate BRDF to be energy
         conserving while explicitly permitting implementations to vary. The measurement selects
         the answer.
+      </p>
+    </div>
+  </div>
+
+  <div class="tool">
+    <h3>Occlusion as a share of the hemisphere <span class="from">Lesson 6.19</span></h3>
+    <div class="eq">
+      <span>\[ \text{open} = 1 + s\,(o - 1), \qquad L = L_{\text{sun}} + \text{open}\cdot L_{\text{sky}} \]</span>
+      <span class="eq-plain">open = 1 + strength &times; (texel &minus; 1); light = sun + open &times; sky</span>
+    </div>
+    <p>
+      A light in one direction is blocked or it is not. A light from every direction is blocked in proportion, and the
+      proportion is what an occlusion map stores.
+    </p>
+    <div class="worked">
+      <p>
+        <strong>Worked.</strong> The sun gives 0.2356 and the sky 0.0610; a groove sees 0.349 of the sky. In it:
+        0.2356&nbsp;+&nbsp;0.349&nbsp;&times;&nbsp;0.0610&nbsp;=&nbsp;<strong>0.2569</strong>, 87&nbsp;% of the open
+        surface. Scaling the sum instead gives 0.1035, 35&nbsp;%.
+      </p>
+    </div>
+  </div>
+
+  <div class="tool">
+    <h3>How many triangles fit under an index ceiling <span class="from">Lesson 6.19</span></h3>
+    <div class="eq">
+      <span>\[ 1 - (1 - f)^6 = \frac{65536}{V} \]</span>
+      <span class="eq-plain">1 &minus; (1 &minus; f)&#8310; = 65,536 / V, for triangles in random order</span>
+    </div>
+    <p>
+      In a closed mesh a vertex belongs to about six triangles. In good order a piece of 65,536 vertices holds about
+      131,000 triangles; in random order, the fraction <em>f</em> above of all of them; with a flat normal per triangle,
+      three vertices each, exactly 21,845.
+    </p>
+    <div class="worked">
+      <p>
+        <strong>Worked.</strong> 90,000 vertices, 178,802 triangles, shuffled: 65,536/90,000&nbsp;=&nbsp;0.728, so
+        <em>f</em>&nbsp;=&nbsp;1&nbsp;&minus;&nbsp;0.272<sup>1/6</sup>&nbsp;=&nbsp;0.195, which is
+        <strong>34,900</strong> triangles. Counted: 35,100 to 35,400.
       </p>
     </div>
   </div>
@@ -4643,7 +4688,7 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
   <h2 id="casting"><span class="num">8l</span>Casting, and a character that is not a body</h2>
 
   <p>
-    Lesson 8.13, and the end of Module 8.
+    Lesson 8.13.
   </p>
 
   <div class="card">
@@ -4713,6 +4758,147 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
       8.10's arrival depth, uniform on <code>[0, v&middot;h]</code>, plus EPA's rule of pushing out the
       nearer side. Zero below <code>(w/2 + r)/h</code>, and a controller that casts has no such curve at
       all.
+    </p>
+  </div>
+
+  <h2 id="rays"><span class="num">8m</span>Rays, trees, and the wedge at an edge</h2>
+
+  <p>
+    Lesson 8.14, and the end of Module 8.
+  </p>
+
+  <div class="card">
+    <h3>The slab test <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ t_\text{in} = \max_i \min(t_i^{lo}, t_i^{hi}), \quad t_\text{out} = \min_i \max(t_i^{lo}, t_i^{hi}), \quad t_i^{\bullet} = \frac{b_i^{\bullet} - o_i}{d_i} \]
+      <span class="eq-plain">A ray is inside a box while it is between all three pairs of planes: enter at the latest entry, leave at the earliest exit, hit when the first is no later than the second.</span>
+    </div>
+    <p>
+      The box from (2, 1) to (5, 3) and <code>d = (8, 3.2)</code> from the origin: <code>x</code> gives 0.25 to 0.625,
+      <code>y</code> gives 0.3125 to 0.9375, so in at 0.3125 through the bottom. A plane the ray lies in gives
+      <code>0 &times; &infin;</code>; write the comparisons so that a NaN changes nothing.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>A ray against a sphere, far away <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ t_c = -\frac{m\cdot d}{d\cdot d}, \qquad \text{hit} \iff |m + t_c\,d| \le r, \qquad t = t_c - \sqrt{\frac{r^2 - |m + t_c d|^2}{d\cdot d}} \]
+      <span class="eq-plain">With m from the centre to the ray's origin: find the closest approach, compare its distance with the radius, and step back half a chord.</span>
+    </div>
+    <p>
+      The same quadratic as <code>b&sup2; &minus; 4ac</code>, without subtracting two numbers of the size of the
+      distance to the fourth. For a half-metre ball at 4&nbsp;km the textbook form is wrong half the time.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>The surface-area rule <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ \text{cost} = 1 + \frac{A_L N_L + A_R N_R}{A} \]
+      <span class="eq-plain">The expected tests for a ray that entered a box cut into two: one, plus each side's triangles times the chance of entering that side, which is the ratio of surface areas.</span>
+    </div>
+    <p>
+      Eight triangles in a 10&times;1&times;1 box, six at one end and two at the other: 2.14 through the gap, 5.23 at
+      the median, 8 uncut. Cut where the triangles are not.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>The wedge at an edge <span class="from">Lesson 8.14</span></h3>
+    <div class="eq">
+      \[ 0 \;\le\; \operatorname{atan2}(N\cdot o,\; N\cdot n) \;\le\; \max\big(0,\; \operatorname{atan2}(n'\cdot o,\; n'\cdot n)\big) \]
+      <span class="eq-plain">Measured across an edge from the face's normal n toward its outward side o, a surface can push in any direction N up to the neighbour's normal n', and in no other.</span>
+    </div>
+    <p>
+      The set of outward normals at an edge is an arc between two faces' normals. Fold the faces level and the arc is a
+      point, which is why a seam in a flat floor is not an edge.
+    </p>
+  </div>
+
+  <h2 id="amdahl"><span class="num">8n</span>What another processor is worth</h2>
+
+  <div class="card">
+    <h3>Amdahl&rsquo;s law <span class="from">Lesson 9.4</span></h3>
+    <div class="eq">
+      \[ \text{speed-up} \le \frac{1}{s + \dfrac{1 - s}{n}} \]
+      <span class="eq-plain">If a part s of the time cannot be shared and the rest is shared by n threads, the work is at most 1 / (s + (1 &minus; s) / n) times faster.</span>
+    </div>
+    <p>
+      With <code>s = 0.346</code> and four threads that is 1.96; with any number of them it is less than
+      <code>1 / 0.346 = 2.9</code>. What cannot be shared decides, and not the number of processors.
+    </p>
+  </div>
+
+  <h2 id="sampling"><span class="num">8o</span>How far to trust a sample</h2>
+
+  <div class="card">
+    <h3>The spread of a share <span class="from">Lesson 9.6</span></h3>
+    <div class="eq">
+      \[ \sigma = \sqrt{\frac{p\,(1-p)}{N}} \]
+      <span class="eq-plain">Look N times at something that is true a share p of the time: the share you see is off by about the square root of p times (1 &minus; p) over N.</span>
+    </div>
+    <p>
+      With <code>p = 0.188</code> and <code>N = 4081</code> that is 0.6&nbsp;%. Four times as many samples halve it. It is why
+      a profiler that looks in a thousand times a second is enough, and why a hundred samples already say where to look.
+    </p>
+  </div>
+
+  <h2 id="alignment"><span class="num">8p</span>The next multiple of a power of two</h2>
+
+  <div class="card">
+    <h3>Rounding up with two operations <span class="from">Lesson 9.7</span></h3>
+    <div class="eq">
+      \[ \text{align\_up}(n, a) = (n + a - 1)\ \mathbin{\&}\ \lnot(a - 1) \]
+      <span class="eq-plain">Add a &minus; 1, then set the last bits, those that a &minus; 1 has, to zero. For a power of two a.</span>
+    </div>
+    <p>
+      <code>align_up(13, 8)</code>: 13 + 7 = 20 = 10100, and without the last three bits 10000 = 16. It works because the
+      multiples of 2<sup>k</sup> are exactly the numbers that end in k zeros.
+    </p>
+  </div>
+
+  <h2 id="nine-digits"><span class="num">8q</span>How many digits a float needs</h2>
+
+  <div class="card">
+    <h3>Nine, and usually fewer <span class="from">Lesson 9.8</span></h3>
+    <p>
+      A float has 24 bits for its digits, so between 2<sup>e</sup> and 2<sup>e+1</sup> neighbours are
+      2<sup>e&minus;23</sup> apart. To give each a decimal number of its own, decimal numbers of <em>d</em> digits must lie closer
+      together. Between 8 and 16: floats are 0.00000095 apart; eight digits are 0.000001 apart, a little too far; nine are
+      0.0000001 apart. So <strong>9 digits always bring a float back</strong>, and 17 a double.
+    </p>
+    <p>
+      Many need fewer. 0.1f is 0.100000001490116&hellip;, and <code>0.1</code> is closer to it than to any other float. Try 6, 7, 8 and 9
+      digits, and stop when the number read back is the same.
+    </p>
+  </div>
+
+  <h2 id="nearest-lines"><span class="num">8r</span>Where two lines are nearest</h2>
+
+  <div class="card">
+    <h3>The piece between them is at right angles to both <span class="from">Lesson 9.11</span></h3>
+    <p>
+      One line is O + s D, the other A + t U. With W = O &minus; A, the piece between two of their points is
+      W + s D &minus; t U. The shortest one has a dot product of zero with D and with U. That is two equations, and with
+      a = D&middot;D, b = D&middot;U, c = U&middot;U, d = D&middot;W, e = U&middot;W:
+    </p>
+    <div class="eq">
+      <span class="katex-src">\[ s = \frac{b\,e - c\,d}{a\,c - b^2} \qquad t = \frac{a\,e - b\,d}{a\,c - b^2} \]</span>
+      <span class="eq-plain">s = (b e &minus; c d) / (a c &minus; b&sup2;), and t = (a e &minus; b d) / (a c &minus; b&sup2;)</span>
+    </div>
+    <p>
+      a c &minus; b&sup2; is the square of the area between D and U: zero if they are parallel, and then no place is nearer than
+      another. <strong>Example:</strong> O = (0, 2, 4), D = (1, &minus;1, &minus;1), A = 0, U = (1, 0, 0): a = 3, b = 1, c = 1,
+      d = &minus;6, e = 0, so s = 6 / 2 = 3 and t = 6 / 2 = 3.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>How large is a pixel over there? <span class="from">Lesson 9.11</span></h3>
+    <p>
+      At depth z the eye sees 2 z tan(&phi; / 2) metres from bottom to top. Divide by the height of the picture in pixels. At 10 m, with
+      40&deg; and 720 pixels, that is 7.28 / 720 = 1.01 cm. Multiply by 95, and an arrow of that length is 95 pixels long wherever it is.
     </p>
   </div>
 
@@ -4805,7 +4991,8 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <strong>steering as an inverted integrator</strong> (§8k) · <strong>conservative
     advancement</strong> · <strong>a step laid along the ground</strong> · <strong>the round
     bottom's three numbers</strong> · <strong>a tangent leaving a circle</strong> ·
-    <strong>tunnelling odds</strong> (§8l).
+    <strong>tunnelling odds</strong> (§8l) · <strong>the slab test</strong> · <strong>the surface-area
+    rule</strong> · <strong>the wedge at an edge</strong> (§8m).
   </div>
 
   <div class="pending">

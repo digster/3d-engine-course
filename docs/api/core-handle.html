@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/handle.hpp · Engine API</title>
+<meta name="description" content="a reference that can answer &quot;am I still valid?&quot;">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-fixed_step.html"><span class="dir">← Previous</span><span class="ttl">core/fixed_step.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-input.html"><span class="dir">Next →</span><span class="ttl">core/input.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>handle.hpp</h1>
+  </div>
+<p class="deck">a reference that can answer "am I still valid?"</p>
+<pre class="api-sig"><code>#include &lt;engine/core/handle.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_handle_index_bits"><code>k_handle_index_bits, k_handle_generation_bits</code></a> How the 32 bits of a handle are divided: which slot, and which occupant of it.</li><li><a href="#k_handle_index_mask"><code>k_handle_index_mask</code></a> Mask covering the index field: 0x000FFFFF.</li><li><a href="#k_handle_max_index"><code>k_handle_max_index</code></a> Largest index a handle can name — so 1,048,576 slots, counting zero.</li><li><a href="#k_handle_max_generation"><code>k_handle_max_generation</code></a> Largest generation a handle can carry: 4,095.</li><li><a href="#k_handle_first_generation"><code>k_handle_first_generation</code></a> The first generation a live slot ever has.</li><li><a href="#handle"><code>handle</code></a> A typed reference to something living in a <code>pool&lt;T&gt;</code>: index + generation.</li><li><a href="#make_handle"><code>make_handle</code></a> Assemble a handle from its two fields.</li></ul></details>
+<div class="api-about"><p>Every resource this engine has ever handed around has been a pointer, a reference, or a <code>std::span</code> (which is a pointer and a length). That has worked for exactly one reason, and <code>demos/hello_cube/main.cpp</code> says it out loud in a comment: "the data must outlive every frame that uses it, which it does, being a local of main()". Nothing is ever destroyed, so nothing can ever dangle.</p>
+<p>Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>'s asset system can unload. The moment it can, every one of those pointers becomes a question nobody in the program is able to answer:</p>
+<pre class="api-as-is"><code>IS THIS STILL VALID?</code></pre>
+<p>A pointer cannot answer it. That is not an oversight in C++; it is what a pointer IS. A pointer to freed memory holds the same bits it always held, and those bits will happily name whatever moved in afterwards. There is no test you can write, no assertion you can add, no compiler flag that turns a dangling pointer into a diagnosable event — because from the pointer's side, nothing happened.</p>
+<p>Lesson <a href="../lessons/05-04-handles.html">5.4</a> replaces the pointer with two integers.</p>
+<pre class="api-as-is"><code>INDEX       which slot           — &quot;where&quot;
+GENERATION  which occupant       — &quot;which one&quot;</code></pre>
+<p>The index alone is the obvious idea, and on its own it makes things WORSE: it survives the storage moving (good) and it silently starts naming a different object when the slot is reused (much worse than dangling, because dangling at least tends to crash). The generation is what closes it. Freeing a slot bumps its generation, so a handle issued before the free carries a generation the slot no longer has, and the lookup FAILS — loudly, cheaply, and every time.</p>
+<p>What that buys, beyond not crashing:</p>
+<ul><li>STORAGE BECOMES RELOCATABLE. Nothing outside the pool holds an address, so the pool may grow, move, compact or reorder its items whenever it likes. <a href="core-pool.html#pool"><code>pool</code></a> in core/pool.hpp does exactly that on every removal.</li><li>SERIALIZATION BECOMES TRIVIAL. A handle is a 32-bit integer. Write it, read it, done — no pointer fixups, no relocation table, no "which base address was this saved against". Module 9's scene format needs this.</li><li>IT IS CHEAP TO COPY AND SAFE TO STORE. Four bytes, trivially copyable, no lifetime relationship to anything. Which is precisely what a component in Module 5's ECS has to be.</li></ul>
+<p>See docs/lessons/05-04-handles.html for the derivation.</p></div>
+<h2 id="part-1">The bit budget</h2>
+<p>This is a real design decision with a real trade, and it deserves numbers rather than a shrug. We are splitting one 32-bit word:</p>
+<pre class="api-as-is"><code>31                    12 11                   0
++------------------------+---------------------+
+|    generation (12)     |     index (20)      |
++------------------------+---------------------+</code></pre>
+<ul><li>20 index bits  -&gt; 1,048,576 slots. A million meshes, or a million entities, is far past the point where something else in the engine breaks first.</li><li>12 generation bits -&gt; values 0..4,095, of which 0 is reserved (below), so 4,095 usable generations per slot. A slot's generation therefore REPEATS after 4,095 frees of that same slot, and a handle held across all 4,095 would start resolving to somebody else's object again.</li></ul>
+<p>Is 4,095 enough? Do the arithmetic instead of asserting. The dangerous case is one slot being recycled hard while an old handle to it survives:</p>
+<pre class="api-as-is"><code>recycled once a frame at 60 Hz  -&gt;  4,095 / 60      =  68 seconds
+recycled 100x a second          -&gt;  4,095 / 100     =  41 seconds
+recycled once a second          -&gt;  4,095 / 1       =  68 minutes</code></pre>
+<p>So for ASSETS — meshes, textures, sounds, which are loaded at level boundaries and measured in hundreds — 12 bits is enormous. For ENTITIES in a bullet-hell spawning thousands per second it is worth thinking about, and two mitigations exist: a FIFO free list (core/pool.hpp §free_slots_) spreads reuse across every slot instead of hammering the most recent one, and a 64-bit handle split 32/32 makes wrap-around unreachable in any real program.</p>
+<p>We take the 32-bit split, and <a href="core-pool.html#pool"><code>pool</code></a> COUNTS ITS WRAPS so the assumption is monitored rather than believed. The alternative doubles the size of every handle in every component of every entity, which in Module 5's ECS is a real number of cache lines, and buys safety against a case we can measure and see coming. This is the same shape of argument as the 16-bit index buffers in gfx/mesh.hpp: pick the small one, write down the ceiling, and check it.</p>
+<p>(For reference, EnTT — the most widely used C++ ECS — makes exactly this split for its default <code>entt::entity</code>: 20 bits of index, 12 bits of version, in 32.)</p>
+<section class="api-i"><h3 id="k_handle_index_bits">k_handle_index_bits, k_handle_generation_bits</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_index_bits = 20
+<span id="k_handle_generation_bits"><span class="api-k">constexpr</span> std::uint32_t k_handle_generation_bits = 12</span></code></pre>
+<p>How the 32 bits of a handle are divided: which slot, and which occupant of it.</p>
+</section>
+<section class="api-i"><h3 id="k_handle_index_mask">k_handle_index_mask</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_index_mask =(1u &lt;&lt; <a href="core-handle.html#k_handle_index_bits">k_handle_index_bits</a>)- 1u</code></pre>
+<p>Mask covering the index field: 0x000FFFFF.</p>
+</section>
+<section class="api-i"><h3 id="k_handle_max_index">k_handle_max_index</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_max_index = <a href="core-handle.html#k_handle_index_mask">k_handle_index_mask</a></code></pre>
+<p>Largest index a handle can name — so 1,048,576 slots, counting zero.</p>
+</section>
+<section class="api-i"><h3 id="k_handle_max_generation">k_handle_max_generation</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_max_generation =(1u &lt;&lt; <a href="core-handle.html#k_handle_generation_bits">k_handle_generation_bits</a>)- 1u</code></pre>
+<p>Largest generation a handle can carry: 4,095.</p>
+</section>
+<section class="api-i"><h3 id="k_handle_first_generation">k_handle_first_generation</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_first_generation = 1</code></pre>
+<p>The first generation a live slot ever has.</p>
+<p><strong>Generation 0 is reserved</strong>, and reserving it is what makes the null handle free. A value-initialised <code>handle&lt;T&gt;</code> has all 32 bits zero, which decodes as index 0, generation 0 — and since no live slot ever carries generation 0, that value can never accidentally name a real object. So <code>handle&lt;T&gt; h{};</code> is null, <code>std::vector&lt;handle&lt;T&gt;&gt; v(100)</code> is a hundred nulls, and a <code>memset</code> to zero leaves a struct full of nulls. Every one of those is the answer you wanted, and none of them cost an instruction.</p>
+</section>
+<h2 id="part-2">The handle</h2>
+
+<section class="api-i"><h3 id="handle">handle</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">struct</span> handle</code></pre>
+<p>A typed reference to something living in a <code>pool&lt;T&gt;</code>: index + generation.</p>
+<p>**<code>T</code> is a PHANTOM parameter.** No <code>T</code> is stored here — <code>sizeof(handle&lt;T&gt;)</code> is 4 for every <code>T</code>, and <code>T</code> may even be an incomplete type, so a header can declare <code>handle&lt;material&gt;</code> without ever seeing what a material is. What the parameter buys is that <code>handle&lt;mesh_data&gt;</code> and <code>handle&lt;texture&gt;</code> are DIFFERENT TYPES, so passing one where the other is wanted is a compile error rather than a lookup that succeeds and returns a triangle mesh dressed as an image.</p>
+<p>That is the same argument <code>engine::engine</code> made in Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> — a distinction the compiler can see costs nothing at runtime and catches a whole category of mistake before it can run. Bare <code>std::uint32_t</code> handles look identical in a debugger and are interchangeable in a function call; these are not.</p>
+<p>Trivially copyable, four bytes, no lifetime of its own: copy it, store it in a component, write it to a file, compare two of them for equality. The one thing it cannot do is dereference itself, and that is deliberate. Resolution needs the pool, so every use is forced to go somewhere that can say "no".</p>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-bits">std::uint32_t bits = 0</span></code></pre><div class="api-doc"><p>Generation in the high 12 bits, index in the low 20. Public because a handle is a value, not an object with an invariant to defend, and because serialization (Module 9) wants exactly this word.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-index"><span class="api-k">constexpr</span> std::uint32_t index() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which slot this handle names. Meaningless when <code>!valid()</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-generation"><span class="api-k">constexpr</span> std::uint32_t generation() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which occupant of that slot. Zero means "no occupant, ever" — see <a href="core-handle.html#k_handle_first_generation"><code>k_handle_first_generation</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-valid"><span class="api-k">constexpr</span> <span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is this handle anything at all?</p>
+<p><strong>This is not the same question as "does this still resolve".</strong> A handle can be perfectly well-formed and still be stale, and only the pool it came from knows which. <code>valid()</code> rejects the null handle; <code>pool::contains()</code> rejects the stale one. Confusing the two is the single most common way to misuse this type, so the names are deliberately different.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-op-b-o-o-l"><span class="api-k">explicit</span> <span class="api-k">constexpr</span> <span class="api-k">operator</span> <span class="api-k">bool</span>() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>if (h)</code> — the same question as <code>valid()</code>, spelled the way C++ expects. <code>explicit</code> so a handle cannot silently decay to an int in arithmetic.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="handle-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="core-handle.html#handle">handle</a>, <a href="core-handle.html#handle">handle</a>)= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Two handles are equal when they name the same occupant of the same slot. Defaulted, so it is a single 32-bit compare — which is the whole reason Lesson <a href="../lessons/05-04-handles.html">5.4</a> can delete a five-field cache key.</p></div></div>
+</section>
+<section class="api-i"><h3 id="make_handle">make_handle</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">constexpr</span> <a href="core-handle.html#handle">handle</a>&lt;T&gt; make_handle(
+    std::uint32_t index,
+    std::uint32_t generation)</code></pre>
+<p>Assemble a handle from its two fields. Normally only a <a href="core-pool.html#pool"><code>pool</code></a> calls this; tests call it to fabricate stale handles on purpose.</p>
+<p>Out-of-range inputs are masked rather than rejected, because this is the bit-twiddling primitive and the range check belongs to whoever is allocating slots. <code>pool::insert()</code> refuses to create the millionth-and-first slot; this function just packs.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

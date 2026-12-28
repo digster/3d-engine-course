@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/vec3.hpp · Engine API</title>
+<meta name="description" content="the same arrow, one dimension wider.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-vec2.html"><span class="dir">← Previous</span><span class="ttl">math/vec2.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-vec4.html"><span class="dir">Next →</span><span class="ttl">math/vec4.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>vec3.hpp</h1>
+  </div>
+<p class="deck">the same arrow, one dimension wider.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/vec3.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#vec3"><code>vec3</code></a> A 3-D vector: an arrow with components along x, y and z.</li><li><a href="#op-add"><code>operator+, operator-</code></a> </li><li><a href="#op-mul"><code>operator*, operator/</code></a> </li><li><a href="#op-add-eq"><code>operator+=, operator-=, operator*=, operator/=</code></a> </li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li><li><a href="#dot"><code>dot</code></a> Identical in meaning to Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>'s</li><li><a href="#length_squared"><code>length_squared, length</code></a> The length of the arrow.</li><li><a href="#distance_squared"><code>distance_squared, distance</code></a> How far apart two points are.</li><li><a href="#normalised"><code>normalised</code></a> The same direction, length 1.</li><li><a href="#normalised_or"><code>normalised_or</code></a> The same, with an answer of your own for a vector that has no direction.</li><li><a href="#lerp"><code>lerp</code></a> <code>a</code> at t = 0, <code>b</code> at t = 1, and on the straight line between them otherwise.</li><li><a href="#cross"><code>cross</code></a> The vector perpendicular to both <code>a</code> and <code>b</code>, with the side fixed by the right-hand rule — which IS this course's handedness convention.</li><li><a href="#reflect"><code>reflect</code></a> Reflect <code>v</code> in a surface whose <strong>unit</strong> normal is <code>n</code> — a mirror bounce.</li></ul></details>
+<div class="api-about"><p>There is almost nothing new here, and that is the point worth noticing. Every idea from Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a> — adding tip-to-tail, scaling without turning, the dot product as a shadow, normalising to separate direction from speed — is stated in terms that never mentioned how many components a vector had. So they all survive the move to 3-D unchanged, and this file is mostly vec2 with a <code>z</code>.</p>
+<p>The one genuinely 3-D operation is the CROSS PRODUCT, at the bottom of this file. It waited until Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> to be added, because that is where the engine first NEEDED it: building a camera's orthonormal frame from a look direction and an up hint is exactly the question "give me a vector perpendicular to these two", and the cross product is its answer. Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> meets it again from the other side — a triangle's surface normal for back-face culling — and connects it to the signed area and the determinant. Introduced where used, deepened where it recurs: the course's spiral, on a single function.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="vec3">vec3</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> vec3</code></pre>
+<p>A 3-D vector: an arrow with components along x, y and z.</p>
+<p>Twelve bytes, passed and returned <strong>by value</strong> for the same reason <a href="math-vec2.html#vec2"><code>vec2</code></a> is (Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>): it still fits comfortably in registers, so a reference would mean handing over an address the callee has to chase.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="vec3-x"><span class="api-k">float</span> x = 0.0f</span>
+<span id="vec3-y"><span class="api-k">float</span> y = 0.0f</span>
+<span id="vec3-z"><span class="api-k">float</span> z = 0.0f</span></code></pre></div>
+</section>
+<h2 id="part-1">Arithmetic</h2>
+
+<section class="api-i"><h3 id="op-add">operator+, operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>+(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)
+<span id="op-sub"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>-(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</span>
+<span id="op-sub-2"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>-(<a href="math-vec3.html#vec3">vec3</a> v)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul">operator*, operator/</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>*(<a href="math-vec3.html#vec3">vec3</a> v, <span class="api-k">float</span> s)
+<span id="op-mul-2"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-vec3.html#vec3">vec3</a> v)</span>
+<span id="op-div"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>/(<a href="math-vec3.html#vec3">vec3</a> v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-add-eq">operator+=, operator-=, operator*=, operator/=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a>&amp; <span class="api-k">operator</span>+=(<a href="math-vec3.html#vec3">vec3</a>&amp; a, <a href="math-vec3.html#vec3">vec3</a> b)
+<span id="op-sub-eq"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a>&amp; <span class="api-k">operator</span>-=(<a href="math-vec3.html#vec3">vec3</a>&amp; a, <a href="math-vec3.html#vec3">vec3</a> b)</span>
+<span id="op-mul-eq"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a>&amp; <span class="api-k">operator</span>*=(<a href="math-vec3.html#vec3">vec3</a>&amp; v, <span class="api-k">float</span> s)</span>
+<span id="op-div-eq"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a>&amp; <span class="api-k">operator</span>/=(<a href="math-vec3.html#vec3">vec3</a>&amp; v, <span class="api-k">float</span> s)</span></code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)
+<span id="op-not-eq"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</span></code></pre>
+
+</section>
+<h2 id="part-2">The dot product</h2>
+
+<section class="api-i"><h3 id="dot">dot</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> dot(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<p>Identical in meaning to Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>'s: <code>|a| |b| cos(theta)</code>, and still the answer to "how much of a points along b".</p>
+<p>The geometry did not change when we added an axis. Two arrows in 3-D still span a plane between them, the angle between them still lives in that plane, and the projection argument from <a href="../lessons/01-07-vectors-2d.html">1.7</a> §3.4 runs word for word. That is why there is one more multiply here and no new idea.</p>
+</section>
+<h2 id="part-3">Length and direction</h2>
+
+<section class="api-i"><h3 id="length_squared">length_squared, length</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> length_squared(<a href="math-vec3.html#vec3">vec3</a> v)
+<span id="length"><span class="api-k">float</span> length(<a href="math-vec3.html#vec3">vec3</a> v)</span></code></pre>
+<p>The length of the arrow. Squared is enough to compare, and saves the root (<a href="../lessons/01-07-vectors-2d.html">1.7</a>).</p>
+</section>
+<section class="api-i"><h3 id="distance_squared">distance_squared, distance</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> distance_squared(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)
+<span id="distance"><span class="api-k">float</span> distance(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</span></code></pre>
+<p>How far apart two points are. Squared is enough to compare, and cheaper.</p>
+</section>
+<section class="api-i"><h3 id="normalised">normalised</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> normalised(<a href="math-vec3.html#vec3">vec3</a> v)</code></pre>
+<p>The same direction, length 1. A zero-length vector has no direction, so this returns zero rather than producing NaN — the reasoning is Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>'s and has not changed.</p>
+</section>
+<section class="api-i"><h3 id="normalised_or">normalised_or</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> normalised_or(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> fallback)</code></pre>
+<p>The same, with an answer of your own for a vector that has no direction.</p>
+</section>
+<section class="api-i"><h3 id="lerp">lerp</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> lerp(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b, <span class="api-k">float</span> t)</code></pre>
+<p><code>a</code> at t = 0, <code>b</code> at t = 1, and on the straight line between them otherwise. Beyond 0 and 1 it goes on.</p>
+</section>
+<h2 id="part-4">The cross product</h2>
+
+<section class="api-i"><h3 id="cross">cross</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> cross(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<p>The vector perpendicular to both <code>a</code> and <code>b</code>, with the side fixed by the right-hand rule — which IS this course's handedness convention.</p>
+<p>Two readings, both worth carrying (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> §3.3):</p>
+<ul><li>DIRECTION: perpendicular to the plane the two arrows span. Which of the two perpendicular directions you get is the right-hand rule: point the fingers along <code>a</code>, curl them toward <code>b</code>, and the thumb is <a href="math-vec3.html#cross"><code>cross(a, b)</code></a>. This is why <a href="math-vec3.html#cross"><code>cross(x, y) = z</code></a> exactly — it is the same right-handedness the world-space axes use (see conventions.html).</li><li>MAGNITUDE: <code>|a||b|sin(theta)</code>, the AREA of the parallelogram they span — the perpendicular sibling of the dot product's <code>|a||b|cos(theta)</code>. So the cross of two parallel vectors is zero (no area, no unique perpendicular), and the cross of two unit vectors at right angles is a unit vector.</li></ul>
+<p>The component formula is a determinant expansion; Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> shows the same number arriving as a signed area when a triangle needs a normal. Order and sign matter: <a href="math-vec3.html#cross"><code>cross(a, b) == -cross(b, a)</code></a>.</p>
+</section>
+<h2 id="part-5">Reflection</h2>
+
+<section class="api-i"><h3 id="reflect">reflect</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> reflect(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> n)</code></pre>
+<p>Reflect <code>v</code> in a surface whose <strong>unit</strong> normal is <code>n</code> — a mirror bounce.</p>
+<p>Word for word Lesson <a href="../lessons/01-08-pong.html">1.8</a>'s <a href="math-vec2.html#vec2"><code>vec2</code></a> version, one component wider, and it is worth noticing that the derivation did not need touching. Split <code>v</code> into the part along <code>n</code> — its shadow, <a href="math-vec2.html#dot"><code>dot(v, n) * n</code></a>, which is the part driving <em>into</em> the surface — and whatever is left, which runs <em>along</em> it. A bounce keeps the sideways part and flips the other, and flipping a part means subtracting it twice: once to cancel it, once more to send it back out.</p>
+<pre class="api-as-is"><code>reflect(v, n) = v - 2 * dot(v, n) * n</code></pre>
+<p><code>n</code> must already be unit length. With <code>|n| = 1</code> the shadow is <a href="math-vec2.html#dot"><code>dot(v, n) * n</code></a> with no division by <code>|n|²</code> — that division is the only thing missing from the line below, and it is missing on purpose. Pass a normal of length <code>k</code> and the correction is scaled by <code>k²</code>, so the bounce comes back too strong or too weak with nothing to warn you.</p>
+<p><strong>Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> uses this from the other end.</strong> A bouncing ball's velocity points <em>into</em> the surface; a light direction <code>l</code> points <em>away</em> from it, toward the source. Mirroring <code>l</code> about <code>n</code> is therefore the negation of this function — <a href="gfx-light.html#mirror_direction"><code>mirror_direction</code></a> in <code>gfx/light.hpp</code> writes it out as <code>2*dot(n,l)*n - l</code> and says so. One operation, two sign conventions, and the sign is a consequence of which way the arrow was pointing rather than a thing to memorise.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

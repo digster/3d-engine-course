@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui/debug_ui.hpp · Engine API</title>
+<meta name="description" content="Dear ImGui, owned properly.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="scene-scene_file.html"><span class="dir">← Previous</span><span class="ttl">scene/scene_file.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ui-edit_session.html"><span class="dir">Next →</span><span class="ttl">ui/edit_session.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ui</div>
+    <h1>ui/<wbr>debug_<wbr>ui.hpp</h1>
+  </div>
+<p class="deck">Dear ImGui, owned properly.</p>
+<pre class="api-sig"><code>#include &lt;engine/ui/debug_ui.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#debug_ui"><code>debug_ui</code></a> The Dear ImGui lifecycle, bound to one window and one SDL_Renderer, or one graphics card.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>. The course's first third-party USER INTERFACE, and the first third-party library whose vocabulary is allowed through the engine's public boundary. Both of those are decisions, and both are argued below rather than assumed.</p>
+<p>WHY THIS DIRECTORY IS CALLED ui/ AND WHAT IS BANNED FROM IT ---------------------------------------------------------------------------</p>
+<p><strong>Tooling UI only. Never gameplay UI.</strong> That is a binding rule of this course (§4) and it is an engineering line, not a matter of taste. Dear ImGui rebuilds its geometry from scratch every frame, knows nothing about gamepad focus order, localisation, safe areas, or a designer with an opinion, and hard-codes a look that says "developer build" from across a room — which is exactly right for a tool and exactly wrong for a menu somebody paid for. A game's HUD is built out of the renderer, in Module 6, with a material and a font atlas.</p>
+<p>So: <code>engine/ui/</code> is where the engine's <em>tooling</em> surface lives. Module 9's editor — hierarchy, inspector, gizmos — is built on this file, and the top-level <code>tools/</code> directory it will live in is a different thing (executables that use the engine, not part of it).</p>
+<p>WHY THE ENGINE TAKES THIS DEPENDENCY <em>PUBLICLY</em>, WHEN stb_image IS PRIVATE ---------------------------------------------------------------------------</p>
+<p>Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a> acquired stb_image and hid it completely: exactly one translation unit includes it, <code>engine::image</code> is our own type, and engine/CMakeLists.txt links it PRIVATE, so no demo can see stb or accidentally start depending on it. That is what a good wrapper buys, and it worked.</p>
+<p>ImGui gets the opposite treatment, and the reason is not laziness. <strong>With stb_image we wrapped a CONCEPT — "decode these bytes into pixels" — which is one function and one type. ImGui's value IS its vocabulary</strong>: <code>Begin</code>, <code>Text</code>, <code>SliderFloat</code>, <code>BeginTable</code>, <code>Checkbox</code>, and four hundred more, each with overloads, flags, and an interaction model. A wrapper around that surface is a re-spelling with no content in it, and it must be re-spelled again for every widget, forever, by somebody who is not the person who wrote the widget.</p>
+<p>So <code>demos/</code> includes &lt;imgui.h&gt; directly and calls ImGui:: functions, and engine/CMakeLists.txt links imgui PUBLIC. The cost is real and worth stating out loud: the engine's public API now contains a second third-party vocabulary, and if ImGui were ever replaced, every panel in the project would be rewritten. What makes that acceptable is CONTAINMENT — the only code that speaks ImGui is tooling code, which is code that can be rewritten without the game changing behaviour by one pixel. Compare Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> §6 on SDL in our public headers: the same admission, made for the same reason, with the same eyes open.</p>
+<p>This header does NOT include &lt;imgui.h&gt;. Owning the lifecycle and speaking the widget language are two different jobs, and only the first is ours.</p>
+<p>THE ONE SINGLETON IN THIS ENGINE, AND WE DID NOT CHOOSE IT ---------------------------------------------------------------------------</p>
+<p><a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> (<a href="../lessons/05-05-asset-system.html">5.5</a>), <a href="ecs-registry.html#registry"><code>registry</code></a> (<a href="../lessons/05-08-ecs-runtime.html">5.8</a>), <a href="core-actions.html#action_map"><code>action_map</code></a> (<a href="../lessons/05-10-input-mapping.html">5.10</a>) and <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> (<a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>) are all VALUES: hold as many as you need, the engine does not decide. <a href="ui-debug_ui.html#debug_ui"><code>debug_ui</code></a> cannot be, because ImGui keeps its context in a library global and every ImGui:: call reads it. Two live instances would silently share one context and one set of windows.</p>
+<p>We do not pretend otherwise. <a href="core-timeline.html#start"><code>start()</code></a> refuses a second instance, loudly, and says so in the log — an enforced limit you can read beats an undocumented one you discover. The right way to run two ImGui contexts is <code>ImGui::SetCurrentContext</code>, which is a real feature for a real need (multiple OS windows) and not one this engine has.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="debug_ui">debug_ui</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> debug_ui</code></pre>
+<p>The Dear ImGui lifecycle, bound to one window and one SDL_Renderer, or one graphics card.</p>
+<p>WHERE EACH CALL GOES IN THE FRAME, AND WHY IT IS NOT NEGOTIABLE ---------------------------------------------------------------------------</p>
+<pre class="api-as-is"><code>on_start()    start(window(), renderer())
+on_event()    handle_event(e)          ── every event, before the frame
+on_input()    begin_frame()            ── FIRST thing, before anything
+                                          reads wants_keyboard()
+on_overlay()  …ImGui::Begin/…/End…     ── build the panels
+              render()                 ── after the framebuffer blit
+on_stop()     stop()</code></pre>
+<p>**<code>begin_frame()</code> belongs at the top of <code>on_input()</code>, and that is the whole of this lesson's ordering argument.** The capture flags — "is the UI using the keyboard right now?" — are computed inside ImGui's <code>NewFrame</code>, from the events processed since the last one. Call <code>NewFrame</code> late (in <code>on_overlay</code>, next to the panels, where it looks like it belongs) and every read of <code>wants_keyboard()</code> during the frame answers about the PREVIOUS frame. The symptom is one frame of leakage: the first keystroke after clicking into a text field also reaches the game. One frame, every time, and it is invisible unless you are looking for it.</p>
+<p>Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a> added <code>on_input()</code> for a different reason — a hook that runs exactly once per frame, after input is published and before the simulation reads it. That is exactly the property this needs, so 5.11 adds no hook.</p>
+<p><strong>On a surface with no renderer this class does nothing, safely.</strong> <a href="core-timeline.html#start"><code>start()</code></a> returns false without a window, <code>running()</code> then answers false, and every other call is a no-op. A <code>--shot</code> run therefore produces byte-identical output whether or not this file exists — which is what lets Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>'s reference image survive an eleventh lesson.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-debug_ui">debug_ui()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-not-debug_ui">~<a href="ui-debug_ui.html#debug_ui">debug_ui</a>()</span></code></pre><div class="api-doc"><p>Calls stop(). A UI that leaks its ImGui context poisons the next one, and the failure arrives as an assertion inside somebody else's library.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-debug_ui-2">debug_ui(<span class="api-k">const</span> debug_ui&amp;)= <span class="api-k">delete</span></span>
+<span id="debug_ui-op-eq"><a href="ui-debug_ui.html#debug_ui">debug_ui</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="ui-debug_ui.html#debug_ui">debug_ui</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="debug_ui-debug_ui-3">debug_ui(debug_ui&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="debug_ui-op-eq-2"><a href="ui-debug_ui.html#debug_ui">debug_ui</a>&amp; <span class="api-k">operator</span>=(<a href="ui-debug_ui.html#debug_ui">debug_ui</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-start"><span class="api-k">bool</span> start(SDL_Window* window, SDL_Renderer* renderer)</span></code></pre><div class="api-doc"><p>Create the ImGui context and attach the SDL3 + SDL_Renderer backends.</p>
+<p>Returns false — <strong>without logging an error</strong> — when <code>window</code> or <code>renderer</code> is null. That is not a failure: it is <a href="platform-platform.html#surface"><code>surface::headless</code></a> or <a href="platform-platform.html#surface"><code>surface::gpu</code></a>, both of which are legitimate places to run a program that happens to contain a debug panel. It logs at info, because "the UI is off and here is why" is worth being able to see.</p>
+<p>Returns false WITH an error when a second instance tries to start; see the singleton note at the top of this file.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-start-2"><span class="api-k">bool</span> start(SDL_Window* window, SDL_GPUDevice* device, SDL_GPUTextureFormat format)</span></code></pre><div class="api-doc"><p>The same for a program that draws with the graphics card (Lesson <a href="../lessons/09-10-editor.html">9.10</a>). <code>format</code> is that of the texture which the panels are drawn into: <a href="gfx-world_renderer.html#world_renderer"><code>world_renderer::display_format</code></a>.</p>
+<p>Then <code>render()</code> does nothing, and there are two calls instead, because the card wants to have the triangles before a pass begins, and the pass belongs to somebody else:</p>
+<pre class="api-as-is"><code>ui.send();                                                 // before `world_renderer::draw`
+view.draw(…, [&amp;](auto* cb, auto* pass) { ui.record(cb, pass); });</code></pre></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-stop"><span class="api-k">void</span> stop()</span></code></pre><div class="api-doc"><p>Shut the backends down and destroy the context. Idempotent.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-running"><span class="api-k">bool</span> running() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True between a successful start() and stop(). <strong>Panels must be guarded on this</strong>: with no context, an <code>ImGui::Begin</code> is a null dereference inside the library.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-handle_event"><span class="api-k">bool</span> handle_event(<span class="api-k">const</span> SDL_Event&amp; <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>Give ImGui one SDL event. Safe (and a no-op) when not running.</p>
+<p>Returns ImGui's own "I used this" answer, which is <strong>advisory and is not what the engine arbitrates on</strong>. The event is delivered to <a href="core-input.html#input"><code>engine::input</code></a> as well, always, and the two consumers are separated later by <a href="core-actions.html#masked_input"><code>masked_input</code></a> reading the capture flags. Withholding an event from <a href="core-input.html#input"><code>input</code></a> instead would leave it believing a key it never saw released is still held.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-begin_frame"><span class="api-k">void</span> begin_frame()</span></code></pre><div class="api-doc"><p>Open a UI frame. Call once per frame, at the top of <code>on_input()</code>, before anything reads the capture flags. No-op when not running.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-render"><span class="api-k">void</span> render()</span></code></pre><div class="api-doc"><p>Draw the panels built since <code>begin_frame()</code>. Call once, in <code>on_overlay()</code> — after the framebuffer has been blitted, before the frame is presented. No-op when not running, or when no frame is open.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-send"><span class="api-k">void</span> send()</span></code></pre><div class="api-doc"><p>Send the panels built since <code>begin_frame()</code> to the card, in a command buffer of their own.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-record"><span class="api-k">void</span> record(SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Draw what <code>send</code> has sent. Call it last in a pass that draws to the screen.</p></div></div>
+<h4>Who owns the input right now</h4><p>All three answer false when not running, so a program written against them behaves identically with the UI compiled in and switched off.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-wants_keyboard"><span class="api-k">bool</span> wants_keyboard() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The UI is using the keyboard — a text field has focus, or a window is being driven by the keyboard. Mask the keyboard while this is true.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-wants_mouse"><span class="api-k">bool</span> wants_mouse() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The cursor is over an ImGui window, or a widget is being dragged. Mask the mouse while this is true.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-wants_text"><span class="api-k">bool</span> wants_text() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>A text field is accepting characters. A strict subset of <code>wants_keyboard()</code>, and the one a game would use to decide whether to show an on-screen keyboard.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_ui-version"><span class="api-k">static</span> <span class="api-k">const</span> <span class="api-k">char</span>* version()</span></code></pre><div class="api-doc"><p>The ImGui version string this engine was built against, e.g. "1.92.9b". Available whether or not a UI is running — it is a build fact, not a runtime one — and worth putting in a HUD, because "which ImGui?" is the first question when a widget behaves unexpectedly.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

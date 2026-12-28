@@ -1,0 +1,163 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-06-profiling.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.6 — CPU and GPU Profiling: Case Studies</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-08-scene-format.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.8 — Serialization and a Scene Format</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.7</div>
+    <h1>Custom Allocators: Arena and Pool</h1>
+    <p class="deck">
+      “<code>malloc</code> is slow, so real engines write their own allocator.” You will read that everywhere. So we count first, and find
+      that a frame of ours asks for memory <strong>not even once</strong>; and we time it, and <code>malloc</code> takes 6.7
+      nanoseconds. Then why does every engine have an arena? Because of the other half of the job. A level of 47 megabytes is
+      unloaded, one small thing in a hundred lives on, and the heap gives back <strong>nothing</strong>. In this lesson you build the two
+      allocators that matter, put them to work in four places, and take them out again where they did not earn their keep.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-04-handles.html">5.4 — Resource Handles</a>,
+          <a href="09-03-multithreading.html">9.3 — Multithreading</a>,
+          <a href="09-04-job-system.html">9.4 — A Job System</a>,
+          <a href="09-06-profiling.html">9.6 — CPU and GPU Profiling</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/core/arena</code> <em>(new, header and source)</em>, <code>block_pool.hpp</code>, <code>poison.hpp</code>
+            <em>(new)</em>, <code>jobs</code>, <code>instancing</code>, <code>world_renderer.cpp</code>,
+            <code>engine/src/anim/import.cpp</code>, the tests, <code>scratch/verify_97.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>A program that uses memory it has given back is stopped at that very line, although the memory was never
+            <code>delete</code>d.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…say what a heap has to be able to do, and which part of that you do not need.</li>
+      <li>…write an arena, alignment included, and let the standard library's containers use it.</li>
+      <li>…write a pool whose list of free places needs no memory.</li>
+      <li>…find out who allocates, how often, and whether it matters, before you change anything.</li>
+      <li>…choose an allocator by <em>lifetime</em>, which is what it is really about.</li>
+      <li>…have AddressSanitizer watch memory that you manage yourself.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: an answer looking for a question</a></li>
+      <li><a href="#intuition">Building intuition: a warehouse, a notepad, a row of hooks</a></li>
+      <li><a href="#heap">What the heap costs</a></li>
+      <li><a href="#arena">The arena</a></li>
+      <li><a href="#pool">The pool</a></li>
+      <li><a href="#where">Four attempts to use them</a></li>
+      <li><a href="#kept">What the heap cannot give back</a></li>
+      <li><a href="#poison">A pointer kept too long</a></li>
+      <li><a href="#choose">Which one, when</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: an answer looking for a question</h2>
+
+  <p>
+    This course has met memory four times. In Module 1 it was <code>new</code> and <code>delete</code> and the wish that there were
+    something better. Then RAII, which ties a block to a variable. Then <code>std::vector</code>, cleared and never freed (3.10). Then
+    handles, which name a thing without pointing at it (5.4). What is left is the piece that every article about engines
+    begins with: your own allocator.
+  </p>
+
+  <p>
+    Lesson 9.6 taught us to be suspicious of answers that arrive before the question. So, first: who asks for memory? Replace
+    <code>operator new</code> by one that counts, run each program for a few frames and for many, and take the difference:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Requests for memory by our own C++ code</caption>
+    <thead><tr><th></th><th>requests a frame</th><th>bytes a frame</th></tr></thead>
+    <tbody>
+      <tr><td><code>gltf_view</code>, the lantern, all effects</td><td>0</td><td>0</td></tr>
+      <tr><td><code>world</code>, with 4,000 pebbles</td><td>1</td><td>50</td></tr>
+      <tr><td><code>collector</code>, the game</td><td>0</td><td>0</td></tr>
+      <tr><td><code>stack</code></td><td>1</td><td>7,120</td></tr>
+      <tr><td><code>ragdoll</code></td><td>2.2</td><td>9,695</td></tr>
+      <tr><td><code>character</code>, <code>queries</code></td><td>1</td><td>2,200</td></tr>
+      <tr><td><code>audio</code></td><td>0</td><td>0</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    That is what nine modules of <code>clear()</code> have bought. There is nothing here for a faster allocator to win. If this lesson were
+    about speed, it could end now.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: a warehouse, a notepad, a row of hooks</h2>
+
+  <p>
+    The heap is a <strong>warehouse</strong>. Anybody may bring anything of any size, at any time, and fetch it again at any other time, in
+    any order. For that it needs shelves of all sizes, a book of what is where, and somebody at the desk. And it can never be closed
+    while a single thing is still in it.
+  </p>
+
+  <p>
+    Most of the time we do not need a warehouse. Think of a <strong>notepad</strong>. You write one thing under another. You do
+    not rub out single lines. When the page has served its purpose you tear it off, and everything on it is gone at once.
+    That is an <strong>arena</strong>. It fits whatever is needed <em>until something ends</em>: a frame, a file being read, a level.
+  </p>
+
+  <p>
+    Or think of the <strong>hooks</strong> in a cloakroom. All coats take one hook. People come and go in any order. When one leaves, their hook is
+    simply free, and the next coat goes there. That is a <strong>pool</strong>. It fits many things of <em>one kind</em> that come and go.
+  </p>
+
+  <p>
+    Each of them gives something up, and what it gives up is what made the warehouse complicated.
+  </p>
+
+  <h2 id="heap">3. What the heap costs</h2>
+
+@@FIG_COST@@
+
+  <p>
+    6.7 nanoseconds, for asking and giving back. A modern heap keeps, <em>for every thread</em>, a short list of blocks it has just got
+    back, sorted by size. The next request of that size gets one of them, and nobody else has to be asked. It is a pool, in fact. The people
+    who write these things have read the same articles.
+  </p>
+
+  <p>
+    Our own are quicker still, by a handful of nanoseconds. To win one millisecond you would need a hundred thousand of those in a frame. We
+    have two.
+  </p>
+
+  <p>
+    But look at the last bar. Ask on one thread and give back on <em>another</em>, and the block goes into the wrong thread's list. Soon that is full and
+    the first one's is empty, and then both have to go to the common shelves, where there is a lock and somebody else's cache line. It is
+    25 times as dear. That is a pattern to look for: somebody makes, somebody else throws away. Do we have such a place? We do, and you
+    wrote it in 9.4.
+  </p>

@@ -130,9 +130,9 @@ std::size_t action_map::binding_count(action_id id) const
 void action_map::reset()
 {
     std::fill(values_.begin(), values_.end(), 0.0f);
-    std::fill(held_.begin(), held_.end(), 0u);
-    std::fill(held_prev_.begin(), held_prev_.end(), 0u);
-    std::fill(queued_.begin(), queued_.end(), 0u);
+    std::fill(held_.begin(), held_.end(), std::uint8_t{0});
+    std::fill(held_prev_.begin(), held_prev_.end(), std::uint8_t{0});
+    std::fill(queued_.begin(), queued_.end(), std::uint8_t{0});
     have_mouse_ = false;
 }
 
@@ -172,7 +172,7 @@ std::uint8_t action_map::pending_presses(action_id id) const
 
 void action_map::clear_pending()
 {
-    std::fill(queued_.begin(), queued_.end(), 0u);
+    std::fill(queued_.begin(), queued_.end(), std::uint8_t{0});
 }
 
 }   // namespace engine

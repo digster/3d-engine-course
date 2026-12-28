@@ -1,0 +1,368 @@
+  <h2 id="speeds">4. Case one: the thread with two speeds</h2>
+
+  <p>
+    The riddle, from 9.4 §10: on some starts the main thread of a program draws the lantern in 23&nbsp;ms, on others in 34, and it
+    stays that way until the program ends. Other threads are always fast. I had made a list of what it was not. One entry in
+    that list was wrong, as it turned out: “the stack's place in a cache line”.
+  </p>
+
+  <h3>4.1 — Ask the passer-by</h3>
+
+  <p>
+    We have a slow thread and a fast one doing the same work in one process. So sample both and <em>compare</em>. On Linux
+    the tool is <code>perf</code>. (On Windows look at Superluminal or Visual Studio's profiler, on a Mac at Instruments.)
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">sampling, eight thousand times a second</span>
+      <span class="lang" data-lang="bash">bash</span></figcaption>
+<pre><code class="lang-bash">perf record -e cpu-clock -F 8000 ./program
+perf report --sort symbol</code></pre>
+  </div>
+
+  <p>
+    By function, not much: <code>fill_triangle</code> is slower, which we knew. But <code>perf script</code> gives every sample
+    with its <em>address</em>. Count them for each thread, and take the address where the two differ most:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">what the samples say</span>
+      <span class="lang" data-lang="text">text</span></figcaption>
+<pre><code class="lang-text">slow thread    766 samples
+fast thread      5 samples        at one address in fill_triangle
+
+    divss  %xmm0,%xmm7
+    movaps %xmm0,%xmm2
+    shufps $0xe0,%xmm2,%xmm2
+    movhps 0x29575(%rip),%xmm2
+    divps  %xmm2,%xmm9            &lt;- the one before it</code></pre>
+  </div>
+
+  <p>
+    One address, a hundred and fifty times as often. A sample lands on the instruction <em>after</em> the one that kept the processor waiting,
+    so the guilty one is just before it: <code>divps</code>, a division. The source line is <code>v / length(v)</code>.
+  </p>
+
+  <h3>4.2 — What is in the register?</h3>
+
+  <p>
+    Why is a division slow on one thread? It is given the same numbers. Or is it? <code>divps</code> divides <em>four</em> floats at
+    once. Our vector has three. The compiler does z by itself and x and y together, in a register that has room for two more.
+    So stop there with a debugger and print all four:
+  </p>
+
+@@FIG_REGISTER@@
+
+  <p>
+    The two lanes nobody asked for hold leftovers. The compiler loaded sixteen bytes from the stack of which only eight had been
+    written, and the other eight were whatever an earlier function had left there: a pointer. Half a pointer,
+    <code>0x00007fff</code>, is a perfectly good bit pattern for a float.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A float has a sign, eight bits of exponent and 23 of fraction. In <code>0x00007fff</code> the
+    exponent is zero. That means <em>no leading one</em>, and the value is the fraction times the smallest step there is:
+    32,767&nbsp;×&nbsp;2<sup>−149</sup> = 32,767&nbsp;×&nbsp;1.401·10<sup>−45</sup> = <strong>4.59·10<sup>−41</sup></strong>. The smallest ordinary float is
+    1.18·10<sup>−38</sup>. Numbers below that are called <strong>denormal</strong>. An Intel processor has no wires to divide them
+    and calls a small program inside itself for help. (Some others do have the wires.) That takes a hundred cycles or more, and the whole
+    instruction waits, x and y included.
+  </p>
+
+  <h3>4.3 — Prove it</h3>
+
+  <p>
+    That is a story, and a good one, and I have been wrong about this before. What would have to be true? The time must
+    depend on what lies <em>under the stack</em>, and on nothing else. That can be arranged. Before every picture call a function that
+    fills 64 kilobytes of stack with zeros, or with pointers, and returns:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>The same picture, milliseconds, over 16 starts and three times 6</caption>
+    <thead><tr><th>under the stack</th><th>main thread</th><th>another thread</th></tr></thead>
+    <tbody>
+      <tr><td>whatever was there</td><td>23.2 or 34.1</td><td>23.3 to 23.4</td></tr>
+      <tr><td>zeros</td><td>23.3 to 23.4</td><td>23.2 to 23.4</td></tr>
+      <tr><td>old pointers</td><td>33.8 to 34.1</td><td>33.7 to 34.2</td></tr>
+      <tr><td>old pointers, denormals switched off</td><td>23.3 to 23.5</td><td>23.2 to 23.4</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Of the sixteen ordinary starts five were slow. With old pointers <em>every</em> one is, on <em>every</em> thread. So it was never about
+    the thread. A new thread gets a stack of fresh pages, and those
+    are zero. The main thread's stack has been used before <code>main</code> began, by the loader that puts the
+    program together, and it is full of pointers. Where they lie relative to our function changes with every start, because the
+    system moves the stack about on purpose. In 16-byte steps, which is why it looked like something about cache lines.
+  </p>
+
+  <h3>4.4 — The fix</h3>
+
+  <p>
+    We could write the division another way and hope that the compiler does not have the same idea elsewhere. But there is a switch. Two
+    bits in a control register tell the processor to take a denormal for zero, as an operand and as a result:
+  </p>
+
+@@SNIP:flush@@
+
+  <p>
+    Is that allowed? It is wrong by at most 10<sup>−38</sup>. No length or colour of ours means anything there. A physicist might mind,
+    and so might code that relies on <code>a - b == 0</code> only if <code>a == b</code>. We have none, and all tests and goldens give the
+    same result. The switch belongs to the <em>thread</em>, so <code>platform::start</code> sets it for the main one, the job system for its
+    workers, and the mixer in its callback, where a fading sound would have run into denormals sooner or later all by itself.
+  </p>
+
+  <p>
+    In the viewer the lantern is drawn in 15.1&nbsp;ms instead of 18.7, in every start. A sixth, for two instructions. And nobody would have
+    found it by reading the code, since the code is right.
+  </p>
+
+  <h2 id="card">5. A card without a clock</h2>
+
+  <p>
+    A graphics card has clocks. Vulkan, Direct3D and Metal let you write a <em>timestamp</em> into a command buffer. SDL's GPU interface
+    does not, as of SDL 3.4. What does it have? You can submit work, and you can be told when it is done (a fence, 9.5 §6). So put
+    each pass into a command buffer of its own, and wait after each:
+  </p>
+
+@@SNIP:roundtrip@@
+
+  <p>
+    What does this measure? The time from “go” to “done”, as we see it. So first try it on a command buffer with nothing in it. Here
+    that is 0.03&nbsp;ms, and differences smaller than that mean nothing. On a real card it may be ten times as much.
+  </p>
+
+  <p>
+    And it distorts. A card is not a processor that does one thing after another. It may shade the end of one pass while it
+    transforms the vertices of the next. We forbid that, so our sum is <em>more</em> than the frame takes. Use it to compare
+    passes and to compare a pass with itself before and after a change. For the frame, time the frame.
+  </p>
+
+@@FIG_BILL@@
+
+  <p>
+    That is <code>world --passes</code>, on the software card of 9.5. On yours the proportions are different, and they are the ones that count.
+    For more detail you need a tool from outside: RenderDoc shows a duration for every draw, and PIX, Xcode, NVIDIA Nsight and AMD's
+    Radeon GPU Profiler show what the units of the card were doing. All of them show the names of <em>debug groups</em> (4.9), and as of
+    this lesson every pass of the frame graph is one.
+  </p>
+
+  <h2 id="shadows">6. Case two: two hundred and nineteen draws</h2>
+
+  <p>
+    In 9.5 I counted 219 shadow draws and wrote that somebody ought to batch them. Ought they? What does a shadow map cost,
+    and because of what? Three things could matter: its texels, which are cleared and written; its triangles; its draws. Two
+    experiments pull them apart. Make the map smaller: only the texels change. Add pebbles, four thousand little cubes that cover almost
+    no texels: only the draws change.
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ T = a + b\cdot\text{texels} + c\cdot\text{draws} \]</span>
+    <span class="eq-plain">T = a + b · texels + c · draws</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked</strong>, for the three cascades together, with the numbers of Figure 4. From 2048² to 512² they lose 11.8 million texels
+    and 6.5&nbsp;ms: <em>b</em> is 0.55&nbsp;ns. With 4,000 pebbles they gain 11,900 draws and 112&nbsp;ms: <em>c</em> is 9.4&nbsp;µs. Of
+    the original 15.4&nbsp;ms, the 12.6 million texels are 7.0, the 173 draws of the cascades 1.6, and what is left, 6.8, is triangles. Now
+    <em>predict</em>: at 1024² there are 3.1 million texels, so 6.8&nbsp;+&nbsp;1.6&nbsp;+&nbsp;1.7 = 10.1&nbsp;ms. Measured: 10.5. The formula holds.
+  </p>
+
+  <p>
+    So for the courtyard my guess was wrong. All 219 draws together cost 2&nbsp;ms out of 80. If I had batched them and measured the frame, I
+    would hardly have seen a difference. And for a scene with four thousand things in it the guess is right, and it is
+    <em>all</em> that is right: the shadows cost more than everything else together. With twenty thousand things the software card's driver
+    did not get slow. It crashed.
+  </p>
+
+  <p>
+    An engine does not know which scene it will be given. So we do it, for the sake of the second kind, and the formula says what it is worth in
+    each. A shadow map does not see materials, so everything that has the same <em>mesh</em> can go in one draw:
+  </p>
+
+@@SNIP:casters@@
+
+  <p>
+    The placements of all casters of all maps go into the one instance buffer that the scene uses as well, one list after another, and it is
+    written once (you remember why). 12,610 draws become 28. The cascades cost 27&nbsp;ms instead of 127, the frame 121 instead of 237, and
+    twenty thousand things are drawn in a quarter of a second, on a card that is not one.
+  </p>
+
+  <h2 id="groups">7. Case three: twenty thousand things</h2>
+
+  <p>
+    Now that the card can take a crowd, what do <em>we</em> do for one? The timeline says that <code>world_renderer::draw</code> has four
+    stages of its own, and with twenty thousand things <code>choose</code> took 3.1&nbsp;ms. The timeline does not say why. The sampler does: a
+    quarter of all samples on the main thread were in <code>batch_instances</code>, in the <code>memcmp</code> it calls, and in
+    <code>std::sort</code>.
+  </p>
+
+  <p>
+    That function is Lesson 6.16's. To find things that can be drawn together it <em>sorted</em> everything by mesh, textures and material,
+    and then cut the list where something changed. Ten thousand visible things need about 10,000&nbsp;×&nbsp;log₂&nbsp;10,000 =
+    133,000 comparisons, and each looks at more than a hundred bytes behind two indices.
+  </p>
+
+@@FIG_GROUPS@@
+
+  <p>
+    But look at what we asked for. Not an <em>order</em>. We wanted equal things side by side, and it does not matter which kind comes first.
+    That is a smaller question, and it can be answered by asking every thing <strong>once</strong> what kind it is. Keep a table of the
+    kinds seen so far, count each, and put the things where they belong in a second pass. Only the <em>kinds</em> are sorted at the
+    end, and there are thirteen of those.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Things of thirteen kinds, sorted as in 6.16 and grouped as now, in microseconds</caption>
+    <thead><tr><th>things</th><th>sorted</th><th>grouped</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>100</td><td>7</td><td>5</td><td>1.4 times</td></tr>
+      <tr><td>1,000</td><td>113</td><td>50</td><td>2.3 times</td></tr>
+      <tr><td>10,000</td><td>1,722</td><td>528</td><td>3.3 times</td></tr>
+      <tr><td>50,000</td><td>11,571</td><td>2,967</td><td>3.9 times</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The gain grows with the crowd, and that is the mark of a better <em>algorithm</em> and not of a faster loop. In the frame
+    <code>choose</code> went from 3.1 to 1.6&nbsp;ms.
+  </p>
+
+  <h3>7.1 — When to stop</h3>
+
+  <p>
+    After that the samples were spread thinly: 9&nbsp;% here, 8 there, a dozen at 2 or 3. Our side of the frame is 7.5&nbsp;ms, and
+    the card's is 234. I could have gone on. The next thing would have won perhaps a millisecond, for one kind of scene, and made the code
+    longer. <strong>Stop when the profile is flat, or when somebody else is the slowest.</strong> It is not modesty. The time goes further
+    somewhere else.
+  </p>
+
+  <h2 id="steps">8. Case four: smaller steps</h2>
+
+  <p>
+    Lesson 8.11 mentioned an idea that is much praised: instead of one physics step with eight solver sweeps, take eight small steps with
+    <em>one</em> sweep each. For a chain with a heavy end it works wonders, and 8.11 measured that. So when I wrote the test
+    <code>five_crates_stand</code> in 9.2, I put a comment there: Lesson 9.6 will raise that number. This is Lesson 9.6.
+  </p>
+
+@@FIG_STEPS@@
+
+  <p>
+    At the price we pay now, it does not. Eight steps of one sweep hold <em>four</em> crates and cost four times as much, because a step has
+    to find all the contacts again and a sweep only walks through them. If you have 130 µs to spend, buy sweeps: seven crates. But then
+    look right. 200 sweeps cost 430&nbsp;µs and hold eight. They have stopped helping. Sixteen small steps cost 400 and hold <em>fourteen</em>.
+  </p>
+
+  <p>
+    So the praise is deserved, at a price that ten crates in a game do not justify. I changed the comment and not the engine. An
+    optimisation that you did <em>not</em> make, because you measured first, leaves nothing behind in the code. Write it down
+    somewhere, or somebody will have the idea again.
+  </p>
+
+  <h2 id="rules">9. What the four have in common</h2>
+
+  <ol>
+    <li><strong>Say what you expect, and then measure.</strong> A number that surprises nobody teaches nothing. Two of my four
+        expectations were wrong.</li>
+    <li><strong>Compare.</strong> Two threads, two sizes, before and after. A single number has no opinion.</li>
+    <li><strong>Take the best or the middle of several, never the mean, and start the program more than once.</strong> The
+        machine is doing other things. They only ever add. (3.10 §2.4)</li>
+    <li><strong>Measure the build you ship.</strong> <code>RelWithDebInfo</code>: optimised, with symbols. A profile of a debug build is the
+        profile of another program.</li>
+    <li><strong>Change one thing.</strong> And measure the program you have just built. I measured an old one in §7, because the build had
+        failed three lines above, and wondered for a minute why my better algorithm was no better.</li>
+    <li><strong>Prefer less work to faster work.</strong> 28 draws instead of 12,610. Thirteen things to sort instead of ten thousand.</li>
+  </ol>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>The zones add up to more than the frame</h3>
+  <p>
+    <strong>Cause:</strong> one is inside another, and you have added both. <strong>Fix:</strong> <code>timeline::totals()</code> gives
+    <code>self</code>, the time without what is inside. Its test checks that to the nanosecond.
+  </p>
+
+  <h3>Everything is slower while I measure</h3>
+  <p>
+    <strong>Cause:</strong> a zone in a loop. A million of them are 66&nbsp;ms. <strong>Fix:</strong> put it round the loop, and let the sampler
+    look inside.
+  </p>
+
+  <h3>perf shows only hexadecimal numbers</h3>
+  <p>
+    <strong>Cause:</strong> no symbols. <strong>Fix:</strong> <code>-DCMAKE_BUILD_TYPE=RelWithDebInfo</code>. And in a virtual machine
+    <code>perf stat</code> says <code>&lt;not supported&gt;</code> for cycles and cache misses: the counters belong to the host.
+    <code>-e cpu-clock</code> samples without them, as this lesson did.
+  </p>
+
+  <h3>perf blames an instruction that cannot be slow</h3>
+  <p>
+    <strong>Cause:</strong> the sample lands on the one <em>after</em> the culprit. <strong>Fix:</strong> look one or two up, for a
+    division, a load, or a jump.
+  </p>
+
+  <h3>It got faster and I do not know why</h3>
+  <p>
+    <strong>Cause:</strong> you have moved something: code, or the stack. In §4 an unrelated line could have made a slow program
+    fast, and I would have praised the line. <strong>Fix:</strong> if you cannot say why, you have not fixed it. Undo it and see whether it comes back.
+  </p>
+
+  <h3>My card's passes add up to twice the frame</h3>
+  <p>
+    <strong>Cause:</strong> <code>--passes</code> forbids it to overlap them (§5), and most of a short pass may be the waiting.
+    <strong>Fix:</strong> subtract the line called <code>nothing at all</code>, and use RenderDoc or your vendor's tool for the fine print.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Read a frame (guided)</h3>
+  <p>
+    Record <code>gltf_view --model lantern.glb --env --hdr --bloom --bench 12 --timeline v.json</code> and open it. Find the slowest frame. What was
+    different about it?
+  </p>
+  <p>
+    <em>Hint:</em> compare it stage by stage with the quickest. <em>Solution:</em> in mine, nothing was. 23.7&nbsp;ms against 20.4, and every
+    stage a little longer: the machine was busy with something else. One slow frame is not a bug yet, and that is why we keep the best.
+  </p>
+
+  <h3>2 — Where does a start go? (guided)</h3>
+  <p>
+    Between the double click and the first picture of <code>world</code> about a third of a second goes by. On what?
+  </p>
+  <p>
+    <em>Hint:</em> <code>--timeline</code> records from the beginning, and there are zones in <code>create</code> and
+    <code>set_sky</code>. Put one round the demo's <code>furnish</code> yourself. <em>Solution:</em> here 200&nbsp;ms go to
+    <code>create</code>, where the driver compiles the shaders for a dozen pipelines, 113 to the baking of the sky on four threads, and 20 to all
+    models, meshes and entities. A driver for a real card keeps the pipelines of the last start in a cache. So start it twice, and believe
+    the second.
+  </p>
+
+  <h3>3 — Percentiles (engine challenge)</h3>
+  <p>
+    A player does not feel the median. They feel the one frame in a hundred that is late. Show the 99th percentile of the last ten
+    seconds beside the median, and write a timeline to disk by itself whenever a frame takes three times the median.
+  </p>
+  <p>
+    <em>Hint:</em> the recorder has to be running <em>before</em> the slow frame. <em>Solution sketch:</em> let it run always, in a ring that keeps the
+    last second: when a buffer is full, start again at its beginning, and remember where that was. Saving then writes two pieces. Mind the reader:
+    an event that is being overwritten must not be read, so stop recording first.
+  </p>
+
+  <h3>4 — Where is the cache? (engine challenge)</h3>
+  <p>
+    <code>gather</code> copies 400 bytes for every entity. Find out whether that is slow because of the instructions or because of the
+    memory.
+  </p>
+  <p>
+    <em>Hint:</em> Valgrind runs anywhere: <code>valgrind --tool=cachegrind --cache-sim=yes</code>. <em>Solution sketch:</em> compare
+    misses per entity with 1,000 things, which fit into the second cache, and with 20,000, which do not. Then split the draw item: the matrix, the mesh
+    and an index of the material in one array, the materials in another. 5.6 has done that before.
+  </p>
+
+  <h3>5 — Your own riddle (open)</h3>
+  <p>
+    Run <code>world --passes</code> on your card, with <code>--without</code> each of 9.5's parts. Which part costs most? Write down first what you think.
+  </p>

@@ -544,7 +544,7 @@ engine_set_warnings(ragdoll)
 
 # ---- character: a capsule that obeys the design, not Newton ------------------
 #
-# Lesson 8.13, and the last demo of Module 8. Every physics demo before it
+# Lesson 8.13. Every physics demo before it
 # showed bodies the solver owns; this one shows the body a game must NOT let the
 # solver own. [1] is a course — a curb, stairs up, a drop, a ramp down, crates
 # light and heavy, a turntable, a 1 cm wall dashed into at 40 m/s — walked by a
@@ -562,3 +562,63 @@ engine_set_warnings(ragdoll)
 add_executable(character character/main.cpp)
 target_link_libraries(character PRIVATE engine::engine)
 engine_set_warnings(character)
+
+# ---- queries: a level made of triangles, and what a game asks it --------------
+#
+# Lesson 8.14, and the last demo of Module 8. The physics demos before it built
+# their worlds out of boxes; this one loads a courtyard Blender exported
+# (assets/courtyard.glb, authored by scratch/make_level.py), builds a
+# `mesh_collider` over it, and walks 8.13's character about on it. [1] is the
+# courtyard, with a camera boom, a sentry's line of sight, a fan of rays and a
+# cursor that shoves crates; [2] is the same view with no rasterizer, one raycast a
+# pixel; [3] is twelve crates on a flat floor of triangles, half of them tripping
+# over edges that are not there.
+#
+# It needs `engine_use_assets`, like `mannequin`, for the same reason: it loads
+# something. Still the software renderer, so a headless `--shot` is the same picture
+# on every machine.
+add_executable(queries queries/main.cpp)
+target_link_libraries(queries PRIVATE engine::engine)
+engine_set_warnings(queries)
+engine_use_assets(queries)
+
+# ---- races: what two threads do to each other (Lesson 9.3) ------------------------
+#
+# A laboratory and not a demo of the engine: it links the engine for SDL and the build
+# rules, and uses none of it. Prints tables; there is nothing to draw.
+add_executable(races races/main.cpp)
+target_link_libraries(races PRIVATE engine::engine)
+engine_set_warnings(races)
+
+# ---- world: everything at once (Lesson 9.5) ------------------------------------------
+#
+# Every GPU feature of Module 6 in one frame, from a registry, through `world_renderer`.
+add_executable(world world/main.cpp)
+target_link_libraries(world PRIVATE engine::engine)
+engine_set_warnings(world)
+engine_use_assets(world)
+engine_use_shaders(world)
+engine_package(world NAME "World" VERSION 1.0.0 IDENTIFIER org.engine-course.world)   # Lesson 9.12
+
+# Lesson 9.13. The program of docs/guide.html, for somebody who has not read the course.
+add_executable(first_game first_game/main.cpp)
+target_link_libraries(first_game PRIVATE engine::engine)
+engine_set_warnings(first_game)
+engine_use_assets(first_game)
+engine_use_shaders(first_game)
+
+# Lesson 9.14: the capstone. Its rules are a library of their own, so that a test can play it.
+add_library(lamplighter_game STATIC lamplighter/game.cpp)
+target_include_directories(lamplighter_game PUBLIC lamplighter)
+target_link_libraries(lamplighter_game PUBLIC engine::engine)
+engine_set_warnings(lamplighter_game)
+
+add_executable(lamplighter lamplighter/main.cpp)
+target_link_libraries(lamplighter PRIVATE lamplighter_game)
+engine_set_warnings(lamplighter)
+engine_use_assets(lamplighter)
+engine_use_shaders(lamplighter)
+engine_package(lamplighter NAME "Lamplighter" VERSION 1.0.0 IDENTIFIER org.engine-course.lamplighter)
+
+# Last, because it looks at every program made above. Windows only (Lesson 9.2).
+engine_copy_dlls()

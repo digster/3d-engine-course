@@ -416,7 +416,7 @@ def fig3():
         px = cx + (offset / 2.0) * half_px
         body.append(carrow(px, oy + 78, px, oy + 20, uid, "green", GREEN, width=2.2))
         body.append(f'<circle cx="{px:.1f}" cy="{oy + 14}" r="4" fill="{GREEN}"/>')
-        body.append(label(px, oy + 96, label_text, "xs", "middle"))
+        body.append(label(px - (12 if offset > 0 else 0), oy + 96, label_text, "xs", "middle"))
 
         if offset > 0:
             body.append(cline(cx, oy + 44, px, oy + 44, GREY, width=1.0, dash="3 3"))

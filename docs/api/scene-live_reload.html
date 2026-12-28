@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scene/live_reload.hpp · Engine API</title>
+<meta name="description" content="change a file, and see it in the running program.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="scene-figure.html"><span class="dir">← Previous</span><span class="ttl">scene/figure.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="scene-physics_scene.html"><span class="dir">Next →</span><span class="ttl">scene/physics_scene.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · scene</div>
+    <h1>scene/<wbr>live_<wbr>reload.hpp</h1>
+  </div>
+<p class="deck">change a file, and see it in the running program.</p>
+<pre class="api-sig"><code>#include &lt;engine/scene/live_reload.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#live_news"><code>live_news</code></a> What has happened in one <code>update</code>.</li><li><a href="#live_reload"><code>live_reload</code></a> Everything that is loaded again while the program runs (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>).</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>. It ties four things together: the watcher that notices, the asset store that puts new data behind old handles, the renderer that swaps its shaders, and the build that compiles them.</p>
+<pre class="api-as-is"><code>live_.start();                                      // once
+const engine::live_news&amp; news = live_.update(world_, assets_, &amp;view_);   // each frame</code></pre>
+<p>A program that was packed and sent away has no build tree (<a href="../lessons/09-09-hot-reloading.html">9.9</a> §6), and there this does nothing.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="live_news">live_news</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> live_news</code></pre>
+<p>What has happened in one <code>update</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="live_news-assets">std::vector&lt;std::string&gt; assets</span></code></pre><div class="api-doc"><p>read again: their names in the store</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_news-others">std::vector&lt;std::string&gt; others</span></code></pre><div class="api-doc"><p>changed, and yours to read: what you gave to <code>watch</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_news-shaders"><span class="api-k">bool</span> shaders = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>new ones are in use</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_news-trouble">std::string trouble</span></code></pre><div class="api-doc"><p>something is wrong with a file and the old version stays: for a person to read</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_news-any"><span class="api-k">bool</span> any() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="live_reload">live_reload</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> live_reload</code></pre>
+<p>Everything that is loaded again while the program runs (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>). See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-live_reload">live_reload()= <span class="api-k">default</span></span>
+<span id="live_reload-not-live_reload">~<a href="scene-live_reload.html#live_reload">live_reload</a>()</span>
+<span id="live_reload-live_reload-2">live_reload(<span class="api-k">const</span> live_reload&amp;)= <span class="api-k">delete</span></span>
+<span id="live_reload-op-eq"><a href="scene-live_reload.html#live_reload">live_reload</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="scene-live_reload.html#live_reload">live_reload</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-start"><span class="api-k">bool</span> start()</span></code></pre><div class="api-doc"><p>Begin to watch. False, and nothing will ever happen, if this is not a build tree.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-watch"><span class="api-k">void</span> watch(std::string_view <a href="ecs-name.html#name">name</a>, <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets)</span></code></pre><div class="api-doc"><p>A file among the assets that the store does not read itself, such as a scene.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-update"><span class="api-k">const</span> <a href="scene-live_reload.html#live_news">live_news</a>&amp; update(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets, <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>* <a href="ecs-view.html#view">view</a>)</span></code></pre><div class="api-doc"><p>Once a frame, between frames: afterwards meshes, textures and shaders may be others. Without a renderer the shaders are left alone. Good until the next call.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-running"><span class="api-k">bool</span> running() <span class="api-k">const</span></span>
+<span id="live_reload-compiling"><span class="api-k">bool</span> compiling() <span class="api-k">const</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

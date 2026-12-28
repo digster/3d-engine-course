@@ -19,33 +19,54 @@
 //     milliseconds when the terminal is a pipe nobody is reading or the file is
 //     on a network share. Sixty-four voices of mixing cost 29.8 us; one
 //     unlucky log line can cost more than the whole buffer's budget. Counters instead, one atomic increment each.
-//   * **No unbounded waiting.** One mutex, held for the length of the mix and
-//     nothing else. That is a real and acknowledged compromise; see `state::lock`.
+//   * **No waiting. None.** Until Lesson 9.3 this said "one mutex, held briefly", and the
+//     audio thread could wait for as long as the operating system kept the thread that held
+//     it off the processor. Now the two threads share a queue and a few atomics, and the
+//     audio thread never waits for anybody. See `mixer::state`.
 //   * **No exceptions, no RTTI.** Engine-core rule anyway (Lesson 5.3), and here
 //     it is also a latency rule.
 
 #include <engine/audio/mixer.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
 #include <engine/core/pool.hpp>
+#include <engine/core/spsc_queue.hpp>
+#include <engine/core/thread_owner.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
+#include <thread>
 #include <vector>
 
 namespace engine::audio
 {
 
-/// One playing sound. Completed here rather than in the header so that
-/// `handle<voice>` can exist without anybody outside seeing this layout.
+/// What the MAIN thread knows about a voice: enough to answer questions about it without
+/// asking the audio thread. The playhead and the gains are not here, because they are not
+/// ours. Completed here rather than in the header so that `handle<voice>` can exist without
+/// anybody outside seeing this layout.
 struct voice
 {
     /// Non-owning. See `mixer::play` for the lifetime rule and why it is a raw
     /// pointer rather than something cleverer.
+    const sound* src = nullptr;
+
+    /// We have asked for it to stop. The audio thread may not have heard yet.
+    bool stopping = false;
+};
+
+namespace {
+
+/// The sound as the AUDIO thread plays it. Nobody else reads or writes one.
+struct channel
+{
     const sound* src = nullptr;
 
     /// Where we are, in SOURCE frames, fractional because of pitch.
@@ -71,54 +92,102 @@ struct voice
     float tgt_left = 0.0f;
     float tgt_right = 0.0f;
 
-    bool loops = false;
+    /// Which voice this is: the generation of its handle (5.4). What `ended` is told.
+    std::uint32_t generation = 0;
 
-    /// Set by the audio thread when the cursor runs off the end, or by `stop()`.
-    /// The voice is still in the table until the main thread's `update()` reaps
-    /// it — which is what keeps `pool::remove` off the audio thread.
-    bool finished = false;
+    bool loops = false;
+    bool on = false;
 };
 
-/// Everything the mutex protects, plus the counters. One allocation, made in
-/// `open()` and freed in `close()`.
+/// One thing the main thread wants done, by value and complete. **It never points back into
+/// the main thread's data**, except at the sound, which the caller has promised to keep.
+struct command
+{
+    enum class kind : std::uint32_t
+    {
+        start,
+        gains,
+        step,
+        stop
+    };
+
+    kind what = kind::stop;
+    std::uint32_t slot = 0;         ///< which channel: the index in the voice's handle
+    std::uint32_t generation = 0;   ///< and which voice in it
+    float left = 0.0f;
+    float right = 0.0f;
+    bool loops = false;
+    const sound* src = nullptr;
+    double step = 1.0;
+};
+
+/// How many starts and stops can be waiting for one channel. At most three: the stop of a
+/// voice that had already ended by itself, the start of the next one, and its stop. A fourth
+/// would need the channel to be free again, and it is not until the audio thread has said so,
+/// which it does after reading all three.
+constexpr std::size_t k_events_per_slot = 3;
+
+} // namespace
+
+/// Everything two threads touch, in three parts: the main thread's, the audio thread's, and
+/// what passes between them. One allocation, made in `open()` and freed in `close()`.
+///
+/// **There is no mutex** (Lesson 9.3). From 7.8 to 9.2 there was one, held by the audio thread
+/// for the length of a mix and by the main thread for a few stores. A few stores are short, and
+/// the time a thread HOLDS a lock is not: if the operating system stops it in the middle, it is
+/// holding the lock while it sleeps, and the audio thread waits for a thread that is not
+/// running. That is called priority inversion, and 9.3 §6 measures it.
+///
+/// Every piece of data here has one thread that may write it, and the comments say which.
 struct mixer::state
 {
-    /// Guards `voices` and every field inside a voice. Held by `mix_into` for
-    /// the length of a buffer and by the setters for a handful of stores.
-    ///
-    /// **A mutex on a real-time thread is a compromise and this comment is where
-    /// it is admitted.** If the main thread is inside `play()` when the callback
-    /// fires, the callback WAITS — and on a machine under load the OS can descend
-    /// into priority inversion, where the audio thread blocks on a lock held by a
-    /// thread that has been descheduled. The correct answer is a lock-free
-    /// command queue: the main thread pushes "start voice 7" into a ring buffer
-    /// and the audio thread drains it, so neither ever waits. That needs the
-    /// memory-ordering vocabulary of Module 9's job system, which is why it is
-    /// there and not here. What makes this acceptable in the meantime is that
-    /// every critical section on the main thread is a few stores long — §8
-    /// measures the longest at well under a microsecond — and that we can
-    /// measure it at all.
-    SDL_Mutex* lock = nullptr;
+    explicit state(const mixer_config& cfg)
+        : channels(static_cast<std::size_t>(cfg.max_voices)),
+          scratch(static_cast<std::size_t>(cfg.buffer_frames) * 2u, 0.0f),
+          commands(static_cast<std::size_t>(cfg.max_voices) * (k_events_per_slot + 8)),
+          ended(std::make_unique<std::atomic<std::uint32_t>[]>(static_cast<std::size_t>(cfg.max_voices)))
+    {}
 
+    // ---- The main thread's ---------------------------------------------------
+
+    thread_owner owner;
     pool<voice> voices;
+
+    // ---- The audio thread's --------------------------------------------------
+
+    std::vector<channel> channels;
 
     /// The callback's working buffer, sized once. `mix_into` writes here and
     /// `SDL_PutAudioStreamData` copies out of it.
     std::vector<float> scratch;
 
+    // ---- Between them --------------------------------------------------------
+
+    /// Main to audio. Read to the end at the start of every mix, before any channel is
+    /// looked at, so commands take effect in the order they were given and never in the
+    /// middle of a buffer.
+    spsc_queue<command> commands;
+
+    /// Audio to main: `ended[slot]` is the generation of the last voice that ended there. A
+    /// main thread that reads it (acquire) also knows that every command before that end has
+    /// been taken out of the queue, and `k_events_per_slot` counts on it.
+    std::unique_ptr<std::atomic<std::uint32_t>[]> ended;
+
+    /// Odd while a mix is running. Only `stop_sound` and `stop_all` need it: they promise that
+    /// when they return nobody is reading the samples.
+    std::atomic<std::uint32_t> mixes{0};
+
     // ---- Counters ----------------------------------------------------------
     //
-    // Atomics rather than plain integers even though most of them are only ever
-    // written under the lock, and the reason is `report()`: it reads them WITHOUT
-    // taking the lock, on purpose, so that a debug panel drawing at 60 Hz cannot
-    // stall the audio thread. A non-atomic read racing a write is undefined
-    // behaviour; a relaxed atomic read of a counter is merely possibly one
-    // increment out of date, which for a diagnostic is exactly right.
+    // Written by the audio thread and read by `report()`. A non-atomic read racing a write is
+    // undefined behaviour; a relaxed atomic read of a counter is merely possibly one increment
+    // out of date, which for a diagnostic is exactly right.
     std::atomic<std::uint64_t> buffers{0};
     std::atomic<std::uint64_t> frames_mixed{0};
     std::atomic<std::uint64_t> voices_started{0};
     std::atomic<std::uint64_t> voices_finished{0};
     std::atomic<std::uint64_t> voices_rejected{0};
+    std::atomic<std::uint64_t> commands_refused{0};
     std::atomic<std::uint64_t> stereo_pan_refused{0};
     std::atomic<std::uint64_t> clipped{0};
     std::atomic<std::uint64_t> queue_empty{0};
@@ -127,31 +196,83 @@ struct mixer::state
     std::atomic<double> mix_us_total{0.0};
     std::atomic<double> mix_us_max{0.0};
 
-    ~state()
+    /// MAIN: has this voice's channel been let go?
+    [[nodiscard]] bool has_ended(voice_id id) const
     {
-        if (lock != nullptr) { SDL_DestroyMutex(lock); }
+        return ended[id.index()].load(std::memory_order_acquire) == id.generation();
+    }
+
+    /// MAIN: ask for a voice to stop, once. There is always room (`k_events_per_slot`).
+    void ask_to_stop(voice_id id, voice& v)
+    {
+        if (v.stopping) { return; }
+        v.stopping = true;
+        const bool sent = commands.push({.what = command::kind::stop, .slot = id.index(), .generation = id.generation()});
+        ENGINE_ASSERT(sent);
+        (void)sent;
+    }
+
+    /// MAIN: when this returns, no sound that has been asked to stop is being read, and none
+    /// will be.
+    ///
+    /// A mix that starts later reads the queue first and finds the stop. The danger is one that
+    /// is running NOW, and the question "is one running?" has a trap in it. We write to the
+    /// queue and then read `mixes`; the audio thread writes `mixes` and then reads the queue. If
+    /// each one's write is still on its way out when it does its read, both see the old value:
+    /// we think nobody is mixing, and it thinks nobody has written (9.3 §5 counts how often).
+    /// So we do not read `mixes`. We ADD ZERO to it. That is a write too, and two writes to one
+    /// variable have an order: either ours comes first, and whoever adds after us sees our
+    /// queue; or theirs does, and we see an odd number and wait.
+    void wait_for_the_reader()
+    {
+        const std::uint32_t now = mixes.fetch_add(0, std::memory_order_acq_rel);
+        if ((now & 1u) == 0) { return; }
+        // At most one buffer, and it is the main thread that waits, which may.
+        while (mixes.load(std::memory_order_acquire) == now) { std::this_thread::yield(); }
+    }
+
+    /// AUDIO: do what the main thread has asked since the last buffer.
+    void obey()
+    {
+        command c;
+        while (commands.pop(c))
+        {
+            channel& ch = channels[c.slot];
+            if (c.what == command::kind::start)
+            {
+                ch = channel{.src = c.src, .step = c.step, .cur_left = c.left, .cur_right = c.right, .tgt_left = c.left, .tgt_right = c.right, .generation = c.generation, .loops = c.loops, .on = true};
+                continue;
+            }
+            if (!ch.on) { continue; }   // it ended by itself before we heard
+            // And it is the voice they meant. The main thread gives a slot to the next voice only
+            // when it has seen this one end, so whatever it had to say about this one is ahead
+            // of the next one's start in the queue.
+            ENGINE_ASSERT(ch.generation == c.generation);
+            switch (c.what)
+            {
+            case command::kind::gains:
+                ch.tgt_left = c.left;
+                ch.tgt_right = c.right;
+                break;
+            case command::kind::step:  ch.step = c.step; break;
+            case command::kind::stop:  end(c.slot); break;
+            case command::kind::start: break;
+            }
+        }
+    }
+
+    /// AUDIO: this voice is over; its slot may be given to another. (Not a hand-over of the
+    /// channel, which is only ever ours: the next voice arrives through the queue.)
+    void end(std::size_t slot)
+    {
+        channel& ch = channels[slot];
+        ch.on = false;
+        ch.src = nullptr;
+        ended[slot].store(ch.generation, std::memory_order_release);
     }
 };
 
-namespace
-{
-
-/// RAII for an `SDL_Mutex*`. Eleven lines, and it exists because the alternative
-/// is remembering to unlock on four early returns — which is the bug this course
-/// has been calling "the reason RAII exists" since Lesson 1.6, in the one place
-/// where forgetting it deadlocks the audio thread rather than leaking a handle.
-class lock_guard
-{
-public:
-    explicit lock_guard(SDL_Mutex* m) : m_(m) { if (m_) { SDL_LockMutex(m_); } }
-    ~lock_guard() { if (m_) { SDL_UnlockMutex(m_); } }
-
-    lock_guard(const lock_guard&) = delete;
-    lock_guard& operator=(const lock_guard&) = delete;
-
-private:
-    SDL_Mutex* m_ = nullptr;
-};
+namespace {
 
 /// Read one source frame with linear interpolation between neighbours.
 ///
@@ -246,16 +367,7 @@ bool mixer::open_offline(const mixer_config& cfg)
     cfg_.max_voices = std::clamp(cfg_.max_voices, 1, 4096);
     if (cfg_.freq <= 0) { cfg_.freq = k_default_freq; }
 
-    st_ = new state();
-    st_->scratch.assign(static_cast<std::size_t>(cfg_.buffer_frames) * 2u, 0.0f);
-    st_->lock = SDL_CreateMutex();
-    if (st_->lock == nullptr)
-    {
-        ENGINE_LOG_ERROR(log_audio, "mixer: SDL_CreateMutex: %s", SDL_GetError());
-        delete st_;
-        st_ = nullptr;
-        return false;
-    }
+    st_ = new state(cfg_);
     return true;
 }
 
@@ -340,9 +452,6 @@ void mixer::close()
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 
-    // `~state` destroys the mutex, which is why this line is safe to reach with
-    // a half-opened mixer: `open()` deletes `st_` on every one of its own failure
-    // paths, so either both exist or neither does.
     delete st_;
     st_ = nullptr;
 }
@@ -351,39 +460,37 @@ voice_id mixer::start(const sound& s, const voice_params& p, stereo_gain g)
 {
     if (st_ == nullptr) { return voice_id{}; }
     if (s.empty() || s.channels <= 0 || s.freq <= 0) { return voice_id{}; }
-
-    voice v;
-    v.src = &s;
-    v.cursor = 0.0;
-    v.step = static_cast<double>(std::max(0.0f, p.pitch))
-             * static_cast<double>(s.freq) / static_cast<double>(cfg_.freq);
-    v.loops = p.loops;
-
-    // A voice STARTS at its target gain rather than ramping up from zero. That
-    // looks like it contradicts §6 and does not: the ramp exists to get from one
-    // known gain to another without a step, and a voice that has never played has
-    // no previous gain — its first sample is preceded by silence in the SOURCE,
-    // which is the sound's own business (`apply_fade`) and not the mixer's.
-    v.cur_left = g.left;
-    v.cur_right = g.right;
-    v.tgt_left = g.left;
-    v.tgt_right = g.right;
-
-    // THE VOICE IS COMPLETE BEFORE THIS LOCK IS TAKEN. The moment it is released
-    // the audio thread may mix a buffer from whatever is in the table, so anything
-    // "fixed up afterwards" under a second lock is something a listener can hear
-    // unfixed. Locking every access is not enough; the invariant has to hold at
-    // every unlock.
-    lock_guard guard(st_->lock);
+    ENGINE_ASSERT(st_->owner.here());
 
     if (static_cast<int>(st_->voices.size()) >= cfg_.max_voices)
     {
         st_->voices_rejected.fetch_add(1, std::memory_order_relaxed);
         return voice_id{};
     }
+    const voice_id id = st_->voices.insert(voice{&s});
+    ENGINE_ASSERT(id.valid() && id.index() < st_->channels.size());
 
-    const voice_id id = st_->voices.insert(std::move(v));
-    if (id.valid()) { st_->voices_started.fetch_add(1, std::memory_order_relaxed); }
+    // A voice STARTS at its target gain rather than ramping up from zero. That
+    // looks like it contradicts §6 and does not: the ramp exists to get from one
+    // known gain to another without a step, and a voice that has never played has
+    // no previous gain — its first sample is preceded by silence in the SOURCE,
+    // which is the sound's own business (`apply_fade`) and not the mixer's.
+    //
+    // ONE command, with everything in it. The audio thread sees all of it or none of it,
+    // which is what December's bug needed: a voice "fixed up afterwards" was heard unfixed.
+    const bool sent = st_->commands.push({
+        .what = command::kind::start,
+        .slot = id.index(),
+        .generation = id.generation(),
+        .left = g.left,
+        .right = g.right,
+        .loops = p.loops,
+        .src = &s,
+        .step = static_cast<double>(std::max(0.0f, p.pitch)) * static_cast<double>(s.freq) / static_cast<double>(cfg_.freq),
+    });
+    ENGINE_ASSERT(sent);
+    (void)sent;
+    st_->voices_started.fetch_add(1, std::memory_order_relaxed);
     return id;
 }
 
@@ -421,99 +528,107 @@ voice_id mixer::play_spatial(const sound& s, const listener& l, const emitter& e
     return start(s, p, stereo_gain{at.left * p.gain, at.right * p.gain});
 }
 
+bool mixer::adjust(voice_id id, stereo_gain g, double step, bool gains)
+{
+    // Changes may be refused; starts and stops may not. So changes stop early, and leave the
+    // room that `k_events_per_slot` has counted.
+    if (st_->commands.room() <= st_->channels.size() * k_events_per_slot)
+    {
+        st_->commands_refused.fetch_add(1, std::memory_order_relaxed);
+        return true;   // the voice is there; the next change will say it again
+    }
+    return st_->commands.push({
+        .what = gains ? command::kind::gains : command::kind::step,
+        .slot = id.index(),
+        .generation = id.generation(),
+        .left = g.left,
+        .right = g.right,
+        .step = step,
+    });
+}
+
 bool mixer::set_gain(voice_id id, stereo_gain g)
 {
-    if (st_ == nullptr) { return false; }
-    lock_guard guard(st_->lock);
-    voice* v = st_->voices.get(id);
-    if (v == nullptr) { return false; }
-    v->tgt_left = g.left;
-    v->tgt_right = g.right;
-    return true;
+    if (!playing(id)) { return false; }
+    return adjust(id, g, 0.0, true);
 }
 
 bool mixer::set_gain_pan(voice_id id, float gain, float pan)
 {
-    if (st_ == nullptr) { return false; }
-    lock_guard guard(st_->lock);
-    voice* v = st_->voices.get(id);
-    if (v == nullptr) { return false; }
-
-    if (v->src != nullptr && !v->src->mono())
+    if (!playing(id)) { return false; }
+    if (!st_->voices.get(id)->src->mono())
     {
         st_->stereo_pan_refused.fetch_add(1, std::memory_order_relaxed);
-        v->tgt_left = gain;
-        v->tgt_right = gain;
-        return true;
+        return adjust(id, {gain, gain}, 0.0, true);
     }
-
     const stereo_gain p = pan_constant_power(pan);
-    v->tgt_left = gain * p.left;
-    v->tgt_right = gain * p.right;
-    return true;
+    return adjust(id, {gain * p.left, gain * p.right}, 0.0, true);
 }
 
 bool mixer::set_pitch(voice_id id, float pitch)
 {
-    if (st_ == nullptr) { return false; }
-    lock_guard guard(st_->lock);
-    voice* v = st_->voices.get(id);
-    if (v == nullptr || v->src == nullptr) { return false; }
-    v->step = static_cast<double>(std::max(0.0f, pitch))
-              * static_cast<double>(v->src->freq) / static_cast<double>(cfg_.freq);
-    return true;
+    if (!playing(id)) { return false; }
+    const double rate = static_cast<double>(st_->voices.get(id)->src->freq) / static_cast<double>(cfg_.freq);
+    return adjust(id, {}, static_cast<double>(std::max(0.0f, pitch)) * rate, false);
 }
 
 bool mixer::playing(voice_id id) const
 {
     if (st_ == nullptr) { return false; }
-    lock_guard guard(st_->lock);
+    ENGINE_ASSERT(st_->owner.here());
     const voice* v = st_->voices.get(id);
-    return v != nullptr && !v->finished;
+    return v != nullptr && !v->stopping && !st_->has_ended(id);
 }
 
 bool mixer::stop(voice_id id)
 {
     if (st_ == nullptr) { return false; }
-    lock_guard guard(st_->lock);
+    ENGINE_ASSERT(st_->owner.here());
     voice* v = st_->voices.get(id);
     if (v == nullptr) { return false; }
-    v->finished = true;
+    st_->ask_to_stop(id, *v);
     return true;
 }
 
 void mixer::stop_sound(const sound& s)
 {
     if (st_ == nullptr) { return; }
-    lock_guard guard(st_->lock);
-    for (voice& v : st_->voices.items())
+    ENGINE_ASSERT(st_->owner.here());
+    for (std::size_t d = 0; d < st_->voices.size(); ++d)
     {
-        if (v.src == &s) { v.finished = true; v.src = nullptr; }
+        voice& v = st_->voices.items()[d];
+        if (v.src == &s) { st_->ask_to_stop(st_->voices.handle_at(d), v); }
     }
+    st_->wait_for_the_reader();
 }
 
 void mixer::stop_all()
 {
     if (st_ == nullptr) { return; }
-    lock_guard guard(st_->lock);
-    for (voice& v : st_->voices.items()) { v.finished = true; v.src = nullptr; }
+    ENGINE_ASSERT(st_->owner.here());
+    for (std::size_t d = 0; d < st_->voices.size(); ++d)
+    {
+        st_->ask_to_stop(st_->voices.handle_at(d), st_->voices.items()[d]);
+    }
+    st_->wait_for_the_reader();
 }
 
 void mixer::update()
 {
     if (st_ == nullptr) { return; }
-    lock_guard guard(st_->lock);
+    ENGINE_ASSERT(st_->owner.here());
 
     // Backwards, because `pool::remove` swaps the last live item into the hole:
     // walking forwards would step past the item that just moved into the slot we
     // are standing on. This is the same iterate-and-erase shape `ecs::registry`
     // uses (5.7), and getting it wrong here retires every other finished voice.
+    //
+    // Only voices whose channel the AUDIO thread has let go. A voice we have asked to stop
+    // keeps its slot until then, which is what lets the next one use it.
     for (std::size_t d = st_->voices.size(); d-- > 0;)
     {
-        if (st_->voices.items()[d].finished)
-        {
-            st_->voices.remove(st_->voices.handle_at(d));
-        }
+        const voice_id id = st_->voices.handle_at(d);
+        if (st_->has_ended(id)) { st_->voices.remove(id); }
     }
 }
 
@@ -527,6 +642,7 @@ mixer_report mixer::report() const
     r.voices_started = st_->voices_started.load(std::memory_order_relaxed);
     r.voices_finished = st_->voices_finished.load(std::memory_order_relaxed);
     r.voices_rejected = st_->voices_rejected.load(std::memory_order_relaxed);
+    r.commands_refused = st_->commands_refused.load(std::memory_order_relaxed);
     r.stereo_pan_refused = st_->stereo_pan_refused.load(std::memory_order_relaxed);
     r.clipped = st_->clipped.load(std::memory_order_relaxed);
     r.queue_empty = st_->queue_empty.load(std::memory_order_relaxed);
@@ -538,12 +654,9 @@ mixer_report mixer::report() const
                       ? 1e6 * static_cast<double>(cfg_.buffer_frames) / static_cast<double>(cfg_.freq)
                       : 0.0;
 
-    // The ONE field that needs the lock, because it is not a counter: reading a
-    // size while another thread inserts is a race, not a stale number.
-    {
-        lock_guard guard(st_->lock);
-        r.live_voices = st_->voices.size();
-    }
+    // The table is this thread's own, so its size is a number and not a question.
+    ENGINE_ASSERT(st_->owner.here());
+    r.live_voices = st_->voices.size();
     return r;
 }
 
@@ -555,6 +668,7 @@ void mixer::reset_report()
     st_->voices_started.store(0, std::memory_order_relaxed);
     st_->voices_finished.store(0, std::memory_order_relaxed);
     st_->voices_rejected.store(0, std::memory_order_relaxed);
+    st_->commands_refused.store(0, std::memory_order_relaxed);
     st_->stereo_pan_refused.store(0, std::memory_order_relaxed);
     st_->clipped.store(0, std::memory_order_relaxed);
     st_->queue_empty.store(0, std::memory_order_relaxed);
@@ -582,13 +696,19 @@ void mixer::mix_into(float* out, int frames)
 
     if (st_ != nullptr)
     {
-        lock_guard guard(st_->lock);
+        // Odd from here until the last sample has been read. Two mixes at once would share
+        // the channels, and one of them would be told so here.
+        const std::uint32_t before = st_->mixes.fetch_add(1, std::memory_order_acq_rel);
+        ENGINE_ASSERT((before & 1u) == 0);
+        (void)before;
+        st_->obey();
 
         const float inv_frames = 1.0f / static_cast<float>(frames);
 
-        for (voice& v : st_->voices.items())
+        for (std::size_t slot = 0; slot < st_->channels.size(); ++slot)
         {
-            if (v.finished || v.src == nullptr || v.src->empty()) { continue; }
+            channel& v = st_->channels[slot];
+            if (!v.on) { continue; }
 
             const sound& s = *v.src;
             const auto src_frames = static_cast<double>(s.frames());
@@ -647,13 +767,13 @@ void mixer::mix_into(float* out, int frames)
 
             if (f < frames)
             {
-                // Ran off the end of a non-looping sound. Mark it and leave it;
-                // `update()` on the main thread does the removal, so no container
-                // is mutated here.
-                v.finished = true;
+                // Ran off the end of a non-looping sound. Say so; `update()` on the main
+                // thread gives the slot to somebody else.
+                st_->end(slot);
                 st_->voices_finished.fetch_add(1, std::memory_order_relaxed);
             }
         }
+        st_->mixes.fetch_add(1, std::memory_order_release);   // even: nobody is reading samples
     }
 
     // ---- Master gain, peak, and the clamp ---------------------------------
@@ -713,6 +833,11 @@ void SDLCALL mixer::stream_callback(void* userdata, SDL_AudioStream* stream,
 {
     auto* self = static_cast<mixer*>(userdata);
     if (self == nullptr || self->st_ == nullptr || additional_amount <= 0) { return; }
+
+    // SDL's thread, and nobody has told it (9.6). A sound that fades ends in numbers too small for
+    // the processor to compute with quickly. Two instructions, so every time rather than once.
+    flush_denormals();
+    ENGINE_ZONE("mix");
 
     // Queue depth on entry, in bytes.
     //

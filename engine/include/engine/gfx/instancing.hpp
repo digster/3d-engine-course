@@ -76,6 +76,8 @@
 
 namespace engine {
 
+class arena;
+
 /// One instance's per-object data, as VERTEX ATTRIBUTES rather than uniforms.
 ///
 /// **Field-for-field identical to `object_uniforms`** (gpu_uniform.hpp), and the
@@ -131,7 +133,7 @@ pipeline_desc& describe_instances(pipeline_desc& desc, Uint32 slot = 1);
 ///
 /// Not a hash. The fields are spelled out because a batch that did not form is a
 /// question — "which of these six did they differ on?" — and a 64-bit hash cannot
-/// answer it. `batch_report::split_by` below counts exactly that, per field.
+/// answer it. `batch_report` below counts exactly that, per field (`split_by_mesh` and so on).
 struct batch_key
 {
     const gpu_mesh* mesh = nullptr;
@@ -140,7 +142,7 @@ struct batch_key
     surface_style style = surface_style::solid;
     blend_style blend = blend_style::opaque;
 
-    /// The 32-byte material block, compared BY VALUE.
+    /// The material block, compared BY VALUE (32 bytes when this was written, 80 now).
     ///
     /// Two objects that were authored with the same material but reached here as
     /// separate copies still batch, because the comparison is on the bytes and
@@ -148,6 +150,8 @@ struct batch_key
     /// also why a future material HANDLE (Module 9's asset work) would make this
     /// comparison one pointer instead of eight floats.
     material_uniforms material{};
+
+    gpu_surface_maps maps{};   ///< Lesson 6.19: three more textures that must agree
 
     [[nodiscard]] bool matches(const batch_key& other) const;
 };
@@ -200,7 +204,7 @@ struct batch_report
     }
 };
 
-/// Group `items` (optionally restricted to `visible`) into instanced batches.
+/// Group the `visible` ones of `items` into instanced batches.
 ///
 /// **Sorts by key first, because batching a run requires the run to exist.** An
 /// unsorted list of A B A B A B batches into six; sorted, it batches into two.
@@ -209,13 +213,17 @@ struct batch_report
 ///
 /// @param items    the frame's draw list, exactly as `gpu_scene_renderer::render`
 ///                 would take it
-/// @param visible  indices into `items` to consider, from `cull_visible`; pass an
-///                 empty span to mean "all of them"
+/// @param visible  indices into `items` to consider, from `cull_visible`. **Empty means
+///                 none.** Until Lesson 9.2 it meant "all of them", so a camera turned to
+///                 the sky, with everything culled, drew the whole world; the overload
+///                 below is how to ask for everything.
 /// @param out_instances  filled with one `gpu_instance` per batched item, in
 ///                 batch order. Cleared first; reused across frames by the caller
 ///                 so a steady-state frame allocates nothing (3.10's bargain).
 /// @param out_batches    filled with the runs. Cleared first.
 /// @param report   optional counters
+/// @param scratch  where its own lists live while it runs (9.7). Without one it asks for
+///                 memory and gives it back, every time.
 ///
 /// **A null mesh is skipped; an INVALID one is not checked.** This function
 /// touches no device state — it compares pointers, enums and material bytes —
@@ -233,6 +241,12 @@ void batch_instances(std::span<const gpu_draw_item> items,
                      std::span<const int> visible,
                      std::vector<gpu_instance>& out_instances,
                      std::vector<instance_batch>& out_batches,
-                     batch_report* report = nullptr);
+                     batch_report* report = nullptr, arena* scratch = nullptr);
+
+/// Group all of `items`, for a caller that does not cull. Lesson 9.2.
+void batch_instances(std::span<const gpu_draw_item> items,
+                     std::vector<gpu_instance>& out_instances,
+                     std::vector<instance_batch>& out_batches,
+                     batch_report* report = nullptr, arena* scratch = nullptr);
 
 } // namespace engine

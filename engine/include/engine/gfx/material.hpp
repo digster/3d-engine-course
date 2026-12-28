@@ -220,6 +220,32 @@ struct material
     /// `blend` is what a renderer must sort for. Confusing the two costs a
     /// per-frame sort over every leaf in the scene for no benefit whatsoever.
     [[nodiscard]] bool needs_sorting() const { return mode == alpha_mode::blend; }
+
+    // ---- Lesson 6.19: the rest of a glTF material ----------------------------
+    //
+    // Three more pictures of the surface, and the numbers that multiply them. Every
+    // default leaves a surface exactly as it was before the lesson.
+
+    /// Multiplies `albedo_map`, LINEAR. **Not `tint`**, which the map replaces (3.9): a
+    /// hand-made material that sets both has always been drawn with the map alone, and
+    /// glTF's `baseColorFactor` means a multiplication. Two rules, so two fields.
+    linear_rgb albedo_factor{1.0f, 1.0f, 1.0f};
+
+    /// Roughness in G and metallic in B, as LINEAR data, multiplying `surface`'s.
+    texture_handle metallic_roughness_map{};
+
+    /// How much of the sky each point can see, in R, as LINEAR data. Dims indirect light
+    /// only. Often the same image as the one above.
+    texture_handle occlusion_map{};
+    float occlusion_strength = 1.0f;
+
+    /// Light the surface gives off, LINEAR, and free to exceed 1; and the picture that
+    /// multiplies it, which is a colour and so sRGB-encoded.
+    linear_rgb emissive{0.0f, 0.0f, 0.0f};
+    texture_handle emissive_map{};
+
+    /// How steep `normal_map` is drawn: glTF's `normalTexture.scale`.
+    float normal_scale = 1.0f;
 };
 
 /// A reference to a material held in a `material_pool`.
@@ -296,6 +322,21 @@ using material_pool = pool<material>;
                                                      const texture_pool& textures)
 {
     return {textures.get(m.normal_map), m.samp};
+}
+
+/// The three maps Lesson 6.19 added, resolved together, because every caller that wants
+/// one of them wants them all.
+struct surface_bindings
+{
+    texture_binding metallic_roughness{};
+    texture_binding occlusion{};
+    texture_binding emissive{};
+};
+[[nodiscard]] inline surface_bindings bind_surface_maps(const material& m, const texture_pool& textures)
+{
+    return {{textures.get(m.metallic_roughness_map), m.samp},
+            {textures.get(m.occlusion_map), m.samp},
+            {textures.get(m.emissive_map), m.samp}};
 }
 
 /// The cull mode a mesh's own geometry justifies.

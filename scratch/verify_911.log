@@ -1,0 +1,46 @@
+
+A. BY HAND, AND BY THE MACHINE
+------------------------------------------------------------------------------
+  along the ray 3, along the arrow 3; the point on the ray is (3, -1, 1)
+  [PASS] 3 and 3, as worked out in the lesson
+
+B. AN ARROW THAT POINTS AT US
+------------------------------------------------------------------------------
+  seen under  90 degrees: one pixel of the mouse moves the thing by     1.0 cm, that is   1.0 pixels' worth
+  seen under  45 degrees: one pixel of the mouse moves the thing by     1.4 cm, that is   1.4 pixels' worth
+  seen under  20 degrees: one pixel of the mouse moves the thing by     2.9 cm, that is   2.9 pixels' worth
+  seen under  10 degrees: one pixel of the mouse moves the thing by     5.8 cm, that is   5.7 pixels' worth
+  seen under   5 degrees: one pixel of the mouse moves the thing by    11.5 cm, that is  11.4 pixels' worth
+  seen under   2 degrees: one pixel of the mouse moves the thing by    28.2 cm, that is  27.9 pixels' worth
+  [PASS] the steeper, the wilder; at 0 degrees there is no answer
+
+C. HANDLES NEAR AND FAR
+------------------------------------------------------------------------------
+    2 m away: an arrow of  0.19 m is 95 pixels long; one of 1 m would be 494
+   10 m away: an arrow of  0.96 m is 95 pixels long; one of 1 m would be 99
+   50 m away: an arrow of  4.80 m is 95 pixels long; one of 1 m would be 20
+  [PASS] always the same for the hand
+
+D. FROM THE START, OR FROM THE LAST FRAME
+------------------------------------------------------------------------------
+  pulled by 1.05 m in two seconds, in steps of 25 cm. Worked out from the start: 1 m
+  worked out from frame to frame: 0 m, because in no frame it was half a step
+  [PASS] whoever rounds each frame never leaves
+
+E. A CLICK
+------------------------------------------------------------------------------
+  the courtyard: 17030 triangles. 144 clicks all over the picture, 101 of them on something: 0.012 ms each, 0.097 at the worst
+  [PASS] nobody will build a tree for this
+
+F. DIGITS THAT NOBODY ASKED FOR
+------------------------------------------------------------------------------
+  one pixel is 0.76 cm there. x could be 2.5649235, and is 2.565
+  on average of 50 pulls 8.8 characters, and 4.9; never more than 0.5 mm away
+  [PASS] less than a pixel, and one can read it
+
+G. LINES ON THE CARD
+------------------------------------------------------------------------------
+  the last pass: 4.03 ms without lines, 4.15 with the 39 of a gizmo, 8.30 with 7000
+  [PASS] one call for all of them
+
+PASS: 7 checks, 0 failures

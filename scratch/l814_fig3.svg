@@ -1,0 +1,65 @@
+<svg viewBox="0 0 980 358" role="img" aria-labelledby="i3-t i3-d">
+  <title id="i3-t">A ray against a triangle is a one-pixel rasterizer</title>
+  <desc id="i3-d">Left: a triangle in the ray's sheared coordinates with the ray at the origin and the three sub-triangles whose areas are 8, 4 and 4. Middle: two triangles sharing the edge pq and a ray on it. Right: a table of rays that escaped a closed ball under Möller–Trumbore, with an epsilon, and under the shared-shear test.</desc>
+  <defs>
+    <marker id="e-i-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-i3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<text x="26" y="28" class="sm" text-anchor="start">Seen along the ray, the ray is a point</text>
+<path d="M 66.00,76.00 L 242.00,76.00 L 66.00,252.00 Z" fill="#5082e6" fill-opacity="0.1" stroke="#5082e6" stroke-width="1.6"/>
+<path d="M 110.00,120.00 L 242.00,76.00 L 66.00,252.00 Z" fill="#5ac878" fill-opacity="0.16" stroke="#5ac878" stroke-width="0.7"/>
+<path d="M 110.00,120.00 L 66.00,252.00 L 66.00,76.00 Z" fill="#f0961e" fill-opacity="0.16" stroke="#f0961e" stroke-width="0.7"/>
+<path d="M 110.00,120.00 L 66.00,76.00 L 242.00,76.00 Z" fill="#9b7ede" fill-opacity="0.16" stroke="#9b7ede" stroke-width="0.7"/>
+<circle cx="110.0" cy="120.0" r="4.5" fill="#e05c5c"/>
+<text x="118.0" y="134.0" class="xs" text-anchor="start">the ray</text>
+<text x="62.0" y="68.0" class="xs mono" text-anchor="middle">a (−1, 1)</text>
+<text x="242.0" y="68.0" class="xs mono" text-anchor="middle">b (3, 1)</text>
+<text x="66.0" y="270.0" class="xs mono" text-anchor="middle">c (−1, −3)</text>
+<text x="26" y="292" class="xs mono" text-anchor="start">opposite a:  8   →  8/16 = 0.50</text>
+<text x="26" y="308" class="xs mono" text-anchor="start">opposite b:  4   →  4/16 = 0.25</text>
+<text x="26" y="324" class="xs mono" text-anchor="start">opposite c:  4   →  4/16 = 0.25</text>
+<text x="26" y="340" class="xs mono t-ok" text-anchor="start">three plus signs: inside</text>
+<text x="352" y="28" class="sm" text-anchor="start">Two neighbours, one edge</text>
+<path d="M 482.00,60.00 L 472.00,230.00 L 362.00,160.00 Z" fill="#5082e6" fill-opacity="0.1" stroke="#5082e6" stroke-width="1.4"/>
+<path d="M 482.00,60.00 L 602.00,130.00 L 472.00,230.00 Z" fill="#f0961e" fill-opacity="0.1" stroke="#f0961e" stroke-width="1.4"/>
+<line x1="482.0" y1="60.0" x2="472.0" y2="230.0" stroke="#e05c5c" stroke-width="2.2" fill="none"/>
+<circle cx="477.3" cy="140.0" r="4" fill="#e05c5c"/>
+<text x="482" y="52" class="xs mono" text-anchor="middle">p</text>
+<text x="472" y="246" class="xs mono" text-anchor="middle">q</text>
+<text x="422" y="150" class="xs mono" text-anchor="middle">E(p, q)</text>
+<text x="538" y="138" class="xs mono" text-anchor="middle">E(q, p)</text>
+<text x="352" y="264" class="xs muted" text-anchor="start">E(q, p) is −E(p, q) to the last bit: the same</text>
+<text x="352" y="279" class="xs muted" text-anchor="start">two products, subtracted the other way round.</text>
+<text x="352" y="294" class="xs muted" text-anchor="start">Whatever side of the edge the ray is on,</text>
+<text x="352" y="309" class="xs muted" text-anchor="start">exactly one of the two triangles says "mine" —</text>
+<text x="352" y="324" class="xs muted" text-anchor="start">or, on the edge itself, both do.</text>
+<text x="672" y="28" class="sm" text-anchor="start">Shot at a closed ball from inside</text>
+<text x="672" y="58" class="xs muted" text-anchor="start">rays that got out, of 30,000 each</text>
+<text x="672" y="78" class="xs muted" text-anchor="start">aimed at</text>
+<text x="846" y="78" class="xs muted" text-anchor="end">M–T</text>
+<text x="902" y="78" class="xs muted" text-anchor="end">M–T + ε</text>
+<text x="946" y="78" class="xs muted" text-anchor="end">ours</text>
+<line x1="672" y1="86.0" x2="952" y2="86.0" class="grid" stroke-width="1.0"/>
+<text x="672" y="103.0" class="xs" text-anchor="start">the middle of a face</text>
+<text x="846" y="103.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="902" y="103.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="946" y="103.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="672" y="120.0" class="xs" text-anchor="start">a point on an edge</text>
+<text x="846" y="120.0" class="xs mono t-bad" text-anchor="end">2,544</text>
+<text x="902" y="120.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="946" y="120.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="672" y="137.0" class="xs" text-anchor="start">a corner</text>
+<text x="846" y="137.0" class="xs mono t-bad" text-anchor="end">2,580</text>
+<text x="902" y="137.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="946" y="137.0" class="xs mono t-ok" text-anchor="end">0</text>
+<text x="672" y="167.5" class="xs muted" text-anchor="start">Möller–Trumbore measures each triangle in its</text>
+<text x="672" y="182.5" class="xs muted" text-anchor="start">own frame, so its two neighbours round the</text>
+<text x="672" y="197.5" class="xs muted" text-anchor="start">shared edge differently, and one ray in twelve</text>
+<text x="672" y="212.5" class="xs muted" text-anchor="start">finds the gap. An epsilon closes it by making</text>
+<text x="672" y="227.5" class="xs muted" text-anchor="start">every triangle overlap the next. The shared</text>
+<text x="672" y="242.5" class="xs muted" text-anchor="start">shear has no gap to close.</text>
+</svg>

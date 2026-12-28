@@ -1,0 +1,277 @@
+  <h2 id="inspector">4. The inspector</h2>
+
+  <p>
+    You could write a function <code>draw_transform</code>, and one for lamps, and one for cameras. Our engine has eight types of components with 52 fields, and each game brings more. But we have the descriptions of 9.8. A field says what it is called, where it is, and what <em>kind</em> of thing it is. So the inspector is a loop over the types, a loop over
+    the fields, and one <code>switch</code> over the 14 kinds:
+  </p>
+
+@@SNIP:widgets@@
+
+  <p>
+    That was the whole trick. The courtyard's <code>spin</code> belongs to the program and not to the engine, and it has its two fields in the inspector, because the program described them in order to save them. <strong>Describe a thing once as data, and every tool that you will ever write gets it as a present.</strong>
+  </p>
+
+  <h3>4.1 — Rotations</h3>
+
+  <p>
+    A rotation is four numbers that nobody can type. So we show three angles, as in 7.1. The obvious way is to work them out of the quaternion in every frame, show them, and if somebody changes one, make a new quaternion. Try it. Turn something to 90 degrees about x, and type 30 and 10 for the others:
+  </p>
+
+  <pre><code class="lang-text">typed 40 30 10, worked out again from the rotation: 40.0 30.0 10.0
+typed 90 30 10, worked out again from the rotation: 90.0 20.0 0.0</code></pre>
+
+  <p>
+    You type 10, and it says 0, and the number beside it has changed as well. It is not wrong. At 90 degrees yaw and roll turn about the same axis (gimbal lock, 7.1), only their difference counts, and 30&nbsp;−&nbsp;10 is 20&nbsp;−&nbsp;0. But nobody wants to work with a field that answers back.
+  </p>
+
+@@SNIP:angles@@
+
+  <p>
+    So we remember the three angles, and the rotation that they made. As long as the component still has exactly that one, the angles we show are the ones that were typed. If it has another, because somebody has pressed undo or selected something else, we work them out anew. The same idea helps wherever what people see has more in it than
+    what is stored.
+  </p>
+
+  <h3>4.2 — Colours</h3>
+
+  <p>
+    A colour picker shows colours as the screen has them, encoded, and from 0 to 1. The colour of our lamp is in linear light (6.1), and the sun's is 900 (6.12). If you hand those three floats to <code>ColorEdit3</code>, it works, and what it shows is a lie. We show the numbers as they are, and beside them a small patch with the hue: divided by the brightest of the three, and encoded. Whoever
+    picks another hue keeps the brightness.
+  </p>
+
+  <h2 id="undo">5. Undo</h2>
+
+  <h3>5.1 — Two ways</h3>
+
+  <p>
+    The books have a pattern for it, the <em>command</em>. Each kind of change is a class with two functions, do and undo. “Move”, “remove”, “add a lamp”. It is precise and small. And it is a promise that you must keep for every change that anybody will ever add: <em>the way back is exactly right.</em> Think of “remove”. You must bring back the entity, its components, everything that hung on it, in the same
+    order, and whoever referred to it.
+  </p>
+
+  <p>
+    The other way is to remember what everything looked like. For a picture of a hundred megabytes that is out of the question. For a level? We have a function that writes a world, and one that reads it. We know that nothing gets lost, to the last bit. And we know what it costs:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>One step of undo</caption>
+    <thead><tr><th></th><th>memory</th><th>to remember</th><th>to go back</th></tr></thead>
+    <tbody>
+      <tr><td>the courtyard</td><td>19 KB</td><td>0.21 ms</td><td>0.11 ms</td></tr>
+      <tr><td>20,000 things</td><td>3.2 MB</td><td>23 ms</td><td>17 ms</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Two hundred steps of the courtyard are four megabytes. That is less than the lantern's four textures on the card. So <strong>a step is a text</strong>, and undo is this:
+  </p>
+
+@@SNIP:goto@@
+
+  <p>
+    There is no kind of change in there. A component that you will describe next year can be undone already. And the bug that every editor has at some time, “undo brings it back <em>almost</em> as it was”, is one we cannot have: it would be a bug in saving, and those we have looked for in 9.8.
+  </p>
+
+@@FIG_UNDO@@
+
+  <h3>5.2 — When is a change a change?</h3>
+
+  <p>
+    You drag a lamp for two seconds. That is 120 frames with 120 different numbers, and one press on Undo should take back all of it. ImGui has the right question: <code>IsItemDeactivatedAfterEdit</code>, “has this widget just been let go of, and has it changed something?”. Then, and only then:
+  </p>
+
+@@SNIP:commit@@
+
+  <p>
+    Look at the fourth line. If the text is the same as before, nothing happens. So nobody has to be careful with <code>commit</code>. Call it once too often, and it does not matter.
+  </p>
+
+  <h3>5.3 — Who was that?</h3>
+
+  <p>
+    After undo the world is another one, and the selected entity has another number. How do we find it again? By name? It may have none. But 9.8 wrote things in the order in which they are read again. So the <em>seventeenth</em> entity in the text is the seventeenth that is made. We remember 17.
+  </p>
+
+  <h2 id="changes">6. Four changes that are not so simple</h2>
+
+  <h3>6.1 — Hang it on another</h3>
+
+  <p>
+    You drag the cup in the tree from the table to the lamp. Its <code>transform</code> says “one up”, and that meant: from the table. Now it means: from the lamp.
+  </p>
+
+@@FIG_HANG@@
+
+  <p>
+    The cup jumps across the room, and nobody had asked for that. What we want is that it stays where it is, so its numbers have to change. Where it is in the world is <code>P<sub>old</sub> L<sub>old</sub></code>, parent times local (5.9). It should be the same with the new parent, and there is one unknown:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ P_{\text{new}}\, L_{\text{new}} = P_{\text{old}}\, L_{\text{old}} \quad\Rightarrow\quad L_{\text{new}} = P_{\text{new}}^{-1}\, P_{\text{old}}\, L_{\text{old}} \]</span>
+    <span class="eq-plain">L_new = inverse(P_new) × P_old × L_old</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> The table stands at (1, 0, 0) and is scaled by 2. The cup is at (0, 1, 0) in it: in the world at 2&nbsp;·&nbsp;(0, 1, 0)&nbsp;+&nbsp;(1, 0, 0) = (1, 2, 0). The lamp hangs at (4, 1.5, 0) and is neither turned nor scaled, so its inverse takes that away: (1, 2, 0)&nbsp;−&nbsp;(4, 1.5, 0) = <strong>(−3, 0.5, 0)</strong>. And the cup was twice as large on the table, so
+    now its own scale is 2.
+  </p>
+
+  <p>
+    There is one case where it cannot be right. If the new parent is stretched in one direction and turned, then what comes out is sheared, and position, rotation and scale cannot say that (5.9). We take the nearest that they can.
+  </p>
+
+  <h3>6.2 — Duplicate, copy, paste</h3>
+
+  <p>
+    To copy a thing with everything below it, write it as text and read the text. That is all. And then you notice that a text can go anywhere: “Copy as text” puts it on the clipboard. Paste it into another level, into an e-mail, into a bug report. Somebody will.
+  </p>
+
+  <p>
+    Two small things had to be added to 9.8. If the copied switch refers to a door that was not copied, the reader looks for the door's name in the world. And the copy gets a name of its own, <code>switch 2</code>, or nobody could refer to either of them again.
+  </p>
+
+  <h3>6.3 — Things that go away while you look at them</h3>
+
+  <p>
+    “Remove” is in a menu, the menu belongs to a row, and the row to a loop over all rows. If we removed the entity right there, the loop would go on over a list that is not true any more. So every button that changes the shape of the world only notes what it wants, and <code>later</code> does it, when all windows have been drawn.
+  </p>
+
+  <h3>6.4 — Saving something that you have not understood</h3>
+
+  <p>
+    9.8 left a hole: a field that could not be read is reported, and is gone after the next save. The editor knows of such lines from the reader. When you press Save, it shows them, and asks. It is a rule for all tools: <strong>ask only when something is lost that cannot be brought back</strong>, and then say what.
+  </p>
+
+  <h2 id="play">7. Play and stop</h2>
+
+  <p>
+    In the editor the rings stand still. Press Play, and they turn, the sparks fly, the person walks. Change something, try it. Press Stop, and everything is as it was before Play.
+  </p>
+
+@@FIG_PLAY@@
+
+  <p>
+    You know the distinction from 9.9: data is what somebody made, and state is what has happened since. While it plays, both are in one world, and nobody can tell them apart. So we do not try. We put the data aside as a text, and let the world live. <code>stop</code> is <code>go_to(at_)</code>, one line, because it is undo of everything at once.
+  </p>
+
+  <p>
+    One trap: somebody presses Ctrl+S while it plays. Then the text is saved, and not the world. Otherwise the rings would be in the file as they happened to stand at that moment. My test does exactly this, and one of the five new mutants (9.2) is the version that gets it wrong.
+  </p>
+
+  <h3>7.1 — A camera that is not data</h3>
+
+  <p>
+    There was such a mistake in <code>world</code> already, waiting. Every frame it wrote the camera's place into the <code>transform</code> of the entity <code>eye</code>. That comes from the level. As soon as there was an editor, turning the view with the mouse was a <em>change of the level</em>, and it said “not saved” all the time. Now it writes into <code>world_transform</code>, which is
+    worked out and never saved. Looking at something should not change it.
+  </p>
+
+  <h2 id="monkey">8. A monkey at the keyboard</h2>
+
+  <p>
+    The head is tested like everything else: forty random changes, all the way back, all the way forth, and the text must be the same at each step. But who tests the hands?
+  </p>
+
+  <p>
+    ImGui needs no window. It wants to know how large the screen is, where the mouse is and which keys are down. It returns triangles, and nobody has to draw them. So we give it a mouse that a random generator holds:
+  </p>
+
+@@SNIP:monkey@@
+
+  <p>
+    120,000 frames of that take a second. It drags numbers, folds branches, hangs things on other things, removes them, pastes them, presses undo in the middle of a drag. We cannot check whether each result is <em>right</em>. We ask for what must hold whatever it does: nothing crashes (AddressSanitizer looks on), and what is left is a level that can be written, read, and written
+    again the same.
+  </p>
+
+  <p>
+    And test the tester. My first monkey passed at once, and I was pleased, until I looked at what it had done: nothing. In the first second it had dragged both windows off the screen. So the test counts the <em>kinds</em> of changes that were made, and fails if there are fewer than a dozen.
+  </p>
+
+  <h2 id="card">9. ImGui on the card</h2>
+
+  <p>
+    <code>debug_ui</code> (5.11) drew with <code>SDL_Renderer</code>, and <code>world_renderer</code> has none. ImGui has a second backend for <code>SDL_GPU</code>, and it is a matter of forty lines. One thing about it is instructive: it needs <em>two</em> calls, and in between is somebody else's work. The triangles must be on the card before a render pass
+    begins (4.5), and the pass in which they are drawn belongs to our renderer, which had a door for that since 9.5:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">demos/world/main.cpp</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">ui_.send();
+report_ = view_.draw(world_, assets_, settings_, &amp;hud_,
+    [this](SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) { ui_.record(cb, pass); });</code></pre>
+  </div>
+
+  <p>
+    <code>send</code> uses a command buffer of its own. Command buffers are executed in the order in which they are handed in, so when the frame begins, the triangles are there. Nobody had to change <code>world_renderer</code>, not by one line.
+  </p>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>My component is not in the list</h3>
+  <p>
+    <strong>Cause:</strong> it is not described, or it is skipped. <strong>Fix:</strong> <code>types.add</code> (9.8 §5).
+  </p>
+
+  <h3>I change a number and it goes back at once</h3>
+  <p>
+    <strong>Cause:</strong> a system writes it in every frame, even now. <strong>Fix:</strong> systems must not run while <code>session.playing()</code> is false. What a system computes should not be a field that people can edit.
+  </p>
+
+  <h3>Undo works, and something that my program made is gone</h3>
+  <p>
+    <strong>Cause:</strong> the world has been read anew, and only what is in the text is in it. <strong>Fix:</strong> <code>on_new_world</code>. Make it again there, with the tag <code>generated</code>.
+  </p>
+
+  <h3>An entity that I kept in a variable is dead after undo</h3>
+  <p>
+    <strong>Cause:</strong> the same. <strong>Fix:</strong> look it up when you need it, or in <code>on_new_world</code>.
+  </p>
+
+  <h3>Typing a name turns the camera, or quits the program</h3>
+  <p>
+    <strong>Cause:</strong> the keys go to both. <strong>Fix:</strong> <code>wants_text</code> for keys and <code>wants_mouse</code> for the mouse (5.11).
+  </p>
+
+  <h3>Two widgets react as one</h3>
+  <p>
+    <strong>Cause:</strong> ImGui recognizes a widget by its label, and there are two called <code>position</code>, one in the transform and one in the lamp. <strong>Fix:</strong> <code>PushID</code> around each component and each field.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Where does it go? (guided)</h3>
+  <p>
+    A parent stands at (2, 0, 0), is turned by 90° about y, and has a scale of 1. A thing without a parent is at (2, 0, −3). You hang it on that parent. What will its position be? (+90° about y takes x to −z, and z to x.)
+  </p>
+  <p>
+    <em>Hint:</em> take off the place, then turn back. <em>Solution:</em> (2, 0, −3)&nbsp;−&nbsp;(2, 0, 0) = (0, 0, −3). Turning takes x to −z, so the way back takes −z to x: <strong>(3, 0, 0)</strong>. And its rotation is −90° about y now.
+  </p>
+
+  <h3>2 — Where am I? (guided)</h3>
+  <p>
+    Add “Go there” to the menu of a row. It should turn the view to that thing.
+  </p>
+  <p>
+    <em>Hint:</em> the editor does not know about the camera, and should not. <em>Solution sketch:</em> a <code>std::function&lt;void(ecs::entity)&gt; on_go_to</code>, like <code>on_new_world</code>. The program sets <code>focus_</code> to the place of the entity, and <code>distance_</code> by its bounds.
+  </p>
+
+  <h3>3 — Many at once (engine challenge)</h3>
+  <p>
+    Select several things with Ctrl, and move, remove and duplicate all of them.
+  </p>
+  <p>
+    <em>Hint:</em> begin with the head, and its tests. <em>Solution sketch:</em> <code>selected_</code> becomes a list, and a step remembers several places. If you remove a thing and something below it, which one goes first? In the inspector show a field only if all of them have it, and write to all of them when it changes: with <code>field_type::copy</code> that is one loop.
+  </p>
+
+  <h3>4 — Half the memory, or a hundredth (engine challenge)</h3>
+  <p>
+    For 20,000 things a step is 3.2&nbsp;MB, and two steps differ in one line. Do not store that much.
+  </p>
+  <p>
+    <em>Hint:</em> two texts begin and end the same. <em>Solution sketch:</em> for every step but the current one store how many bytes at the beginning and at the end are the same as in the next, and what lies between. That is 30 lines, and a step is 20 bytes. Or write one text for each root entity and share those that did not change: that also makes remembering quicker, and going back.
+  </p>
+
+  <h3>5 — Prefabs (open)</h3>
+  <p>
+    Copy as text makes a copy, and copies go different ways. Think of a component <code>prefab { file lamp.scene }</code> that works like <code>model</code>: its parts are <code>generated</code>. What if somebody wants <em>this one</em> lamp to be blue? Read how Unity or Godot do it, and what their users complain about.
+  </p>

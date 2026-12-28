@@ -144,6 +144,17 @@ enum class blend_style
 
 [[nodiscard]] const char* name_of(blend_style b);
 
+/// The three maps Lesson 6.19 added to a material, uploaded. Null means white, which
+/// multiplies by one. `emissive` wants an `_SRGB` format and the other two do not.
+struct gpu_surface_maps
+{
+    SDL_GPUTexture* metallic_roughness = nullptr;   ///< slot 8: G roughness, B metallic
+    SDL_GPUTexture* occlusion = nullptr;            ///< slot 9: R
+    SDL_GPUTexture* emissive = nullptr;             ///< slot 10
+
+    [[nodiscard]] friend bool operator==(const gpu_surface_maps&, const gpu_surface_maps&) = default;
+};
+
 /// One object, ready to draw.
 ///
 /// **Note what is a pointer and what is a value.** The mesh is borrowed — it
@@ -206,6 +217,8 @@ struct gpu_draw_item
     /// because of a uniform would be making an ordering decision on the caller's
     /// behalf without being able to do the sort that has to go with it.
     blend_style blend = blend_style::opaque;
+
+    gpu_surface_maps maps{};   ///< Lesson 6.19
 };
 
 /// What one `render()` call actually did. The HUD's numbers, and §4's evidence.
@@ -539,7 +552,10 @@ private:
     /// bound in one path and forgotten in the other.
     static void bind_fragment_samplers(SDL_GPURenderPass* pass, const frame_setup& frame,
                                        SDL_GPUTexture* albedo, SDL_GPUTexture* normal,
-                                       SDL_GPUSampler* sampler);
+                                       const gpu_surface_maps& maps, SDL_GPUSampler* sampler);
+
+    /// White wherever a material has no map: a multiplication by one. Lesson 6.19.
+    [[nodiscard]] gpu_surface_maps or_white(gpu_surface_maps maps) const;
 
     /// Bind the local-light list at fragment storage slot 0 — 6.17b. Once per
     /// `render` call: storage bindings, like sampler bindings, belong to the

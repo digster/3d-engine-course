@@ -385,7 +385,7 @@ def fig_shape():
         x = px + i / 4.0 * pw
         b.append(rule(x, py, x, py + ph, "grid", 0.8, "3 4"))
         b.append(label(x, py + ph + 18, f"{r:.2f}", "xs"))
-    b.append(label(px + pw / 2, py + ph + 38, "roughness", "xs"))
+    b.append(label(px + pw + 14, py + ph + 18, "roughness", "xs", "start"))
     b.append(label(px - 46, py + ph / 2, "split / true", "xs"))
 
     def pt(i, ratio):

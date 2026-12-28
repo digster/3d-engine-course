@@ -1,0 +1,252 @@
+  <h2 id="arrow">4. An arrow: the nearest point on a line</h2>
+
+  <p>
+    You hold the red arrow, and your mouse is somewhere. It gives us a ray. The arrow is a line. In general, two lines in space do not meet; one passes over the other, like a bridge over a railway. But there is one place on the arrow that is <em>nearest</em> to the ray, and that is what you mean.
+  </p>
+
+@@FIG_NEAREST@@
+
+  <h3>4.1 — Deriving it</h3>
+
+  <p>
+    Look at the shortest piece between the two lines, the green one. It must be <strong>at right angles to both</strong>. If it were not, one could slide its end along that line and make it shorter. That sentence is the whole derivation. We only have to write it down.
+  </p>
+
+  <p>
+    A point on the ray is O&nbsp;+&nbsp;s&nbsp;D, and one on the arrow A&nbsp;+&nbsp;t&nbsp;U. With W&nbsp;=&nbsp;O&nbsp;−&nbsp;A, the piece between them is W&nbsp;+&nbsp;s&nbsp;D&nbsp;−&nbsp;t&nbsp;U. At right angles means that a dot product is zero (1.7), and there are two of them:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ D \cdot (W + sD - tU) = 0 \qquad\quad U \cdot (W + sD - tU) = 0 \]</span>
+    <span class="eq-plain">D · (W + s D − t U) = 0, and U · (W + s D − t U) = 0</span>
+  </div>
+
+  <p>
+    Two equations, two unknowns. Give the dot products names, a&nbsp;=&nbsp;D·D, b&nbsp;=&nbsp;D·U, c&nbsp;=&nbsp;U·U, d&nbsp;=&nbsp;D·W and e&nbsp;=&nbsp;U·W, and solve as you did at school:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ s = \frac{b\,e - c\,d}{a\,c - b^2} \qquad\quad t = \frac{a\,e - b\,d}{a\,c - b^2} \]</span>
+    <span class="eq-plain">s = (b e − c d) / (a c − b²), and t = (a e − b d) / (a c − b²)</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> The eye is at (0, 2, 4), and the ray goes in the direction D&nbsp;=&nbsp;(1, −1, −1). The arrow begins at the origin and runs along U&nbsp;=&nbsp;(1, 0, 0). So W&nbsp;=&nbsp;(0, 2, 4), and a&nbsp;=&nbsp;3, b&nbsp;=&nbsp;1, c&nbsp;=&nbsp;1, d&nbsp;=&nbsp;−2&nbsp;−&nbsp;4&nbsp;=&nbsp;−6, e&nbsp;=&nbsp;0. The number below is
+    3&nbsp;·&nbsp;1&nbsp;−&nbsp;1&nbsp;=&nbsp;2. Then s&nbsp;=&nbsp;(0&nbsp;+&nbsp;6)&nbsp;/&nbsp;2&nbsp;=&nbsp;3, and t&nbsp;=&nbsp;(0&nbsp;+&nbsp;6)&nbsp;/&nbsp;2&nbsp;=&nbsp;<strong>3</strong>. Check it: the point on the ray is (3, −1, 1), the one on the arrow is (3, 0, 0), and the piece between them is (0, −1, 1). Its dot
+    product with U is 0, and with D it is 1&nbsp;−&nbsp;1&nbsp;=&nbsp;0.
+  </p>
+
+  <h3>4.2 — When there is no answer</h3>
+
+  <p>
+    a&nbsp;c&nbsp;−&nbsp;b² is zero when the two run side by side. Then the green piece is as short in one place as in any other. (It is the square of the area between D and U, and so it is never negative: 8.4 used it to see that two edges are parallel.)
+  </p>
+
+  <p>
+    Exactly zero never happens. But <em>nearly</em> zero does, whenever an arrow points at you. This is how far a thing moves for one pixel of the mouse, in pixels' worth:
+  </p>
+
+@@FIG_STEEP@@
+
+  <p>
+    At two degrees a trembling hand throws the lantern across the yard. The formula is right. The question is bad. So we do not offer it: an arrow that is seen under less than 10 degrees is neither drawn nor caught. Turn the view a little, and it is there again. <strong>If an answer is not reliable, take away the question.</strong>
+  </p>
+
+  <h2 id="drag">5. Pulling</h2>
+
+  <p>
+    When you press the button we note where on the arrow you are: t<sub>0</sub>. While you pull, we ask for t again and again. The thing moves by the difference, so it does not jump into your hand when you take hold of the arrow's tip.
+  </p>
+
+  <p>
+    There are two ways to write that. In each frame take what the mouse has moved <em>since the last frame</em>, and move the thing by that much. Or always start from where it was when you took hold. The first seems simpler. Hold Ctrl for steps of 25&nbsp;cm, pull slowly, and look:
+  </p>
+
+  <pre><code class="lang-text">pulled by 1.05 m in two seconds, in steps of 25 cm
+    worked out from the start:         1 m
+    worked out from frame to frame:    0 m, because in no frame it was half a step</code></pre>
+
+  <p>
+    The thing does not move at all. Whoever rounds something small in every frame rounds it to nothing. (I had expected another reason, that rounding errors add up over time. I measured it: after ten seconds of pulling to and fro it was a tenth of a pixel. Nobody would see that.) And there are two presents with the second way. Esc is one assignment, <code>t = before_</code>. And if you bring the mouse
+    back to where you began, then the thing is where it was <em>to the last bit</em>, and the editor says that nothing has changed.
+  </p>
+
+@@SNIP:pull@@
+
+  <h3>5.1 — Whose numbers?</h3>
+
+  <p>
+    The arrow is in the world. But <code>transform::position</code> is seen from the parent (5.9). If the lantern hangs on something that is turned and scaled, then “half a metre along x” is another set of numbers. So we work in the world, and at the end go back through the inverse of the parent. You know that from 9.10 §6.
+  </p>
+
+  <h3>5.2 — Digits that nobody asked for</h3>
+
+  <p>
+    In our courtyard, one pixel is three quarters of a centimetre at the lantern. The arithmetic gives x&nbsp;=&nbsp;2.5649235, and your hand has not said that. It has said “about here”. Everything after the third decimal is noise, and it would stand in the file, in every diff, for ever. So we round to the power of ten <em>below one pixel</em>, and write 2.565. On average a number has 4.9 characters instead
+    of 8.8, and is never more than half a millimetre away.
+  </p>
+
+  <p>
+    That was harder than it looks. <code>round(x / 0.001f) * 0.001f</code> gives 1.9130001 for 1.913. A thousandth cannot be written in binary, so <code>0.001f</code> is a little off, and 1913 times that is off by 1913 times as much. <strong>Divide by 1000, do not multiply by a thousandth</strong>: a thousand is exact.
+  </p>
+
+@@SNIP:decimals@@
+
+  <h2 id="others">6. Planes, rings, and boxes</h2>
+
+  <h3>6.1 — Two at once</h3>
+
+  <p>
+    The small squares ask: where in this plane? A ray meets a plane at one point, and you know how from 3.3, where a triangle was cut at the near plane. If P is on the plane and N at right angles to it, then
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ t = \frac{(P - O) \cdot N}{D \cdot N} \]</span>
+    <span class="eq-plain">t = ((P − O) · N) / (D · N)</span>
+  </div>
+
+  <p>
+    And here also the number below can come near to zero: a plane that you see from the side. The square is not offered then. The white circle in the middle is a plane as well, the one that always faces you. With it you can push a thing about in the picture as you like, and its distance stays.
+  </p>
+
+  <h3>6.2 — A ring</h3>
+
+  <p>
+    A ring lies in a plane. We ask where the ray meets that, and at which angle that point stands, seen from the middle: <code>atan2</code>. The thing turns by the difference to where you took hold.
+  </p>
+
+  <p>
+    <code>atan2</code> knows nothing beyond half a turn, though. Pull on past it, and 179° becomes −179°. For the thing that is the same. But we want to write “190 degrees” beside the mouse, and with steps it matters where one began. So from frame to frame we take the <em>short</em> way (<code>shortest_angle_delta</code>, 7.1) and add those up. (Yes, from frame to frame, after all that. Here it is right, because we add what was not rounded, and
+    because the angle itself has forgotten how often it has gone round.)
+  </p>
+
+  <p>
+    And if you see the ring from the side, it is a line, and there are no angles. Then think of the wheel of a water mill, seen from the side. Pull at its front by one radius, and it has turned by one radian. The front is an arrow, at right angles to the axis and to where you are looking. For arrows we have an answer.
+  </p>
+
+@@SNIP:turn@@
+
+  <p>
+    One more thing. You turn about an axis of the world, and the rotation that we store is seen from the parent. So: out of the parent, turn, and back in. In quaternions (7.4) that is <code>out* · turn · out · before</code>, read from the right.
+  </p>
+
+  <h3>6.3 — A box</h3>
+
+  <p>
+    To scale is to pull at an arrow and ask how many times as far out you are now: t&nbsp;/&nbsp;t<sub>0</sub>. It is always the thing's own axes, never the world's. If you stretch a turned box along the x of the world, its corners are no right angles any more, and a <code>transform</code> cannot say that (5.9). Below 0.01 we stop. A scale of zero has no way back, and a negative one turns the thing inside out.
+  </p>
+
+  <h2 id="lines">7. Lines on the card</h2>
+
+  <p>
+    <code>debug_lines</code> (5.11) collects lines and has only been drawn by the CPU until now. The card can draw lines. But one pixel is the only width that all cards promise, and a gizmo that is one pixel wide is hard to see and looks thin on a good screen. So a line becomes a <strong>rectangle</strong>, made in the vertex shader, where the width can be given in pixels.
+  </p>
+
+@@FIG_QUAD@@
+
+  <p>
+    There is no vertex buffer with corners in it. There is one record for each line, with both ends, the colour and the width, and the draw call says “six vertices, and as many instances as there are lines” (4.6). The shader gets the whole line six times, and the number <code>SV_VertexID</code>, from 0 to 5, tells it which corner it is to make:
+  </p>
+
+@@SNIP:quad@@
+
+  <p>
+    Before that it does something that you know: if one end is behind the eye, its w is negative, and the division would throw it to the wrong side. So the line is cut where it comes to the front, as in 3.3. The pixel shader makes the edge soft: how far is this pixel from the middle of the line? Within, it is all there. Over the last pixel it fades out. This is antialiasing (6.14) for the price of a subtraction.
+  </p>
+
+  <p>
+    A gizmo has 39 lines, and drawing them does not show up in the time of the pass. 7,000 of them take 4&nbsp;ms on lavapipe, in one call.
+  </p>
+
+  <h2 id="hands">8. A hand played by a computer</h2>
+
+  <p>
+    How do you test something that is made for a hand? By making sure that no window is in it. <code>gizmo::update</code> gets a lens, the place of the mouse and two buttons, and changes a transform. So a test can choose a camera anywhere, a parent that is turned and scaled, an axis and a goal, and work out where the goal is on the screen. Then it presses, goes there in eight steps, lets go, and looks:
+    <em>is the grip under the mouse?</em> To three pixels, four hundred times.
+  </p>
+
+@@SNIP:hand@@
+
+  <p>
+    There is no other test that is as good for interaction as this. It does not check the formula against itself. It checks the thing that you promise somebody who uses it.
+  </p>
+
+  <p>
+    The picking test does it in another way. It asks 200 random rays twice: once with all the tricks, and once without boxes, without the inverse and without a hurry, against every triangle in the world. The first version of that test only asked for the <em>right thing</em>, and a mutant survived that returned the last triangle of the lantern instead of the first.
+  </p>
+
+  <h2 id="pitfalls">9. Common pitfalls &amp; debugging</h2>
+
+  <h3>I click on one thing, and another is selected</h3>
+  <p>
+    <strong>Cause:</strong> window units and pixels. On a screen with a density of 2, the mouse is at (400, 300), and the pixel is (800, 600). <strong>Fix:</strong> <code>SDL_GetWindowPixelDensity</code>.
+  </p>
+
+  <h3>The view turns while I pull</h3>
+  <p>
+    <strong>Cause:</strong> the camera listens to the same button. <strong>Fix:</strong> an order, and only one gets it: first the panels (<code>wants_mouse</code>), then a handle, then the camera. <code>world_hands::update</code> says whether it has the mouse.
+  </p>
+
+  <h3>Every little turn of the camera selects something</h3>
+  <p>
+    <strong>Cause:</strong> you select when the button is pressed. <strong>Fix:</strong> a click is a press and a release at the same place. More than four pixels in between, and it was a drag.
+  </p>
+
+  <h3>The thing jumps into my hand</h3>
+  <p>
+    <strong>Cause:</strong> you set the position to t. <strong>Fix:</strong> to where it was plus t&nbsp;−&nbsp;t<sub>0</sub>.
+  </p>
+
+  <h3>What hangs on it follows one frame late</h3>
+  <p>
+    <strong>Cause:</strong> the world matrices were resolved before the handle was pulled. <strong>Fix:</strong> resolve again, as <code>world</code> does while somebody pulls.
+  </p>
+
+  <h3>A line of mine crosses the whole screen for a moment</h3>
+  <p>
+    <strong>Cause:</strong> one end is behind the eye. <strong>Fix:</strong> §7. Look for a division by w that has no question before it.
+  </p>
+
+  <h3>The validation layer says: member at offset 4 is not aligned to 16</h3>
+  <p>
+    <strong>Cause:</strong> <code>float encode; float3 pad;</code> in a constant buffer. A <code>float3</code> begins at a multiple of 16 (4.6). <strong>Fix:</strong> three times <code>float</code>. I made this mistake in this lesson, five modules after explaining it, and it ran. The tests with the validation layer switched on found it.
+  </p>
+
+  <h2 id="exercises">10. Exercises</h2>
+
+  <h3>1 — By hand (guided)</h3>
+  <p>
+    The eye is at (0, 0, 5), and the ray goes along D&nbsp;=&nbsp;(1, 1, −5). An arrow along y begins at (1, 0, 0). Where on it is the mouse? Do the two meet?
+  </p>
+  <p>
+    <em>Hint:</em> W = O&nbsp;−&nbsp;A = (−1, 0, 5). <em>Solution:</em> a&nbsp;=&nbsp;27, b&nbsp;=&nbsp;1, c&nbsp;=&nbsp;1, d&nbsp;=&nbsp;−1&nbsp;−&nbsp;25&nbsp;=&nbsp;−26, e&nbsp;=&nbsp;0. The number below is 26. s&nbsp;=&nbsp;26&nbsp;/&nbsp;26&nbsp;=&nbsp;1 and t&nbsp;=&nbsp;26&nbsp;/&nbsp;26&nbsp;=&nbsp;1. The points are (1, 1, 0) and (1, 1, 0). They meet.
+  </p>
+
+  <h3>2 — Set it down (guided)</h3>
+  <p>
+    A key that lets the selected thing fall until it stands on something.
+  </p>
+  <p>
+    <em>Hint:</em> <code>pick</code> takes any ray, not only one from the eye. <em>Solution sketch:</em> from the middle of the lower side of <code>bounds_in_world</code>, straight down. But the first thing that it meets is the thing itself, so <code>pick</code> needs a way to leave somebody out. Then move by the distance, and <code>commit("set down")</code>.
+  </p>
+
+  <h3>3 — Lines that something can hide (engine challenge)</h3>
+  <p>
+    Ours are drawn over everything. For physics (Module 8) one wants to see which contact is behind the box.
+  </p>
+  <p>
+    <em>Hint:</em> the last pass has no depth buffer. <em>Solution sketch:</em> a second pipeline, with the depth test and without writing, recorded at the end of the scene pass. z must come out of the shader now, and not 0. There the colours are light and not yet tone-mapped, so choose what a white line should be. A popular mixture: draw both, and what is hidden at a quarter of its strength.
+  </p>
+
+  <h3>4 — Vertex to vertex (engine challenge)</h3>
+  <p>
+    Build a wall out of blocks without gaps. While somebody holds V, the corner that is nearest to the mouse should jump to the nearest corner of another thing.
+  </p>
+  <p>
+    <em>Hint:</em> on the screen, as with the arrows. <em>Solution sketch:</em> project the corners of what is hit and take the one that is nearest in pixels. The thing moves by the difference of the two places in the world. <code>pick</code> gives you the mesh, so you do not have to search all of them.
+  </p>
+
+  <h3>5 — What a hand wants (open)</h3>
+  <p>
+    Use the editor for half an hour and build something. Write down each time it annoys you. Then look at how Blender does the same: G, X, and a number that you type while you move. What does that ask of <code>gizmo</code>?
+  </p>

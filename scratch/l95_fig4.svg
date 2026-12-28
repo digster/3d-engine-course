@@ -1,0 +1,46 @@
+<svg viewBox="0 0 950 160" role="img" aria-labelledby="k4-t k4-d">
+  <title id="k4-t">The order inside the scene pass</title>
+  <desc id="k4-d">Five steps from left to right: solid things together, solid things one by one, the sky, glass from the back, and sparks. All of them test depth, and only the first two write it.</desc>
+  <defs>
+    <marker id="e-i-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-amber-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-green-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker></defs>
+<defs><marker id="e-red-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<defs><marker id="e-grey-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<rect x="16" y="34" width="176" height="40" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.32"/>
+<text x="104.0" y="59" class="sm" text-anchor="middle">solid things, together</text>
+<text x="104.0" y="96" class="xs" text-anchor="middle">one draw for all that share</text>
+<text x="104.0" y="111" class="xs" text-anchor="middle">a mesh and a material</text>
+<text x="104.0" y="144" class="xs mono muted" text-anchor="middle">depth: tests, writes</text>
+<rect x="202" y="34" width="176" height="40" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.32"/>
+<text x="290.0" y="59" class="sm" text-anchor="middle">solid things, one by one</text>
+<text x="290.0" y="96" class="xs" text-anchor="middle">thin ones, mirrored ones:</text>
+<text x="290.0" y="111" class="xs" text-anchor="middle">another way to cull</text>
+<text x="290.0" y="144" class="xs mono muted" text-anchor="middle">depth: tests, writes</text>
+<line x1="190.00" y1="54.00" x2="201.00" y2="54.00" stroke="#8f918a" stroke-width="1.4" marker-end="url(#e-grey-k4)"/>
+<rect x="388" y="34" width="176" height="40" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.13"/>
+<text x="476.0" y="59" class="sm" text-anchor="middle">the sky</text>
+<text x="476.0" y="96" class="xs" text-anchor="middle">at the far plane, so only</text>
+<text x="476.0" y="111" class="xs" text-anchor="middle">where nothing else is</text>
+<text x="476.0" y="144" class="xs mono muted" text-anchor="middle">depth: tests</text>
+<line x1="376.00" y1="54.00" x2="387.00" y2="54.00" stroke="#8f918a" stroke-width="1.4" marker-end="url(#e-grey-k4)"/>
+<rect x="574" y="34" width="176" height="40" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.13"/>
+<text x="662.0" y="59" class="sm" text-anchor="middle">glass, from the back</text>
+<text x="662.0" y="96" class="xs" text-anchor="middle">it covers part of what is</text>
+<text x="662.0" y="111" class="xs" text-anchor="middle">there: it must be there</text>
+<text x="662.0" y="144" class="xs mono muted" text-anchor="middle">depth: tests</text>
+<line x1="562.00" y1="54.00" x2="573.00" y2="54.00" stroke="#8f918a" stroke-width="1.4" marker-end="url(#e-grey-k4)"/>
+<rect x="760" y="34" width="176" height="40" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.13"/>
+<text x="848.0" y="59" class="sm" text-anchor="middle">sparks</text>
+<text x="848.0" y="96" class="xs" text-anchor="middle">they add light, so they need</text>
+<text x="848.0" y="111" class="xs" text-anchor="middle">no order</text>
+<text x="848.0" y="144" class="xs mono muted" text-anchor="middle">depth: tests</text>
+<line x1="748.00" y1="54.00" x2="759.00" y2="54.00" stroke="#8f918a" stroke-width="1.4" marker-end="url(#e-grey-k4)"/>
+<text x="16" y="22" class="xs muted" text-anchor="start">one pass, in this order →</text>
+</svg>

@@ -35,7 +35,7 @@ decisions:
         optimised; 6.19 and 9.5 planned (roadmap).
         KNOWN AND LEFT: six figures have two labels that touch with Linux's fonts (1.5 fig 3, 4.5 fig 3,
         5.2 fig 3, 5.9 fig 3, 6.15 fig 4, 8.9 fig 3); 34 harnesses the engine's comments cite, and the
-        golden scratch/shot_52.ppm, exist only on the author's machine; SDL's Vulkan backend leaks one
+        golden scratch/shot_52.ppm, existed only on the author's machine (in the repository since c48289d); SDL's Vulkan backend leaks one
         internal buffer in verify_618b (not ours: every buffer we create is released).
   pending-code-corrections: THREE ENGINE COMMENTS ARE WRONG (TWO IN gpu_scene.cpp,
         ONE IN frustum.cpp), AND THE NEXT LESSON THAT LISTS EACH FILE WHOLE CORRECTS IT.

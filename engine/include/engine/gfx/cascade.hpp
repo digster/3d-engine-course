@@ -204,6 +204,23 @@ struct cascade_settings
     float far_d = 60.0f;
 };
 
+/// Where every cascade looks from, and how far each one reaches: all a renderer needs to draw the
+/// maps itself, and all a shader needs to read them.
+///
+/// Lesson 9.5. `cascaded_shadow_map::render` works this out too, on its way to rasterizing the maps
+/// on the CPU, and until there was a second renderer nobody needed one without the other.
+struct cascade_fit
+{
+    int count = 0;
+    light_camera cams[k_max_cascades]{};
+    float splits[k_max_cascades]{};   ///< the view distance at which each one ends
+    float blend_fraction = 0.0f;
+};
+
+/// Fit `set.count` cascades to what the camera sees and what can cast a shadow into it.
+[[nodiscard]] cascade_fit fit_cascades(const cascade_settings& set, const directional_light& key,
+                                       const camera_frustum& cam, const aabb& casters, int resolution);
+
 /// Which cascade a view-space depth falls in, and how far through its blend band
 /// it is.
 struct cascade_choice

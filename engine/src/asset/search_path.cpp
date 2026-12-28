@@ -2,6 +2,7 @@
 
 #include <engine/asset/search_path.hpp>
 
+#include <engine/core/build_tree.hpp>
 #include <engine/core/log.hpp>
 
 #include <SDL3/SDL_filesystem.h>
@@ -62,7 +63,9 @@ search_path search_path::beside_executable(std::string_view subdir)
 
 search_path search_path::standard()
 {
-    return beside_executable("assets");
+    search_path sp = beside_executable("assets");
+    if (const build_tree& here = this_build(); here.found()) { sp.prepend_root(join(here.source, "assets")); }
+    return sp;
 }
 
 void search_path::add_root(std::string dir)

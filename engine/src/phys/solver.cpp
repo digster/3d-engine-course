@@ -708,10 +708,11 @@ namespace
 /// array it walks is `island_of` itself — see `build_islands`.
 int find_root(std::vector<int>& parent, int x)
 {
-    while (parent[x] != x)
+    const auto up = [&](int i) -> int& { return parent[static_cast<std::size_t>(i)]; };
+    while (up(x) != x)
     {
-        parent[x] = parent[parent[x]];
-        x = parent[x];
+        up(x) = up(up(x));
+        x = up(x);
     }
     return x;
 }

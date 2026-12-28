@@ -192,6 +192,28 @@ light_camera fit_directional_slice(const directional_light& key,
     return cam;
 }
 
+cascade_fit fit_cascades(const cascade_settings& set, const directional_light& key, const camera_frustum& cam,
+                         const aabb& casters, int resolution)
+{
+    cascade_fit fit;
+    fit.count = std::clamp(set.count, 1, k_max_cascades);
+    fit.blend_fraction = set.blend_fraction;
+
+    float near_d = std::max(set.near_d, 1e-4f);
+    for (int i = 0; i < fit.count; ++i)
+    {
+        const float far_d = practical_split(i, fit.count, set.near_d, set.far_d, set.lambda);
+        fit.splits[i] = far_d;
+        fit.cams[i] = fit_directional_slice(key, slice_corners(cam, near_d, far_d), casters, resolution, set.snap);
+
+        // Slices ABUT: this cascade's far distance is the next one's near. A gap
+        // would leave a ring of unshadowed world; an overlap would waste texels
+        // resolving the same metres twice.
+        near_d = far_d;
+    }
+    return fit;
+}
+
 bool cascaded_shadow_map::create(int count, int resolution, depth_format format)
 {
     maps_.clear();
@@ -230,32 +252,22 @@ void cascaded_shadow_map::render(std::span<const scene_object> objects,
     // about the whole world, not about the slice.
     casters_ = shadow_map::bounds_of(objects, meshes);
 
-    const int n = count();
+    cascade_settings wanted = set_;
+    wanted.count = count();
+    const cascade_fit fit = fit_cascades(wanted, key, cam, casters_, resolution_);
+
     shadow_stats total{};
-
-    float near_d = std::max(set_.near_d, 1e-4f);
-    for (int i = 0; i < n; ++i)
+    for (int i = 0; i < fit.count; ++i)
     {
-        const float far_d = practical_split(i, n, set_.near_d, set_.far_d,
-                                            set_.lambda);
-        splits_[static_cast<std::size_t>(i)] = far_d;
-
-        const frustum_slice slice = slice_corners(cam, near_d, far_d);
-        const light_camera lc = fit_directional_slice(key, slice, casters_,
-                                                      resolution_, set_.snap);
+        splits_[static_cast<std::size_t>(i)] = fit.splits[i];
 
         shadow_stats s{};
-        maps_[static_cast<std::size_t>(i)].render(objects, meshes, lc, casters_, &s);
+        maps_[static_cast<std::size_t>(i)].render(objects, meshes, fit.cams[i], casters_, &s);
 
         total.objects += s.objects;
         total.triangles += s.triangles;
         total.texels += s.texels;
         total.render_ms += s.render_ms;
-
-        // Slices ABUT: this cascade's far distance is the next one's near. A gap
-        // would leave a ring of unshadowed world; an overlap would waste texels
-        // resolving the same metres twice.
-        near_d = far_d;
     }
 
     if (stats_out != nullptr) { *stats_out = total; }

@@ -1,0 +1,88 @@
+§3-§7  WHAT TWO THREADS DO TO EACH OTHER HERE
+------------------------------------------------------------------------------
+    4 hardware threads
+    
+    1. Everybody adds one to the same number
+    
+       threads   what it is        should be         is      lost    ns each
+          1      volatile int       2000000    2000000     0.0 %      2.0
+          1      atomic<int>        2000000    2000000     0.0 %      4.7
+          1      under a mutex      2000000    2000000     0.0 %     13.5
+          2      volatile int       4000000    2031124    49.2 %      2.1
+          2      atomic<int>        4000000    4000000     0.0 %     36.6
+          2      under a mutex      4000000    4000000     0.0 %     87.3
+          4      volatile int       8000000    3458835    56.8 %      7.2
+          4      atomic<int>        8000000    8000000     0.0 %     86.9
+          4      under a mutex      8000000    8000000     0.0 %    176.4
+    
+    2. A parcel is delivered, then a note about it. How often is there a note and no parcel?
+    
+       relaxed                       0 in 1000000
+       release and acquire           0
+    
+    3. Two people knock on each other's doors, then listen. How often does neither hear?
+    
+       relaxed                   99564 in 1000000
+       release and acquire      180974
+       sequentially consistent       0
+    
+    4. Four threads, each with a counter of its own. Nothing is shared.
+    
+       next to each other       95.8 ns
+       a cache line apart        4.7 ns      20 times
+    
+    5. Waking somebody up: from "it is ready" to the first instruction that knows
+    
+       asleep on a condition    half within    18.96 us   99 in 100 within    64.99 us
+       spinning                 half within     0.16 us   99 in 100 within     0.20 us
+  [PASS] A: two threads adding to a volatile int lose at least a tenth
+  [PASS] A: an atomic and a mutex lose nothing
+  [PASS] A: with release and acquire there is never a note without its parcel
+  [PASS] A: and they do not make two people hear each other
+  [PASS] A: sequential consistency does
+  [PASS] A: neighbours on one cache line wait for each other
+§3  WHAT THE COMPILER MAKES OF A SHARED BOOL
+------------------------------------------------------------------------------
+    g++      wait            did not wait       ret
+    g++      wait_and_count  is waiting still   cmpb $0, ready(%rip); jne .L3; .L5:; jmp .L5; .L3:; ret
+    g++      wait_atomic     waited             .L7:; movzbl really_ready(%rip), %eax; testb %al, %al; je .L7; ret
+    g++      count                              testl %edi, %edi; jle .L10; addl %edi, n(%rip); .L10:; ret
+  [PASS] B: g++: neither loop on a plain bool waits for it
+  [PASS] B: g++: the atomic one does
+    clang++  wait            did not wait       retq
+    clang++  wait_and_count  did not wait       retq
+    clang++  wait_atomic     waited             .LBB2_1:; movzbl really_ready(%rip), %eax; testb $1, %al; je .LBB2_1; retq
+    clang++  count                              testl %edi, %edi; jle .LBB3_2; addl %edi, n(%rip); .LBB3_2:; retq
+  [PASS] B: clang++: neither loop on a plain bool waits for it
+  [PASS] B: clang++: the atomic one does
+§6  HOW LONG THE AUDIO THREAD TAKES OVER A BUFFER
+------------------------------------------------------------------------------
+    256 frames, which have to be ready every 5,333 us; 32 voices; 8 other programs on every core
+                          half    99 %   99.9 %   worst   late
+    the lock  left alone     17.6     50.7     53.6     54.6   0 of 1875
+    the lock  under fire     19.5   9302.1  12025.8  16001.3   125 of 1875
+    the queue left alone     17.4     19.6     33.3     46.0   0 of 1875
+    the queue under fire     21.0     70.0    132.5    207.9   0 of 1875
+  [PASS] C: with the queue no buffer is late, whatever the main thread does
+  [PASS] C: with the lock some are
+§9  WHAT THE QUEUE COSTS: THREE MILLION ITEMS OF 48 BYTES, BEST OF FIVE
+------------------------------------------------------------------------------
+    spsc_queue                                    2.5 ns an item
+    ...without remembering the other's index     15.6 ns an item
+    ...nor keeping the two apart                 33.2 ns an item
+    a deque under a mutex                       138.0 ns an item
+  [PASS] D: every item arrived, once
+  [PASS] D: and the queue is quicker than the lock
+§10  FIVE WAYS TO BREAK IT, AND WHO NOTICES
+------------------------------------------------------------------------------
+                                               the tests fail      ThreadSanitizer reports
+    the tail is stored relaxed                  0 times in 20         37
+    the news goes out before the item          20 times in 20         38
+    component ids from a plain counter         11 times in 20         2
+    stop_sound does not wait                   20 times in 20         2
+    stop_sound reads, and does not add zero     8 times in 20         nothing
+    nothing                                     0 times in 20         nothing
+  [PASS] E: unbroken, both are quiet
+  [PASS] E: ThreadSanitizer finds every missing order
+  [PASS] E: and not the one where every access is atomic
+  [PASS] E: on x86-64 no test can see the relaxed store

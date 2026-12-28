@@ -983,6 +983,20 @@ cmake --build build</code></pre>
     </details>
 
     <details class="pitfall-item">
+      <summary>Windows: it built, and will not start — <span class="sym">"SDL3.dll was not found"</span></summary>
+      <div class="pitfall-body">
+        <dl>
+          <dt>Symptom</dt>
+          <dd>A dialog says that <code>SDL3.dll</code> was not found, or the program ends at once, printing nothing, with exit code <code>0xc0000135</code>.</dd>
+          <dt>Cause</dt>
+          <dd>SDL is a separate file, and Windows looks for it in the program's own folder. Our build leaves it where SDL was built. (Linux and macOS write its address into the program.)</dd>
+          <dt>Fix</dt>
+          <dd>Copy it, once for each folder that programs end up in: <code>copy build\_deps\sdl3-build\Debug\SDL3.dll build\Debug\</code>. You will need to again when you delete <code>build</code>, and in Lesson 5.1, where programs move to <code>build\demos\Debug</code>. Lesson 9.2 finally has the build do it for us, and you may take its <code>engine_copy_dlls</code> now.</dd>
+        </dl>
+      </div>
+    </details>
+
+    <details class="pitfall-item">
       <summary>Warnings pour out of SDL — <span class="sym">a wall of warnings you did not write</span></summary>
       <div class="pitfall-body">
         <dl>

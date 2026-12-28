@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/timeline.hpp · Engine API</title>
+<meta name="description" content="what happened when, and on which thread.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-thread_owner.html"><span class="dir">← Previous</span><span class="ttl">core/thread_owner.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-user_files.html"><span class="dir">Next →</span><span class="ttl">core/user_files.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>timeline.hpp</h1>
+  </div>
+<p class="deck">what happened when, and on which thread.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/timeline.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#event"><code>event</code></a> One zone that has ended.</li><li><a href="#start"><code>start, stop</code></a> Forget what was recorded, and record.</li><li><a href="#name_this_thread"><code>name_this_thread</code></a> What this thread is called in the picture.</li><li><a href="#lane"><code>lane</code></a> What one thread did.</li><li><a href="#lanes"><code>lanes</code></a> Everything that has been recorded.</li><li><a href="#total"><code>total</code></a> All zones of one name on all threads.</li><li><a href="#totals"><code>totals</code></a> The totals, by <code>self</code>, the largest first: the place to look.</li><li><a href="#save"><code>save</code></a> Write the Chrome trace format, which ui.perfetto.dev and chrome://tracing open.</li><li><a href="#recording"><code>recording</code></a> True between <a href="core-timeline.html#start"><code>start</code></a> and <a href="core-timeline.html#stop"><code>stop</code></a>.</li><li><a href="#add"><code>add</code></a> For what is not a scope: a zone from <code>begin</code> (nanoseconds, SDL_GetTicksNS) until now.</li><li><a href="#zone"><code>zone</code></a> From here to the end of the scope.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-06-profiling.html">9.6</a>. <a href="core-profile.html#profiler"><code>profiler</code></a> (<a href="../lessons/03-10-profiling-capstone.html">3.10</a>) adds up what the parts of a frame cost. It cannot show that a worker slept while there was work, or that two things happened at once. This writes down a beginning and an end for every zone, on every thread, and saves them as a picture:</p>
+<pre class="api-as-is"><code>void draw_things()
+{
+    ENGINE_ZONE(&quot;draw things&quot;);      // until the end of this scope
+    ...
+}
+
+engine::timeline::start();
+...a few frames...
+engine::timeline::stop();
+engine::timeline::save(&quot;frame.json&quot;);   // drop it on https://ui.perfetto.dev</code></pre>
+<p>Zones may lie inside zones. The names must be literals: a pointer is stored and not a copy.</p>
+<p>WHAT IT COSTS is in the lesson: one look at a flag while nothing is being recorded, and two looks at the clock while something is. So put zones round things that take microseconds, and never inside a loop over pixels.</p>
+<p>THREADS. Each writes into a buffer of its own, and nobody waits for anybody (<a href="../lessons/09-03-multithreading.html">9.3</a>). <a href="core-timeline.html#start"><code>start</code></a>, <a href="core-timeline.html#stop"><code>stop</code></a>, <a href="core-timeline.html#save"><code>save</code></a> and the questions are for one thread, the one that wants to know.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="event">event</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> event</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>One zone that has ended.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="event-name"><span class="api-k">const</span> <span class="api-k">char</span>* name = <span class="api-k">nullptr</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="event-begin">Uint64 begin = 0</span></code></pre><div class="api-doc"><p>nanoseconds, SDL_GetTicksNS</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="event-end">Uint64 end = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="start">start, stop</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> start(std::size_t events_per_thread = std::size_t{1} &lt;&lt; 16)
+<span id="stop"><span class="api-k">void</span> stop()</span></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>Forget what was recorded, and record. Each thread has room for <code>events_per_thread</code>; what does not fit is counted and not kept.</p>
+</section>
+<section class="api-i"><h3 id="name_this_thread">name_this_thread</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> name_this_thread(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>What this thread is called in the picture. The job system names its own.</p>
+</section>
+<section class="api-i"><h3 id="lane">lane</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> lane</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>What one thread did. Its events are in the order they ENDED, so a zone comes after those in it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="lane-thread">std::string thread</span>
+<span id="lane-events">std::span&lt;<span class="api-k">const</span> <a href="core-timeline.html#event">event</a>&gt; events</span>
+<span id="lane-lost">std::size_t lost = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="lanes">lanes</h3>
+<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#lane">lane</a>&gt; lanes()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>Everything that has been recorded. The spans are good until the next <a href="core-timeline.html#start"><code>start</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="total">total</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> total</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>All zones of one name on all threads.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="total-name"><span class="api-k">const</span> <span class="api-k">char</span>* name = <span class="api-k">nullptr</span></span>
+<span id="total-count"><span class="api-k">int</span> count = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="total-whole">Uint64 whole = 0</span></code></pre><div class="api-doc"><p>nanoseconds, with what is inside</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="total-self">Uint64 self = 0</span></code></pre><div class="api-doc"><p>and without</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="total-longest">Uint64 longest = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="totals">totals</h3>
+<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#total">total</a>&gt; totals()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>The totals, by <code>self</code>, the largest first: the place to look.</p>
+</section>
+<section class="api-i"><h3 id="save">save</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> save(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>Write the Chrome trace format, which ui.perfetto.dev and chrome://tracing open.</p>
+</section>
+<section class="api-i"><h3 id="recording">recording</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> recording()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>True between <a href="core-timeline.html#start"><code>start</code></a> and <a href="core-timeline.html#stop"><code>stop</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="add">add</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> add(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, Uint64 begin)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>For what is not a scope: a zone from <code>begin</code> (nanoseconds, SDL_GetTicksNS) until now.</p>
+</section>
+<section class="api-i"><h3 id="zone">zone</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> zone</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<p>From here to the end of the scope. Use ENGINE_ZONE.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="zone-zone"><span class="api-k">explicit</span> zone(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</span>
+<span id="zone-not-zone">~zone()</span>
+<span id="zone-zone-2">zone(<span class="api-k">const</span> zone&amp;)= <span class="api-k">delete</span></span>
+<span id="zone-op-eq">zone&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> zone&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

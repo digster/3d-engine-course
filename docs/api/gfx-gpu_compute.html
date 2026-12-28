@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_compute.hpp · Engine API</title>
+<meta name="description" content="a compute pipeline, and the arithmetic of a dispatch.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_buffer.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_buffer.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_debug.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_debug.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>compute.hpp</h1>
+  </div>
+<p class="deck">a compute pipeline, and the arithmetic of a dispatch.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_compute.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#groups_for"><code>groups_for</code></a> Thread groups needed to cover <code>items</code> threads, <code>per_group</code> at a time.</li><li><a href="#gpu_compute_pipeline"><code>gpu_compute_pipeline</code></a> Owns one <code>SDL_GPUComputePipeline</code>.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-18b-compute-particles.html">6.18b</a>. Everything the engine has sent to the GPU so far went through a rasterizer: vertices in, a primitive assembled, fragments out, each fragment allowed to write exactly one place — its own pixel. A compute shader has none of that. It is a function, run once per THREAD over a grid the program sizes, and each invocation may read and write any byte of any storage resource it is bound to. Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a>'s SIMT picture is unchanged — lanes in lock-step, a warp or wave or SIMD-group at a time — but the rasterizer's scheduling is gone, and with it the rasterizer's guarantees: nothing orders the threads, nothing stops two of them writing the same address, and the only barrier SDL_GPU offers between one dispatch's writes and the next dispatch's reads is the end of a compute pass.</p>
+<p>WHY THIS IS NOT A <a href="gfx-gpu_shader.html#gpu_shader"><code>gpu_shader</code></a> ---------------------------------------------------------------------------</p>
+<p>SDL_GPU has no compute SHADER object. A graphics pipeline is assembled from two <code>SDL_GPUShader</code>s and fifty-odd fields of fixed-function state (Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>); a compute pipeline is created straight from the code, because there is no fixed-function state to assemble it with. So this class owns the pipeline and nothing else, and <code>load</code> is <a href="gfx-gpu_shader.html#gpu_shader"><code>gpu_shader::load</code></a> with the stage decided for it: read the compiled code for this device's format, read the reflection, create. The reflection is a different shape — six resource counts and a thread-group size, parsed by <a href="gfx-gpu_shader.html#parse_compute_reflection"><code>parse_compute_reflection</code></a> beside its graphics twin — and that difference is the whole of the new API surface.</p>
+<p>THE BINDING RULES, WHICH ARE A THIRD SET ---------------------------------------------------------------------------</p>
+<p>SDL_gpu.h, SDL_CreateGPUComputePipeline, checked at 3.4.12. In HLSL:</p>
+<pre class="api-as-is"><code>(t[n], space0)   sampled textures, then READ-ONLY storage textures,
+                 then READ-ONLY storage buffers
+(u[n], space1)   READ-WRITE storage textures, then READ-WRITE storage buffers
+(b[n], space2)   uniform buffers</code></pre>
+<p>A vertex shader uses spaces 0 and 1, a fragment shader 2 and 3 (Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>'s storage buffer lives at t8, space2). A compute shader's <code>b0</code> is in space2 — the fragment stage's TEXTURE space — which is the one number in this file a muscle memory trained on graphics shaders will get wrong.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="groups_for">groups_for</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 groups_for(Uint32 items, Uint32 per_group)</code></pre>
+<p>Thread groups needed to cover <code>items</code> threads, <code>per_group</code> at a time.</p>
+<p>The ceiling, because the grid is sized in whole groups: 1,000 particles at 64 a group is 16 groups — 1,024 threads — and the last 24 must find nothing to do. <strong>Every kernel that is dispatched this way needs the bounds check that makes those 24 harmless</strong>, and §3 of the lesson shows what they write when it is missing.</p>
+<p>Written as <code>items / per_group + (remainder ? 1 : 0)</code> rather than the familiar <code>(items + per_group - 1) / per_group</code>, which overflows for <code>items</code> within a group of 2^32 — not a particle count anybody will reach, and exactly the kind of edge a helper should close rather than document.</p>
+</section>
+<section class="api-i"><h3 id="gpu_compute_pipeline">gpu_compute_pipeline</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_compute_pipeline</code></pre>
+<p>Owns one <code>SDL_GPUComputePipeline</code>. Move-only, like every device resource here.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline">gpu_compute_pipeline()= <span class="api-k">default</span></span>
+<span id="gpu_compute_pipeline-not-gpu_compute_pipeline">~<a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-2">gpu_compute_pipeline(<span class="api-k">const</span> gpu_compute_pipeline&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_compute_pipeline-op-eq"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-3">gpu_compute_pipeline(gpu_compute_pipeline&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_compute_pipeline-op-eq-2"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-load"><span class="api-k">bool</span> load(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Load <code>shaders/&lt;name&gt;.&lt;ext&gt;</code> and <code>shaders/&lt;name&gt;.json</code> and create the pipeline, named <a href="ecs-name.html#name"><code>name</code></a> for debuggers and captures.</p>
+<dl class="api-params"><dt><code>name</code></dt><dd>"particles_step.comp" — the stem the build emits.</dd><dt>returns</dt><dd>false on any failure, with the reason logged. A missing or malformed reflection is a failure, never a guess: a pipeline created with too few read-write buffers binds nothing where the shader writes, and on most backends that is a write into nowhere with no error at all.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_compute_pipeline-handle">SDL_GPUComputePipeline* handle() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-resources"><span class="api-k">const</span> <a href="gfx-gpu_shader.html#compute_resources">compute_resources</a>&amp; resources() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>What the shader declared — the counts the pipeline was created with.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-threads_x">Uint32 threads_x() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>[numthreads]</code>'s x — the only dimension the engine's kernels use.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-groups_for_items">Uint32 groups_for_items(Uint32 items) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Groups needed to give <code>items</code> threads one each, along x.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-name"><span class="api-k">const</span> std::string&amp; name() <span class="api-k">const</span></span>
+<span id="gpu_compute_pipeline-code_bytes">std::size_t code_bytes() <span class="api-k">const</span></span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

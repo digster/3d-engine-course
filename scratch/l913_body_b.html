@@ -1,0 +1,167 @@
+  <h2 id="pages">4. From a comment to a page</h2>
+
+@@FIG_PAGE@@
+
+  <p>
+    Our comments look like Markdown, without ever having been told to. A blank line begins a paragraph, a <code>-</code> an entry of a list, <code>`x`</code> is code and <code>**x**</code> is important. What is indented by four spaces is a drawing or code, and stays as it is. That is a hundred lines of Python. The links are more interesting.
+  </p>
+
+  <ul>
+    <li><strong>A name in a declaration</strong> leads to its page. The reader knows all names, so it only has to look each word up. If two things have the same name (we have <code>engine::pool</code> and <code>engine::ecs::pool</code>, see 5.8), it is not a link. No link is better than a wrong one.</li>
+    <li><strong>“Lesson 8.14”</strong> leads to the lesson. That is why I wanted a tool of our own: from the reference one can always go on to the explanation. There are 1,776 such links.</li>
+    <li><strong>A comment for several</strong>. <code>width()</code> and <code>height()</code> often stand under one comment, without a gap. So: what has no comment and stands <em>directly</em> under something belongs to it. This rule was never written down. We had simply always done it. And it has an exception, which I only saw when I made Figure 4: a <code>///&lt;</code> behind a line is for that line alone. Beside <code>bool hit() const</code> stood “where along the ray”.</li>
+  </ul>
+
+  <p>
+    And then the search. The index page has all names in it, hidden, and twenty lines of JavaScript show those that contain what you type. No server, no library, and it works from a file on your disk, like everything in this course (0.2).
+  </p>
+
+  <p>
+    How sure are we that all of this leads somewhere? The harness follows 13,681 links. At the first attempt 41 led nowhere: whatever shared a comment with something else had been given another name in the page than in the link. A dead link looks like any other link. One has to follow it, or let somebody follow it.
+  </p>
+
+  <h2 id="complaints">5. Complaints</h2>
+
+  <p>
+    Up to here it is a printer. It becomes useful because it can say no. <code>tools/apidoc.py --check</code> runs with the tests and in CI, and fails for three reasons.
+  </p>
+
+  <h3>5.1 — The page is old</h3>
+
+  <p>
+    It writes all pages into memory and compares them with those on the disk. If you change a comment and forget to run the tool, CI tells you. The same happens if somebody “corrects” a page by hand.
+  </p>
+
+  <h3>5.2 — Something has no comment</h3>
+
+  <p>
+    What must have one? “Everything” is the wrong answer. <code>size()</code> needs none, and whoever is forced to write one writes <code>/// Returns the size.</code>, which is worse than nothing, because it costs a line and teaches people to skip comments. So: every type, every free function, every constant. No operators, and no members. Whoever says too much is not read.
+  </p>
+
+  <p>
+    There were 57 without. Most were a class at whose file's top there was a whole page about it, and nothing at the class itself. Two were something else:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">engine/gfx/texture.hpp, as it was</span><span class="lang" data-lang="cpp">C++</span></figcaption>
+    <pre><code class="lang-cpp">/// An image and the rules for reading it, travelling together.
+/// ... twelve good lines about `texture_binding` ...
+/// Lesson 6.10. Defined in `mipmap.hpp`, which includes this file.
+class mip_chain;
+
+struct texture_binding
+{</code></pre>
+  </div>
+
+  <p>
+    The comment was there, and it was good. But in Lesson 6.10 I had put a declaration between it and its <code>struct</code>, and since then it had spoken about nobody. A person who reads this does not notice, because they understand what is meant. And with the second one I have to look away: <code>app_config</code> had lost its comment to <code>app_identity</code>, which I had inserted there in the <em>previous</em> lesson.
+  </p>
+
+  <h3>5.3 — A comment speaks of something that does not exist</h3>
+
+  <p>
+    “See <code>batch_report::split_by</code>.” There is no such thing. The fields are called <code>split_by_mesh</code>, <code>split_by_texture</code> and so on. When one renames something the compiler finds every use, but not in comments. We can do that. We know all names, after all.
+  </p>
+
+  <p>
+    My first attempt was too eager: every word in backquotes that occurs nowhere in the code. 155 findings, and nearly all of them were formulas, names of files, or sentences like “there is deliberately no <code>load_material</code>”. A check that is wrong in nine cases out of ten is switched off after a week. So I narrowed it down to two forms that are never meant in another way: <code>type::member</code>, if we have the type and not the
+    member, and <code>name()</code> with brackets. That found three. I had seen four more in the long list, and corrected them by hand.
+  </p>
+
+@@SNIP:dead@@
+
+  <h3>5.4 — What it cannot know</h3>
+
+  <p>
+    Whether a comment is <em>true</em>. “Returns null if it is not there” can be wrong with all names correct and all pages new. Lesson 9.12 found one of these (“the file already has the line”), and it had been wrong for four months, in a comment that was exemplary in its form. Only a test helps against that.
+  </p>
+
+  <h2 id="guide">6. A guide that cannot be out of date</h2>
+
+  <p>
+    <a href="../guide.html">A First Game</a> is for somebody who has not read a single lesson. It explains one program, of 177 lines: a glowing cube, seven rings, a counter. I have tried to write down only what one needs for it, and that was the hardest part of this lesson. After 113 lessons one wants to explain everything.
+  </p>
+
+  <p>
+    The code in it is not typed. The program lies in <code>demos/first_game</code> and is compiled with all the others, and its parts have titles: <code>// ---- Moving ----</code>. In the text of the guide stands only <code>&#64;&#64;CODE:Moving&#64;&#64;</code>. If somebody changes the API, the <em>build</em> fails, one corrects the program, and with that the guide is correct. An example that nobody compiles is a rumour.
+  </p>
+
+  <p>
+    (There are examples in the comments of our headers, too, 30 or so. They are sketches with “<code>...</code>” in them, and I have left them as they are. For those there is §5.3: at least the names must exist.)
+  </p>
+
+  <p>
+    It turned out to be a test for something else as well. A guide is <strong>the first user of an API who has no patience</strong>. Each time I had to write “before that you must also…”, something in the engine was not good enough. One such place is left, and it is in the guide: whoever creates an entity must not forget <code>add_hierarchy_components</code>, or they do not see it. That is a sentence too many, and it is exercise 4.
+  </p>
+
+  <h2 id="pitfalls">7. Common pitfalls &amp; debugging</h2>
+
+  <h3>My function is not on the page</h3>
+  <p>
+    <strong>Cause:</strong> it is <code>private</code>, in a namespace <code>detail</code>, or the reader has lost count of the brackets somewhere before it. <strong>Fix:</strong> look at the last name that is still there. The trouble begins directly behind it. Then write that case into <code>test_cpp_reader.py</code> first.
+  </p>
+
+  <h3>The page says something about another thing</h3>
+  <p>
+    <strong>Cause:</strong> no blank line between two things, so the comment is for both; or a comment above a forward declaration. <strong>Fix:</strong> a blank line has a meaning now.
+  </p>
+
+  <h3>CI says that a page is old, and I have run the tool</h3>
+  <p>
+    <strong>Cause:</strong> you ran it, and changed one more word afterwards. Or the ends of lines: Git on Windows turns them into <code>\r\n</code>. <strong>Fix:</strong> the tool writes <code>\n</code> everywhere; set <code>core.autocrlf</code> to <code>input</code>.
+  </p>
+
+  <h3>On Windows not one page is there</h3>
+  <p>
+    <strong>Cause:</strong> <code>str(path)</code> is <code>ui\pick.hpp</code> there, and the page was looked for under the name <code>ui\pick.html</code>. That was mine, and CI said it within the hour. <strong>Fix:</strong> <code>path.as_posix()</code>, wherever a path becomes a <em>name</em>.
+  </p>
+
+  <h3>A half sentence stands in the list at the top</h3>
+  <p>
+    <strong>Cause:</strong> only the first <em>sentence</em> goes there, and yours begins with “Note that”. <strong>Fix:</strong> say in the first sentence what the thing <em>is</em>, and everything else after that. This is good for those who read the header, too.
+  </p>
+
+  <h3>I am asked for a comment, and there is nothing to say</h3>
+  <p>
+    <strong>Cause:</strong> perhaps that is right, and it does not need to be public. <strong>Fix:</strong> <code>detail</code>, or a member. If it must be public, say <em>when</em> one needs it: that is never in the name.
+  </p>
+
+  <h2 id="exercises">8. Exercises</h2>
+
+  <h3>1 — Count (guided)</h3>
+  <p>
+    What does our reader do with <code>bounds() : lo{{1.0f, 2.0f}}, hi(make({3})) {}</code>? How deep does it go, and how many braces are bodies?
+  </p>
+  <p>
+    <em>Hint:</em> only braces at depth 0 are asked what they are. <em>Solution:</em> there are three at depth 0 or behind a round bracket: <code>lo{…}</code> goes to depth 2 and is a value, because a name stands before it. The <code>{3}</code> is inside <code>hi(…)</code>, which is skipped as a whole, to depth 3. The last <code>{}</code> stands behind a <code>)</code>, and is the body. One.
+  </p>
+
+  <h3>2 — Which lessons? (guided)</h3>
+  <p>
+    On each lesson's page one would like to see which public names it has brought. Can that be had from the comments?
+  </p>
+  <p>
+    <em>Hint:</em> “Lesson 9.11” stands in a header's first lines. <em>Solution sketch:</em> go through all items, look for the first “Lesson N.M” in the comment of the item, else in that of the file, and turn the table round. It will be wrong wherever a comment mentions an earlier lesson only to compare. Decide whether it is still better than nothing.
+  </p>
+
+  <h3>3 — Search everything at once (engine challenge)</h3>
+  <p>
+    The search at the top of the course's pages knows the lessons, and that of the API knows the names. Join them.
+  </p>
+  <p>
+    <em>Hint:</em> <code>docs/shared/search-index.js</code> has 1.4&nbsp;MB already. <em>Solution sketch:</em> only the names and their first sentences, not the whole text, as a second kind of result, and shown first if the name is met exactly. Who types <code>aabb</code> wants the type, and who types “box” the lesson.
+  </p>
+
+  <h3>4 — One sentence fewer (engine challenge)</h3>
+  <p>
+    Get rid of the sentence about <code>add_hierarchy_components</code> in the guide.
+  </p>
+  <p>
+    <em>Hint:</em> who could notice that an entity has a <code>transform</code> and a <code>renderable</code> but no <code>world_transform</code>? <em>Solution sketch:</em> <code>hierarchy::rebuild</code> could add it, for it goes through all of them anyway. Or <code>world_renderer</code> could complain, once for each. The first is more comfortable, the second does not do anything behind your back. Try both, and look at what 5.9 says about
+    adding a component while one goes through a view.
+  </p>
+
+  <h3>5 — Somebody else's afternoon (open)</h3>
+  <p>
+    Give the guide to somebody who can program, and sit beside them. Say nothing. Write down each time they stop, and what they were looking for. Then change the guide, or better, the engine.
+  </p>

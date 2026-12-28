@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>platform/main.hpp · Engine API</title>
+<meta name="description" content="the entry point, and the one rule.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="platform-app.html"><span class="dir">← Previous</span><span class="ttl">platform/app.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="platform-platform.html"><span class="dir">Next →</span><span class="ttl">platform/platform.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · platform</div>
+    <h1>platform/<wbr>main.hpp</h1>
+  </div>
+<p class="deck">the entry point, and the one rule.</p>
+<pre class="api-sig"><code>#include &lt;engine/platform/main.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#ENGINE_MAIN"><code>ENGINE_MAIN</code></a> Define a program's entry point in terms of an <a href="platform-app.html#app"><code>engine::app</code></a> subclass.</li></ul></details>
+<div class="api-about"><p><strong>INCLUDE THIS HEADER IN EXACTLY ONE .cpp FILE PER PROGRAM.</strong></p>
+<p><strong>THAT FILE MUST NOT DEFINE main().</strong></p>
+<p>Both halves of that are enforced by the compiler, and it is worth knowing what each violation looks like before you meet it at eleven at night.</p>
+<p>WHY ONE FILE. Including this header defines SDL_MAIN_USE_CALLBACKS and then includes &lt;SDL3/SDL_main.h&gt;, which — read it, it is worth reading — ends by including SDL_main_impl.h, which emits a real, non-inline function definition:</p>
+<pre class="api-as-is"><code>int SDL_main(int argc, char **argv)
+{
+    return SDL_EnterAppMainCallbacks(argc, argv, SDL_AppInit,
+                                     SDL_AppIterate, SDL_AppEvent,
+                                     SDL_AppQuit);
+}</code></pre>
+<p>plus the platform's real entry point (<code>main</code>, or <code>WinMain</code> on Windows) that calls it. Two translation units including this header give you two definitions of both, and the linker says <code>duplicate symbol _main</code>. That is the One Definition Rule, not an SDL quirk.</p>
+<p>It is also exactly why this cannot live inside <code>libengine.a</code>. An entry point is not a library's to own: a static library that defined <code>main</code> would impose it on every program that linked the library, whether or not that program wanted the callback shape — and <code>sandbox</code>, three files away, deliberately does not.</p>
+<p>WHY NO main(). SDL_main.h ends with <code>#define main SDL_main</code>. So a <code>main()</code> written below this include is quietly renamed to <code>SDL_main</code> and collides with SDL's own — the same duplicate-symbol error, from a line that looks innocent. The SDL header says it plainly: the app "SHOULD NOT ALSO SUPPLY" one.</p>
+<p>VERIFIED AGAINST SDL 3.4.12 ---------------------------------------------------------------------------</p>
+<p>SDL_AppResult SDL_AppInit   (void **appstate, int argc, char *argv[]); SDL_AppResult SDL_AppIterate(void *appstate); SDL_AppResult SDL_AppEvent  (void *appstate, SDL_Event *event); void          SDL_AppQuit   (void *appstate, SDL_AppResult result);</p>
+<p>declared in SDL3/SDL_main.h under <code>#ifdef SDL_MAIN_USE_CALLBACKS</code>, inside the header's <code>extern &quot;C&quot;</code> block — which is why the definitions the macro writes get C linkage automatically, without us saying so.</p>
+<p>SDL_APP_CONTINUE / SDL_APP_SUCCESS / SDL_APP_FAILURE   (SDL3/SDL_init.h)</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="ENGINE_MAIN">ENGINE_MAIN</h3>
+<pre class="api-sig"><code>#define ENGINE_MAIN(AppType)</code></pre>
+<p>Define a program's entry point in terms of an <a href="platform-app.html#app"><code>engine::app</code></a> subclass.</p>
+<pre class="api-as-is"><code>ENGINE_MAIN(my_app)</code></pre>
+<p>Write it at namespace scope, at the very bottom of the file, with no trailing semicolon needed (one is harmless). <code>AppType</code> must be default-constructible and derive from <a href="platform-app.html#app"><code>engine::app</code></a>.</p>
+<p>The macro contains no logic — four one-line forwards into <a href="platform-app.html#app_runner"><code>engine::app_runner</code></a> and nothing else. That is on purpose. A macro is code the debugger struggles to step through and the compiler reports odd line numbers for, so the only thing worth putting in one is the part that genuinely cannot be a function: here, the four fixed C symbol names SDL is going to look up.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

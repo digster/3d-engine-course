@@ -354,7 +354,9 @@
       const close = document.querySelector('.fig-zoom-close');
       if (close) { close.click(); }
       out.zoomClosed = !document.querySelector('.fig-zoom');
-      out.zoomOk = px !== null && px >= 9 && out.zoomClosed;
+      // A figure that is only a picture has no label to be readable.
+      const labelled = layerSvg !== null && layerSvg.querySelector('text') !== null;
+      out.zoomOk = layerSvg !== null && (!labelled || (px !== null && px >= 9)) && out.zoomClosed;
     }
   }
 
@@ -403,7 +405,9 @@
   out.eqBlocks = document.querySelectorAll('.eq').length;
   out.katexRendered = document.querySelectorAll('.katex').length;
   out.katexScriptTags = document.querySelectorAll('script[src*="katex"]').length;
-  out.katexOk = out.katexRendered === out.eqBlocks && out.katexScriptTags === 2;
+  // The pages of docs/api/ (Lesson 9.13) have no equations and do not load it. That is right as long as there are none.
+  const mathless = out.eqBlocks === 0 && document.querySelector('.katex-src') === null;
+  out.katexOk = out.katexRendered === out.eqBlocks && (out.katexScriptTags === 2 || (mathless && out.katexScriptTags === 0));
 
   // ---- 5. BADGE VOCABULARY ------------------------------------------------
   // The sheet carries two parallel badge systems and they are easy to cross:

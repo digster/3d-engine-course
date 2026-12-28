@@ -14,9 +14,29 @@
 
 #include <engine/platform/app.hpp>
 
+#include <engine/core/build_tree.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 
 namespace engine {
+namespace {
+
+/// Somebody clicks on a program, and nothing happens. That is the worst error message there is.
+/// Not while it is being worked on (the terminal says it), and never without a window: then a script
+/// is waiting, and nobody would press "OK".
+void say_why(const app_config& cfg)
+{
+    if (this_build().found() || cfg.draw_to == surface::headless) { return; }
+    const char* const name = cfg.identity.name != nullptr ? cfg.identity.name : cfg.title;
+    std::string text = std::string(name) + " has to stop.\n\n";
+    text += first_logged_error().empty() ? "It does not know why." : first_logged_error();
+    if (const std::string log = user_file("log.txt"); !log.empty()) { text += "\n\nThere is more in\n" + log; }
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, name, text.c_str(), nullptr);
+}
+
+} // namespace
+
 
 // ---- The defaults ---------------------------------------------------------
 //
@@ -46,7 +66,7 @@ void app::on_stop() {}
 // ---- The callbacks --------------------------------------------------------
 
 SDL_AppResult app_runner::init(void** appstate, std::unique_ptr<app> instance,
-                               int argc, char* argv[])
+                               int argc, char* argv[], const app_identity& who)
 {
     if (appstate == nullptr) { return SDL_APP_FAILURE; }
     *appstate = nullptr;
@@ -70,6 +90,7 @@ SDL_AppResult app_runner::init(void** appstate, std::unique_ptr<app> instance,
     // configure() runs before SDL exists, which is precisely why it takes argv:
     // a flag that chooses the surface must be read before the surface is made.
     app_config cfg = self->configure(argc, argv);
+    if (cfg.identity.name == nullptr) { cfg.identity = who; }
 
     // Lesson 5.3. Filled in for the app rather than by it: `--log` should work
     // on every program built on the engine, including the ones whose author
@@ -130,6 +151,7 @@ SDL_AppResult app_runner::iterate(void* appstate)
     //     present       ->  blit_framebuffer() + on_overlay() + present()
     //
     // Nothing about the loop changed. What changed is who says `while`.
+    ENGINE_ZONE("frame");   // 9.6: from here to the end, and everything named below is inside it
     sys.begin_frame();
 
     // Lesson 5.10. Exactly here, and nowhere else: input has just been published
@@ -141,14 +163,21 @@ SDL_AppResult app_runner::iterate(void* appstate)
 
     while (sys.next_step())
     {
+        ENGINE_ZONE("on_fixed_step");
         self->on_fixed_step(sys.steps().h());
     }
 
-    self->on_frame(sys.steps().alpha());
+    {
+        ENGINE_ZONE("on_frame");
+        self->on_frame(sys.steps().alpha());
+    }
 
-    sys.blit_framebuffer();
-    self->on_overlay();
-    sys.present();
+    {
+        ENGINE_ZONE("present");
+        sys.blit_framebuffer();
+        self->on_overlay();
+        sys.present();
+    }
 
     // And checked again at the BOTTOM, which is the check that matters: a quit
     // requested DURING this frame still lets the frame finish. `--shot` depends
@@ -187,13 +216,13 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
 {
     // The other end of the handoff. Wrapping the raw pointer back into a
     // unique_ptr means the instance is destroyed when this function returns, by
-    // the ordinary rules, even if on_stop() throws — which it will not, since the
-    // engine core has no exceptions, but the shape is right and costs nothing.
+    // the ordinary rules.
     const std::unique_ptr<app> owned(static_cast<app*>(appstate));
     if (!owned) { return; }
 
     if (result == SDL_APP_FAILURE)
     {
+        say_why(owned->sys().config());
         ENGINE_LOG_ERROR(engine::log_platform, "app: shutting down after a failure");
     }
 
@@ -206,11 +235,14 @@ void app_runner::quit(void* appstate, SDL_AppResult result)
         owned->on_stop();
     }
 
-    // Explicit rather than left to the platform's destructor, because the ORDER
-    // matters and only being explicit makes it visible: on_stop() may still touch
-    // the window (a GPU demo releases its device here), so the window must
-    // outlive it.
-    owned->sys().stop();
+    // And nothing more. There was a line here that stopped the platform, "explicit
+    // because the order matters" — and it made the order wrong. A derived class's
+    // members are destroyed before its base's, and the platform is a member of the
+    // base: left alone, C++ takes down the program's own things first, while there
+    // is still a window and an SDL for them to say goodbye to, and then the
+    // platform. With the line, SDL was gone when a job system's destructor asked it
+    // to wait for the threads, and `SDL_WaitThread` does not wait for a thread it
+    // no longer knows. Lesson 9.4; tests/teardown.cpp.
 }
 
 } // namespace engine

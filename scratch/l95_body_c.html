@@ -1,0 +1,112 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.5</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/gfx/world_renderer.hpp</code>, <code>engine/src/gfx/world_renderer.cpp</code></td><td>new</td><td>give it a world, and it draws it</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_assets.hpp</code>, <code>engine/src/gfx/gpu_assets.cpp</code></td><td>new</td><td>what is on the card, by handle and generation</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_skybox.hpp</code>, <code>engine/src/gfx/gpu_skybox.cpp</code></td><td>new</td><td>the class that 6.15's skybox shaders never had</td></tr>
+      <tr><td><code>engine/include/engine/gfx/cascade.hpp</code>, <code>engine/src/gfx/cascade.cpp</code></td><td>modified</td><td><code>fit_cascades</code>: where they look from, without drawing them</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_shadow.hpp</code>, <code>engine/src/gfx/gpu_shadow.cpp</code></td><td>modified</td><td>the cascades' uniforms from such a fit</td></tr>
+      <tr><td><code>engine/src/gfx/gpu_texture.cpp</code></td><td>modified</td><td>all six sides of a cube map</td></tr>
+      <tr><td><code>engine/include/engine/gfx/gpu_particles.hpp</code>, <code>engine/src/gfx/gpu_particles.cpp</code></td><td>modified</td><td>sparks in a pass with several samples</td></tr>
+      <tr><td><code>engine/include/engine/gfx/light.hpp</code>, <code>engine/src/gfx/shadow.cpp</code></td><td>modified</td><td><code>local_light::clear</code></td></tr>
+      <tr><td><code>engine/include/engine/gfx/renderable.hpp</code>, <code>engine/src/gfx/renderable.cpp</code></td><td>modified</td><td><code>spawn_model</code></td></tr>
+      <tr><td><code>engine/include/engine/asset/asset_store.hpp</code></td><td>modified</td><td><code>edit_mesh</code></td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>demos/world/main.cpp</code>, <code>demos/CMakeLists.txt</code></td><td>new, modified</td><td>Module 6 in one frame</td></tr>
+      <tr><td><code>tests/gpu/renderer.cpp</code></td><td>new</td><td>nineteen questions about small pictures</td></tr>
+      <tr><td><code>tests/unit/check.hpp</code>, <code>main.cpp</code></td><td>modified</td><td>“skipped”, as an answer</td></tr>
+      <tr><td><code>tests/unit/assets.cpp</code>, <code>gfx.cpp</code></td><td>modified</td><td>three tests that need no card</td></tr>
+      <tr><td><code>tests/golden/compare.cpp</code>, <code>run.cmake</code></td><td>modified</td><td>a golden that may be out by three steps</td></tr>
+      <tr><td><code>tests/mutate.py</code>, <code>tests/CMakeLists.txt</code></td><td>modified</td><td><code>--gpu</code>: fourteen bugs; the second test program</td></tr>
+      <tr><td><code>.github/scripts/run-gpu.sh</code></td><td>modified</td><td>CI's graphics job, for which “skipped” is an error</td></tr>
+      <tr><td><code>scratch/verify_95.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in six parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The golden itself, <code>tests/golden/world.ppm</code>, is a picture and not a listing. Look at what <code>world --shot</code>
+    draws, and if it is Figure 1, make your own with <code>cmake --build build --target bless_world</code>.
+  </p>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS. The shaders must be compiled, so <code>shadercross</code> must be on your PATH (4.3):</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/world
+./build/demos/world --without sky,shadows
+./build/demos/world --graph
+ctest --test-dir build -L gpu --output-on-failure</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\world.exe
+.\build\demos\RelWithDebInfo\world.exe --without sky,shadows
+.\build\demos\RelWithDebInfo\world.exe --graph
+ctest --test-dir build -C RelWithDebInfo -L gpu --output-on-failure</code></pre>
+
+  <p>On a machine without a screen, or without a card (Linux, with <code>mesa-vulkan-drivers</code>):</p>
+
+  <pre><code class="lang-bash">SDL_VIDEODRIVER=offscreen ./build/demos/world --shot world.ppm</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    A courtyard at dusk. Drag with the mouse to turn, and use the wheel to come closer. A blue spotlight goes round, the rings
+    turn, a figure walks on the spot, and sparks fly from the brazier and bounce. Turn until you look into the low sun: it glows, and
+    the posts' shadows come towards you. The line at the top changes as you turn, because what is behind you is not drawn. And the
+    log has this, once, with <code>--shot</code>:
+  </p>
+
+  <pre><code class="lang-text">world: 83 renderables, 49 visible, 13 draw calls, 21902 triangles;
+       219 shadow draws, 2 lamps; 31 passes, 2 uploads</code></pre>
+
+  <p>
+    CTest reports two tests with the label <code>gpu</code>, both passed. If it says <code>Skipped</code>, read §8.3. The harness ends
+    with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    A renderer is now one object. It asks the registry for cameras, meshes and lamps, uploads what the card does not have
+    yet, throws out what nobody will see, puts the rest in the one order that works, writes the frame down as 31 passes and
+    lets the graph run them. A program on the other side of the hatch has entities and a call to <code>draw</code>.
+  </p>
+
+  <p>
+    Putting parts together tests them, in the only way that counts. A vector moved its meshes, a lamp could not leave its lantern, the sun
+    shone twice, and all six sides of every sky were the same one. Each part had passed its own tests. Now the
+    whole has some too, and they run without a screen, and say so when they do not run.
+  </p>
+
+  <p>
+    <strong>Next: 9.6 — Profiling.</strong> The lantern's frame takes 20&nbsp;ms on the processor, the courtyard takes 90 on a pretended
+    card and nobody knows how many on yours, 219 shadow draws are waiting to be batched, and one thread of 9.4 runs at two speeds for no
+    known reason. It is time to stop guessing.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Erich Gamma and others, <em>Design Patterns</em>, 1994, the chapter on <em>Facade</em>: ten pages, and the warning in them is that
+        a facade must not become the only way in.</li>
+    <li>Yuriy O'Donnell, <a href="https://www.gdcvault.com/play/1024612/FrameGraph-Extensible-Rendering-Architecture-in">FrameGraph:
+        Extensible Rendering Architecture in Frostbite</a>, GDC 2017: the same frame with several hundred passes.</li>
+    <li>Tomas Akenine-Möller and others, <em>Real-Time Rendering</em>, 4th edition, chapter 18 on pipeline optimization and chapter 20 on
+        what to do when there are more lamps than ours can take.</li>
+    <li>Sébastien Lagarde and Charles de Rousiers, <a href="https://seblagarde.wordpress.com/2015/07/14/siggraph-2014-moving-frostbite-to-physically-based-rendering/">Moving
+        Frostbite to Physically Based Rendering</a>, SIGGRAPH 2014, §4.6 to 4.9: a sun and a sky that do not add up to two suns.</li>
+    <li>SDL's own page on <a href="https://wiki.libsdl.org/SDL3/CategoryGPU">the GPU API</a>, the part about <em>cycling</em>: when a buffer that is
+        still in use is written to, and what happens to the old one.</li>
+  </ul>

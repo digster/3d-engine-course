@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/bounds.hpp · Engine API</title>
+<meta name="description" content="an axis-aligned box, and what it is for.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-axis_angle.html"><span class="dir">← Previous</span><span class="ttl">math/axis_angle.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-complex.html"><span class="dir">Next →</span><span class="ttl">math/complex.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>bounds.hpp</h1>
+  </div>
+<p class="deck">an axis-aligned box, and what it is for.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/bounds.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#aabb"><code>aabb</code></a> An axis-aligned bounding box, stored as its two extreme corners.</li><li><a href="#transformed"><code>transformed</code></a> The axis-aligned box containing this box's eight corners after <code>m</code>.</li><li><a href="#sphere"><code>sphere</code></a> A ball: a centre and a radius.</li><li><a href="#bounds_of"><code>bounds_of</code></a> The axis-aligned box containing every point in <code>points</code>.</li><li><a href="#bounding_sphere"><code>bounding_sphere</code></a> The sphere centred on the box's centre that contains the box.</li></ul></details>
+<div class="api-about"><p>**MOVED HERE IN LESSON <a href="../lessons/08-04-collision-primitives.html">8.4</a>, from <code>engine/gfx/bounds.hpp</code>, and the move is the lesson's smallest edit and its clearest one.** Nothing in this file has ever been about graphics: it includes <code>math/vec3.hpp</code> and <code>math/mat4.hpp</code> and nothing else, and every line of it is geometry. It lived under <code>gfx/</code> because 6.8's shadow fitting is who needed it first, which is how most headers end up where they are.</p>
+<p>That was free until 8.4, when the collision tests wanted the same type — and <code>phys/</code> including a <code>gfx/</code> header would have been the engine's FIRST edge from simulation to rendering, in the wrong direction, entrenched two lessons later by the broadphase and the manifold cache. The alternative was a second <a href="math-bounds.html#aabb"><code>aabb</code></a> in <code>phys/</code>, which is the duplication this file was created to end (see below: three call sites is the rule, and there were three). Six include lines and an include guard, once, against a layering inversion that would have been quoted as precedent forever.</p>
+<p>Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>. This struct has existed three times already, written out by hand each time: <code>demos/gltf_view</code> accumulates a <code>bounds_min_</code>/<code>bounds_max_</code> pair to frame its camera, <a href="gfx-mesh.html#mesh_report"><code>mesh_report</code></a> measures an extent to report it, and Lesson <a href="../lessons/06-06-gltf.html">6.6</a>'s importer walks every position of every primitive for the same reason. Three call sites is the rule this course uses for promoting a pattern into a type (Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a>'s <a href="gfx-projector.html#projector"><code>projector</code></a>, 3.8's <a href="gfx-raster.html#fill_style"><code>fill_style</code></a>), and a fourth arrives in this lesson: <strong>a directional light has no position, so its shadow frustum has to be fitted to something, and the thing it is fitted to is this.</strong></p>
+<p>WHY A BOX AND NOT A SPHERE. A sphere is smaller to store, cheaper to transform, and rotation-invariant — genuinely better for a lot of culling. It is the wrong shape <em>here</em> for one reason: the quantity a shadow map needs is the extent of the scene <strong>along the light's three axes</strong>, and a box already answers that question directly in whatever frame you put it in, while a sphere would have to be re-tightened. Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>'s frustum culling will want both and will say so then.</p>
+<p><strong>LESSON <a href="../lessons/06-16-frustum-culling.html">6.16</a> SAYS SO NOW</strong>, and it wanted both for exactly the reason above, read in the other direction. A frustum test against a sphere is four multiplies and an add against ONE plane and it needs no corner selection; a box needs three comparisons to choose a corner before it can do the same arithmetic. So the sphere is the cheap first question and the box is the precise second one — and <a href="../lessons/06-16-frustum-culling.html">6.16</a> §7 measures whether asking the cheap one first is worth it, which turned out to depend on the answer's distribution rather than on the arithmetic. <a href="math-bounds.html#bounding_sphere"><code>bounding_sphere</code></a> below is the conversion, and it is deliberately the LOOSE one: see its own comment.</p>
+<p>WHAT AN AABB IS NOT. It is not the object. <a href="math-bounds.html#transformed"><code>transformed()</code></a> below returns the box that contains the transformed <em>box</em>, which is generally larger than the box that contains the transformed <em>object</em> — rotate a long thin rod by 45° and the enclosing box grows by up to sqrt(3). That looseness is the price of axis-alignment and it is why the function is named for what it does rather than for what a caller might wish it did.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="aabb">aabb</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> aabb</code></pre>
+<p>An axis-aligned bounding box, stored as its two extreme corners.</p>
+<p><strong>A default-constructed box is EMPTY, and it is empty by being inside out</strong> — <code>min</code> holds +infinity and <code>max</code> holds -infinity. That is not a trick, it is the identity element for <a href="gfx-gpu_mesh.html#expand"><code>expand</code></a>: growing an empty box by a point gives exactly that point, with no "is this the first one?" branch at the call site. A first-point special case is the single most common bug in bounds code, and this representation removes the opportunity rather than documenting it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-min"><a href="math-vec3.html#vec3">vec3</a> min{ 1e30f, 1e30f, 1e30f}</span>
+<span id="aabb-max"><a href="math-vec3.html#vec3">vec3</a> max{-1e30f, -1e30f, -1e30f}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Has anything been added? False for the inside-out default.</p>
+<p>Checked on one axis, because <a href="gfx-gpu_mesh.html#expand"><code>expand</code></a> only ever writes all three together — there is no way to reach a box that is empty in x and not in y.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-expand"><span class="api-k">void</span> expand(<a href="math-vec3.html#vec3">vec3</a> p)</span></code></pre><div class="api-doc"><p>Grow to include <code>p</code>. The one mutator, and every other builder calls it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-expand-2"><span class="api-k">void</span> expand(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; other)</span></code></pre><div class="api-doc"><p>Grow to include all of <code>other</code>. A no-op if <code>other</code> is empty, which falls out of the inside-out representation without a test.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-grow"><span class="api-k">void</span> grow(<span class="api-k">float</span> m)</span></code></pre><div class="api-doc"><p>Push every face out by <code>m</code>. Negative shrinks, and is not guarded: a box shrunk past itself is inside out, which <code>empty()</code> already reports.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-centre"><a href="math-vec3.html#vec3">vec3</a> centre() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-extent"><a href="math-vec3.html#vec3">vec3</a> extent() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The full width on each axis — <code>max - min</code>. Zero on an axis where the box is a plane, which a ground quad genuinely is.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-radius"><span class="api-k">float</span> radius() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Half the length of the box's diagonal — the radius of the smallest sphere centred on <code>centre()</code> that contains it.</p>
+<p>Used to frame a camera, and used in Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a> to decide how far behind the scene a directional light's near plane has to start.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="aabb-corners"><span class="api-k">void</span> corners(<a href="math-vec3.html#vec3">vec3</a> out[8]) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The eight corners, written into <code>out</code>.</p>
+<p><strong>The order is (x, then y, then z) with x varying fastest</strong>, so corner <code>i</code> takes <code>max.x</code> when bit 0 is set, <code>max.y</code> when bit 1 is set and <code>max.z</code> when bit 2 is set. Fixed here so that a test can name a corner by index and mean the same one every time.</p></div></div>
+</section>
+<section class="api-i"><h3 id="transformed">transformed</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> transformed(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m)</code></pre>
+<p>The axis-aligned box containing this box's eight corners after <code>m</code>.</p>
+<p><strong>Read the name literally.</strong> This is the box around the transformed BOX, not the box around the transformed contents — and under a rotation the two are different, because an axis-aligned box has to grow to stay axis-aligned. Applying it twice compounds that growth, which is the reason a scene keeps object-space bounds and transforms them once rather than caching world-space ones and re-transforming.</p>
+<p>Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a> uses it in the direction that is exactly right: world -&gt; light space, once, to find the extent of the scene along the light's axes.</p>
+</section>
+<section class="api-i"><h3 id="sphere">sphere</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> sphere</code></pre>
+<p>A ball: a centre and a radius. <strong>The other bounding volume</strong>, Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>.</p>
+<p>Four floats against a box's six, and the saving is not the point — the point is that a sphere is <strong>rotation-invariant</strong>, so a rotating object's bounding sphere is a translation of the same sphere while its bounding box has to be rebuilt. That is the whole reason engines keep both: a box is tighter, a sphere is cheaper to keep true.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="sphere-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sphere-radius"><span class="api-k">float</span> radius = -1.0f</span></code></pre><div class="api-doc"><p>NEGATIVE means empty, matching <a href="math-bounds.html#aabb"><code>aabb</code></a>'s inside-out</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sphere-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="bounds_of">bounds_of</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#aabb">aabb</a> bounds_of(std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; points)</code></pre>
+<p>The axis-aligned box containing every point in <code>points</code>.</p>
+<p>A free function over a span rather than a member of anything, because the callers do not agree on what owns the points: Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a> hands it a mesh's <code>vertices</code>, and 6.8's <a href="gfx-shadow.html#shadow_map"><code>shadow_map::bounds_of</code></a> walks objects instead because it wants the tight WORLD box and not the box of a box. Both spellings are correct for what they ask; §5 of Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a> is about which question to ask.</p>
+</section>
+<section class="api-i"><h3 id="bounding_sphere">bounding_sphere</h3>
+<pre class="api-sig"><code><a href="math-bounds.html#sphere">sphere</a> bounding_sphere(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre>
+<p>The sphere centred on the box's centre that contains the box.</p>
+<p><strong>This is the LOOSE conversion and it is loose by a factor of sqrt(3) in radius</strong>, because a cube's half-diagonal is sqrt(3) times its half-side. In volume that is 3*sqrt(3)*pi/6 ≈ <strong>2.72x</strong> the box for a cube — so a sphere derived this way rejects strictly less than the box it came from, and using it as a <em>replacement</em> for the box test would be a worse culler wearing a cheaper coat.</p>
+<p>It is here because Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a> uses it as a <strong>pre-test</strong>, where being loose is exactly the required property: a volume that contains the box can only ever produce false keeps, never a false reject, so a box test behind it is still the final word. Being loose costs accepted work; being tight would cost correctness.</p>
+<p>The tighter answer — the minimal enclosing sphere of the original POINTS rather than of their box — is Welzl's algorithm, is O(n) expected, and is genuinely worth it for a mesh you bake once. It is Exercise 6 rather than engine code, because the pre-test's whole value is that it is nearly free and a better sphere does not change what the box behind it decides.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

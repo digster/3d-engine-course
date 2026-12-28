@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/draw_order.hpp · Engine API</title>
+<meta name="description" content="the first thing this engine has to decide BEFORE it draws.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-depth_buffer.html"><span class="dir">← Previous</span><span class="ttl">gfx/depth_buffer.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-font.html"><span class="dir">Next →</span><span class="ttl">gfx/font.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>draw_<wbr>order.hpp</h1>
+  </div>
+<p class="deck">the first thing this engine has to decide BEFORE it draws.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/draw_order.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#view_depth"><code>view_depth</code></a> How far along the view axis a point is.</li><li><a href="#draw_key"><code>draw_key</code></a> One entry in a frame's draw list, as the sort sees it.</li><li><a href="#order_report"><code>order_report</code></a> What ordering the frame's draw list needed.</li><li><a href="#order_draws"><code>order_draws</code></a> Partition into <code>[opaque and masked][blended, back to front]</code>.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-11-transparency.html">6.11</a>, and the reason this file exists is one sentence long:</p>
+<p><strong>The z-buffer is a sort, and it only sorts things that stop the light.</strong></p>
+<p>Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> put it exactly that way and it has been true for eight lessons. Opaque geometry has never needed ordering, in any of the demos, in either renderer, because the depth test resolves visibility per PIXEL and a per-pixel answer does not care what order the pixels arrived in. That is a remarkably strong property and it is easy to stop noticing you have it.</p>
+<p>Blending takes it away. <a href="gfx-blend.html#over"><code>over</code></a> is not commutative — red over blue is not blue over red — so the moment two transparent surfaces overlap, the order they were drawn in is part of the answer. There is no per-pixel structure that fixes this, because the information needed (every fragment along the ray, sorted) is exactly what a depth buffer throws away in order to be one number deep.</p>
+<p>So the engine acquires a per-frame sort. Three things about it are worth having in mind before reading the code:</p>
+<p>IT IS PER OBJECT, AND THAT IS NOT ENOUGH. Sorting whole draws is correct when transparent objects do not interpenetrate and is wrong when they do — and no ordering of two intersecting quads is right, which the lesson's §6 shows rather than asserts. This is the ninety-percent picture; the missing ten percent is order- independent transparency, named in <code>blend.hpp</code> and not built. IT IS AXIAL DEPTH, NOT DISTANCE. <a href="math-vec2.html#dot"><code>dot(p - eye, forward)</code></a>, the same quantity Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a> chose for cascade selection and for the same reason: <a href="math-complex.html#length"><code>length(p - eye)</code></a> is up to 22% larger at the corner of a 60-degree frame, which would sort a wide-angle frame by how far things are from the CAMERA rather than by how far they are ALONG the view — and reorder objects that are side by side. MASKED GEOMETRY DOES NOT BELONG IN IT. A discarded fragment writes no depth and no colour, so it occludes nothing and no order can be wrong. Masked draws go with the opaque ones. Sorting them would be a per-frame sort over every leaf of every tree in the scene, in exchange for nothing at all — and it is a genuinely common mistake, because "transparent" reads like one category.</p>
+<p>Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a>'s frustum culling wants this same traversal — walk the draw list, compute a per-object quantity, partition — which is why the bucketing below is a general <code>span</code> operation over indices rather than something wired into either renderer.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="view_depth">view_depth</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> view_depth(<a href="math-vec3.html#vec3">vec3</a> world, <a href="math-vec3.html#vec3">vec3</a> eye, <a href="math-vec3.html#vec3">vec3</a> forward)</code></pre>
+<p>How far along the view axis a point is. <strong>Not</strong> how far away it is.</p>
+<dl class="api-params"><dt><code>world</code></dt><dd>the point, in world space — a transparent object's centre</dd><dt><code>eye</code></dt><dd>the camera's position</dd><dt><code>forward</code></dt><dd>the camera's forward axis, unit length (course conventions §2: the camera looks down its own −Z)</dd></dl>
+<p>Negative for anything behind the camera, which is a useful answer rather than an error: it sorts to the far end of a back-to-front list, which is where something behind you belongs.</p>
+</section>
+<section class="api-i"><h3 id="draw_key">draw_key</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> draw_key</code></pre>
+<p>One entry in a frame's draw list, as the sort sees it.</p>
+<p><strong>It carries an INDEX, not a draw.</strong> The sort permutes these sixteen-byte records and the caller then walks its own array in the order they name, which keeps the sort's memory traffic proportional to the number of objects rather than to the size of whatever a draw happens to be — <a href="gfx-gpu_scene.html#gpu_draw_item"><code>gpu_draw_item</code></a> is 140 bytes, and moving those around to reorder them would be sorting the wrong thing. It is the same argument Lesson <a href="../lessons/05-06-data-oriented-design.html">5.6</a> made about the ECS: sort keys, not payloads.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_key-index"><span class="api-k">int</span> index = 0</span></code></pre><div class="api-doc"><p>Where this draw lives in the caller's array. Untouched by the sort except by being moved.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_key-depth"><span class="api-k">float</span> depth = 0.0f</span></code></pre><div class="api-doc"><p>Axial view depth of the object's centre — <a href="gfx-draw_order.html#view_depth"><code>view_depth</code></a> above. Only read for <a href="gfx-blend.html#alpha_mode"><code>alpha_mode::blend</code></a> entries; the others keep whatever the caller put here, and the caller is free not to compute it for them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="draw_key-mode"><a href="gfx-blend.html#alpha_mode">alpha_mode</a> mode = alpha_mode::opaque</span></code></pre><div class="api-doc"><p>Which bucket. The whole reason this is on the key rather than looked up through the index is that the partition is the hot half of this operation and a pointer chase per comparison would dominate it.</p></div></div>
+</section>
+<section class="api-i"><h3 id="order_report">order_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> order_report</code></pre>
+<p>What ordering the frame's draw list needed. Counters, not correctness.</p>
+<p>The same shape as <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats::ideal_pipeline_binds</code></a> (<a href="../lessons/04-08-porting-the-scene.html">4.8</a>) and for the same purpose: <strong>make the policy measurable instead of arguable.</strong> A frame whose <code>out_of_order</code> is zero paid for a sort it did not need, and a frame with three hundred blended draws is telling you something about the scene rather than about the sort.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="order_report-opaque"><span class="api-k">int</span> opaque = 0</span></code></pre><div class="api-doc"><p>entries drawn in the first pass, unsorted</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="order_report-masked"><span class="api-k">int</span> masked = 0</span></code></pre><div class="api-doc"><p>…of which were alpha-tested. Counted separately, drawn together.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="order_report-blended"><span class="api-k">int</span> blended = 0</span></code></pre><div class="api-doc"><p>entries in the sorted tail</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="order_report-out_of_order"><span class="api-k">int</span> out_of_order = 0</span></code></pre><div class="api-doc"><p>Adjacent pairs of blended entries that were in the WRONG order when they arrived — measured before the sort runs.</p>
+<p><strong>A lower bound on the work, not the work</strong>, and deliberately so: it is one pass over the tail rather than the O(n²) inversion count, and a single object in the wrong place can produce one adjacent inversion while needing n swaps. What it answers exactly is "did this frame's draw list arrive already sorted", which is the question worth asking every frame — a scene whose objects barely move usually answers yes, and that is when a re-sortable cached order starts to look attractive.</p></div></div>
+</section>
+<section class="api-i"><h3 id="order_draws">order_draws</h3>
+<pre class="api-sig"><code><a href="gfx-draw_order.html#order_report">order_report</a> order_draws(std::span&lt;<a href="gfx-draw_order.html#draw_key">draw_key</a>&gt; keys)</code></pre>
+<p>Partition into <code>[opaque and masked][blended, back to front]</code>.</p>
+<p><strong>Two operations, and only the second one is a sort.</strong> The partition is stable, so opaque draws keep whatever order the caller gave them — which matters, because that order is usually the one Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a> sorted by pipeline, and undoing it to make room for transparency would trade three pipeline binds for one per draw.</p>
+<p>The tail is sorted by <strong>descending</strong> depth: farthest first, because <a href="gfx-blend.html#over"><code>over</code></a> composites the source on top of what is already there, so what is already there has to be everything further away. Getting this backwards produces a picture that is subtly, consistently wrong — the near pane of glass tinting the far one instead of the other way round — and it is easy not to notice with only two objects, which is why <code>verify_611</code> §F checks the composite numerically rather than by eye.</p>
+<p>**<code>std::stable_sort</code> and not <code>std::sort</code>**, for a reason that shows up as flicker rather than as a wrong picture: two transparent objects at exactly the same depth (a decal on a pane, two leaves on one branch) have no correct order, and an unstable sort is free to pick a different one every frame as their depths wobble in the last bit. Stability makes "no correct order" at least mean "the same order as last frame".</p>
+<dl class="api-params"><dt><code>keys</code></dt><dd>modified in place; every entry survives, none is dropped</dd></dl>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,273 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-01-hardening-the-build.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.1 — Hardening the Build</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-03-multithreading.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.3 — Multithreading: Data Hazards and Safety Rules</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.2</div>
+    <h1>A Testing Strategy for Engine Code</h1>
+    <p class="deck">
+      This course has printed a test program on nearly every page since Lesson 5.4. I ran all fifty-three of them today.
+      Nineteen pass, twenty-one fail, thirteen no longer compile, and <strong>not one of the failures is a bug</strong>,
+      which is the worst thing a test can say. So this lesson builds something smaller that stays true: seventy-six tests
+      in a framework of two hundred lines, twelve pictures, one and a third seconds. Most of it is about where right
+      answers come from when nobody has written them down. Then I broke the engine on purpose, fifty times, to see what
+      the tests would notice. The first version noticed <strong>twenty-seven</strong>. More than half of what it missed was in
+      code the tests were running. Working down that list found a line that does nothing, and a function that draws the whole
+      world when nothing is visible. And the first time the tests ran on a Mac, one ray in twenty-four fell
+      <strong>between two triangles</strong> that share an edge. On Windows, nothing ran at all.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="02-02-triangle-edge-functions.html">2.2 — Triangles: Edge Functions</a>,
+          <a href="05-04-handles.html">5.4 — Handles</a>,
+          <a href="08-08-broadphase.html">8.8 — Broadphase: A Uniform Grid</a>,
+          <a href="09-01-hardening-the-build.html">9.1 — Hardening the Build</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>tests/CMakeLists.txt</code>, <code>tests/unit/check.hpp</code> and <code>main.cpp</code> <em>(new)</em>,
+            eight files of tests in <code>tests/unit/</code> <em>(new)</em>,
+            <code>tests/golden/compare.cpp</code>, <code>run.cmake</code> and twelve small pictures <em>(new)</em>,
+            <code>tests/mutate.py</code> <em>(new)</em>,
+            <code>engine/include/engine/gfx/instancing.hpp</code>, <code>instancing.cpp</code>,
+            <code>engine/src/phys/character.cpp</code>,
+            <code>CMakeLists.txt</code>, <code>cmake/BuildRules.cmake</code>, <code>cmake/EngineHelpers.cmake</code>,
+            <code>demos/CMakeLists.txt</code>, <code>.github/workflows/ci.yml</code>,
+            <code>scratch/verify_92.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd><code>ctest</code> answers “did I break it?” in a second and a half, on four toolchains, and you know how much
+            that answer is worth: 49 planted bugs in 50.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…find a right answer to test against: a law, a slower twin, a number worked out by hand, or a picture somebody
+          approved, and say what each of the four cannot see.</li>
+      <li>…write tests on random input that fail with a seed you can bring back.</li>
+      <li>…measure a test suite by breaking the code, and read the list of what survived.</li>
+      <li>…design a golden image that passes on another processor and still notices one wrong pixel.</li>
+      <li>…make time, input, the sound card and chance into things a test can hold.</li>
+      <li>…decide what is not worth testing.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: fifty-three programs</a></li>
+      <li><a href="#intuition">Building intuition: a question you know the answer to</a></li>
+      <li><a href="#framework">Two hundred lines</a></li>
+      <li><a href="#answers">Where right answers come from</a></li>
+      <li><a href="#break">Break it on purpose</a></li>
+      <li><a href="#pictures">Pictures</a></li>
+      <li><a href="#resists">What resists</a></li>
+      <li><a href="#not">What not to test</a></li>
+      <li><a href="#implementation">Writing it</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: fifty-three programs</h2>
+
+  <p>
+    Every lesson since 5.4 has come with a harness: a program that checks what the lesson claims, printed in full on its
+    page. Each was run on the day it was written, and passed. What are they worth now?
+  </p>
+
+@@FIG_CENSUS@@
+
+  <p>
+    Look at what went wrong with the ones that are not green.
+  </p>
+
+  <ul>
+    <li><strong>Thirteen do not compile.</strong> A type was renamed, a header moved, a struct gained a member. Nobody
+        updated them, because nobody was told.</li>
+    <li><strong>Fourteen compare a hash of a picture.</strong> The hash was made on one Mac. On this machine the same
+        code draws the same picture with a few last bits different, and a hash has one opinion about that. Those harnesses
+        could pass on exactly one computer.</li>
+    <li><strong>Four say that something is faster than something else.</strong> It was, there, that day.</li>
+    <li><strong>Three depend on last bits, or on a chaotic system</strong> that magnifies them.</li>
+  </ul>
+
+  <p>
+    Not one of the thirty-four has found a bug. And that is how a test suite dies. It is red for reasons that do not
+    matter, so people learn to ignore it, and then it is red for a reason that does. A harness was the right tool for its
+    own lesson: it is a laboratory notebook, a record of what was measured. A <em>test</em> has a different job. It must be
+    true on every machine, on every day, unless something is broken.
+  </p>
+
+  <p>
+    And there are things that only a test can catch. Lesson 9.1 lined up ten bugs against every other net we have. The
+    last, 6.19's index that wrapped at 65,536 and drew a different triangle, went through all of them: no warning, no
+    crash, no complaint from any sanitizer. Every instruction was correct, and the answer was wrong.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: a question you know the answer to</h2>
+
+  <p>
+    A test is a question to which you already know the answer. You ask the code, compare, and complain. The machinery for
+    asking and complaining is small, and the next section is all of it. The interesting part is “already know”. If
+    <code>rotate(q, v)</code> returns (0.3719, −1.0226, 0.8815), is that right?
+  </p>
+
+  <p>
+    You cannot tell by looking. Pasting the number into a test makes a test that the function still returns what it
+    returned, mistake included. What you <em>can</em> say, without knowing the number, is a good deal: that vector is as
+    long as <code>v</code>; turning it back gives <code>v</code>; a matrix made from <code>q</code> gives the same three
+    numbers. Those are true for every <code>q</code> and <code>v</code>, so you need not choose them. Let the machine
+    choose ten thousand.
+  </p>
+
+  <p>
+    People who write tests for a living call the source of the right answer an <strong>oracle</strong>. Most of this lesson
+    is about finding one.
+  </p>
+
+  <h2 id="framework">3. Two hundred lines</h2>
+
+  <p>
+    Four things are needed: a way to say what a test is, a way to say what must be true, a way to run some of them, and a
+    message that saves you from opening the debugger. That is <code>tests/unit/check.hpp</code> and
+    <code>main.cpp</code>, 231 lines without their comments. Two pieces of it deserve a look.
+  </p>
+
+@@SNIP:macro@@
+
+  <p>
+    <code>TEST</code> makes a function and a global object whose constructor puts the function on a list. Globals are built
+    before <code>main</code> starts, so by then the list is complete, and nobody has to maintain it. That is the one trick
+    in every C++ test framework there is.
+  </p>
+
+@@SNIP:random@@
+
+  <p>
+    A random test that fails once in a thousand runs and cannot be repeated is worse than none. So each repetition gets its
+    own seed, and a failure prints it:
+  </p>
+
+  <pre><code class="lang-text">tests/unit/gfx.cpp:231: drawn == static_cast&lt;int&gt;(visible.size())
+    1 and 0
+    with --seed 648208758
+FAILED gfx.batching_draws_everything_once</code></pre>
+
+  <p>
+    That is a real one, and §5 comes back to it. <code>engine_tests gfx.batching_draws_everything_once --seed
+    648208758</code> runs that repetition alone, the same on every platform, which is why the generator is ours: the
+    standard's engines are portable, and its distributions are not.
+  </p>
+
+  <h2 id="answers">4. Where right answers come from</h2>
+
+@@FIG_ORACLES@@
+
+  <h3>4.1 — A law</h3>
+
+  <p>
+    Mathematics is the easy half of an engine to test, because every function has a law. A rotation keeps lengths. An
+    inverse undoes. Sampling a clip at a key gives the key. Writing a mesh and reading it gives the mesh. And when five
+    triangles fan out around a point, each pixel of the fan belongs to one of them, and not to two:
+  </p>
+
+@@SNIP:fan@@
+
+  <p>
+    What a law cannot see is a mistake shared by both sides. My first test of <code>transform</code> turned one into a
+    matrix, took the matrix apart, and compared. Then I made a deliberate mistake in the first half, scaling the height by
+    the width, and the test passed. It was comparing the function with itself.
+  </p>
+
+  <h3>4.2 — A slower twin</h3>
+
+  <p>
+    Most clever code in an engine is a fast way to get an answer that has an obvious slow way. The grid of Lesson 8.8 finds
+    the pairs that touch; so do two nested loops. 8.14's tree finds the first triangle on a ray; so does looking at every
+    triangle. A handle pool behaves like a map, and an ECS like a table with a row for each entity. The slow version is ten
+    lines, too plain to be wrong and too slow to ship. Give both the same input, chosen at random, and compare.
+  </p>
+
+@@SNIP:grid@@
+
+  <p>
+    For something with a memory, do a few hundred random things to both and compare after each. That is how a stale handle
+    gets reused in ways nobody would think of writing down.
+  </p>
+
+  <p>
+    Sometimes there are two clever ways, and they can check each other. Lesson 8.4 decides whether two boxes touch by
+    trying fifteen axes, and 8.5's GJK by walking a simplex. They have nothing in common but the question. If they ever
+    disagree, one is wrong.
+  </p>
+
+  <h3>4.3 — By hand</h3>
+
+  <p>
+    A law says nothing about <em>which</em> of the lawful answers is meant. Quaternions may multiply in either order. A
+    rasterizer that gives shared pixels to the bottom-left triangle has no gaps and no overlaps, exactly like ours. There,
+    write down one case.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A cube one metre on a side with a mass of 2&nbsp;kg, pushed at the middle of its top edge with
+    1&nbsp;N·s to the right. Its velocity is 1/2&nbsp;m/s. The push is 0.5&nbsp;m above the centre, so the angular impulse
+    is 0.5, clockwise seen from the front, which is about −z. The cube's moment of inertia is ms²/6&nbsp;=&nbsp;1/3. So it
+    turns at 0.5&nbsp;/&nbsp;(1/3)&nbsp;=&nbsp;<strong>1.5&nbsp;rad/s about −z</strong>. The test has those numbers in it,
+    and the comment has this paragraph.
+  </p>
+
+  <p>
+    Take the numbers from somewhere other than the program. The test that the lantern has 3,848 triangles got that from the
+    file, read by another program. I had guessed 140 triangles for another model, and the honest thing to do when the test
+    failed was to count them again somewhere else, and not to paste what the loader printed.
+  </p>
+
+  <h3>4.4 — How close is close?</h3>
+
+  <p>
+    Floating-point answers are compared with a tolerance, and there is a temptation to raise it until the test passes. Work
+    it out instead. A <code>float</code> carries seven digits, so near 100 it is good to 0.000008. A dozen operations each
+    lose up to half of that. A tolerance of 0.0001 for a point a hundred metres away is about ten times what the arithmetic
+    can do, and a hundredth of what you could see. Write that down beside it. If the code then misses it by a factor of a
+    thousand, you have learned something, and if by a factor of two, your estimate was poor.
+  </p>
+
+  <h3>4.5 — Random is not thorough</h3>
+
+  <p>
+    Random numbers miss exactly the cases that people make. One of the planted bugs in the next section drops a triangle's
+    corner when it lies <em>exactly</em> on the near plane. A thousand random triangles did not notice, because a random
+    float is never exactly anything. In a level built on a grid it happens all the time. The test now draws whole numbers
+    from a small range, so that a third of its corners are on the plane.
+  </p>
+
+  <p>
+    And when the inputs can all be tried, try them. There are 256 bytes and 65,536 half floats. Those tests do not sample.
+    They finish.
+  </p>

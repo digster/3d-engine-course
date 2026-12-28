@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/save_file.hpp · Engine API</title>
+<meta name="description" content="replace a file, or leave it alone.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-profile.html"><span class="dir">← Previous</span><span class="ttl">core/profile.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-spsc_queue.html"><span class="dir">Next →</span><span class="ttl">core/spsc_queue.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>save_<wbr>file.hpp</h1>
+  </div>
+<p class="deck">replace a file, or leave it alone.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/save_file.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#save_file"><code>save_file</code></a> Put <code>bytes</code> into the file <code>path</code>.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="save_file">save_file</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> save_file(<span class="api-k">const</span> <span class="api-k">char</span>* path, std::string_view bytes)</code></pre>
+<p>Put <code>bytes</code> into the file <code>path</code>. If there was one, it is replaced in one step when the new one is complete and on the disk: a full disk, a crash or a power cut costs you the new version and never both. False, and a line in the log, if it did not work; then nothing has changed.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

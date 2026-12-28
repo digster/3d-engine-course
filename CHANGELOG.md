@@ -127,6 +127,116 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.14 (written 2026-12-28).** The course is complete, and the engine is 1.0.0.
+[9.14](docs/lessons/09-14-capstone.html) is a game on the public API: `./build/demos/lamplighter` (WASD, Shift, Space, the mouse, R;
+`--bot` plays by itself). `engine/scene/physics_scene.hpp` puts physics into a level with two words, `solid` and `falling`;
+`engine/scene/figure.hpp` dresses an entity in an animated model, and `world` uses it. A key that goes down and up between two
+frames is no longer lost.
+
+**9.13 (written 2026-12-28).** The API can be looked up.
+[9.13](docs/lessons/09-13-documentation.html) adds [docs/api/](docs/api/index.html), a page for each public header made from its
+comments, and [docs/guide.html](docs/guide.html), a first game in six steps (`demos/first_game`). After a change to a public
+header run `python3 tools/apidoc.py`; `ctest` and CI check it. The navigation at the top of every lesson is readable again.
+
+**9.12 (written 2026-12-28).** Packages, and Direct3D 12.
+[9.12](docs/lessons/09-12-packaging.html) makes archives for other people: configure with `-DENGINE_SHIP=ON` and build
+`package_world`. `tests/package.py` tries the archive. A program outside its build directory writes `log.txt` into the user's own
+directory for it and shows an error in a window. **Fixed:** the renderer did not start on Direct3D 12 (the bloom shaders); a
+log file was empty after a crash; `world --shot` needs no screen. New options: `ENGINE_SHIP`, `ENGINE_PREBUILT_SHADERS`.
+
+**9.11 (written 2026-12-28).** Handles.
+[9.11](docs/lessons/09-11-gizmos.html) lets you click on things in the picture and pull at them. `engine/ui/gizmo.hpp` and
+`pick.hpp` know no window; `world_hands.hpp` joins them with the editor. `world_renderer::draw` takes a `debug_lines` and draws
+it on the card, as wide as you like, with the new `shaders/lines.*`: run the build with shadercross, or take the shaders from it.
+`debug_lines` has `ellipse` and `pen`.
+
+**9.10 (written 2026-12-28).** The editor.
+[9.10](docs/lessons/09-10-editor.html) puts an editor into `demos/world` (F1, or `--edit`): a tree, an inspector for every
+described component, undo and redo, duplicate, copy and paste as text, play, stop, save. `engine/ui/edit_session.hpp` is the
+logic and `engine/ui/world_editor.hpp` the panels; any program with a registry can use them. `debug_ui` draws with SDL_GPU as
+well. `write_scene` can write one entity with everything below it.
+
+**9.9 (written 2026-12-28).** Change it while it runs.
+[9.9](docs/lessons/09-09-hot-reloading.html) adds `live_reload`: a program in its build tree notices when a scene, a model, a
+picture or a shader is saved, and has it a quarter of a second later (a shader: about a second, with the compiler). Mistakes
+are written on the screen and the old version stays. `asset_store::reload` keeps handles; `world_renderer::reload_shaders`
+swaps all shaders or none. Programs in a build tree now read `assets/` from the source and not from the copy.
+
+**9.8 (written 2026-12-28).** Worlds in files.
+[9.8](docs/lessons/09-08-scene-format.html) adds `write_scene`, `read_scene`, `save_scene` and `load_scene`: a registry as a
+text file, `assets/world.scene`, that people can edit and git can compare. Components are described once as data
+(`component_types`), a game's own as well. `demos/world` reads its courtyard from the file (`--scene`, `--save`). Fixed:
+asking the asset store for a model a second time lost its places and materials; the engine's warnings were never shown;
+an edited asset was not copied by the build; a full disk went unnoticed when saving.
+
+**9.7 (written 2026-12-28).** Memory of our own.
+[9.7](docs/lessons/09-07-allocators.html) adds `engine/core/arena.hpp` (memory that is given back all at once, with scopes and
+an allocator for the standard containers) and `block_pool.hpp` (many things of one kind). `job_system::submit` takes any lambda
+that captures up to 64 bytes and asks the heap for nothing; a larger one does not compile. `batch_instances` can be lent
+scratch memory. In a build with AddressSanitizer using memory that an arena has taken back stops the program.
+
+**9.6 (written 2026-12-28).** Looking inside a frame.
+[9.6](docs/lessons/09-06-profiling.html) adds `--timeline FILE` to every program: open the file at https://ui.perfetto.dev and see
+what each thread did when. `ENGINE_ZONE("name")` puts your own code into it. `world --passes` says what each pass costs the
+graphics card, `--many N` adds N pebbles and `--shadow-size N` changes the sun's shadow maps. The software renderer draws a sixth
+faster and no longer runs at two speeds: denormal numbers are off, on every thread. Shadow casters are drawn by the
+mesh, so a crowd of four thousand takes half the time. `gltf_view` saves a millisecond a frame.
+
+**9.5 (written 2026-12-28).** Module 6 in one frame, on the graphics card.
+[9.5](docs/lessons/09-05-renderer-assembled.html) adds `engine::world_renderer`: `create(window())`, `set_sky`, and
+`draw(world, assets, settings)` once a frame. The new demo `world` uses it: drag to look round, the wheel to come closer,
+`--without sky,shadows,lamps,glass,sparks,bloom,aa,culling,instancing` to take things away, `--graph` for the list of
+passes, `--shot FILE` for a picture without a window (`SDL_VIDEODRIVER=offscreen` on a machine without a display), `--bench N`.
+`spawn_model` puts a loaded model into a registry, and `local_light::clear` lets a lamp shine out of its lantern.
+**Fixed:** `gpu_texture::create_cube` uploaded the last face six times. `ctest -L gpu` runs the renderer's tests.
+
+**9.4 (written 2026-12-28).** The software renderer on every processor.
+[9.4](docs/lessons/09-04-job-system.html) adds `engine/core/jobs.hpp`. `draw_triangles`, `bake_environment`, the bloom
+passes and `resolve` take an optional `job_system*` and give the same bits with it. `fill_style` has `first_row` and
+`last_row`. `gltf_view` draws on all threads by default: `--threads 1` for one, `--show-threads` to see who drew what,
+`--bench N` for the time of each stage. The lantern's frame is 2.7 times faster on four threads.
+
+**9.3 (written 2026-12-28).** The mixer without a lock.
+[9.3](docs/lessons/09-03-multithreading.html) gives the audio thread and the main thread a queue
+(`engine/core/spsc_queue.hpp`) instead of a mutex. For callers: everything but `mix_into` belongs to the thread that
+opened the mixer, which a debug build asserts; a stopped voice counts as live until the next buffer; and
+`mixer_report::commands_refused` is new. `demos/races` shows what two threads do to each other on your processor. ECS
+component ids are assigned atomically.
+
+**9.2 (written 2026-12-28).** The engine has tests.
+[9.2](docs/lessons/09-02-testing-strategy.html) adds 76 unit tests and twelve golden pictures to `ctest`, and
+`tests/mutate.py`, which plants fifty bugs to see whether the tests notice. They found four things to fix. On Windows no program
+started unless `SDL3.dll` was copied by hand; the build does it now. On ARM
+machines, Macs included, one ray in twenty-four aimed at the edge between two triangles passed between them; the whole
+program is now built with `-ffp-contract=off`. `batch_instances` drew everything when nothing was visible: an empty list
+now means none, and calling it without a list means all. And the character controller lost a line that did nothing.
+
+**9.1 (written 2026-12-28).** The build keeps the rules the documents only stated.
+[9.1](docs/lessons/09-01-hardening-the-build.html) switches exceptions and RTTI off in everything of ours, turns on
+ten more warnings and makes them errors in CI (`-DENGINE_WERROR=ON`), has the standard library check every index
+outside `Release`, and adds `tests/`, whose first six programs must not compile or must not finish:
+`ctest --test-dir build --output-on-failure`. `git clang-format` formats what you changed and nothing else.
+
+**6.19 (written 2026-12-28, after 8.14).** A downloaded model looks the way its author made it.
+[6.19](docs/lessons/06-19-rest-of-a-material.html) reads the rest of a glTF material on both renderers:
+images inside a `.glb` or a `data:` URI, metallic-roughness, occlusion and emissive maps, the base colour
+factor and the normal scale, `KHR_materials_emissive_strength`, and the whole of a sampler. A primitive over
+65,536 vertices is cut into pieces instead of refused, and a mesh with no normals and more than 21,845
+triangles no longer draws as confetti, which it had since 6.6. `gltf_view --model lantern.glb --env --hdr
+--bloom` shows a lantern baked in Blender; `--without mr|occlusion|emissive|normal|factors` takes one thing
+away. **Module 6 is complete.**
+
+**8.14 (written 2026-12-28).** The engine can be **asked**, and the level can be **triangles**. A ray, a
+swept shape or a volume, against every body through 8.8's grid and every triangle of a mesh through a tree:
+[8.14](docs/lessons/08-14-scene-queries.html) moves 8.13's sweep out of the character and gives it to
+everybody, and the character's cost stops depending on the size of the scene (1,355 µs a move past 10,000
+boxes, now 3.6). A ray–triangle test that shares its shear between neighbours lets nothing through a closed
+mesh; contact normals on a mesh are clamped to the wedge their neighbours allow, so crates no longer trip on
+the seams of a flat floor. `demos/queries` walks a courtyard modelled in Blender
+(`--scene 1 --auto`; [B] cuts the camera's boom, [L] a fan of rays, the mouse picks and shoves), draws it with
+one ray per pixel (`--scene 2`, [H] what each ray cost), and pushes twelve crates over seams
+(`--scene 3`). **Module 8 is complete.**
+
 **The December 2026 review (2026-12-28, no lesson).** The course ran on Linux, on Vulkan and through
 DXC for the first time, and eleven defects came out of it, each fixed in its own commit. The scene,
 tonemap and overlay shaders compile with DXC. `sandbox` and `particles` exit cleanly on Vulkan. The

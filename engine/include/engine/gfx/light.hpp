@@ -867,6 +867,10 @@ struct local_light
     /// Does this light render a shadow map? A point light's costs SIX passes
     /// (one per cube face) and a spot light's one, so it is opt-in per light.
     bool casts_shadow = false;
+
+    /// Nothing this close to the lamp casts a shadow from it, in metres. A lamp hangs in a
+    /// lantern and shines through its glass, and to a shadow map glass is a wall (Lesson 9.5).
+    float clear = 0.0f;
 };
 
 /// **The inverse-square law, with the 1 cm floor.** `1 / max(d^2, 0.01^2)`.
@@ -922,6 +926,7 @@ struct cone_terms
     float offset = 0.0f;
 };
 
+/// The two numbers of this light's cone. Work them out once for each light, not for each pixel.
 [[nodiscard]] inline cone_terms cone_terms_of(const local_light& light)
 {
     const float ci = std::cos(light.inner_angle);
@@ -959,6 +964,7 @@ struct local_light_sample
     float attenuation = 0.0f;         ///< inverse square x window x cone, per unit intensity
 };
 
+/// What this light is, seen from this place.
 [[nodiscard]] inline local_light_sample sample_local_light(const local_light& light,
                                                            vec3 surface_pos)
 {

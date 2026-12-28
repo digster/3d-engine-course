@@ -1,0 +1,451 @@
+  <h2 id="break">5. Break it on purpose</h2>
+
+  <p>
+    Forty-five tests, all passing, in a third of a second. Are they any good? They cannot say: a test that checks nothing
+    passes too. Lesson 9.1 met that with four tests that could not fail, and the cure was to take each rule away and
+    watch. Do that to the whole engine.
+  </p>
+
+  <p>
+    <code>tests/mutate.py</code> has a list of fifty small changes to the source, each of the kind a person makes: a sign,
+    a swapped pair, an axis forgotten, a line lost in a merge. It makes one in a copy, builds, runs the tests, and
+    goes on to the next. If a
+    test fails, the bug is <em>caught</em>. If they all pass, it has <em>survived</em>, and it is a bug that nothing would
+    have told you about. This is called <strong>mutation testing</strong>.
+  </p>
+
+@@FIG_MUTANTS@@
+
+  <p>
+    Twenty-seven. I had thought it was a good suite. Ten of the survivors were in code that no test ran, which is
+    something you can find out more cheaply. The other thirteen are the lesson. The tests <em>executed</em> those lines, or
+    stepped right past them, and noticed nothing:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Bugs that survived in code the tests were running, and why</caption>
+    <thead><tr><th>the planted bug</th><th>why the test was content</th></tr></thead>
+    <tbody>
+      <tr><td>a height scaled by the width</td><td>the function was compared with its own inverse</td></tr>
+      <tr><td>the last column of the screen is never drawn</td><td>every triangle was small, or far away</td></tr>
+      <tr><td>one texture coordinate loses its perspective</td><td>in the <code>lit</code> path, and the test drew with <code>textured</code></td></tr>
+      <tr><td>a corner exactly on the near plane is dropped</td><td>§4.5</td></tr>
+      <tr><td>mipmap alpha is doubled</td><td>the test's texture was opaque</td></tr>
+      <tr><td>a distant sound is too quiet up close</td><td>“never louder than before” is true of silence</td></tr>
+      <tr><td>a crate at rest keeps bouncing</td><td>no crate in the tests had any bounce in it</td></tr>
+      <tr><td>a ray through an edge is not checked twice</td><td>“hits neither triangle” was checked, and “hits both” was not</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Each row says what the missing test is, and most took five minutes. This is the use of the tool. Its score is not a
+    grade to be raised. Its <em>list</em> is the best reviewer of tests I know, because it asks about each one: what would
+    it take for you to notice?
+  </p>
+
+  <h3>5.1 — Coverage answers a different question</h3>
+
+  <p>
+    The usual measure of a test suite is the share of lines it runs. For ours that is 31&nbsp;% of the engine, or 39&nbsp;%
+    leaving out the GPU, the window and the debug UI. It is worth knowing. Everything it calls 0&nbsp;%, like
+    <code>font.cpp</code> and the glTF rig importer, is certainly not tested, except by the pictures of §6. But the line
+    that forgot its perspective is in a file at 47&nbsp;%, among the lines that <em>were</em> run. Coverage finds code you
+    have not looked at. It cannot tell looking from glancing.
+  </p>
+
+  <p>
+    And be suspicious of my 49 out of 50. I chose the bugs, in places I was thinking about, and then wrote tests for them.
+    It says those fifty would be caught. It says nothing about the 61&nbsp;% of the lines that no test runs.
+  </p>
+
+  <h3>5.2 — What the survivors turned out to be</h3>
+
+  <p>
+    Three bugs still survived after another twenty tests, and each was something else.
+  </p>
+
+  <p>
+    <strong>One made no difference.</strong> Rounding the grid's cells toward zero instead of down makes the two cells on
+    either side of the origin one large cell. The pairs are the same, and finding them is a little slower. There is nothing
+    for a test to notice. It is marked as known in the tool, with that sentence.
+  </p>
+
+  <p>
+    <strong>One was guarded twice.</strong> “May an entity be its own parent?” is checked by the function that sets the
+    parent and again by the function it calls. Break either and the other holds. The test asks both now.
+  </p>
+
+  <p>
+    <strong>One was a line that does nothing.</strong> The character controller of Lesson 8.13 ends a move with <code>if
+    (stepped) { c.grounded = true; }</code>. I deleted it, and nothing failed. I wrote a test aimed at it, with the other
+    mechanism that could hide it switched off, and nothing failed. 8.13's own ninety checks did not notice either. So I
+    read the code again. <code>stepped</code> is set in one place, one line after a call that has already set
+    <code>grounded</code>, and nothing in between clears it. The line had never done anything. It is gone.
+  </p>
+
+  <h3>5.3 — And a real one</h3>
+
+  <p>
+    The failure printed in §3 is from a test of Lesson 6.16's batching: group a list of objects into instanced draws, and
+    check that each visible one is drawn once. On its eighty-sixth attempt the random generator made a scene with one
+    object in it, and that object was not visible. The batcher drew it.
+  </p>
+
+@@SNIP:trap@@
+
+  <p>
+    6.16 had one function for two uses, and documented it: “pass an empty span to mean all of them”. But a list of what
+    survived culling is also empty when <em>nothing</em> survived. Turn the camera to the sky, and the engine draws the
+    whole world behind it. No demo hits it, since the demos that cull are pointed at things. The renderer of Lesson 9.5
+    would have.
+  </p>
+
+  <p>
+    “Nobody asked” and “the answer is none” are different, and one value cannot mean both. There are two functions now.
+    Notice how the test found it. I would not have written that case down; if I had thought of it, I would not have
+    written the bug.
+  </p>
+
+  <h3>5.4 — And one that only a Mac could see</h3>
+
+  <p>
+    All of that was on one computer. Then the tests went to CI, which has four toolchains, one of them on a Mac with an
+    ARM processor. Seventy-five of the seventy-six passed there.
+  </p>
+
+  <pre><code class="lang-text">tests/unit/phys.cpp:188: a || b
+    with --seed 535203442
+FAILED phys.no_ray_slips_between_two_triangles</code></pre>
+
+  <p>
+    Lesson 8.14 built its ray test so that a ray aimed exactly at the edge between two triangles always hits one of them.
+    Here was one that hit neither. A character standing on that seam would fall through the floor.
+  </p>
+
+  <p>
+    The promise rests on something small. Each triangle works out which side of the edge the ray is on, as a difference of
+    two products, <code>a*b - c*d</code>. Its neighbour goes along the same edge the other way, and works out
+    <code>c*d - a*b</code>. Those are exactly opposite, <em>rounding included</em>, because each product is rounded the same
+    way whoever computes it. So if one says “outside”, the other says “inside”.
+  </p>
+
+  <p>
+    ARM processors have an instruction that computes <code>x*y + z</code> and rounds once, at the end, instead of twice. It
+    is called a fused multiply-add. Where there is one, Clang and GCC use it without being asked. So does your compiler, on
+    an Intel processor, if you tell it that the program need not run on old ones.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> Suppose numbers have three digits, and the ray goes exactly through the edge, so that
+    <code>a*b</code> and <code>c*d</code> are both 1.23&nbsp;×&nbsp;4.56&nbsp;=&nbsp;5.6088. As written, both are rounded to
+    5.61, the difference is 0, and 8.14's code sees the zero and asks again in <code>double</code>. Fused, only one product
+    is rounded: 5.6088&nbsp;−&nbsp;5.61&nbsp;=&nbsp;<strong>−0.0012</strong>. The neighbour fuses <em>its</em> first product,
+    and gets 5.6088&nbsp;−&nbsp;5.61&nbsp;=&nbsp;<strong>−0.0012</strong> as well. Two opposite questions, one answer.
+    Neither triangle takes the ray. With the rounding the other way both would, and it would be counted twice.
+  </p>
+
+  <p>
+    With <code>-mfma</code> it happens on this machine too, with the same seed. I aimed two million rays at shared edges.
+    Fused, <strong>83,883 hit neither triangle</strong>, and 83,678 hit both. As written, none and none. That has been true
+    on every Mac since 8.14 was published.
+  </p>
+
+@@SNIP:contract@@
+
+  <p>
+    Lesson 9.1 put the rules in one file, so this is one line in it, for the whole program. It costs 9&nbsp;% of the
+    software renderer's time and 5&nbsp;% of the physics where there is a fused instruction to miss, and nothing where there
+    is not. I think that is cheap for arithmetic that means what it says. A shorter test now says the same thing directly:
+    <code>cross(a, b)</code> is exactly <code>-cross(b, a)</code>.
+  </p>
+
+  <p>
+    No test I could have written would have found this <em>here</em>. The property was tested, the seeds were tried, and the
+    code was right, for this processor. Run your tests where your players are.
+  </p>
+
+  <h3>5.5 — And on Windows, nothing ran at all</h3>
+
+  <p>
+    CI's Windows machine reported every test and every picture as failed, each in two hundredths of a second, each with
+    exit code <code>0xc0000135</code>. That is what a program says when it never started, because a DLL was missing. The
+    DLL was <code>SDL3.dll</code>. Windows looks for it in the program's own folder, and our build leaves it where SDL was
+    built.
+  </p>
+
+  <p>
+    So <strong>no program of this course has ever started on Windows</strong> without somebody copying that file by hand,
+    and no page said to. CI has compiled every commit there since September, all green. It had never been asked to run
+    one. A green light over a build means that it builds.
+  </p>
+
+@@SNIP:dlls@@
+
+  <p>
+    That is called once at the end of <code>demos/CMakeLists.txt</code> and once at the end of <code>tests/</code>. Lessons
+    0.4 and 5.1 now say what to do before you get here. It is the most embarrassing thing the tests found, and they found
+    it by being run.
+  </p>
+
+  <h2 id="pictures">6. Pictures</h2>
+
+  <p>
+    The unit tests see the parts. A renderer's mistakes are often <em>between</em> the parts: every function is right, and
+    the lamp is bound to the wrong slot. For that there is one good check. Run the program, look at the picture, and if it
+    is right, keep it. From then on, compare. The kept picture is called a <strong>golden</strong>.
+  </p>
+
+  <p>
+    §1 showed how that goes wrong. How different is a picture from another compiler, really? I drew all 43 demo pictures
+    three times, with GCC, with Clang, and with GCC and no optimisation. Forty-one were identical to the last byte, and the
+    other two print how many milliseconds something took. So on one kind of processor, a
+    hash would do.
+  </p>
+
+  <p>
+    Then CI drew the twelve of them on a Mac and on Windows. On the Mac three did not agree with their goldens: a ragdoll,
+    a character among crates, and a courtyard with moving things in it. That was §5.4's bug. With <code>-mfma</code> the
+    same three change on this machine, two of them by the same amount to three decimals.
+  </p>
+
+  <p>
+    Windows, once its programs could start, agreed about ten. Of the other two, one was not arithmetic at all. Git decides
+    whether a file is text by looking for a zero byte. The lantern's golden happens not to have one, so Git on Windows took
+    it for text and rewrote its line endings, and what came out was not a picture. There is a <code>.gitattributes</code>
+    now that says which files are pictures.
+  </p>
+
+  <p>
+    The last was the ragdoll, two seconds into its fall. Addition and multiplication are the same everywhere now, and
+    <code>sinf</code> is not: each platform brings its own, and they differ in the last bit now and then. By two seconds
+    the ragdoll is a heap on the floor, and which way an arm rolls hangs on that bit. This one really is chaos, and no
+    tolerance would help. So how do you choose pictures that will hold on machines you do not have? Pretend to have one.
+    <code>--elsewhere</code>, in the harness, runs each demo with a <code>sinf</code> that returns the <em>neighbouring</em>
+    number one time in four, and five other functions the same. Eleven pictures do not move. The ragdoll does, by 26 steps.
+    One second in, still falling, it does not, so that is the picture we keep.
+  </p>
+
+  <p>
+    With those four things put right, the same twelve goldens hold on four toolchains: GCC and Clang on Linux, Visual Studio
+    on Windows, Clang on an ARM Mac. No average anywhere is further from its golden than <strong>0.500</strong> of a step,
+    which is what rounding the golden costs. The machines draw, as nearly as these pictures can tell, the same thing.
+  </p>
+
+  <p>
+    A golden is a decision about what to remember. This one remembers averages over a grid of 64&nbsp;×&nbsp;36 blocks:
+  </p>
+
+@@FIG_GOLDEN@@
+
+  <p class="worked">
+    <strong>Worked.</strong> In a 480&nbsp;×&nbsp;270 picture a block is 7.5&nbsp;pixels on a side, 56 of them. If one pixel
+    in it goes from red 223 to 0, the average moves by 223&nbsp;/&nbsp;56&nbsp;=&nbsp;<strong>3.98</strong>. If one byte in a
+    hundred is out by one, about half a pixel per block, up as often as down, the average moves by less than
+    1&nbsp;/&nbsp;56&nbsp;=&nbsp;0.02. The golden itself is rounded to whole steps, which can cost 0.5. So anything between
+    0.55 and about 1 separates the two, and the test allows 0.75.
+  </p>
+
+  <p>
+    How good are they? Of the fifty planted bugs, 32 are in source files that a demo with a picture links. Twelve pictures show fifteen of
+    them, and the unit tests catch all 32. That sounds like an argument against pictures, and it is an
+    argument about what they are for. A picture cannot tell you <em>what</em> is wrong. It can tell you that something is,
+    in the 61&nbsp;% of the code that no unit test runs: the shadow maps, the environment lighting, the importers, the
+    whole path from a file to a screen. Twelve of them cost 83&nbsp;KB and a second.
+  </p>
+
+  <h3>6.1 — Blessing</h3>
+
+  <p>
+    When a picture changes on purpose, <code>cmake --build build --target bless</code> makes the new ones the goldens. It
+    is one command, and that is the danger in it. A golden is only worth the look somebody gave it. So the goldens are
+    ordinary little pictures in the repository, and a change to one is in the diff, where a reviewer sees two small images
+    and has to say yes.
+  </p>
+
+  <h2 id="resists">7. What resists</h2>
+
+  <p>
+    Some code is said to be untestable. Mostly it is code that reaches out and grabs something: the clock, the keyboard,
+    the sound card, a random number. The answer is always the same. Let it be <em>handed</em> the thing. Then a test can hand
+    it something else.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Hard things to test, and what this engine does about each</caption>
+    <thead><tr><th></th><th>the way in</th><th>so a test can</th></tr></thead>
+    <tbody>
+      <tr><td><strong>time</strong></td><td><code>fixed_step</code> is told how much passed (1.4)</td><td>stall for five seconds in no time at all</td></tr>
+      <tr><td><strong>a keyboard</strong></td><td><code>action_map::update</code> is a template over six questions (5.10)</td><td>be a keyboard with one key</td></tr>
+      <tr><td><strong>the sound card</strong></td><td><code>mixer::open_offline</code> (7.8)</td><td>call the mixer itself, and read the samples</td></tr>
+      <tr><td><strong>the GPU</strong></td><td>the graph is <em>compiled</em> on the CPU (6.17)</td><td>check load and store ops with no device; for the rest, Mesa's software Vulkan in CI</td></tr>
+      <tr><td><strong>a window</strong></td><td><code>--shot</code></td><td>take the picture and go</td></tr>
+      <tr><td><strong>two threads</strong></td><td>run the second one flat out</td><td>make a once-a-month click happen in a second</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    You have seen each of these before, introduced for another reason. The keyboard was a template so that the ECS lesson
+    could replay input, and the fixed step took a number because Lesson 1.4 insisted that time is an input. Code that is
+    easy to test is mostly code that says what it needs.
+  </p>
+
+  <p>
+    <strong>Chaos is different.</strong> A stack of crates is a chaotic system, and no tolerance will make two machines
+    agree on where the seventh one lands. My test of a stack asked for six crates to stand for ten seconds, and they fell
+    over. I was about to look for the bug, and then read Lesson 8.10 again: eight sweeps of its solver hold
+    <strong>five</strong> crates, it says, and ten fall. I had asked for more than the engine promises. The test has five in
+    it now, and a comment. Test the promise. If the promise is not written anywhere, that is the first thing to fix.
+  </p>
+
+  <h2 id="not">8. What not to test</h2>
+
+  <ul>
+    <li><strong>Speed.</strong> “Faster than” is true of a machine. Measure it (Lesson 9.6 does), record it, and do not
+        make it red.</li>
+    <li><strong>The size of a struct</strong>, unless a shader or a file depends on it, and then it is a
+        <code>static_assert</code>.</li>
+    <li><strong>What the last lesson measured.</strong> 8.10's harness checks that a certain mistake costs a certain
+        number of iterations. That is a fact about an experiment.</li>
+    <li><strong>Other people's code.</strong> We test that <code>load_image</code> refuses a truncated file. We do not test
+        that stb can read a PNG.</li>
+    <li><strong>Code that would have to be repeated to be tested.</strong> If the only oracle you can find is a copy of the
+        function, a picture or a second pair of eyes is a better use of the hour.</li>
+  </ul>
+
+  <p>
+    And delete tests. A test that has failed three times this year, each time because the code was right to change, is
+    costing more than it gives.
+  </p>
+
+  <p>
+    One rule in the other direction. <strong>Every bug that gets out comes back as a test, written first.</strong> You have
+    to reproduce it anyway. Do it in ten lines that stay, watch them fail, and then fix it. Seven of these tests have a date
+    in their comment: they are the bugs this engine shipped, from the glTF loader that read a file by its bare name wrongly
+    to Lesson 6.19's index that wrapped at sixteen bits.
+  </p>
+
+  <h2 id="implementation">9. Writing it</h2>
+
+  <h3>9.1 — One program, eight groups</h3>
+
+@@SNIP:groups@@
+
+  <p>
+    The last test there compares CMake's list of groups with the program's own. Forget to add a new group and it would
+    never run, and a test that does not run looks exactly like one that passes.
+  </p>
+
+  <h3>9.2 — Fifty builds in forty-five seconds</h3>
+
+  <p>
+    A mutation tool that rebuilds the engine fifty times is one nobody runs. This one compiles only the file with the bug
+    in it and puts the object on the linker's command line <em>before</em> <code>libengine.a</code>. A linker takes an
+    object from a library only when something is still undefined. By the time it gets there the mutated functions are
+    defined, and the library's copy is never pulled in.
+  </p>
+
+@@SNIP:mutants@@
+
+  <p>
+    A bug in a header has no object, so the changed header goes into a directory that the compiler searches first, and the
+    test files that include it are compiled again. Which ones do? The tool asks the compiler: <code>-MM</code> prints
+    everything a file includes.
+  </p>
+
+  <h3>9.3 — Comparing a picture</h3>
+
+@@SNIP:average@@
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>A test passes alone and fails with the others</h3>
+  <p>
+    <strong>Cause:</strong> it depends on something another test left behind: a file, a global, the working directory.
+    <strong>Fix:</strong> find the other one with <code>--shuffle</code>, whose number you can keep.
+  </p>
+
+  <h3>A random test fails once a week</h3>
+  <p>
+    <strong>Cause:</strong> it is telling you the truth once a week. <strong>Fix:</strong> <code>--seed</code>. Do not
+    raise the tolerance until you have looked at that one case.
+  </p>
+
+  <h3>Every golden changed</h3>
+  <p>
+    <strong>Cause:</strong> something they share, usually the last step: the encode, the tone curve, the clear colour.
+    <strong>Fix:</strong> if you meant it, look at each and bless. If you did not, the unit tests for that step need a new
+    member.
+  </p>
+
+  <h3>One golden fails, and only on one platform</h3>
+  <p>
+    <strong>Cause:</strong> its arithmetic differs in a last bit, and something in the scene turns on that bit: a ray that
+    just misses, a crate that tips. <strong>Fix:</strong> first ask why the bit differs. §5.4's flag is one answer, and
+    <code>-ffast-math</code> is another. If it is only the platform's <code>sinf</code>, as with §6's ragdoll, take the
+    shot earlier, or from a scene that does not balance on anything. Widening the tolerance for everybody is the last resort.
+  </p>
+
+  <h3>A debug build stops and asks “Abort, Break, Retry?”</h3>
+  <p>
+    <strong>Cause:</strong> one of the engine's assertions, in a program with nobody at the keyboard. <strong>Fix:</strong>
+    already in: the runner installs a handler, so that an assertion is a failed check with a file and a line, and
+    <code>run.cmake</code> sets <code>SDL_ASSERT=abort</code>. It paid for itself in a minute. The registry's own test was
+    attaching a component twice, which 5.8 asserts is a mistake.
+  </p>
+
+  <h3><code>mutate.py</code> says “stale”</h3>
+  <p>
+    <strong>Cause:</strong> the line it wants to change has been rewritten. <strong>Fix:</strong> give it the new text. If
+    the code is gone, so is the bug: plant another.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — A tested file at 0&nbsp;% (guided)</h3>
+  <p>
+    <code>font.cpp</code> is run by no unit test. Find two laws about text layout and test them.
+  </p>
+  <p>
+    <em>Hint:</em> what must be true of two glyphs in an atlas? Of the width of “ab” and the widths of “a” and “b”?
+    <em>Solution sketch:</em> no two glyph rectangles overlap, for any size you bake. And the width of a string is at most
+    the sum of the widths of its letters, plus kerning, which for this font is never positive by more than a pixel. Then
+    plant a bug in the packer and see one of them fail.
+  </p>
+
+  <h3>2 — Shrink it (guided)</h3>
+  <p>
+    A failing random case may have forty objects in it, of which two matter. Make <code>for_random</code> look for a
+    smaller one.
+  </p>
+  <p>
+    <em>Hint:</em> most of our tests begin by choosing a size. <em>Solution sketch:</em> give <code>rng</code> a scale from
+    0 to 1 that <code>whole(lo, hi)</code> multiplies the range by, and after a failure try the same seed at
+    0.1, 0.2, and so on. Print the smallest scale that still fails. It is crude, and it turns most counterexamples into
+    something you can draw.
+  </p>
+
+  <h3>3 — Feed it rubbish (engine challenge)</h3>
+  <p>
+    Every loader in the engine takes bytes from strangers. Take each asset, change a few random bytes, and load it, a
+    hundred thousand times, under the sanitizers. The law is only that nothing crashes.
+  </p>
+  <p>
+    <em>Hint:</em> <code>parse_gltf</code>, <code>parse_obj</code> and <code>load_image</code> all take memory.
+    <em>Solution sketch:</em> flipping bytes in a PNG tests zlib's checksum and nothing else, so change the JSON of a
+    <code>.gltf</code> and the numbers in an OBJ. The December review did this for an evening and found two ways to make
+    the loader ask for sixteen exabytes. Then read about libFuzzer, which watches the coverage and steers.
+  </p>
+
+  <h3>4 — The GPU's picture (open)</h3>
+  <p>
+    The goldens are all of the software renderer. Make one of <code>particles --shot</code>, which draws on the GPU, and
+    decide how different two GPUs are allowed to be.
+  </p>
+  <p>
+    <em>Hint:</em> 6.18b measured that its picture changes from run to run on <em>one</em> GPU, because particles are added
+    in whatever order they arrive.
+  </p>

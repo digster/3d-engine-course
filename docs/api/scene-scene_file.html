@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scene/scene_file.hpp · Engine API</title>
+<meta name="description" content="a world as text, and back.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="scene-physics_scene.html"><span class="dir">← Previous</span><span class="ttl">scene/physics_scene.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ui-debug_ui.html"><span class="dir">Next →</span><span class="ttl">ui/debug_ui.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · scene</div>
+    <h1>scene/<wbr>scene_<wbr>file.hpp</h1>
+  </div>
+<p class="deck">a world as text, and back.</p>
+<pre class="api-sig"><code>#include &lt;engine/scene/scene_file.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_scene_version"><code>k_scene_version</code></a> The version that <a href="scene-scene_file.html#write_scene"><code>write_scene</code></a> writes.</li><li><a href="#unread_components"><code>unread_components</code></a> The components of an entity that this program could not read, as text.</li><li><a href="#scene_problem"><code>scene_problem</code></a> One thing in a level that could not be understood.</li><li><a href="#scene_report"><code>scene_report</code></a> What was read or written, and what was wrong.</li><li><a href="#write_scene"><code>write_scene</code></a> The world as text, or one entity of it with everything below it: enough to put it on the clipboard, into another level, or beside itself (Lesson <a href="../lessons/09-10-editor.html">9.10</a>).</li><li><a href="#read_scene"><code>read_scene</code></a> Put everything in <code>text</code> into <code>world</code>, beside what is there, or below one of the entities that are.</li><li><a href="#save_scene"><code>save_scene</code></a> Write to a file.</li><li><a href="#load_scene"><code>load_scene</code></a> Find <a href="ecs-name.html#name"><code>name</code></a> where the assets are, and read it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>. What <a href="scene-scene_file.html#write_scene"><code>write_scene</code></a> guarantees:</p>
+<ul><li>The same world gives the same text, byte for byte. So a file changes where something was changed, and nowhere else.</li><li>Read it back, write it again, and nothing has moved: not the last bit of a number.</li><li>Nothing is lost in silence. What cannot be written is named in <code>problems</code>, and so is a component that nobody described. What this program does not know it keeps, and writes again.</li></ul>
+<p>What is left out: a field that is as a fresh component has it, and everything that can be worked out from the rest (<a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, the parts of a model).</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_scene_version">k_scene_version</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_scene_version = 1</code></pre>
+<p>The version that <a href="scene-scene_file.html#write_scene"><code>write_scene</code></a> writes. It goes up when the MEANING of something changes; for a new component, a new field or a new name nobody needs a number.</p>
+</section>
+<section class="api-i"><h3 id="unread_components">unread_components</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> unread_components</code></pre>
+<p>The components of an entity that this program could not read, as text. They are written again as they were, so that a level survives a program that does not know all of it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="unread_components-text">std::string text</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="scene_problem">scene_problem</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> scene_problem</code></pre>
+<p>One thing in a level that could not be understood.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_problem-line"><span class="api-k">int</span> line = 0</span></code></pre><div class="api-doc"><p>in the file; 0 when writing</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_problem-what">std::string what</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="scene_report">scene_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> scene_report</code></pre>
+<p>What was read or written, and what was wrong. A level with problems is read as far as possible.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_report-entities"><span class="api-k">int</span> entities = 0</span>
+<span id="scene_report-components"><span class="api-k">int</span> components = 0</span>
+<span id="scene_report-problems">std::vector&lt;<a href="scene-scene_file.html#scene_problem">scene_problem</a>&gt; problems</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_report-order">std::vector&lt;<a href="ecs-entity.html#entity">ecs::entity</a>&gt; order</span></code></pre><div class="api-doc"><p>each entity that was written or made, as they stand in the text (<a href="../lessons/09-10-editor.html">9.10</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="write_scene">write_scene</h3>
+<pre class="api-sig"><code>std::string write_scene(
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types,
+    <a href="scene-scene_file.html#scene_report">scene_report</a>&amp; report,
+    <a href="ecs-entity.html#entity">ecs::entity</a> only = <a href="ecs-entity.html#null_entity">ecs::null_entity</a>)</code></pre>
+<p>The world as text, or one entity of it with everything below it: enough to put it on the clipboard, into another level, or beside itself (Lesson <a href="../lessons/09-10-editor.html">9.10</a>).</p>
+</section>
+<section class="api-i"><h3 id="read_scene">read_scene</h3>
+<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> read_scene(
+    std::string_view text,
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types,
+    <a href="ecs-entity.html#entity">ecs::entity</a> below = <a href="ecs-entity.html#null_entity">ecs::null_entity</a>)</code></pre>
+<p>Put everything in <code>text</code> into <code>world</code>, beside what is there, or below one of the entities that are. A reference to a name that is not in the text is looked for in the world. Text that cannot be read at all changes nothing. Otherwise all that makes sense is there, and the rest is in the report.</p>
+</section>
+<section class="api-i"><h3 id="save_scene">save_scene</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> save_scene(
+    <span class="api-k">const</span> <span class="api-k">char</span>* path,
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types)</code></pre>
+<p>Write to a file. The old one is replaced when the new one is complete and not before: a full disk or a crash costs you the new version, never both. Problems go to the log.</p>
+</section>
+<section class="api-i"><h3 id="load_scene">load_scene</h3>
+<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> load_scene(
+    std::string_view <a href="ecs-name.html#name">name</a>,
+    <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
+    <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
+    <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types)</code></pre>
+<p>Find <a href="ecs-name.html#name"><code>name</code></a> where the assets are, and read it. Problems go to the log as "file:line: what".</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

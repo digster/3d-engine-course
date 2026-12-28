@@ -34,6 +34,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <limits>
 #include <span>   // 6.17b: fill_style::local_lights
 
 // Forward declarations, not includes: every function below takes a framebuffer
@@ -563,6 +564,15 @@ struct fill_style
     /// `SDL_GPU_CULLMODE_NONE`.
     cull_mode cull = cull_mode::none;
 
+    /// Draw only these rows, both included. The whole target, by default.
+    ///
+    /// Lesson 9.4. It is how the rasterizer is shared out: a thread that draws rows 32 to 47 of
+    /// everything touches no pixel and no depth that another one does. A GPU has the same thing
+    /// for other purposes and calls it the scissor rectangle. Start on an even row, so that no
+    /// 2x2 quad (6.10) is cut in half.
+    int first_row = 0;
+    int last_row = std::numeric_limits<int>::max();
+
     // ---- Lesson 3.8: what `shading::lit` needs ----------------------------
     //
     // Four more fields, and they are a different KIND of thing from the four
@@ -806,6 +816,25 @@ struct fill_style
     /// nothing at all"; a fill with neither target is a no-op the caller should
     /// not have issued.
     bool depth_only = false;
+
+    // ---- Lesson 6.19: the rest of the material --------------------------------
+    //
+    // Unbound maps and factors of one, which is the whole of "off": a fill that sets
+    // none of these draws the picture it always drew, bit for bit.
+
+    /// Roughness (G) and metallic (B) per fragment, multiplying `surface`'s.
+    texture_binding metallic_roughness{};
+
+    /// How open the hemisphere is (R). Scales the ambient or environment term.
+    texture_binding occlusion{};
+    float occlusion_strength = 1.0f;
+
+    /// Light given off, times its picture if there is one. Added to the sum last.
+    linear_rgb emissive{0.0f, 0.0f, 0.0f};
+    texture_binding emissive_map{};
+
+    linear_rgb albedo_factor{1.0f, 1.0f, 1.0f};   ///< multiplies `albedo`'s image
+    float normal_scale = 1.0f;                    ///< multiplies the normal map's x and y
 };
 
 /// Fill a triangle whose corners carry their own attributes — the shaded fill.

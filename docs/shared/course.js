@@ -452,6 +452,7 @@
     "6.17b": "06-17b-local-lights.html",
     "6.18": "06-18-text-overlay.html",
     "6.18b": "06-18b-compute-particles.html",
+    "6.19": "06-19-rest-of-a-material.html",
     "7.1": "07-01-euler-angles.html",
     "7.2": "07-02-axis-angle.html",
     "7.3": "07-03-complex-numbers.html",
@@ -473,7 +474,22 @@
     "8.10": "08-10-sequential-impulses.html",
     "8.11": "08-11-constraints-and-joints.html",
     "8.12": "08-12-ragdolls.html",
-    "8.13": "08-13-character-controller.html"
+    "8.13": "08-13-character-controller.html",
+    "8.14": "08-14-scene-queries.html",
+    "9.1": "09-01-hardening-the-build.html",
+    "9.2": "09-02-testing-strategy.html",
+    "9.3": "09-03-multithreading.html",
+    "9.4": "09-04-job-system.html",
+    "9.5": "09-05-renderer-assembled.html",
+    "9.6": "09-06-profiling.html",
+    "9.7": "09-07-allocators.html",
+    "9.8": "09-08-scene-format.html",
+    "9.9": "09-09-hot-reloading.html",
+    "9.10": "09-10-editor.html",
+    "9.11": "09-11-gizmos.html",
+    "9.12": "09-12-packaging.html",
+    "9.13": "09-13-documentation.html",
+    "9.14": "09-14-capstone.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

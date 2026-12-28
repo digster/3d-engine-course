@@ -3,9 +3,11 @@
 #include <engine/asset/asset_store.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
 
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace engine {
@@ -81,6 +83,7 @@ mesh_load asset_store::load_mesh(std::string_view name, const mesh_import& setti
     mesh_load out;
     out.report = load_obj(found.path.c_str(), data);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
@@ -166,6 +169,7 @@ image_load asset_store::load_image(std::string_view name)
     // about a name lookup rule.
     out.report = engine::load_image(found.path.c_str(), data);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
@@ -217,28 +221,27 @@ model_load asset_store::load_model(std::string_view name)
 {
     model_load out;
     const std::string key(name);
+    out.name = key;
 
-    // ---- The cache, and what it is keyed on --------------------------------
+    // ---- The cache ---------------------------------------------------------
     //
-    // A model is not stored as one asset — it becomes n meshes and m materials,
-    // each under its own derived name — so there is no `model_by_key_` map and
-    // there should not be. The cache test is instead whether THE FIRST PRIMITIVE
-    // is resident, which works because the names are deterministic and because
-    // a partial model is not a state this function can leave behind: it inserts
-    // everything or it fails before inserting anything.
-    if (find_mesh(key + "#0").valid())
+    // A model is meshes and materials under names of their own, and until Lesson 9.8 that was
+    // the cache as well: if "<name>#0" was there, the meshes were gathered by name. Nobody
+    // noticed that the places and the materials were missing from the answer, because nobody
+    // had asked for a model twice. So we keep the answer, and give it again while every piece
+    // of it is still alive.
+    if (const auto it = model_by_key_.find(key); it != model_by_key_.end())
     {
-        out.cached = true;
-        ++counters_.cache_hits;
-        for (int i = 0; ; ++i)
+        const model_load& known = it->second;
+        if (std::all_of(known.meshes.begin(), known.meshes.end(), [&](mesh_handle h) { return meshes_.contains(h); })
+            && std::all_of(known.materials.begin(), known.materials.end(), [&](material_handle h) { return materials_.contains(h); }))
         {
-            const mesh_handle h = find_mesh(key + "#" + std::to_string(i));
-            if (!h.valid()) { break; }
-            out.meshes.push_back(h);
+            ++counters_.cache_hits;
+            out = known;
+            out.cached = true;
+            return out;
         }
-        out.report.status = gltf_status::ok;
-        out.report.primitives = static_cast<int>(out.meshes.size());
-        return out;
+        model_by_key_.erase(it);   // somebody unloaded a part of it: read it again
     }
 
     const resolved_path found = paths_.resolve(name);
@@ -254,12 +257,19 @@ model_load asset_store::load_model(std::string_view name)
     gltf_scene_data scene;
     out.report = load_gltf(found.path.c_str(), scene);
     ++counters_.files_read;
+    remember_file(name, found.path);
     counters_.bytes_read += found.bytes;
 
     if (!out.report.ok())
     {
         ++counters_.loads_failed;
         return out;
+    }
+    if (out.report.unsupported_texture_views > 0)
+    {
+        ENGINE_LOG_WARN(log_asset, "model '%s': %d texture slot(s) ask for a second set of coordinates or a "
+                                   "texture transform; they are drawn without it",
+                        key.c_str(), out.report.unsupported_texture_views);
     }
 
     // ---- Materials, and the two decisions this lesson had to make ----------
@@ -298,72 +308,50 @@ model_load asset_store::load_model(std::string_view name)
         m.alpha = desc.alpha;
         m.alpha_cutoff = desc.alpha_cutoff;
 
-        // 3. THE IMAGE, if the material named one and the search path can find
-        //    it. A miss is counted, logged once by `load_image`, and NOT fatal:
-        //    the material keeps its base colour and the model draws.
-        if (!desc.base_colour_uri.empty())
-        {
-            const texture_load tex = load_texture(desc.base_colour_uri);
-            if (tex.ok())
-            {
-                m.albedo_map = tex.handle;
-                m.samp = desc.samp;
+        // 3. THE PICTURES. Lesson 6.19: five slots, one loop's worth of code each, where
+        //    6.6 read one and 6.7 a second. Every slot is the same three steps — find the
+        //    image, read it in the slot's colour space, count it — and the only thing that
+        //    differs is the SPACE. The slot is the declaration of what the bytes mean: a
+        //    colour is sRGB-encoded, a measurement is not, and nobody else knows (the
+        //    parser has the bytes and not their use, the caller has neither). Read a
+        //    normal map through the curve and flat, 0.5, comes back as 0.2140; a roughness
+        //    map, the same.
+        //
+        //    A miss is counted, logged once, and NOT fatal: the material keeps its factors
+        //    and the model draws.
+        const auto fetch = [&](const gltf_texture_ref& ref, texel_space space) -> texture_handle {
+            if (!ref.present()) { return {}; }
+            const texture_load got = load_model_texture(key, scene.images[static_cast<std::size_t>(ref.image)],
+                                                        ref.image, space);
+            if (!got.ok()) { ++out.textures_missing; }
+            return got.handle;
+        };
 
-                // THE ONE CONFORMANCE GAP, MEASURED RATHER THAN HIDDEN. With an
-                // image bound, `material::textured()` is true and the fill takes
-                // its albedo from the image alone — so a non-white factor is
-                // silently dropped. Reported here, at the only point that knows
-                // both halves. Making them multiply is a one-line change in
-                // raster.cpp and a matching one in scene.frag.hlsl; it is
-                // Exercise 2, and it is deliberately not made here because it
-                // would move a picture this lesson is claiming does not move.
-                if (!is_white(desc.base_colour))
-                {
-                    ++out.factor_texture_conflicts;
-                    ENGINE_LOG_WARN(log_asset,
-                        "glTF material '%s': baseColorFactor (%.3f %.3f %.3f) is not "
-                        "white and a baseColorTexture is bound. The spec multiplies "
-                        "them; this engine's albedo image REPLACES the tint (3.9), so "
-                        "the factor is dropped.",
-                        desc.name.c_str(), static_cast<double>(desc.base_colour.r),
-                        static_cast<double>(desc.base_colour.g),
-                        static_cast<double>(desc.base_colour.b));
-                }
-            }
-            else
-            {
-                ++out.textures_missing;
-            }
+        m.albedo_map = fetch(desc.base_colour_map, texel_space::srgb);
+        if (m.textured())
+        {
+            m.samp = desc.samp;
+            // THE FACTOR MULTIPLIES THE IMAGE. Until 6.19 the image won and this factor was
+            // dropped with a warning, because `tint` and `albedo_map` are alternatives
+            // (3.9). They still are; `albedo_factor` is the field that multiplies.
+            m.albedo_factor = desc.base_colour;
+            if (!is_white(desc.base_colour)) { ++out.factor_texture_conflicts; }
         }
 
-        // ---- THE NORMAL MAP — Lesson 6.7 ------------------------------------
-        //
-        // The only difference from the albedo above is the second argument, and
-        // it is the whole reason this could not be written a lesson ago:
-        // `texel_space::linear`. A normal map's three channels are a direction
-        // packed into bytes, not a colour, so decoding them through the sRGB
-        // curve is arithmetic on numbers that were never a colour. Read that way
-        // the flat value 0.5 comes back as 0.2140 and every surface tilts.
-        //
-        // Note that the SPACE is supplied here rather than by the caller or by
-        // the parser, and this is the only place that could supply it: the
-        // parser knows the URI and not what it will be used for; the caller
-        // knows neither. The store knows, because it is resolving a
-        // `normalTexture` — the slot the file bound it to IS the declaration of
-        // what the bytes mean.
-        if (!desc.normal_uri.empty())
-        {
-            const texture_load nrm = load_texture(desc.normal_uri, texel_space::linear);
-            if (nrm.ok())
-            {
-                m.normal_map = nrm.handle;
-                ++out.normal_maps_loaded;
-            }
-            else
-            {
-                ++out.textures_missing;
-            }
-        }
+        m.normal_map = fetch(desc.normal_map, texel_space::linear);
+        m.normal_scale = desc.normal_scale;
+        if (m.normal_mapped()) { ++out.normal_maps_loaded; }
+
+        m.metallic_roughness_map = fetch(desc.metallic_roughness, texel_space::linear);
+        if (m.metallic_roughness_map.valid()) { ++out.metallic_roughness_maps_loaded; }
+
+        m.occlusion_map = fetch(desc.occlusion, texel_space::linear);
+        m.occlusion_strength = desc.occlusion_strength;
+        if (m.occlusion_map.valid()) { ++out.occlusion_maps_loaded; }
+
+        m.emissive = desc.emissive_factor;
+        m.emissive_map = fetch(desc.emissive, texel_space::srgb);
+        if (m.emissive_map.valid()) { ++out.emissive_maps_loaded; }
 
         // Namespaced by the file it came from: two models may both call a
         // material "Metal" and they are not the same material.
@@ -408,6 +396,7 @@ model_load asset_store::load_model(std::string_view name)
     }
 
     ++counters_.models_loaded;
+    model_by_key_[key] = out;
 
     ENGINE_LOG_INFO(log_asset, "loaded model  %-24s %d prim  %d vert  %d tri  "
                                "%zu mat  %d normal map(s)  %s  root %d",
@@ -425,6 +414,41 @@ model_load asset_store::load_model(std::string_view name)
 // over a FILE. This is a cache over a TRANSFORMATION of a file — and the extra
 // machinery it needs is exactly one thing: a dependency edge, so that unloading
 // the image cannot leave a texture behind pointing at nothing.
+
+/// A texture for one slot of a model's material: from the picture inside the model, or
+/// from the file beside it. Lesson 6.19.
+texture_load asset_store::load_model_texture(const std::string& model, const gltf_image_desc& image,
+                                             int index, texel_space space)
+{
+    if (!image.embedded())
+    {
+        // A URI is relative to the MODEL, not to the search root: "wood.png" in
+        // "props/chair/chair.gltf" is "props/chair/wood.png". (6.6 resolved it against the
+        // root, which is right only while every model lives there.)
+        const std::size_t slash = model.rfind('/');
+        const std::string beside = slash == std::string::npos ? image.uri : model.substr(0, slash + 1) + image.uri;
+        return load_texture(beside, space);
+    }
+
+    // Decode it once, under a name nobody can collide with, and from there it is an image
+    // like any other: `load_texture` finds it resident, and a second slot that reads the
+    // same picture in the other colour space costs a conversion and no decode.
+    const std::string name = model + ":image" + std::to_string(index);
+    if (!find_image(name).valid())
+    {
+        image_data pixels;
+        const image_report r = engine::load_image(image.bytes, name.c_str(), pixels);
+        if (!r.ok())
+        {
+            ++counters_.loads_failed;
+            texture_load miss;
+            miss.report = r;
+            return miss;
+        }
+        (void)insert_image(name, std::move(pixels));
+    }
+    return load_texture(name, space);
+}
 
 std::string asset_store::texture_key(std::string_view name, texel_space space)
 {
@@ -703,6 +727,130 @@ int asset_store::release_mesh(mesh_handle h)
     return released;
 }
 
+void asset_store::remember_file(std::string_view name, const std::string& path)
+{
+    if (std::none_of(files_.begin(), files_.end(), [&](const asset_file& f) { return f.name == name; })) { files_.push_back({std::string(name), path}); }
+}
+
+asset_reload asset_store::reload(std::string_view name)
+{
+    ENGINE_ZONE("asset_store::reload");
+    const std::string key(name);
+    asset_reload out;
+
+    // Into a store of its own first, with the functions that read it the first time. Whatever goes
+    // wrong there has not happened here.
+    asset_store fresh(paths_);
+    if (model_by_key_.contains(key))
+    {
+        out.model = true;
+        out.ok = fresh.load_model(name).ok();
+    }
+    else if (image_by_key_.contains(key))
+    {
+        out.ok = fresh.load_image(name).ok();
+        for (const texel_space space : {texel_space::srgb, texel_space::linear})
+        {
+            if (out.ok && find_texture(name, space).valid()) { out.ok = fresh.load_texture(name, space).ok(); }
+        }
+    }
+    else
+    {
+        for (const bool flip : {true, false})
+        {
+            const mesh_import settings{.flip_uv_v = flip};
+            if (find_mesh(name, settings).valid()) { out.ok = fresh.load_mesh(name, settings).ok(); }
+        }
+        if (fresh.files_.empty() && fresh.counters_.loads_failed == 0) { out.ok = true; }   // it was unloaded: nothing to do
+    }
+    counters_.files_read += fresh.counters_.files_read;
+    counters_.bytes_read += fresh.counters_.bytes_read;
+    if (out.ok) { adopt(fresh, out); }
+    return out;
+}
+
+/// Take over everything in `fresh`, name by name, under the handles that have that name here.
+void asset_store::adopt(asset_store& fresh, asset_reload& report)
+{
+    for (auto& [key, h] : fresh.mesh_by_key_)
+    {
+        if (mesh_data* const old = meshes_.get(find_mesh(key)); old != nullptr)
+        {
+            const mesh_handle mine = mesh_by_key_[key];
+            *old = std::move(*fresh.meshes_.get(h));
+            report.meshes.push_back(mine);
+            // What was made from the old one is of the old one.
+            std::vector<mesh_handle> made;
+            for (const derivation& d : mesh_derivations_)
+            {
+                if (d.source == mine.bits) { made.push_back(mesh_handle{d.derived}); }
+            }
+            for (const mesh_handle m : made) { (void)release_mesh(m); }
+        }
+        else { report.meshes.push_back(insert_mesh(key, std::move(*fresh.meshes_.get(h)))); }
+    }
+    for (auto& [key, h] : fresh.image_by_key_)
+    {
+        if (image_data* const old = images_.get(find_image(key)); old != nullptr) { *old = std::move(*fresh.images_.get(h)); }
+        else { (void)insert_image(key, std::move(*fresh.images_.get(h))); }
+    }
+
+    // A material holds handles of textures, and those in `fresh` mean nothing here. So note for
+    // each of them which one it has become.
+    std::unordered_map<std::uint32_t, texture_handle> became;
+    for (auto& [key, h] : fresh.texture_by_key_)
+    {
+        texture_handle mine;
+        if (const auto it = texture_by_key_.find(key); it != texture_by_key_.end() && textures_.contains(it->second))
+        {
+            mine = it->second;
+            *textures_.get(mine) = std::move(*fresh.textures_.get(h));
+        }
+        else
+        {
+            const std::string bare = key.substr(0, key.rfind("|linear"));
+            mine = derive_texture(find_image(bare), key, std::move(*fresh.textures_.get(h)));
+        }
+        became[h.bits] = mine;
+        report.textures.push_back(mine);
+    }
+    const auto ours = [&](texture_handle& h) {
+        if (const auto it = became.find(h.bits); it != became.end()) { h = it->second; }
+    };
+    for (auto& [key, h] : fresh.material_by_key_)
+    {
+        material m = *fresh.materials_.get(h);
+        for (texture_handle* const map : {&m.albedo_map, &m.normal_map, &m.metallic_roughness_map, &m.occlusion_map, &m.emissive_map}) { ours(*map); }
+        if (material* const old = materials_.get(find_material(key)); old != nullptr) { *old = m; }
+        else { (void)insert_material(key, m); }
+    }
+
+    // And what each model consists of: the same lists, with our handles. A model that has become
+    // smaller leaves something over, and nobody will ask for that again.
+    for (auto& [key, model] : fresh.model_by_key_)
+    {
+        for (std::size_t i = 0; i < model.meshes.size(); ++i) { model.meshes[i] = find_mesh(key + "#" + std::to_string(i)); }
+        const auto by_name = [&](material_handle& h) {
+            for (const auto& [name, theirs] : fresh.material_by_key_)
+            {
+                if (theirs == h)
+                {
+                    h = find_material(name);
+                    return;
+                }
+            }
+        };
+        for (material_handle& h : model.materials) { by_name(h); }
+        for (material_handle& h : model.mesh_material) { by_name(h); }
+        if (const auto it = model_by_key_.find(key); it != model_by_key_.end())
+        {
+            for (std::size_t i = model.meshes.size(); i < it->second.meshes.size(); ++i) { (void)unload_mesh(it->second.meshes[i]); }
+        }
+        model_by_key_[key] = std::move(model);
+    }
+    for (const asset_file& f : fresh.files_) { remember_file(f.name, f.path); }
+}
+
 int asset_store::unload_mesh(mesh_handle h)
 {
     if (!meshes_.contains(h)) { return 0; }
@@ -804,6 +952,8 @@ int asset_store::unload_all()
     image_by_key_.clear();
     texture_by_key_.clear();
     material_by_key_.clear();
+    model_by_key_.clear();
+    files_.clear();
     mesh_derivations_.clear();
     texture_derivations_.clear();
 
@@ -818,6 +968,15 @@ std::string_view asset_store::name_of(mesh_handle h) const
     for (const auto& [key, handle] : mesh_by_key_)
     {
         if (handle == h) { return key; }
+    }
+    return {};
+}
+
+std::string_view asset_store::name_of(texture_handle h) const
+{
+    for (const auto& [key, handle] : texture_by_key_)
+    {
+        if (handle == h) { return std::string_view(key).substr(0, key.rfind("|linear")); }
     }
     return {};
 }

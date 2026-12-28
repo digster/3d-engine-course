@@ -1034,8 +1034,8 @@ struct joint_pair
 ///      tower is not improved by iterating over the ten crates on the other
 ///      side of the level, and an early-out can be taken island by island.
 ///
-/// The fields are ranges into `contact_solver::island_bodies()` and
-/// `contact_solver::island_contacts()`, which are permutations of the inputs
+/// The fields are ranges into `contact_solver::island_bodies()` and into the
+/// solver's own list of contacts, which are permutations of the inputs
 /// grouped by island — the same counting-sort-into-contiguous-ranges layout
 /// 8.8's grid uses for its cells, for the same reason.
 struct island

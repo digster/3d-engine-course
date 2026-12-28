@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/cull.hpp · Engine API</title>
+<meta name="description" content="which faces to throw away.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-cubemap.html"><span class="dir">← Previous</span><span class="ttl">gfx/cubemap.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-debug_draw.html"><span class="dir">Next →</span><span class="ttl">gfx/debug_draw.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>cull.hpp</h1>
+  </div>
+<p class="deck">which faces to throw away.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/cull.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#cull_mode"><code>cull_mode</code></a> Which faces to throw away before rasterizing.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-05-material-system.html">6.5</a>, and this file exists for one reason, stated as a rule in <code>projector.hpp</code> back in 5.1: <strong>a type two components share is a header, not a section of whichever one happened to define it first.</strong> Where a type lives is decided by who needs it, not by who wrote it.</p>
+<p><a href="gfx-cull.html#cull_mode"><code>cull_mode</code></a> was defined in <code>raster.hpp</code> in Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> because the rasterizer was the only thing that had an opinion about it. Lesson <a href="../lessons/06-05-material-system.html">6.5</a> gives <code>material.hpp</code> an opinion too — <a href="gfx-material.html#cull_of"><code>cull_of()</code></a> turns a mesh's own geometry into a culling decision — and at that moment the enum has two homes and needs its own.</p>
+<p>A NOTE ON THE ARGUMENT I REACHED FOR FIRST, AND WHY IT IS NOT HERE.</p>
+<p>The obvious justification is compile time: <code>raster.hpp</code> is 700 lines, Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> measured it as the most expensive header in the engine, and pulling it in for a three-value enum sounds indefensible. So that is what this comment said, with 5.1's number quoted in it — until the number was re-measured on the machine that is actually building this, where <code>raster.hpp</code> costs 0.258 s and <code>material.hpp</code> costs 0.261 s. Materials already include <code>texture.hpp</code>, which dominates both. <strong>The marginal saving is approximately zero</strong>, and 5.1's own note says why the quote was misused: THE RATIO IS WHAT TRAVELS, NOT THE SECONDS.</p>
+<p>The split stands anyway, on the physical-design rule alone — two components share the type, so it gets a header. That rule never needed a performance argument, and reaching for one I had not taken myself nearly shipped a false number in a course whose whole premise is that measurements are taken. (<code>cull.hpp</code> does cost 0.038 s, which is the one figure here that was measured before it was written down.)</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="cull_mode">cull_mode</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> cull_mode</code></pre>
+<p>Which faces to throw away before rasterizing.</p>
+<p>Field order and meaning mirror <code>SDL_GPUCullMode</code> exactly — verified against <code>SDL3/SDL_gpu.h</code>, where the enumerators are <code>NONE</code>, <code>FRONT</code>, <code>BACK</code> in that order — so Module 4's port is a rename. It lives in <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> for the same reason: SDL_GPU carries <a href="gfx-cull.html#cull_mode"><code>cull_mode</code></a> in <code>SDL_GPURasterizerState</code> alongside <code>fill_mode</code> and <code>front_face</code>, which is to say it is <em>pipeline state</em>, decided once and bound, not a per-draw argument.</p>
+<p><strong>This is an optimisation, not a correctness fix</strong>, and Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> spends real time on that distinction. The z-buffer already produces the right picture with culling switched off; what culling buys is not drawing roughly half of a closed mesh's triangles at all.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_mode-none">none</span></code></pre><div class="api-doc"><p>Draw everything. <strong>The default</strong>, and the only setting that is correct for <em>every</em> mesh — because culling is only valid on geometry that is closed. A ground plane, a billboard, a leaf card and a sheet of paper are all single-sided, and back-face culling makes them vanish when seen from behind.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_mode-front">front</span></code></pre><div class="api-doc"><p>Throw away front faces. Useful for looking inside a closed mesh, and genuinely used in real renderers — rendering the inside of a skybox cube, or the back faces of shadow volumes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_mode-back">back</span></code></pre><div class="api-doc"><p>Throw away back faces. <strong>The one you want</strong> on any closed mesh: no face pointing away from the camera can be visible, because a closer front face is always in the way.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

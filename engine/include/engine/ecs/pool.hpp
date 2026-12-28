@@ -51,6 +51,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -102,7 +103,32 @@ public:
     /// template machinery. Cheap enough to be virtual — a view calls it once at
     /// construction, never per entity.
     [[nodiscard]] virtual std::span<const entity> entities() const = 0;
+
+    /// What the source code calls the component. For messages, not for files.
+    [[nodiscard]] virtual std::string_view type_name() const = 0;
 };
+
+namespace detail {
+
+/// What the source code calls `T`. We build without `typeid` (9.1), but every compiler has a
+/// string for "the function I am in", and that names `T`. For people to read: each compiler
+/// spells it a little differently, so nothing may depend on it (Lesson 9.8).
+template <typename T>
+[[nodiscard]] constexpr std::string_view name_of_type()
+{
+#if defined(_MSC_VER) && !defined(__clang__)
+    constexpr std::string_view here = __FUNCSIG__;
+    constexpr std::size_t from = here.find("name_of_type<") + 13;
+    constexpr std::size_t to = here.rfind(">(void)");
+#else
+    constexpr std::string_view here = __PRETTY_FUNCTION__;
+    constexpr std::size_t from = here.find("T = ") + 4;
+    constexpr std::size_t to = here.find_first_of(";]", from);
+#endif
+    return here.substr(from, to - from);
+}
+
+}   // namespace detail
 
 /// One component type's storage, keyed by entity.
 ///
@@ -266,6 +292,8 @@ public:
 
     /// Who owns each component, in the same order.
     [[nodiscard]] std::span<const entity> entities() const override { return dense_; }
+
+    [[nodiscard]] std::string_view type_name() const override { return detail::name_of_type<T>(); }
 
     /// The component at dense position `d`. No bounds check in release; this is
     /// the accessor a view uses once it already knows `d` is in range because it

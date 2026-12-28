@@ -280,7 +280,7 @@ sub-headings, which are not repeated here.
 - The inverse of a product reverses, and the wrong order is not visibly wrong
 - Writing a lesson out of order needs two trees, and the delta is the finding
 
-### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (36)
+### [`learnings/module-6.md`](learnings/module-6.md) — learnings from its lessons (37)
 
 - Colour pipeline facts (Lesson 6.1)
 - Course-infrastructure facts (docs/, Lesson 6.1)
@@ -318,6 +318,7 @@ sub-headings, which are not repeated here.
 - Lesson 6.17b — local lights and their shadows (2026-09-28)
 - Lesson 6.18b — compute shaders and GPU particles (2026-09-29)
 - GPU facts from the first run on Vulkan (December 2026 review)
+- Lesson 6.19: the rest of a material
 
 ### [`learnings/module-7.md`](learnings/module-7.md) — learnings from its lessons (47)
 
@@ -369,7 +370,7 @@ sub-headings, which are not repeated here.
 - The same fact in three places, and one of them will be missed
 - Lesson 7.7b — a character from a file somebody else wrote (2026-09-30)
 
-### [`learnings/module-8.md`](learnings/module-8.md) — learnings from its lessons (62)
+### [`learnings/module-8.md`](learnings/module-8.md) — learnings from its lessons (67)
 
 - …and the fourth place is the one nobody can see
 - Order of accuracy is the `h → 0` question; a game asks the `t → ∞` one
@@ -433,6 +434,11 @@ sub-headings, which are not repeated here.
 - A measurement window can read an approach as jitter
 - A quaternion's angle wraps at a full turn
 - A zero-byte generated file is a silent regression
+- A repair that has nothing to work on looks exactly like no repair
+- Which statistic a chaotic system gives you
+- A bound is not a measurement, even when the field is called `distance`
+- A headless run that draws every frame is slow, and looks like a hang
+- The popular claim about a grid needs the popular scene
 
 ### [`learnings/tooling.md`](learnings/tooling.md) — the docs pipeline, builders, sweeps and repairs (23)
 
@@ -459,3 +465,20 @@ sub-headings, which are not repeated here.
 - Figure data sampled in array order draws the array's order (6.18b, 2026-09-29)
 - Lesson 7.7b's tooling notes (2026-09-30)
 - What a second platform finds (December 2026 review)
+
+### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (14)
+
+- Lesson 9.1: what a flag does not say
+- Lesson 9.2: what a test is worth
+- Lesson 9.3: what a second thread takes away
+- Lesson 9.4: sharing work out
+- Lesson 9.5: putting tested parts together
+- Lesson 9.6: measuring our own engine
+- Lesson 9.7: memory of our own
+- Lesson 9.8: files that must survive
+- Lesson 9.9: changing things that are in use
+- Lesson 9.10: tools for people
+- Lesson 9.11: hands
+- Lesson 9.12: somebody else's computer
+- Lesson 9.13: documentation
+- Lesson 9.14: a game, and what it says about the engine

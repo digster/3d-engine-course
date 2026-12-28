@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/complex.hpp · Engine API</title>
+<meta name="description" content="the rotations of the plane, as a">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-bounds.html"><span class="dir">← Previous</span><span class="ttl">math/bounds.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-euler.html"><span class="dir">Next →</span><span class="ttl">math/euler.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>complex.hpp</h1>
+  </div>
+<p class="deck">the rotations of the plane, as a</p>
+<pre class="api-sig"><code>#include &lt;engine/math/complex.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#complex"><code>complex</code></a> A complex number <code>re + im·i</code> — equivalently, a rotation-and-scale of the plane.</li><li><a href="#op-add"><code>operator+</code></a> </li><li><a href="#op-sub"><code>operator-</code></a> </li><li><a href="#op-sub-2"><code>operator-</code></a> </li><li><a href="#op-mul"><code>operator*</code></a> </li><li><a href="#op-mul-2"><code>operator*</code></a> </li><li><a href="#op-div"><code>operator/</code></a> </li><li><a href="#op-mul-3"><code>operator*</code></a> The product — the one operation this whole file is about.</li><li><a href="#op-mul-eq"><code>operator*=</code></a> </li><li><a href="#op-eq-eq"><code>operator==</code></a> </li><li><a href="#op-not-eq"><code>operator!=</code></a> </li><li><a href="#vec2_from_complex"><code>vec2_from_complex</code></a> The point <code>(re, im)</code>, as a <a href="math-vec2.html#vec2"><code>vec2</code></a>.</li><li><a href="#complex_from_vec2"><code>complex_from_vec2</code></a> The number <code>v.x + v.y·i</code>, as a <a href="math-complex.html#complex"><code>complex</code></a>.</li><li><a href="#op-mul-4"><code>operator*</code></a> Rotate (and scale) a point of the plane by <code>z</code>: the number <code>z</code> times the number <code>v</code>, read back as a point.</li><li><a href="#conjugate"><code>conjugate</code></a> <code>re − im·i</code> — the reflection of <code>z</code> in the real axis.</li><li><a href="#length_squared"><code>length_squared</code></a> <code>|z|²</code> — the squared modulus, which is <code>z * conjugate(z)</code> with the imaginary part guaranteed zero.</li><li><a href="#length"><code>length</code></a> <code>|z|</code> — the modulus, the scale factor the multiplication applies.</li><li><a href="#normalised"><code>normalised</code></a> The same rotation with modulus exactly 1.</li><li><a href="#normalised_or"><code>normalised_or</code></a> As <a href="gfx-frustum.html#normalised"><code>normalised</code></a>, but a zero-length input yields <code>fallback</code>.</li><li><a href="#renormalised_fast"><code>renormalised_fast</code></a> Renormalise a nearly-unit rotation without a square root.</li><li><a href="#inverse"><code>inverse</code></a> The multiplicative inverse: the <code>w</code> with <code>z * w == 1</code>.</li><li><a href="#complex_from_angle"><code>complex_from_angle</code></a> The unit complex number for a turn of <code>radians</code> — <code>cos θ + i·sin θ</code>.</li><li><a href="#angle_from_complex"><code>angle_from_complex</code></a> The turn <code>z</code> performs, in radians, in <code>(−π, π]</code>.</li><li><a href="#angle_between"><code>angle_between</code></a> The signed turn from <code>a</code> to <code>b</code>, in <code>(−π, π]</code> — the plane's distance function on rotations.</li><li><a href="#complex_pow_unit"><code>complex_pow_unit</code></a> <code>z</code> raised to a real power — the rotation <code>z</code> performs, scaled by <code>t</code>.</li><li><a href="#reflect_in_line"><code>reflect_in_line</code></a> Reflect the point <code>v</code> in the line through the origin along the unit <code>mirror</code>.</li><li><a href="#rotor_from_mirrors"><code>rotor_from_mirrors</code></a> The <strong>rotor</strong> taking mirror <code>m0</code> to mirror <code>m1</code>: the half-angle object.</li><li><a href="#apply_rotor"><code>apply_rotor</code></a> Apply a rotor: the rotation it generates is <code>r</code> twice over.</li><li><a href="#mat2_from_complex"><code>mat2_from_complex</code></a> The <a href="math-mat2.html#mat2"><code>mat2</code></a> that multiplies by <code>z</code>.</li><li><a href="#complex_from_mat2"><code>complex_from_mat2</code></a> The complex number a rotation-and-scale <code>m</code> multiplies by.</li><li><a href="#complex_slerp"><code>complex_slerp</code></a> Spherical linear interpolation between two <strong>unit</strong> rotations of the plane.</li><li><a href="#complex_nlerp"><code>complex_nlerp</code></a> Normalised linear interpolation: the straight line between them, pushed back onto the circle.</li></ul></details>
+<div class="api-about"><p>number system.</p>
+<p>Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a>. Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> ended with a list of things axis-angle cannot do, and the first item on it was the worst: <strong>there is no usable formula for composing two turns.</strong> Given the axis and angle of one rotation and the axis and angle of another, finding the axis and angle of "do both" means building two matrices, multiplying them, and extracting again — three trigonometric round trips to answer a question that ought to be one multiplication.</p>
+<p>In the plane, it IS one multiplication, and this file is that fact made into a type. Two rotations of the plane compose by multiplying two pairs of floats: four multiplies, two adds, no trigonometry anywhere. Not "can be made to" compose that way after a clever encoding — the arithmetic of complex numbers, invented for entirely unrelated reasons two centuries before anyone drew a polygon, IS the arithmetic of turning and scaling the plane.</p>
+<p>WHY THE TYPE IS NAMED FOR THE NUMBER AND NOT FOR THE ROTATION. <code>rot2</code> would be a perfectly good name and the engine would read slightly better for it. It is the wrong name here, because the one thing this lesson has to establish is that the number and the rotation are the SAME OBJECT, and a rotation-flavoured name asks the reader to accept that identification on faith instead of watching it happen. <a href="math-complex.html#complex"><code>complex</code></a> also keeps the file honest about what it is: every operation below is ordinary complex arithmetic, checkable against any algebra textbook, and nothing in it was bent to make it geometric.</p>
+<p>WHY IT EXISTS AT ALL, given that <a href="math-mat2.html#mat2"><code>mat2</code></a> already rotates the plane. Four reasons, and each is measured in Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §9 rather than asserted here:</p>
+<ul><li><strong>Half the storage.</strong> Two floats against four.</li><li><strong>Half the composition.</strong> 4 multiplies + 2 adds against 8 + 4.</li><li><strong>Renormalisation is a division.</strong> A <a href="math-mat2.html#mat2"><code>mat2</code></a> that has drifted needs Gram-Schmidt to become a rotation again; a <a href="math-complex.html#complex"><code>complex</code></a> needs one divide, and <a href="math-complex.html#renormalised_fast"><code>renormalised_fast</code></a> below does it without even that.</li><li><strong>It can be interpolated.</strong> Averaging two rotation matrices entrywise gives something that is not a rotation. Averaging two unit complex numbers and renormalising gives a rotation on the arc between them — which is the whole of §10, and the reason <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> is three lines.</li></ul>
+<p>What it does NOT buy: applying a rotation to a vector. <code>z * v</code> and <code>m * v</code> are both four multiplies and two adds, and they are the same four multiplies. This representation is cheaper to STORE and to COMBINE, and exactly as expensive to USE. That trade reappears one dimension up, with the same shape and different numbers, and Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> measures it there.</p>
+<p>THIS FILE IS THE TEMPLATE FOR <code>math/quat.hpp</code>. Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> builds quaternions, and it builds them by analogy with this header, function for function: <a href="math-complex.html#conjugate"><code>conjugate</code></a>, <a href="math-complex.html#length_squared"><code>length_squared</code></a>, <a href="gfx-frustum.html#normalised"><code>normalised</code></a>, <a href="math-complex.html#inverse"><code>inverse</code></a>, <a href="math-complex.html#op-mul"><code>operator*</code></a>, <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> — each has a quaternion twin whose body is the same idea with one more imaginary unit and one crucial loss (multiplication stops commuting). The names and shapes below were chosen with that mapping in mind, so that the harder file can be read as a diff against the easier one.</p>
+<p>Header-only, like the rest of <code>math/</code>: small, hot, stable code that every caller wants inlined.</p></div>
+<h2 id="part-1">The type</h2>
+
+<section class="api-i"><h3 id="complex">complex</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> complex</code></pre>
+<p>A complex number <code>re + im·i</code> — equivalently, a rotation-and-scale of the plane.</p>
+<p><strong>The two readings are the same object, and switching between them at will is the skill this file exists to teach.</strong> Read <code>z</code> as a number and <code>z * w</code> is multiplication. Read <code>z</code> as a transformation and <code>z * w</code> is "do <code>w</code>, then do <code>z</code>". Read <code>z</code> as a point and it is the place <code>(re, im)</code>. Nothing converts; the three readings are three sentences about one pair of floats.</p>
+<p>**Why <code>i² = −1</code> is a geometric statement.** Take the transformation "turn a quarter circle anticlockwise". Apply it to <code>(1,0)</code> and you get <code>(0,1)</code>; apply it again and you get <code>(−1,0)</code>. So performing a quarter turn twice is exactly multiplication by <code>−1</code>. Call that quarter turn <code>i</code>, and <code>i² = −1</code> is not a rule imposed on the algebra to make it close — it is a measurement of the plane. Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §3 derives the rest of the multiplication table from that one observation and nothing else.</p>
+<p>Defaults to <code>1 + 0i</code>, the number that multiplies by doing nothing, which is also the rotation by zero. A default-constructed rotation that collapsed the plane would be as poor a surprise here as it is in <a href="math-mat2.html#mat2"><code>mat2</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="complex-re"><span class="api-k">float</span> re{1.0f}</span></code></pre><div class="api-doc"><p>the real part — also the x coordinate, also cos θ for a unit z</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="complex-im"><span class="api-k">float</span> im{0.0f}</span></code></pre><div class="api-doc"><p>the imaginary part — also the y coordinate, also sin θ</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="complex-identity"><span class="api-k">static</span> <span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> identity()</span></code></pre><div class="api-doc"><p>The rotation that does nothing: <code>1 + 0i</code>.</p>
+<p>A static member rather than a free function, for the reason <a href="math-mat2.html#mat2"><code>mat2</code></a> gives in the same place: a free <code>identity()</code> taking no arguments could only be distinguished from <a href="math-mat2.html#mat2"><code>mat2::identity()</code></a> by return type, and C++ cannot overload on that.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="complex-i"><span class="api-k">static</span> <span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> i()</span></code></pre><div class="api-doc"><p>The quarter turn. <code>i * i == -1</code>, which you can and should check.</p>
+<p>Present because the single most useful thing to be able to type while reading this file is <a href="math-complex.html#complex"><code>complex::i()</code></a>, and because a named constant makes the check above one line of a test rather than a paragraph of a comment.</p></div></div>
+</section>
+<h2 id="part-2">Arithmetic</h2>
+<p>Addition is componentwise and unremarkable — it is vector addition, because the plane's points and the plane's complex numbers are the same set. What is worth slowing down for is the multiplication two blocks below.</p>
+<section class="api-i"><h3 id="op-add">operator+</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>+(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-sub">operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>-(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-sub-2">operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>-(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>*(<a href="math-complex.html#complex">complex</a> z, <span class="api-k">float</span> s)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul-2">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <a href="math-complex.html#complex">complex</a> z)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-div">operator/</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>/(<a href="math-complex.html#complex">complex</a> z, <span class="api-k">float</span> s)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul-3">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <span class="api-k">operator</span>*(<a href="math-complex.html#complex">complex</a> z, <a href="math-complex.html#complex">complex</a> w)</code></pre>
+<p>The product — the one operation this whole file is about.</p>
+<p><strong>Derived, not memorised.</strong> Multiply out <code>(a + bi)(c + di)</code> treating <code>i</code> as an ordinary symbol, then use <code>i² = −1</code> exactly once:</p>
+<pre class="api-as-is"><code>(a + bi)(c + di) = ac + adi + bci + bd·i²
+                = (ac − bd) + (ad + bc)i</code></pre>
+<p>That is the code below, and the minus sign — the only surprising character in it — is <code>i²</code> and nothing else.</p>
+<p><strong>What it does geometrically: moduli multiply, arguments add.</strong> Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §4 proves it, and §4.3 pushes real numbers through it by hand: <code>(3 + 4i)(1 + 2i) = −5 + 10i</code>, where <code>|3+4i| = 5</code> and <code>|1+2i| = √5</code> and <code>|−5+10i| = 5√5</code>, while <code>53.130° + 63.435° = 116.565°</code> is the argument of the answer to five decimal places. <strong>Composing two rotations of the plane is this function, and it spends no trigonometry at all</strong> — which is precisely what axis-angle could not do (Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §10).</p>
+<p><strong>It commutes, and that will turn out to matter enormously.</strong> <code>z * w == w * z</code> here, exactly, because both sides are the same two products of the same four floats. That is fine in the plane, where rotations genuinely do commute — turn 30° then 50° or 50° then 30°, you land in the same place. It is <em>false</em> of rotations in space, and so the algebra that describes them cannot commute either. Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> opens on exactly that point: the fourth dimension is not Hamilton's flourish, it is forced, and commutativity is what has to be given up to get it.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-eq">operator*=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a>&amp; <span class="api-k">operator</span>*=(<a href="math-complex.html#complex">complex</a>&amp; z, <a href="math-complex.html#complex">complex</a> w)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-eq-eq">operator==</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-not-eq">operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b)</code></pre>
+
+</section>
+<h2 id="part-3">The plane, as points and as numbers</h2>
+<p>These two are reinterpretations, not conversions: no arithmetic happens, and both compile to nothing. They exist so that a call site can SAY which reading it means, which is worth two function calls that cost zero instructions.</p>
+<section class="api-i"><h3 id="vec2_from_complex">vec2_from_complex</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> vec2_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>The point <code>(re, im)</code>, as a <a href="math-vec2.html#vec2"><code>vec2</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="complex_from_vec2">complex_from_vec2</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> complex_from_vec2(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>The number <code>v.x + v.y·i</code>, as a <a href="math-complex.html#complex"><code>complex</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-4">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <span class="api-k">operator</span>*(<a href="math-complex.html#complex">complex</a> z, <a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>Rotate (and scale) a point of the plane by <code>z</code>: the number <code>z</code> times the number <code>v</code>, read back as a point.</p>
+<p>**This is the same arithmetic as <a href="math-complex.html#op-mul"><code>operator*(complex, complex)</code></a>, and that is the lesson.** A rotation acting on a vector and a rotation composed with a rotation are not two operations that happen to resemble each other — in this representation they are one function called with the operands read two ways. Compare <a href="math-mat2.html#mat2"><code>mat2</code></a>, where <code>m * v</code> and <code>m * n</code> are genuinely different code with different costs.</p>
+<p>Cost note, because it is easy to assume otherwise: this is four multiplies and two adds, which is exactly what <code>mat2 * vec2</code> costs. Nothing is saved here. The savings are in storing and combining (see the file header).</p>
+</section>
+<h2 id="part-4">Conjugate, modulus, inverse</h2>
+
+<section class="api-i"><h3 id="conjugate">conjugate</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> conjugate(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p><code>re − im·i</code> — the reflection of <code>z</code> in the real axis.</p>
+<p>For a <strong>unit</strong> <code>z</code> this is the inverse rotation, which is the fact worth keeping: undoing a turn of the plane costs one sign flip. <a href="math-complex.html#conjugate"><code>conjugate</code></a> is also how reflections are written (see <a href="math-complex.html#reflect_in_line"><code>reflect_in_line</code></a>), and the two facts are the same fact — Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7 shows that conjugation IS the mirror in the x axis, and that every other mirror is that one with a rotation on either side.</p>
+</section>
+<section class="api-i"><h3 id="length_squared">length_squared</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> length_squared(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p><code>|z|²</code> — the squared modulus, which is <code>z * conjugate(z)</code> with the imaginary part guaranteed zero.</p>
+<p>Named to match <a href="math-vec2.html#vec2"><code>vec2</code></a>'s <a href="math-complex.html#length_squared"><code>length_squared</code></a>, and it is the same number: the squared distance from the origin to the point <code>(re, im)</code>.</p>
+<p><strong>It is multiplicative</strong>, <code>|zw|² = |z|²|w|²</code>, and that one line is why unit complex numbers are closed under multiplication — compose two rotations and you get a rotation, with no renormalisation step and no drift beyond rounding.</p>
+</section>
+<section class="api-i"><h3 id="length">length</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> length(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p><code>|z|</code> — the modulus, the scale factor the multiplication applies.</p>
+</section>
+<section class="api-i"><h3 id="normalised">normalised</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> normalised(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>The same rotation with modulus exactly 1.</p>
+<p>A zero-length input has no direction and no argument, so — following <a href="math-vec2.html#vec2"><code>vec2::normalised</code></a>, and for the identical reason — this returns the identity rotation rather than a NaN that would spread silently. "No rotation" is the only answer that keeps a frame meaning what the caller intended.</p>
+</section>
+<section class="api-i"><h3 id="normalised_or">normalised_or</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> normalised_or(<a href="math-complex.html#complex">complex</a> z, <a href="math-complex.html#complex">complex</a> fallback)</code></pre>
+<p>As <a href="gfx-frustum.html#normalised"><code>normalised</code></a>, but a zero-length input yields <code>fallback</code>.</p>
+</section>
+<section class="api-i"><h3 id="renormalised_fast">renormalised_fast</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> renormalised_fast(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>Renormalise a nearly-unit rotation without a square root.</p>
+<p><strong>The trick, in one line of algebra.</strong> If <code>|z|² = 1 + ε</code> for small <code>ε</code>, then the factor we want is <code>1/√(1+ε) ≈ 1 − ε/2</code>, and <code>1 − ε/2 = (3 − |z|²)/2</code>. So one subtract, one multiply and two more multiplies fix the drift, with no <code>sqrt</code> and no divide. The error left behind is <code>O(ε²)</code>: at <code>ε = 1e-3</code> the residual is under <code>4e-7</code>, which is below <code>float</code>'s resolution at 1.</p>
+<p><strong>Only for numbers already close to unit length.</strong> Hand it <code>|z| = 2</code> and it returns something further from unit than it started — the approximation is a Taylor series about <code>|z|² = 1</code> and it is doing exactly what it promised. The engine uses it where a rotation is stepped incrementally and needs tidying every frame (Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §9.4 measures the drift it is there to absorb), and <a href="gfx-frustum.html#normalised"><code>normalised</code></a> everywhere else.</p>
+<p>Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> will want the same function for quaternions, one dimension up and with the same proof.</p>
+</section>
+<section class="api-i"><h3 id="inverse">inverse</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> inverse(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>The multiplicative inverse: the <code>w</code> with <code>z * w == 1</code>.</p>
+<p><code>w = conjugate(z) / |z|²</code>, which is one line of algebra from <code>z · conjugate(z) = |z|²</code>. For a <strong>unit</strong> <code>z</code> the division is by 1 and the inverse is just the conjugate — so undoing a rotation is free, and code that keeps its rotations normalised should call <a href="math-complex.html#conjugate"><code>conjugate</code></a> and say so.</p>
+<p>Returns the identity for <code>z = 0</code>, which has no inverse, on the same grounds as <a href="gfx-frustum.html#normalised"><code>normalised</code></a>: a NaN here would surface three subsystems away.</p>
+</section>
+<h2 id="part-5">Angles: in and out</h2>
+
+<section class="api-i"><h3 id="complex_from_angle">complex_from_angle</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_from_angle(<span class="api-k">float</span> radians)</code></pre>
+<p>The unit complex number for a turn of <code>radians</code> — <code>cos θ + i·sin θ</code>.</p>
+<p><strong>This is the only trigonometry in the file</strong>, and noticing that is the point. Trig appears exactly at the boundary where a human angle enters or leaves; everything in between — composing, inverting, interpolating, applying — is arithmetic. Axis-angle could not make that separation (Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §10 measured 82% of a <code>slerp</code> call going on trig), and <a href="math-mat2.html#mat2"><code>mat2</code></a> makes it only for composition.</p>
+<p>Anticlockwise in a y-up space, clockwise on screen in framebuffer coordinates where +y is down. Same numbers, flipped picture — see <a href="math-mat2.html#mat2"><code>mat2</code></a>'s <a href="math-mat2.html#rotation"><code>rotation</code></a> for the same warning in the same words, and the Conventions page §8d.</p>
+</section>
+<section class="api-i"><h3 id="angle_from_complex">angle_from_complex</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>The turn <code>z</code> performs, in radians, in <code>(−π, π]</code>.</p>
+<p><strong>Signed</strong>, unlike the 3-D metric in <code>math/rotation.hpp</code>, and that difference is real rather than an inconsistency: the plane has an orientation, so "30° clockwise" and "30° anticlockwise" are different rotations and a single number can say which. Space does not — a rotation of space is a turn about an axis, and swapping the axis for its negative and the angle for its negative gives the same rotation, so the angle alone carries no sign to report.</p>
+<p><code>atan2</code> handles all four quadrants and the modulus is irrelevant to it, so an un-normalised <code>z</code> gives the right angle anyway.</p>
+</section>
+<section class="api-i"><h3 id="angle_between">angle_between</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_between(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b)</code></pre>
+<p>The signed turn from <code>a</code> to <code>b</code>, in <code>(−π, π]</code> — the plane's distance function on rotations.</p>
+<p><a href="math-complex.html#conjugate"><code>conjugate(a)</code></a> undoes <code>a</code> and <code>b</code> then performs <code>b</code>, so <a href="math-complex.html#conjugate"><code>conjugate(a) * b</code></a> is the single rotation carrying one onto the other, and its argument is how far that is. Compare <a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> in <code>math/rotation.hpp</code>, which is the same idea for <a href="math-mat3.html#mat3"><code>mat3</code></a> and returns an unsigned angle in <code>[0, π]</code> for the reason <a href="math-complex.html#angle_from_complex"><code>angle_from_complex</code></a> gives.</p>
+<p>Assumes <code>a</code> is unit; if it is not, the answer is still the correct angle, because a positive scale factor cannot change an argument.</p>
+</section>
+<section class="api-i"><h3 id="complex_pow_unit">complex_pow_unit</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_pow_unit(<a href="math-complex.html#complex">complex</a> z, <span class="api-k">float</span> t)</code></pre>
+<p><code>z</code> raised to a real power — the rotation <code>z</code> performs, scaled by <code>t</code>.</p>
+<p>For a <strong>unit</strong> <code>z</code> this is <a href="math-complex.html#complex_from_angle"><code>complex_from_angle(t · arg z)</code></a>: do a fraction of the turn. <code>t = 0.5</code> is the halfway rotation, <code>t = 2</code> is the doubled one, and <code>t = −1</code> is the inverse. This is the function <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> is built out of, and it is <em>identically</em> the function quaternion slerp is built out of one dimension up.</p>
+<p>**Restricted to unit <code>z</code> on purpose.** The general <code>z^t = |z|^t · e^{i·t·arg z}</code> needs a <code>pow</code> and raises a branch-cut question this engine has no use for, and every caller in the course is interpolating a rotation. The modulus is ignored, not honoured: hand it a non-unit <code>z</code> and you get a unit answer.</p>
+</section>
+<h2 id="part-6">Reflections, and where the half-angle comes from</h2>
+<p>Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7. This block is short and it is the most important thing in the file, because it is where the <code>θ/2</code> that Lesson <a href="../lessons/07-04-quaternions.html">7.4</a>'s quaternions are built out of stops being a convention and becomes a consequence.</p>
+<section class="api-i"><h3 id="reflect_in_line">reflect_in_line</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> reflect_in_line(<a href="math-vec2.html#vec2">vec2</a> v, <a href="math-complex.html#complex">complex</a> mirror)</code></pre>
+<p>Reflect the point <code>v</code> in the line through the origin along the unit <code>mirror</code>.</p>
+<p><strong>Derivation, in two moves.</strong> Conjugation <code>v ↦ v̄</code> reflects in the x axis: it flips the sign of y and leaves x alone, which is the definition. Every other mirror is the x axis in disguise — rotate the plane so the mirror lands on the x axis, conjugate, rotate back — three steps, left to right:</p>
+<pre class="api-as-is"><code>turn the mirror onto the x axis      conj(m) · v
+reflect in the x axis                conj( conj(m) · v ) = m · v̄
+turn the mirror back                 m · ( m · v̄ )      = m² · v̄</code></pre>
+<p>so a mirror is <code>m² v̄</code>, one multiply and a sign flip. **Note the <code>m²</code>.** The mirror's own angle enters doubled, which is the first appearance in this course of a half-angle object: to build a mirror at <code>α</code> you store <code>e^{iα}</code> and the arithmetic squares it for you.</p>
+<p><code>mirror</code> must be unit; a non-unit one scales the result by <code>|m|²</code>. The equivalent spelling through <a href="math-vec2.html#vec2"><code>vec2</code></a>'s <a href="math-vec2.html#reflect"><code>reflect</code></a> — which takes the mirror's <em>normal</em> rather than its direction — is <a href="math-vec2.html#reflect"><code>reflect(v, perpendicular(mirror))</code></a>, and Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7.4 measures the two against each other across a sweep, because two routes to one answer is a check and a single route is a hope.</p>
+</section>
+<section class="api-i"><h3 id="rotor_from_mirrors">rotor_from_mirrors</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> rotor_from_mirrors(<a href="math-complex.html#complex">complex</a> m0, <a href="math-complex.html#complex">complex</a> m1)</code></pre>
+<p>The <strong>rotor</strong> taking mirror <code>m0</code> to mirror <code>m1</code>: the half-angle object.</p>
+<p>Reflect in <code>m0</code>, then reflect in <code>m1</code>, and the result is a rotation — two flips make a turn, which you can check with two hands and a table. The surprise is the angle: if the mirrors are <code>φ</code> apart, the rotation is by <strong>2φ</strong>, not by <code>φ</code>. Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7.2 derives it in one line by composing the two <code>m² v̄</code> forms, and §7.3 walks a numeric example round by hand: mirrors at 20° and 50° rotate by 60°.</p>
+<p>So the object this returns — <code>m1 · conj(m0)</code>, the rotation from one mirror to the other — carries <strong>half</strong> the angle of the rotation it generates, and the rotation itself is <code>R * R</code>. That is the entire origin of the <code>θ/2</code> in a quaternion, and it is visible here in the plane with a ruler.</p>
+<p><strong>It also explains the double cover before you meet it.</strong> <code>R</code> and <code>−R</code> are different rotors — <code>−R</code> is <code>R</code> with an extra half-turn, a different pair of mirrors — and they produce the <em>same</em> rotation, because <code>(−R)² = R²</code>. Two rotors per rotation, exactly. In the plane you can dodge this by writing rotations one-sidedly as <code>z * v</code> and never mentioning mirrors; in space there is no one-sided form to dodge into, which is why every quaternion library has a <code>-q == q</code> footnote and this file has this paragraph.</p>
+</section>
+<section class="api-i"><h3 id="apply_rotor">apply_rotor</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> apply_rotor(<a href="math-complex.html#complex">complex</a> r, <a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<p>Apply a rotor: the rotation it generates is <code>r</code> twice over.</p>
+<p>Kept as a named function rather than left as <code>r * r * v</code> at call sites, because the name is the documentation — a rotor is not a rotation, it is a square root of one, and code that multiplies by it once has a bug that looks like a halved turn rate.</p>
+</section>
+<h2 id="part-7">The bridge to mat2</h2>
+
+<section class="api-i"><h3 id="mat2_from_complex">mat2_from_complex</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> mat2_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<p>The <a href="math-mat2.html#mat2"><code>mat2</code></a> that multiplies by <code>z</code>.</p>
+<p><strong>This is the proof that complex numbers were never a separate thing.</strong> The columns of a matrix are where the basis vectors land (Lesson <a href="../lessons/02-05-matrices.html">2.5</a>), so build the matrix of "multiply by <code>a + bi</code>" by multiplying the two basis vectors: <code>1</code> lands on <code>a + bi</code>, and <code>i</code> lands on <code>(a+bi)i = −b + ai</code>. Written out:</p>
+<pre class="api-as-is"><code>| a  −b |
+| b   a |</code></pre>
+<p>Every such matrix is a rotation-and-scale, every rotation-and-scale is such a matrix, and the correspondence respects multiplication — so <a href="math-complex.html#complex"><code>complex</code></a> and this two-parameter family of <a href="math-mat2.html#mat2"><code>mat2</code></a> are the same algebra with different storage. Setting <code>a = cos θ</code>, <code>b = sin θ</code> recovers <a href="math-mat2.html#mat2"><code>mat2</code></a>'s <a href="math-mat2.html#rotation"><code>rotation</code></a> character for character, which Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §5 checks entry by entry.</p>
+<p>Also the honest cost statement: this is where the other two floats come from and why they are redundant. A <a href="math-mat2.html#mat2"><code>mat2</code></a> holding a rotation stores <code>cos θ</code> and <code>sin θ</code> twice, with one sign flipped.</p>
+</section>
+<section class="api-i"><h3 id="complex_from_mat2">complex_from_mat2</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> complex_from_mat2(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
+<p>The complex number a rotation-and-scale <code>m</code> multiplies by.</p>
+<p>Reads the first column, which by the argument above is the image of <code>1</code> and therefore is the number itself. **It does not check that <code>m</code> is of that form**: a general <a href="math-mat2.html#mat2"><code>mat2</code></a> also shears and reflects, and neither is a complex multiplication. Handed one, this returns the nearest thing it can see and silently discards the rest — so it is for round-tripping rotations, and Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §5.3 measures what it does to a shear so the failure is on record rather than a surprise.</p>
+</section>
+<h2 id="part-8">Interpolation: the plane&#x27;s version of the whole of Module 7</h2>
+<p>Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §10. Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> established the vocabulary on <a href="math-mat3.html#mat3"><code>mat3</code></a> — a geodesic is the shortest path at constant speed, and <a href="math-axis_angle.html#rotation_slerp"><code>rotation_slerp</code></a> walks one. In the plane the same three behaviours are separable and each is visible:</p>
+<p>EULER LERP   wrong path, wrong speed.  (Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>: +14% to +209% of excess turning. It has no analogue here, because one angle has no order to get wrong — which is itself the finding.) NLERP        RIGHT path, wrong speed.  Straight line through the disc, pushed back out to the circle. It cannot leave the arc, so it wastes no turning at all; it just arrives at the wrong time. SLERP        right path, right speed.</p>
+<p>The middle row is the one people get wrong in both directions — some treat nlerp as a cheap approximation that drifts off course, others as a free lunch. It is neither, and §10.3 puts a closed form on exactly what it costs.</p>
+<section class="api-i"><h3 id="complex_slerp">complex_slerp</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_slerp(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
+<p>Spherical linear interpolation between two <strong>unit</strong> rotations of the plane.</p>
+<p><strong>Three lines, and the middle one is the whole idea.</strong> <a href="math-complex.html#conjugate"><code>conjugate(a) * b</code></a> is the single rotation carrying <code>a</code> onto <code>b</code>; <a href="math-complex.html#complex_pow_unit"><code>complex_pow_unit(·, t)</code></a> is a fraction of it; multiplying back onto <code>a</code> starts the journey from where it should start. Read aloud: <em>undo a, take t of the difference, redo a.</em></p>
+<pre class="api-as-is"><code>slerp(a, b, t) = a · (a⁻¹ b)^t</code></pre>
+<p>That formula is not specific to the plane, and it is not specific to complex numbers. It is the definition of a geodesic on any group where those three operations exist, which is why Lesson <a href="../lessons/07-05-slerp.html">7.5</a>'s quaternion slerp is this function with <a href="math-quat.html#quat"><code>quat</code></a> substituted for <a href="math-complex.html#complex"><code>complex</code></a> — and why Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a>'s <a href="math-axis_angle.html#rotation_slerp"><code>rotation_slerp</code></a>, written for <a href="math-mat3.html#mat3"><code>mat3</code></a> in a completely different notation, turns out to be the same three steps.</p>
+<p><strong>Constant angular speed, exactly.</strong> The angle covered by time <code>t</code> is <code>t · angle_between(a, b)</code>, linear in <code>t</code> by construction. §10.2 measures it against a sweep and finds no variation beyond rounding.</p>
+<p><strong>It takes the short way round.</strong> <a href="math-complex.html#angle_from_complex"><code>angle_from_complex</code></a> returns an angle in <code>(−π, π]</code>, so the difference rotation is always the shorter of the two ways about — 350° apart becomes −10°. That is almost always what a caller wants and is occasionally exactly what it does not (a turntable meant to spin the long way); Exercise 7.3.4 asks for the other one.</p>
+</section>
+<section class="api-i"><h3 id="complex_nlerp">complex_nlerp</h3>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_nlerp(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
+<p>Normalised linear interpolation: the straight line between them, pushed back onto the circle.</p>
+<p>**Cheaper than <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> and it lands on the same arc.** No <code>atan2</code>, no <code>sin</code>, no <code>cos</code> — two lerps and a normalise. Because the straight segment between two points of the circle stays inside the disc and never leaves the plane they span, projecting it outward cannot wander off the arc: nlerp's PATH is exactly the geodesic, and Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §10.3 measures 0.00% of excess turning to confirm it.</p>
+<p><strong>What it gets wrong is the schedule.</strong> It moves fastest at the midpoint and slowest at the ends, and the ratio between the two is exactly <code>sec²(Ω/2)</code> for an arc of <code>Ω</code> — derived in §10.3, measured against a sweep in the same place. At 90° that is a factor of 2; at 179° it is over 13,000. The visible consequence is a turn that lurches through its middle, which is why an animation system that blends short arcs can use nlerp happily and one that blends near-opposite poses cannot.</p>
+<p>Antipodal inputs (<code>b == −a</code>) have no shortest arc between them and their midpoint is the origin; <a href="gfx-frustum.html#normalised"><code>normalised</code></a> then returns the identity rather than a NaN. That is a placeholder, not an answer, and a caller that can produce antipodal poses should say what it wants instead.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

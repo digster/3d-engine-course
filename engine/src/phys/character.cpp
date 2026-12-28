@@ -2,7 +2,8 @@
 //
 // Lesson 8.13. Read `character.hpp` first; it carries the argument. Everything
 // in this file is built on ONE query, `sweep`, which is `cast.hpp` run once per
-// candidate obstacle. The rest is policy: what to do with the answer.
+// candidate obstacle. The rest is policy: what to do with the answer. (Since 8.14
+// the loop over candidates lives in `query.cpp`, where anybody can use it.)
 //
 // The order of `move_character` is the lesson's §13, and every stage is there
 // because a measured section needed it:
@@ -387,78 +388,102 @@ vec3 along_ground(vec3 d, vec3 ground_normal)
 character_hit sweep(vec3 position, vec3 d, const character_world& w, const character_config& cfg,
                     sweep_filter filter, move_report* report)
 {
-    character_hit best;
     if (report != nullptr) { ++report->sweeps; }
-    if (length_squared(d) <= 0.0f) { return best; }
+    if (length_squared(d) <= 0.0f) { return {}; }
 
     const capsule here = character_capsule(position, cfg);
-    const capsule there = character_capsule(position + d, cfg);
-    const convex mover = as_convex(here);
-
-    // The swept volume's box: both ends, plus the skin. A cast can only hit
-    // what overlaps it, and a box test is a dozen comparisons against a cast's
-    // several GJK calls.
-    aabb swept = bounds_of(here);
-    swept.expand(bounds_of(there));
-    swept.grow(cfg.skin);
-
     cast_config cc = cfg.cast;
     cc.skin = cfg.skin;
 
-    const std::size_t n = std::min(w.bodies.size(), w.shapes.size());
-    for (std::size_t i = 0; i < n; ++i)
+    // The proxy is never hit, and a sideways sweep leaves out what the character
+    // pushes. Everything else is 8.14's `shapecast`: this function was that one,
+    // with this filter written into it, until there was a second caller.
+    struct solid_only
     {
-        const auto index = static_cast<std::uint32_t>(i);
-        if (index == w.self) { continue; }
-        const rigid_body& b = w.bodies[i];
-        if (filter == sweep_filter::solid && pushable(b, cfg)) { continue; }
-        const shape& s = w.shapes[i];
-        if (!overlaps(swept, bounds_of(s, b.state.position, b.orientation))) { continue; }
-
-        const placed_shape obstacle = place(s, b.state.position, b.orientation);
-        const cast_result hit = cast(mover, d, obstacle.view(), cc);
-        if (report != nullptr)
-        {
-            ++report->candidates;
-            ++report->casts;
-            report->cast_iterations += hit.iterations;
-            report->gjk_iterations += hit.gjk_iterations;
-        }
-        if (!hit.hit()) { continue; }
-        if (!best.hit || hit.t < best.t)
-        {
-            best.hit = true;
-            best.t = hit.t;
-            best.normal = hit.surface_normal;
-            best.point = hit.point;
-            best.body = index;
-        }
+        const character_world& w;
+        const character_config& cfg;
+    };
+    const solid_only rule{w, cfg};
+    query_filter qf;
+    qf.ignore = w.self;
+    if (filter == sweep_filter::solid)
+    {
+        qf.data = &rule;
+        qf.accept = +[](const void* data, std::uint32_t body) {
+            const auto& r = *static_cast<const solid_only*>(data);
+            return !pushable(r.w.bodies[body], r.cfg);
+        };
     }
-    return best;
+
+    query_stats stats;
+    const query_hit hit = shapecast(w.as_query(), as_convex(here), d, cc, qf, &stats);
+    if (report != nullptr)
+    {
+        report->candidates += stats.candidates + stats.mesh.triangles;
+        report->casts += stats.candidates + stats.mesh.triangles;
+        report->cast_iterations += stats.cast_iterations;
+        report->gjk_iterations += stats.gjk_iterations + stats.mesh.gjk_iterations;
+    }
+    if (!hit.hit()) { return {}; }
+    return {true, hit.t, hit.normal, hit.point, hit.body, hit.triangle};
 }
 
 int recover(character& c, const character_world& w, const character_config& cfg)
 {
     int pushes = 0;
-    const std::size_t n = std::min(w.bodies.size(), w.shapes.size());
+    const query_world world = w.as_query();
 
     // A few passes, because pushing out of one thing can push into another; a
     // corner is two walls. Four is plenty for anything that is not a vice.
     for (int pass = 0; pass < 4; ++pass)
     {
         bool moved = false;
-        for (std::size_t i = 0; i < n; ++i)
+        aabb around = bounds_of(character_capsule(c.position, cfg));
+        around.grow(cfg.skin);
+
+        // The level first (8.14). A static mesh cannot move into anybody, but a lift
+        // can press somebody into one, and a character that spawns a hair inside the
+        // floor would otherwise fall through it: a cast that starts inside has no
+        // answer, so nothing below would ever be hit. One-sided, and clamped.
+        for (const static_mesh& m : w.meshes)
         {
-            const auto index = static_cast<std::uint32_t>(i);
-            if (index == w.self) { continue; }
-            const rigid_body& b = w.bodies[i];
-            if (b.kind == body_kind::dynamic) { continue; }   // the solver's: the proxy meets them
+            if (m.collider == nullptr) { continue; }
+            m.collider->for_each_in(around, [&](std::uint32_t slot) {
+                const capsule here = character_capsule(c.position, cfg);
+                const convex me = as_convex(here);
+                const vec3 out = m.collider->normal(slot);
+                if (dot(c.position - m.collider->face(slot).a, out) <= 0.0f) { return; }
+
+                const gjk_result g = gjk_distance(me, as_convex(m.collider->face(slot)));
+                vec3 push{};
+                if (g.status == gjk_status::separated)
+                {
+                    if (g.distance >= 0.5f * cfg.skin) { return; }
+                    push = m.collider->clamp_normal(slot, -g.direction) * (cfg.skin - g.distance);
+                }
+                else
+                {
+                    const separation s = m.collider->contact(me, slot);
+                    if (!s.hit()) { return; }
+                    push = s.axis * -(s.depth + cfg.skin);
+                }
+                c.position += push;
+                ++pushes;
+                moved = true;
+            });
+        }
+
+        for_each_near(world, around, [&](std::uint32_t index) {
+            if (index == w.self) { return; }
+            const rigid_body& b = w.bodies[index];
+            if (b.kind == body_kind::dynamic) { return; }   // the solver's: the proxy meets them
 
             const capsule here = character_capsule(c.position, cfg);
             aabb box = bounds_of(here);
             box.grow(cfg.skin);
-            const shape& s = w.shapes[i];
-            if (!overlaps(box, bounds_of(s, b.state.position, b.orientation))) { continue; }
+            const shape& s = w.shapes[index];
+            const aabb its_box = bounds_of(s, b.state.position, b.orientation);
+            if (its_box.empty() || !overlaps(box, its_box)) { return; }
 
             const placed_shape obstacle = place(s, b.state.position, b.orientation);
             const convex me = as_convex(here);
@@ -468,7 +493,7 @@ int recover(character& c, const character_world& w, const character_config& cfg)
             {
                 // Apart, but nearer than half a skin: casts from here would start
                 // inside GJK's contact margin. Back off to a full skin.
-                if (g.distance >= 0.5f * cfg.skin) { continue; }
+                if (g.distance >= 0.5f * cfg.skin) { return; }
                 push = g.direction * -(cfg.skin - g.distance);
             }
             else
@@ -481,7 +506,7 @@ int recover(character& c, const character_world& w, const character_config& cfg)
             c.position += push;
             ++pushes;
             moved = true;
-        }
+        });
         if (!moved) { break; }
     }
     return pushes;
@@ -559,7 +584,6 @@ move_report move_character(character& c, vec3 displacement, float h, const chara
         lateral = along_ground(lateral, c.ground_normal);
     }
     sideways(c, lateral, was_grounded && displacement.y <= 0.0f, w, cfg, r);
-    const bool stepped = r.stepped;
 
     // 4. VERTICAL.
     vertical(c, displacement.y, w, cfg, r);
@@ -576,7 +600,6 @@ move_report move_character(character& c, vec3 displacement, float h, const chara
             stand_on(c, probe);
         }
     }
-    if (stepped) { c.grounded = true; }
 
     // ...and SNAP: it stood last step, it is not rising, and the ground has
     // gone. Kept only if it ends on floor.

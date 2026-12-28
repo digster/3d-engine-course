@@ -1,0 +1,222 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-02-testing-strategy.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.2 — A Testing Strategy for Engine Code</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-04-job-system.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.4 — A Job System</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.3</div>
+    <h1>Multithreading: Data Hazards and Safety Rules</h1>
+    <p class="deck">
+      Two threads add one to the same number, two million times each, and <strong>half of it is gone</strong>. A thread waits
+      for a flag, and the compiler deletes the waiting. Two threads each write a note for the other and then look for the
+      other's, and <strong>one time in ten neither finds one</strong>, which no order of the four steps can explain. This lesson
+      looks at each until it stops being strange, and then at the short list of rules that keep it from happening. The rules
+      get a customer: the mixer, whose audio thread has been able to wait 16 milliseconds for a lock since Lesson 7.8, with
+      5 to spare. It gets a queue, and never waits again. Then we break it five ways, and find out which of our tools notice.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-06-data-oriented-design.html">5.6 — ECS I: Why Object Trees Creak</a>,
+          <a href="07-08-audio.html">7.8 — Audio I: Streams and Mixing</a>,
+          <a href="09-02-testing-strategy.html">9.2 — A Testing Strategy for Engine Code</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/include/engine/core/spsc_queue.hpp</code>, <code>thread_owner.hpp</code> <em>(new)</em>,
+            <code>engine/include/engine/audio/mixer.hpp</code>, <code>engine/src/audio/mixer.cpp</code>,
+            <code>engine/include/engine/ecs/registry.hpp</code>, <code>engine/include/engine/engine.hpp</code>,
+            <code>demos/races/main.cpp</code> <em>(new)</em>, <code>demos/CMakeLists.txt</code>,
+            <code>tests/unit/threads.cpp</code> <em>(new)</em>, <code>check.hpp</code>, <code>main.cpp</code>,
+            <code>tests/CMakeLists.txt</code>, <code>.github/workflows/ci.yml</code>,
+            <code>scratch/verify_93.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>A mixer in which neither thread ever waits for the other, a table of what every part of the engine may be asked
+            from another thread, and a sanitizer that holds us to it.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…say what a data race is, and name the three things that make one worse than it looks: the other thread, the
+          compiler, and the processor.</li>
+      <li>…draw the arrows between two threads that make a program correct, and choose between a mutex, release and acquire,
+          and sequential consistency by asking which arrow is missing.</li>
+      <li>…explain why a short lock can make a thread wait for a long time.</li>
+      <li>…split a subsystem between two threads so that each piece of data has one owner.</li>
+      <li>…write a queue between two threads with two atomics, and say what each of its four orders is for.</li>
+      <li>…use ThreadSanitizer, and say what it cannot find.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: we have had two threads for a while</a></li>
+      <li><a href="#intuition">Building intuition: a note about a parcel</a></li>
+      <li><a href="#wrong">Three things that go wrong</a></li>
+      <li><a href="#order">What puts things in order</a></li>
+      <li><a href="#doors">When that is not enough</a></li>
+      <li><a href="#locks">What a lock costs</a></li>
+      <li><a href="#neighbours">Sharing by accident</a></li>
+      <li><a href="#rules">The rules</a></li>
+      <li><a href="#mixer">A mixer that never waits</a></li>
+      <li><a href="#tsan">Finding a race that did not happen</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: we have had two threads for a while</h2>
+
+  <p>
+    Your computer has several processors, and since Lesson 1.1 this engine has used one of them. The next lesson puts the
+    rest to work. Before that, look at the one place where a second thread has been running all along. SDL calls the mixer
+    from a thread of its own, about a hundred times a second.
+  </p>
+
+  <p>
+    It has gone wrong once already, that we know of. In December a voice was started and <em>then</em> given its gain, each
+    under the lock, and if the audio thread mixed a buffer between the two, a distant footstep was heard at full volume for
+    five milliseconds. A click, once a month, on somebody else's machine. Every access was locked, and it was still wrong.
+  </p>
+
+  <p>
+    And two more things were wrong that nobody had heard. This lesson found them, one by reading and one by measuring. The
+    lock itself can make the audio thread wait for sixteen milliseconds, when it has five. And the ECS hands out the
+    numbers of its component types from a plain counter, so if two threads each use a new type at the same moment, two types
+    can get <em>the same number</em>, and then positions are stored among velocities. Today only one thread uses the ECS. From
+    the next lesson on it will be all of them.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: a note about a parcel</h2>
+
+  <p>
+    You leave a parcel at a neighbour's door. Then you put a note through mine: “there is a parcel for you next door”. I
+    read the note, go next door, and there is a parcel. Of course there is. You put it there first.
+  </p>
+
+  <p>
+    That “of course” is what you lose. Between two threads, the parcel and the note travel separately. The compiler may
+    decide that it does not matter which you write first, since <em>you</em> would never notice. The processor may send off
+    the note while the parcel is still in the hall. Everything a single thread does looks to that thread as if it happened
+    in order. That is a courtesy, and it is extended to nobody else.
+  </p>
+
+  <p>
+    So a program with two threads needs two things. Somebody has to say <em>this note is about that parcel</em>, in a way
+    that the compiler and the processor must respect. And everything that needs no such saying should be arranged so that
+    only one thread ever touches it. The second is most of the work and all of the peace of mind.
+  </p>
+
+  <h2 id="wrong">3. Three things that go wrong</h2>
+
+  <p>
+    <code>demos/races</code> is a small laboratory for this section. It opens no window. Build it and run it now, and keep
+    its output beside this page, because two of its tables depend on your processor.
+  </p>
+
+  <h3>3.1 — The other thread</h3>
+
+@@FIG_COUNT@@
+
+  <p>
+    <code>++n</code> looks like one step and is three: read, add, write. If another thread's steps
+    fall between them, one addition disappears. With two threads and two million additions each, 2,031,124 of 4,000,000
+    survive. With four, 3,458,835 of eight million. It is not rare, and it does not become rare by being quick.
+  </p>
+
+  <h3>3.2 — The compiler</h3>
+
+  <p>
+    That experiment had to use <code>volatile</code>, and here is why. The compiler reads your program as if there were one
+    thread. Given a loop that adds one <code>times</code> times, GCC and Clang both write a single
+    <code>addl %edi, n(%rip)</code>. Given a thread that waits for a flag, they do this:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What two compilers make of a loop that waits for a flag</caption>
+    <thead><tr><th>the source</th><th>GCC 13, <code>-O2</code></th><th>Clang 18, <code>-O2</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>while (!ready) {}</code></td><td><code>ret</code>: does not wait</td><td><code>ret</code>: does not wait</td></tr>
+      <tr><td><code>while (!ready) { ++spins; }</code></td><td>looks once, then waits <strong>for ever</strong></td><td><code>ret</code>: does not wait</td></tr>
+      <tr><td><code>while (!ready.load()) {}</code>, atomic</td><td>waits</td><td>waits</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Neither compiler is broken. <code>ready</code> is an ordinary <code>bool</code>, nothing in the loop changes it, and so it
+    cannot change. A loop that does nothing and cannot end may be assumed to end, and the shortest way to end it is not to
+    start. Both of those are true in a program with one thread. The language says so outright: two threads that access the
+    same memory, at least one of them writing, with nothing to put the two in order, are a <strong>data race</strong>, and a
+    program with a data race has <em>no meaning at all</em>. Not “an old value or a new one”. No meaning.
+  </p>
+
+  <p>
+    <code>volatile</code> is not the cure, though people have used it as one for thirty years. It tells the compiler to do
+    every read and write you wrote. It was made for talking to hardware. It does not make three steps one, and it does not
+    put a parcel before its note.
+  </p>
+
+  <h3>3.3 — The processor</h3>
+
+  <p>
+    Now suppose the compiler does exactly what you wrote. Two threads. Each knocks on the other's door, and then listens at
+    its own:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">two doors</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">// thread one                        // thread two
+mine.store(1);                       yours.store(1);
+i_saw = yours.load();                you_saw = mine.load();</code></pre>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> Can both see 0? Put the four steps in any order in which each thread's own two stay in theirs.
+    There are six. Whichever step comes <em>last</em> is a load, and before it came the other thread's store, so it reads 1.
+    In all six orders at least one of them hears. So “neither” never happens. Run it a million times: it happened
+    <strong>99,564</strong> times.
+  </p>
+
+@@FIG_STORES@@
+
+  <p>
+    A write to memory takes a processor about a hundred times as long as an addition, so it does not wait for it. The write
+    goes into a short queue, the <strong>store buffer</strong>, and the core carries on with the next instruction. If that is
+    a read of something else, it is finished long before the write has arrived. To this core everything is in order. To the
+    other one, the read came first.
+  </p>
+
+  <p>
+    That is the only reordering an Intel or AMD processor lets you see. ARM, which is every phone and every recent Mac, lets
+    you see nearly all of them: writes may arrive in another order than they were made, so the note may come before the
+    parcel. <code>races</code> tries that too. On this x86-64 machine there is never a note without a parcel, in a million
+    tries. On CI's Mac there were <strong>93 in a hundred thousand</strong>, from the same source, with every write done in
+    the order it was written.
+  </p>

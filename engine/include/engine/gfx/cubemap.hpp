@@ -110,6 +110,8 @@
 
 namespace engine {
 
+class job_system;   // engine/core/jobs.hpp
+
 // ---------------------------------------------------------------------------
 // Faces
 // ---------------------------------------------------------------------------
@@ -134,6 +136,7 @@ enum class cube_face : int
     neg_z = 5
 };
 
+/// How many faces there are, for loops and arrays.
 inline constexpr int k_cube_faces = 6;
 
 [[nodiscard]] const char* name_of(cube_face f);
@@ -221,6 +224,7 @@ struct cube_axes
     vec3 major;   ///< the face's outward axis (the table's ma)
 };
 
+/// The three axes of one face, as the hardware has them.
 [[nodiscard]] cube_axes cube_face_axes(cube_face f);
 
 /// The solid angle, in steradians, of texel `(i, j)` on a `size x size` face.
@@ -439,7 +443,8 @@ struct sky_settings
 /// representation, which is the exercise at the end of the lesson.
 ///
 /// @param out_size  faces of the RESULT. 32 is plenty; see above.
-[[nodiscard]] cube_map irradiance_map(const cube_map& env, int out_size);
+[[nodiscard]] cube_map irradiance_map(const cube_map& env, int out_size,
+                                      job_system* jobs = nullptr);
 
 // ---------------------------------------------------------------------------
 // Integral 2 — the split sum (the approximate one)
@@ -515,7 +520,8 @@ struct sky_settings
 /// @param samples per output texel. 64 with `hammersley` is the usual figure and
 ///                is what `verify_615` §H shows converged; random sampling needs
 ///                roughly 16x more for the same error.
-[[nodiscard]] cube_map prefilter_environment(const cube_map& env, int levels, int samples = 64);
+[[nodiscard]] cube_map prefilter_environment(const cube_map& env, int levels, int samples = 64,
+                                             job_system* jobs = nullptr);
 
 /// The second bracket of the split sum: a **scale and bias on F0**.
 ///
@@ -541,6 +547,7 @@ struct brdf_terms
     float bias = 0.0f;    ///< added to it
 };
 
+/// One entry of the table that `brdf_terms` describes: scale and bias for this angle and roughness.
 [[nodiscard]] brdf_terms integrate_brdf(float n_dot_v, float roughness, int samples = 1024);
 
 /// Tabulate `integrate_brdf` into a `size x size` image, u = n.v, v = roughness.
@@ -556,7 +563,8 @@ struct brdf_terms
 /// here, rather than discovering it as a table that is upside down — which is an
 /// error that produces a picture that is wrong everywhere and obviously wrong
 /// nowhere.
-[[nodiscard]] texture make_brdf_lut(int size, int samples = 1024);
+[[nodiscard]] texture make_brdf_lut(int size, int samples = 1024,
+                                    job_system* jobs = nullptr);
 
 // ---------------------------------------------------------------------------
 // Putting it together, on the CPU
@@ -583,10 +591,14 @@ struct environment
 };
 
 /// Bake all three from one environment, with the sizes this lesson argues for.
+///
+/// Every texel is a sum of its own over an image that does not change, so with a `job_system`
+/// (Lesson 9.4) the rows are shared out among its threads. The result is the same to the bit.
 [[nodiscard]] environment bake_environment(const cube_map& radiance,
                                            int irradiance_size = 32,
                                            int prefilter_levels = 6,
-                                           int lut_size = 64);
+                                           int lut_size = 64,
+                                           job_system* jobs = nullptr);
 
 /// The image-based ambient term: what `base * ambient` becomes.
 ///

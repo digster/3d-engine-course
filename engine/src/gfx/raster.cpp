@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <utility>
 
 namespace engine {
@@ -202,7 +203,9 @@ struct fill_setup
 /// owns that step. Everything after it is mechanical and identical for every
 /// fill, which is exactly what belongs in a shared helper.
 [[nodiscard]] fill_setup prepare_fill(const framebuffer& fb,
-                                      int x0, int y0, int x1, int y1, int x2, int y2)
+                                      int x0, int y0, int x1, int y1, int x2, int y2,
+                                      int first_row = 0,
+                                      int last_row = std::numeric_limits<int>::max())
 {
     fill_setup s;
 
@@ -211,9 +214,9 @@ struct fill_setup
     // scan), and clipping it here means the inner loop never needs a bounds
     // check — which is why a fill can write through row() instead of put_pixel.
     s.min_x = std::max(0, std::min({x0, x1, x2}));
-    s.min_y = std::max(0, std::min({y0, y1, y2}));
+    s.min_y = std::max({0, first_row, std::min({y0, y1, y2})});   // the rows we were given, 9.4
     s.max_x = std::min(fb.width() - 1, std::max({x0, x1, x2}));
-    s.max_y = std::min(fb.height() - 1, std::max({y0, y1, y2}));
+    s.max_y = std::min({fb.height() - 1, last_row, std::max({y0, y1, y2})});
 
     if (s.empty()) { return s; }   // entirely off-screen
 
@@ -483,7 +486,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         area = -area;
     }
 
-    const fill_setup s = prepare_fill(fb, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y);
+    const fill_setup s = prepare_fill(fb, v0.x, v0.y, v1.x, v1.y, v2.x, v2.y, style.first_row, style.last_row);
     if (s.empty()) { return; }
 
     // One reciprocal for the whole triangle. The weights are edge values over
@@ -753,14 +756,16 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // being textured. Note it is taken from the ALBEDO map and
             // nowhere else: glTF says base colour carries the alpha, and a
             // normal map's fourth byte is padding somebody's exporter chose.
-            const texel_sample s = mipped
+            const texel_sample tap = mipped
                 ? sample_mipped_rgba(*style.albedo.mips, style.albedo.samp,
                                      vec2{uu, vv},
                                      uv_gradients(dnum_dx, dnum_dy, dw_dx, dw_dy,
                                                   vec2{uu, vv}, w_recip))
                 : sample_rgba(*style.albedo.image, style.albedo.samp, uu, vv);
-            albedo = s.colour;
-            out_alpha = style.opacity * s.alpha;
+            // 6.19: glTF's factor multiplies the image. White by default.
+            albedo = {tap.colour.r * style.albedo_factor.r, tap.colour.g * style.albedo_factor.g,
+                      tap.colour.b * style.albedo_factor.b};
+            out_alpha = style.opacity * tap.alpha;
         }
         else
         {
@@ -795,8 +800,8 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // which is exactly why an unperturbed normal map is
             // LAVENDER: (0, 0, 1) stores as (0.5, 0.5, 1.0), and a
             // pale blue-violet is what "no change" looks like.
-            const vec3 tn{t.r * 2.0f - 1.0f,
-                          t.g * 2.0f - 1.0f,
+            const vec3 tn{(t.r * 2.0f - 1.0f) * style.normal_scale,   // 6.19: glTF's `scale`
+                          (t.g * 2.0f - 1.0f) * style.normal_scale,
                           t.b * 2.0f - 1.0f};
 
             // THE FRAME, REBUILT PER FRAGMENT. Both the normal and
@@ -855,6 +860,36 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         // shorter and would put a normal map's tilt into the
         // bias, which is a bias that varies per texel of an
         // image and has nothing to do with the geometry.
+        // ---- LESSON 6.19: THE SURFACE, POINT BY POINT -------------------------
+        //
+        // The factor times the picture, for each of the three maps. All are DATA except
+        // the emissive one, and `texture::space()` already knows which is which: the
+        // store read them in under the slot the file bound them to (6.7).
+        microsurface surface = style.surface;
+        float open = 1.0f;                       // how much of the hemisphere is unblocked
+        linear_rgb emitted = style.emissive;
+        if (style.metallic_roughness.bound() || style.occlusion.bound() || style.emissive_map.bound())
+        {
+            const float uu = (f0 * pu0 + f1 * pu1 + f2 * pu2) * w_recip;
+            const float vv = (f0 * pv0 + f1 * pv1 + f2 * pv2) * w_recip;
+            if (style.metallic_roughness.bound())
+            {
+                const linear_rgb t = sample(*style.metallic_roughness.image, style.metallic_roughness.samp, uu, vv);
+                surface.roughness *= t.g;
+                surface.metallic *= t.b;
+            }
+            if (style.occlusion.bound())
+            {
+                const linear_rgb t = sample(*style.occlusion.image, style.occlusion.samp, uu, vv);
+                open = 1.0f + style.occlusion_strength * (t.r - 1.0f);
+            }
+            if (style.emissive_map.bound())
+            {
+                const linear_rgb t = sample(*style.emissive_map.image, style.emissive_map.samp, uu, vv);
+                emitted = {emitted.r * t.r, emitted.g * t.g, emitted.b * t.b};
+            }
+        }
+
         float visibility = 1.0f;
         if (shadowed)
         {
@@ -880,7 +915,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         // The interpolated normal is genuinely short here, worst in
         // the middle of the triangle; §3.5 measures by how much.
         linear_rgb direct = shade(albedo, shading_normal, style.eye - p,
-                                  *style.lights, style.surface,
+                                  *style.lights, surface,
                                   style.model, ndf_model::ggx,
                                   visibility);
 
@@ -913,10 +948,11 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
                         k, p, gn, dot(gn, at.to_light));
                 }
 
-                const linear_rgb c = shade_local(albedo, p, shading_normal, style.eye - p,
-                                                 lamp, style.surface, style.model,
-                                                 ndf_model::ggx, lamp_visibility);
-                direct = {direct.r + c.r, direct.g + c.g, direct.b + c.b};
+                const linear_rgb from_lamp = shade_local(albedo, p, shading_normal, style.eye - p,
+                                                         lamp, surface, style.model,
+                                                         ndf_model::ggx, lamp_visibility);
+                direct = {direct.r + from_lamp.r, direct.g + from_lamp.g,
+                          direct.b + from_lamp.b};
             }
         }
 
@@ -933,14 +969,29 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         // the hemisphere) so the subtraction is exact rather than approximate.
         // Passing a lighting struct with a zeroed ambient would be cheaper and
         // would also copy the struct per fragment; this is one multiply.
-        if (style.env == nullptr) { return direct; }
+        //
+        // LESSON 6.19: AND DIMMED WHERE THE SURFACE CANNOT SEE OUT. The occlusion map
+        // scales the indirect term and nothing else; the lamps above have shadow maps to
+        // say whether they arrive. What the surface gives off is added last, and
+        // multiplied by nothing.
+        if (style.env == nullptr)
+        {
+            if (open < 1.0f)
+            {
+                const linear_rgb fill = ambient_only(albedo, *style.lights, surface);
+                const float lost = 1.0f - open;
+                direct = {direct.r - fill.r * lost, direct.g - fill.g * lost, direct.b - fill.b * lost};
+            }
+            return {direct.r + emitted.r, direct.g + emitted.g, direct.b + emitted.b};
+        }
 
-        const linear_rgb removed = ambient_only(albedo, *style.lights, style.surface);
-        const linear_rgb ibl = image_based_light(*style.env, style.surface, albedo,
+        const linear_rgb removed = ambient_only(albedo, *style.lights, surface);
+        const linear_rgb ibl = image_based_light(*style.env, surface, albedo,
                                                  shading_normal, style.eye - p);
-        return {direct.r - removed.r + ibl.r * style.env_intensity,
-                direct.g - removed.g + ibl.g * style.env_intensity,
-                direct.b - removed.b + ibl.b * style.env_intensity};
+        const float reach = style.env_intensity * open;
+        return {direct.r - removed.r + ibl.r * reach + emitted.r,
+                direct.g - removed.g + ibl.g * reach + emitted.g,
+                direct.b - removed.b + ibl.b * reach + emitted.b};
     };
 
     // LESSON 6.11. `out_alpha` is an out-parameter rather than a second return
@@ -1011,14 +1062,14 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // a wrapper over this one — so the colour is bit-identical
             // and the coverage now arrives instead of being dropped on
             // the floor inside the sampler.
-            const texel_sample s = mipped
+            const texel_sample tap = mipped
                 ? sample_mipped_rgba(*style.albedo.mips, style.albedo.samp,
                                      vec2{uu, vv},
                                      uv_gradients(dnum_dx, dnum_dy, dw_dx, dw_dy,
                                                   vec2{uu, vv}, w_recip))
                 : sample_rgba(*style.albedo.image, style.albedo.samp, uu, vv);
-            out_alpha = style.opacity * s.alpha;
-            return to_encoded(s.colour, style.encode);
+            out_alpha = style.opacity * tap.alpha;
+            return to_encoded(tap.colour, style.encode);
         }
         else if (lit)
         {
@@ -1148,7 +1199,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
     const auto commit_transparent = [&](Uint32* row, linear_rgb* hdr_row,
                                         float* zrow, int x,
                                         float f0, float f1, float f2,
-                                        Uint32 colour, linear_rgb lin, float a) {
+                                        Uint32 colour, linear_rgb lin, float alpha) {
         if (masked)
         {
             // THE TEST, and it is a comparison rather than a blend: below the
@@ -1157,7 +1208,7 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
             // fully opaque. That is what makes masking cheap and order-free: the
             // result is an ordinary opaque pixel that happens to have a hole
             // punched somewhere else.
-            if (a < style.alpha_cutoff) { return; }
+            if (alpha < style.alpha_cutoff) { return; }
 
             // NOW the depth write, and the order is the lesson. A discarded
             // fragment must leave the depth buffer alone, or the hole in the
@@ -1208,14 +1259,14 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         if (hdr_row != nullptr)
         {
             hdr_row[x] = (style.src_storage == alpha_storage::premultiplied)
-                       ? over_premultiplied(lin, a, hdr_row[x])
-                       : over(lin, a, hdr_row[x]);
+                       ? over_premultiplied(lin, alpha, hdr_row[x])
+                       : over(lin, alpha, hdr_row[x]);
             return;
         }
 
         row[x] = style.blend_encoded
-               ? blend_over_encoded(row[x], colour, a)
-               : blend_over(row[x], colour, a, style.encode, style.src_storage);
+               ? blend_over_encoded(row[x], colour, alpha)
+               : blend_over(row[x], colour, alpha, style.encode, style.src_storage);
     };
 
     /// Probe, shade, commit — the scanline traversal's whole transparent path.
@@ -1228,12 +1279,12 @@ void fill_triangle(framebuffer& fb, depth_buffer* depth,
         // without changing anybody's depth.
         if (!depth_probe(zrow, x, f0, f1, f2)) { return; }
 
-        float a = 1.0f;
+        float alpha = 1.0f;
         linear_rgb lin{};
         Uint32 colour = 0u;
-        if (hdr_row != nullptr) { lin = fragment_linear(f0, f1, f2, a); }
-        else                    { colour = fragment(f0, f1, f2, a); }
-        commit_transparent(row, hdr_row, zrow, x, f0, f1, f2, colour, lin, a);
+        if (hdr_row != nullptr) { lin = fragment_linear(f0, f1, f2, alpha); }
+        else                    { colour = fragment(f0, f1, f2, alpha); }
+        commit_transparent(row, hdr_row, zrow, x, f0, f1, f2, colour, lin, alpha);
     };
 
     // **Unbias, then divide** — needed by both traversals and spelt once. The

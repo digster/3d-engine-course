@@ -70,11 +70,20 @@ add_library(engine STATIC
     # version would put that loop in every translation unit that asks a question
     # about input, which is most of them.
     src/core/actions.cpp
+    src/core/arena.cpp           # Lesson 9.7
+    src/core/build_tree.cpp      # Lesson 9.9
+    src/core/user_files.cpp      # Lesson 9.12
+    src/core/file_watcher.cpp
+    src/core/save_file.cpp       # Lesson 9.8
+    src/core/text_tree.cpp
     src/core/clock.cpp
+    src/core/denormals.cpp    # Lesson 9.6
     src/core/fixed_step.cpp
     src/core/input.cpp
+    src/core/jobs.cpp         # Lesson 9.4
     src/core/log.cpp          # Lesson 5.3
     src/core/profile.cpp
+    src/core/timeline.cpp        # Lesson 9.6
     # Lesson 6.11. Compositing, and the two enums that say what a surface's
     # alpha MEANS. Below `colour.cpp` in the list and above it in the dependency
     # graph: `blend.hpp` includes `colour.hpp` and nothing includes `blend.cpp`.
@@ -135,6 +144,8 @@ add_library(engine STATIC
     src/gfx/font.cpp
     src/gfx/overlay.cpp
     src/gfx/gpu_overlay.cpp
+    src/gfx/gpu_lines.cpp        # Lesson 9.11
+    src/gfx/gpu_assets.cpp    # Lesson 9.5
     src/gfx/gpu_buffer.cpp
     # Lesson 6.18b. The GPU as a processor rather than a rasterizer: a compute
     # pipeline (`gpu_compute.cpp`, which is `gpu_shader.cpp`'s loader with the
@@ -165,6 +176,7 @@ add_library(engine STATIC
     # Lesson 6.8. The GPU half of the shadow map: a second render pass, a
     # pipeline with no colour target, and a depth texture that can be sampled.
     src/gfx/gpu_shadow.cpp
+    src/gfx/gpu_skybox.cpp    # Lesson 9.5
     src/gfx/gpu_texture.cpp
     # Lesson 6.12. Exposure, the tonemap curves and the CPU resolve. A translation
     # unit rather than a header because `resolve` is a full-screen loop and
@@ -190,6 +202,7 @@ add_library(engine STATIC
     src/gfx/shadow.cpp
     src/gfx/soft_renderer.cpp
     src/gfx/texture.cpp
+    src/gfx/world_renderer.cpp   # Lesson 9.5
     # Lesson 8.1. The FIFTH new directory since the refactor, and the second
     # (after audio/) whose contents never touch a pixel. It is also the smallest
     # a subsystem has ever started: one translation unit, holding the parts of an
@@ -291,17 +304,38 @@ add_library(engine STATIC
     # thing it hands the solver is a proxy's velocity, which is a float3.
     src/phys/cast.cpp
     src/phys/character.cpp
+
+    # Lesson 8.14. The questions gameplay asks, and the level it asks them about.
+    # `raycast.cpp` and `triangle.cpp` are shapes and know nothing of a world.
+    # `mesh_collider.cpp` is one shape made of many, with a tree over it.
+    # `query.cpp` is the only one that sees bodies, and the character's sweep
+    # above is now a call into it.
+    src/phys/raycast.cpp
+    src/phys/triangle.cpp
+    src/phys/mesh_collider.cpp
+    src/phys/query.cpp
     # Lesson 5.2. Note what is NOT here: platform/main.hpp, which carries
     # ENGINE_MAIN. It is header-only and deliberately so — including it emits a
     # real `main`, and an entry point is not a library's to own. See the comment
     # block at the top of that file.
     src/platform/app.cpp
     src/platform/platform.cpp
+    # Lesson 9.8. Above everything else in this list: it knows the ECS, the assets and what
+    # graphics puts into components, and none of them knows it.
+    src/scene/figure.cpp         # Lesson 9.14
+    src/scene/live_reload.cpp    # Lesson 9.9
+    src/scene/physics_scene.cpp  # Lesson 9.14
+    src/scene/scene_file.cpp
     # Lesson 5.11. A new directory again, and the same argument asset/ made in
     # 5.5: tooling UI is not a graphics subsystem. Module 9's editor lands here
     # beside it, and the top-level tools/ directory is a different thing — the
     # executables that USE the engine, not part of it.
     src/ui/debug_ui.cpp
+    src/ui/edit_session.cpp      # Lesson 9.10
+    src/ui/gizmo.cpp             # Lesson 9.11
+    src/ui/pick.cpp
+    src/ui/world_editor.cpp
+    src/ui/world_hands.cpp       # Lesson 9.11
 )
 
 # `engine::engine` is an ALIAS, and aliases exist for one reason: a name with a
@@ -351,14 +385,14 @@ target_link_libraries(engine PUBLIC SDL3::SDL3)
 # `engine::image` instead. So the dependency stops at the boundary — a demo can
 # neither see stb nor accidentally start depending on it. That is what a good
 # wrapper buys, and this line is the proof it worked.
-target_include_directories(engine PRIVATE ${stb_SOURCE_DIR})
+target_include_directories(engine SYSTEM PRIVATE ${stb_SOURCE_DIR})   # SYSTEM: 9.1
 
 # cgltf, PRIVATE for the identical reason and with the identical receipt: exactly
 # one translation unit (src/gfx/gltf.cpp) includes <cgltf.h>, and `gltf.hpp`
 # exposes our own `gltf_scene_data` instead. A demo can neither see cgltf nor
 # start depending on it — which is what makes "swap the glTF library" a
 # one-file change rather than a project-wide one.
-target_include_directories(engine PRIVATE ${cgltf_SOURCE_DIR})
+target_include_directories(engine SYSTEM PRIVATE ${cgltf_SOURCE_DIR})
 
 # Dear ImGui, PUBLIC — the opposite call from stb above, argued at length in
 # engine/include/engine/ui/debug_ui.hpp. The short version: with stb we wrapped a
@@ -432,4 +466,7 @@ math(EXPR engine_umbrella_listed "${engine_public_header_count} - 1")
 message(STATUS "engine: umbrella lists ${engine_umbrella_listed} of "
                "${engine_public_header_count} public headers (1 documented exception)")
 
-engine_set_warnings(engine)
+engine_set_warnings(engine STRICT)   # Lesson 9.1
+
+# One file says which version this is, so one file is compiled again when it changes.
+set_source_files_properties(src/platform/platform.cpp PROPERTIES COMPILE_DEFINITIONS "ENGINE_VERSION=\"${PROJECT_VERSION}\"")

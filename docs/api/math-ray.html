@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/ray.hpp · Engine API</title>
+<meta name="description" content="a start, a direction, and an end.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-quat.html"><span class="dir">← Previous</span><span class="ttl">math/quat.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-rotation.html"><span class="dir">Next →</span><span class="ttl">math/rotation.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>ray.hpp</h1>
+  </div>
+<p class="deck">a start, a direction, and an end.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/ray.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#ray"><code>ray</code></a> A directed segment</li><li><a href="#ray_between"><code>ray_between</code></a> The ray that runs from one point to another.</li><li><a href="#ray_through"><code>ray_through</code></a> <strong>The ray through a point of the picture</strong>: what is under this pixel?</li><li><a href="#slab_ray"><code>slab_ray</code></a> A ray with its three divisions done, for testing against many boxes.</li><li><a href="#k_slab_slack"><code>k_slab_slack</code></a> How much later a ray is allowed to leave a box than the arithmetic says.</li><li><a href="#ray_hits_box"><code>ray_hits_box</code></a> **Does the ray pass through the box before <code>t_max</code>?** If so <code>t_enter</code> is where it goes in, or zero if it starts inside.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-14-scene-queries.html">8.14</a>. Everything a game asks about the space between two points is this struct: does the guard see the player, what is under the cursor, where does the bullet land, how far can the camera back away before it is inside a wall.</p>
+<p class="api-sub">A ray here has an end</p>
+<p>The textbook ray is <code>o + t·d</code> with <code>d</code> a unit vector and <code>t</code> running to infinity. This one stores the whole DISPLACEMENT and <code>t</code> runs from 0 to 1, for the reason <a href="phys-cast.html#cast"><code>cast</code></a> (<a href="../lessons/08-13-character-controller.html">8.13</a>) does the same: the two are one operation. A ray is a shape cast of a point, both answer "what fraction of this motion is free", and a caller who has one answer can compare it with the other without remembering which of them was in metres.</p>
+<p>It also makes the range impossible to forget. Every question above has one — a guard sees thirty metres, a bullet lands within the frame's travel, a cursor reaches the far plane — and a query that runs to infinity walks every cell of the level to say "nothing". When the distance in metres is what you want, it is <code>t * r.length()</code>.</p>
+<p>This file knows about boxes and nothing else, because a box is what every accelerating structure in the engine is made of: 8.8's grid cells, 8.14's tree. Rays against the shapes themselves are in <code>phys/raycast.hpp</code>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="ray">ray</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> ray</code></pre>
+<p>A directed segment: <code>origin</code> to <code>origin + displacement</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="ray-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ray-displacement"><a href="math-vec3.html#vec3">vec3</a> displacement{0.0f, 0.0f, -1.0f}</span></code></pre><div class="api-doc"><p>The whole trip, in metres. NOT a unit vector.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ray-at"><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> at(<span class="api-k">float</span> t) <span class="api-k">const</span></span>
+<span id="ray-length"><span class="api-k">float</span> length() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="ray_between">ray_between</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-ray.html#ray">ray</a> ray_between(<a href="math-vec3.html#vec3">vec3</a> from, <a href="math-vec3.html#vec3">vec3</a> to)</code></pre>
+<p>The ray that runs from one point to another. <code>t = 1</code> is <code>to</code>.</p>
+</section>
+<section class="api-i"><h3 id="ray_through">ray_through</h3>
+<pre class="api-sig"><code><a href="math-ray.html#ray">ray</a> ray_through(
+    <a href="math-vec3.html#vec3">vec3</a> eye,
+    <a href="math-vec3.html#vec3">vec3</a> forward,
+    <a href="math-vec3.html#vec3">vec3</a> right,
+    <a href="math-vec3.html#vec3">vec3</a> up,
+    <span class="api-k">float</span> fovy_radians,
+    <span class="api-k">float</span> aspect,
+    <span class="api-k">float</span> ndc_x,
+    <span class="api-k">float</span> ndc_y,
+    <span class="api-k">float</span> range)</code></pre>
+<p><strong>The ray through a point of the picture</strong>: what is under this pixel?</p>
+<p>Lesson <a href="../lessons/02-10-perspective.html">2.10</a> found where a point lands on the screen by similar triangles: <code>x</code> over depth, over <code>tan(fov/2)</code>, over the aspect ratio. This is the same triangle read the other way, so there is no matrix to invert: one step forward from the eye, <code>ndc_x · tan · aspect</code> to the right and <code>ndc_y · tan</code> up is a point on the line of sight. <code>forward</code>, <code>right</code> and <code>up</code> are the camera's unit axes; <code>ndc</code> runs −1 to 1 with +y up, as in 2.11. The ray ends <code>range</code> metres IN FRONT, so every ray of one picture ends on the same plane, as a far plane does.</p>
+</section>
+<section class="api-i"><h3 id="slab_ray">slab_ray</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> slab_ray</code></pre>
+<p>A ray with its three divisions done, for testing against many boxes.</p>
+<p>A ray parallel to a pair of faces gets an INFINITY, on purpose, and IEEE arithmetic then does the right thing on its own: a ray between two parallel planes reaches them at −∞ and +∞, and one outside them reaches both at the same infinity, which is an empty interval. It is written as an infinity rather than as <code>1 / 0</code> because the language calls the division undefined even where the hardware does not, and a sanitizer is right to say so.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="slab_ray-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span>
+<span id="slab_ray-inverse"><a href="math-vec3.html#vec3">vec3</a> inverse{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="slab_ray-slab_ray">slab_ray()= <span class="api-k">default</span></span>
+<span id="slab_ray-slab_ray-2"><span class="api-k">explicit</span> slab_ray(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r)</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="k_slab_slack">k_slab_slack</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_slab_slack = 1.0000005f</code></pre>
+<p>How much later a ray is allowed to leave a box than the arithmetic says.</p>
+<p>Each of the six <code>t</code>s below carries three roundings (a subtraction, a division and a multiplication), so two of them that should be equal can come out in the wrong order, and a ray through the very edge of a box is then reported as missing it. The box is a FILTER: a wrong "yes" costs one wasted test, a wrong "no" loses the hit. So the exit is nudged later by a few units in the last place (Ize 2013), which makes every rounding error fall on the cheap side. <a href="../lessons/08-14-scene-queries.html">8.14</a> §5 counts what happens without it.</p>
+</section>
+<section class="api-i"><h3 id="ray_hits_box">ray_hits_box</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> ray_hits_box(<span class="api-k">const</span> <a href="math-ray.html#slab_ray">slab_ray</a>&amp; r, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, <span class="api-k">float</span> t_max, <span class="api-k">float</span>&amp; t_enter)</code></pre>
+<p>**Does the ray pass through the box before <code>t_max</code>?** If so <code>t_enter</code> is where it goes in, or zero if it starts inside.</p>
+<p>The slab test: a box is the space between three pairs of parallel planes, a ray is between one pair for one interval of <code>t</code>, and it is inside the box while it is between all three at once — so take the LATEST entry and the EARLIEST exit, and see whether they are in that order.</p>
+<p><strong>The comparisons are written the way they are on purpose.</strong> When the ray is parallel to a pair of planes AND starts exactly on one of them, the product is <code>0 · ∞</code>, which is not a number, and every comparison with a NaN is false. The two lines per axis therefore read "replace the bound only if the new one is PROVABLY tighter", so a NaN leaves the bound alone and the box is kept. The popular form, <code>min(t0, t1)</code> and <code>max(t0, t1)</code> of the two products, gets one of the two planes right and the other wrong, because which operand a <code>min</code> returns when one is NaN depends on their order: <a href="../lessons/08-14-scene-queries.html">8.14</a> §3 measures a ray lying in a box's far face missing it every time and in its near face never.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

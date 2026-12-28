@@ -1,0 +1,12 @@
+# Lesson 9.2. Git decides whether a file is text by looking for a zero byte, and on Windows it
+# then rewrites the line endings of what it takes for text. One of the golden pictures happens
+# to have no zero in it, and came out of a Windows checkout as something that was not a
+# picture. So say which files are not text.
+*.ppm binary
+*.png binary
+*.glb binary
+*.ttf binary
+
+# Lesson 9.8. A scene is written with one kind of line end, on every system. If git changed it,
+# saving a level that nobody changed would show every line as new.
+*.scene text eol=lf

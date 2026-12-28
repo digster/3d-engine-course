@@ -222,8 +222,8 @@ def fig_lifecycle():
             b.append(arrow(240, y - 20, 240, y - 4, uid, "i", 1.4))
             b.append(arrow(310, y + 4, 310, y - 20, uid, "s", 1.4))
 
-    b.append(label(206, top - 26, "create", "xs", "middle"))
-    b.append(label(330, top - 26, "destroy", "xs muted", "middle"))
+    b.append(label(206, top - 19, "create", "xs", "middle"))
+    b.append(label(330, top - 19, "destroy", "xs muted", "middle"))
 
     # Where each surface stops.
     stops = [("headless", 0, GREEN, "no window at all — and no SDL_INIT_VIDEO,"

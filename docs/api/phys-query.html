@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/query.hpp · Engine API</title>
+<meta name="description" content="asking the whole world a question.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-mesh_collider.html"><span class="dir">← Previous</span><span class="ttl">phys/mesh_collider.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-ragdoll.html"><span class="dir">Next →</span><span class="ttl">phys/ragdoll.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>query.hpp</h1>
+  </div>
+<p class="deck">asking the whole world a question.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/query.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_no_body"><code>k_no_body</code></a> No body: a query that found nothing, a character standing on nothing.</li><li><a href="#no_shape"><code>no_shape</code></a> The shape of a body that has none: a level's mesh is a <code>fixed</code> body whose geometry is in a <a href="phys-mesh_collider.html#mesh_collider"><code>mesh_collider</code></a>, and the array of shapes still needs an entry for it.</li><li><a href="#static_mesh"><code>static_mesh</code></a> A mesh in the world, and the fixed body that stands for it — the one the solver pushes against and a hit reports.</li><li><a href="#query_world"><code>query_world</code></a> Everything a query can hit.</li><li><a href="#query_filter"><code>query_filter</code></a> Which bodies count.</li><li><a href="#query_stats"><code>query_stats</code></a> What it cost.</li><li><a href="#query_hit"><code>query_hit</code></a> The nearest thing a ray or a shape met.</li><li><a href="#raycast"><code>raycast</code></a> The first thing along a ray.</li><li><a href="#shapecast"><code>shapecast</code></a> The first thing a convex shape meets on its way along <code>displacement</code>.</li><li><a href="#overlap"><code>overlap</code></a> Every body touching a volume, once each.</li><li><a href="#visible"><code>visible</code></a> Can <code>from</code> see <code>to</code>?</li><li><a href="#for_each_near"><code>for_each_near</code></a> Call <code>visit(body)</code> for every body whose box could overlap <code>box</code>: the grid if there is one, every body if not.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-14-scene-queries.html">8.14</a>. Gameplay asks three things of a physics world, and none of them is about physics:</p>
+<p>raycast     what is the first thing along this line?      (sight, picking, bullets) shapecast   how far can this shape go before it stops?    (movers, thick bullets, cameras) overlap     what is touching this shape right now?        (triggers, blasts, placing a building)</p>
+<p>Each is the same three steps: ask the broadphase which bodies could matter, ask the narrow phase about each of them, and keep the nearest answer. The narrow phases were written already — <code>raycast.hpp</code>, <code>cast.hpp</code>, <code>gjk.hpp</code> — and so was the broadphase (<a href="../lessons/08-08-broadphase.html">8.8</a>). This file is the join.</p>
+<p class="api-sub">The world as a query sees it</p>
+<p><a href="phys-query.html#query_world"><code>query_world</code></a> owns nothing. It is a bundle of views: the bodies, their shapes in the same order, the static meshes, and — if the caller has one — the grid that 8.8 built over them. Without a grid every body is tested, which is the right answer below about a hundred of them (<a href="../lessons/08-08-broadphase.html">8.8</a> §10) and 8.13's behaviour exactly.</p>
+<p class="api-sub">When the grid was built</p>
+<p>A grid is a photograph. If it was taken before the bodies moved, a query against it can miss a body that has since moved into the way, silently, which is the one thing a broadphase may not do. Two ways out, and both are here:</p>
+<ul><li>BUILD IT AT THE END OF THE STEP, after <code>integrate_positions</code>. It costs nothing extra: <code>integrate_velocities</code>, which opens the next step, does not move anything, so the same grid is the one that step's pairs come from.</li><li>Or say how far things may have moved since, in <code>grid_slack</code>, and every question is widened by it. <a href="phys-rigid_body.html#step_report"><code>step_report::max_travel</code></a> is that number for bodies that did not turn.</li></ul>
+<p><a href="../lessons/08-14-scene-queries.html">8.14</a> §6 counts the misses without either.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_no_body">k_no_body</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_no_body = 0xFFFFFFFFu</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>No body: a query that found nothing, a character standing on nothing. (Lesson <a href="../lessons/08-13-character-controller.html">8.13</a> declared this in <code>character.hpp</code>, which includes this file now.)</p>
+</section>
+<section class="api-i"><h3 id="no_shape">no_shape</h3>
+<pre class="api-sig"><code><a href="phys-shape.html#shape">shape</a> no_shape()</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The shape of a body that has none: a level's mesh is a <code>fixed</code> body whose geometry is in a <a href="phys-mesh_collider.html#mesh_collider"><code>mesh_collider</code></a>, and the array of shapes still needs an entry for it. A negative radius is the engine's spelling of an empty sphere (<a href="../lessons/06-08-shadow-mapping.html">6.8</a>), its box is empty, and the grid skips it.</p>
+</section>
+<section class="api-i"><h3 id="static_mesh">static_mesh</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> static_mesh</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>A mesh in the world, and the fixed body that stands for it — the one the solver pushes against and a hit reports.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="static_mesh-collider"><span class="api-k">const</span> <a href="phys-mesh_collider.html#mesh_collider">mesh_collider</a>* collider = <span class="api-k">nullptr</span></span>
+<span id="static_mesh-body">std::uint32_t body = <a href="phys-query.html#k_no_body">k_no_body</a></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="query_world">query_world</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> query_world</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Everything a query can hit.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="query_world-bodies">std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_world-shapes">std::span&lt;<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&gt; shapes{}</span></code></pre><div class="api-doc"><p>One per body, in the same order.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_world-meshes">std::span&lt;<span class="api-k">const</span> <a href="phys-query.html#static_mesh">static_mesh</a>&gt; meshes{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_world-grid"><span class="api-k">const</span> <a href="phys-broadphase.html#uniform_grid">uniform_grid</a>* grid = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>A grid whose proxies' indices are indices into <code>bodies</code>. Null tests them all.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_world-grid_slack"><span class="api-k">float</span> grid_slack = 0.0f</span></code></pre><div class="api-doc"><p>How far, in metres, any body's box may have moved since the grid was built.</p></div></div>
+</section>
+<section class="api-i"><h3 id="query_filter">query_filter</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> query_filter</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Which bodies count.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="query_filter-ignore">std::uint32_t ignore = <a href="phys-query.html#k_no_body">k_no_body</a></span></code></pre><div class="api-doc"><p>One body to leave out: the one asking, usually. A gun that can hit its owner always does.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_filter-accept"><span class="api-k">bool</span>(*accept)(<span class="api-k">const</span> <span class="api-k">void</span>* data, std::uint32_t body)= <span class="api-k">nullptr</span></span>
+<span id="query_filter-data"><span class="api-k">const</span> <span class="api-k">void</span>* data = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>Called for each candidate body, if set; <code>false</code> leaves it out. A plain function and a pointer rather than a <code>std::function</code>, as in <a href="phys-convex.html#convex"><code>convex</code></a>, so that a filter costs a call and never an allocation.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_filter-meshes"><span class="api-k">bool</span> meshes = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Test the static meshes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_filter-any"><span class="api-k">bool</span> any = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Stop at the first thing found, near or not. The answer is then only good for "is anything there" — line of sight — and costs less (<a href="../lessons/08-14-scene-queries.html">8.14</a> §11).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_filter-passes"><span class="api-k">bool</span> passes(std::uint32_t body) <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="query_stats">query_stats</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> query_stats</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What it cost.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="query_stats-candidates"><span class="api-k">int</span> candidates = 0</span></code></pre><div class="api-doc"><p>Bodies that got past the broadphase and the filter.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_stats-cast_iterations"><span class="api-k">int</span> cast_iterations = 0</span></code></pre><div class="api-doc"><p>Newton steps (<a href="../lessons/08-13-character-controller.html">8.13</a>), summed.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_stats-gjk_iterations"><span class="api-k">int</span> gjk_iterations = 0</span>
+<span id="query_stats-grid"><a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a> grid{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_stats-mesh"><a href="phys-mesh_collider.html#mesh_query_stats">mesh_query_stats</a> mesh{}</span></code></pre><div class="api-doc"><p>Summed over the meshes.</p></div></div>
+</section>
+<section class="api-i"><h3 id="query_hit">query_hit</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> query_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The nearest thing a ray or a shape met.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-status"><a href="phys-cast.html#cast_status">cast_status</a> status = cast_status::clear</span></code></pre><div class="api-doc"><p><code>clear</code>, <code>hit</code>, or <code>started_inside</code> when the only things found were already overlapping where the motion began.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p>Fraction of the displacement that is free.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>Unit, out of what was hit.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-point"><a href="math-vec3.html#vec3">vec3</a> point{}</span></code></pre><div class="api-doc"><p>On its surface, world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-body">std::uint32_t body = <a href="phys-query.html#k_no_body">k_no_body</a></span></code></pre><div class="api-doc"><p>Which body; for a mesh, the body that stands for it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-triangle">std::uint32_t triangle = <a href="phys-mesh_collider.html#k_no_triangle">k_no_triangle</a></span></code></pre><div class="api-doc"><p>Which triangle, if it was a mesh.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="query_hit-hit"><span class="api-k">bool</span> hit() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="raycast">raycast</h3>
+<pre class="api-sig"><code><a href="phys-query.html#query_hit">query_hit</a> raycast(
+    <span class="api-k">const</span> <a href="phys-query.html#query_world">query_world</a>&amp; w,
+    <span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r,
+    <span class="api-k">const</span> <a href="phys-query.html#query_filter">query_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a> = {},
+    <a href="phys-query.html#query_stats">query_stats</a>* stats = <span class="api-k">nullptr</span>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The first thing along a ray.</p>
+</section>
+<section class="api-i"><h3 id="shapecast">shapecast</h3>
+<pre class="api-sig"><code><a href="phys-query.html#query_hit">query_hit</a> shapecast(
+    <span class="api-k">const</span> <a href="phys-query.html#query_world">query_world</a>&amp; w,
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; mover,
+    <a href="math-vec3.html#vec3">vec3</a> displacement,
+    <span class="api-k">const</span> <a href="phys-cast.html#cast_config">cast_config</a>&amp; cfg = {},
+    <span class="api-k">const</span> <a href="phys-query.html#query_filter">query_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a> = {},
+    <a href="phys-query.html#query_stats">query_stats</a>* stats = <span class="api-k">nullptr</span>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The first thing a convex shape meets on its way along <code>displacement</code>.</p>
+</section>
+<section class="api-i"><h3 id="overlap">overlap</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> overlap(
+    <span class="api-k">const</span> <a href="phys-query.html#query_world">query_world</a>&amp; w,
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; volume,
+    std::vector&lt;std::uint32_t&gt;&amp; out,
+    <span class="api-k">const</span> <a href="phys-query.html#query_filter">query_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a> = {},
+    <a href="phys-query.html#query_stats">query_stats</a>* stats = <span class="api-k">nullptr</span>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Every body touching a volume, once each. <code>out</code> is cleared.</p>
+<p>A mesh has no inside, so a volume wholly within a wall's thickness touches nothing. Ask with a volume that reaches the surface.</p>
+</section>
+<section class="api-i"><h3 id="visible">visible</h3>
+<pre class="api-sig"><code><span class="api-k">bool</span> visible(<span class="api-k">const</span> <a href="phys-query.html#query_world">query_world</a>&amp; w, <a href="math-vec3.html#vec3">vec3</a> from, <a href="math-vec3.html#vec3">vec3</a> to, <span class="api-k">const</span> <a href="phys-query.html#query_filter">query_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a> = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Can <code>from</code> see <code>to</code>? Nothing between them, for a filter that leaves out both.</p>
+</section>
+<section class="api-i"><h3 id="for_each_near">for_each_near</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">void</span> for_each_near(
+    <span class="api-k">const</span> <a href="phys-query.html#query_world">query_world</a>&amp; w,
+    <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box,
+    Visit&amp;&amp; visit)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Call <code>visit(body)</code> for every body whose box could overlap <code>box</code>: the grid if there is one, every body if not. The filter has NOT been applied. For code with a question of its own, such as 8.13's <a href="phys-character.html#recover"><code>recover</code></a>.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,285 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="06-18b-compute-particles.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">6.18b — Compute Shaders: GPU Particles</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="07-01-euler-angles.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">7.1 — Euler Angles and Their Pathologies</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 6 — Advanced Rendering · Lesson 6.19</div>
+    <h1>The Rest of a Material</h1>
+    <p class="deck">
+      Export a painted iron lantern from Blender, load it with the engine as it stands, and you get a
+      <strong>black lump</strong>: no error, no warning, and not one of its four pictures. They are inside the file,
+      and Lesson 6.6 looks for them beside it. This lesson reads everything a glTF material can say. The pictures come out
+      of the <code>.glb</code>. A <strong>metallic-roughness map</strong> decides at every pixel whether the surface is
+      paint or bare metal, and read through the wrong curve it turns a half-rough surface into a mirror thirty times too
+      bright. An <strong>occlusion map</strong> dims the light of the sky in the grooves, and must leave the sun alone. An
+      <strong>emissive map</strong> makes the glass glow. And a mesh with more vertices than a 16-bit index can name,
+      which until now was refused, is cut into pieces, for a third of one per cent more vertices. On the way it turns out
+      that a mesh with a third of that many could go wrong too, silently, and had been able to since 6.6.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="06-01-linear-and-srgb.html">6.1 — Linear and sRGB</a>,
+          <a href="06-04-cook-torrance.html">6.4 — Cook–Torrance</a>,
+          <a href="06-06-gltf.html">6.6 — glTF 2.0 Loading</a>,
+          <a href="06-07-normal-mapping.html">6.7 — Normal Mapping</a>,
+          <a href="06-15-skybox-ibl.html">6.15 — Skybox and Image-Based Lighting</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/include/engine/gfx/gltf.hpp</code>, <code>gltf.cpp</code>,
+            <code>engine/include/engine/gfx/image.hpp</code>, <code>image.cpp</code>,
+            <code>engine/include/engine/gfx/material.hpp</code>,
+            <code>engine/include/engine/gfx/gpu_uniform.hpp</code>,
+            <code>engine/include/engine/gfx/raster.hpp</code>, <code>raster.cpp</code>,
+            <code>engine/include/engine/gfx/gpu_scene.hpp</code>, <code>gpu_scene.cpp</code>,
+            <code>engine/include/engine/gfx/instancing.hpp</code>, <code>instancing.cpp</code>,
+            <code>engine/include/engine/asset/asset_store.hpp</code>, <code>asset_store.cpp</code>,
+            <code>shaders/scene.frag.hlsl</code>,
+            <code>demos/gltf_view/main.cpp</code>,
+            <code>assets/lantern.glb</code> <em>(new, binary)</em>,
+            <code>scratch/make_lantern.py</code> <em>(new)</em>,
+            <code>scratch/verify_619.cpp</code> <em>(new)</em>,
+            <code>scratch/build_verify_619.sh</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>A model somebody else made looks the way they made it, on both renderers, with
+            <strong>@@CHECKS@@ checks</strong> behind it. <strong>Module 6 is complete.</strong></dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…find a glTF material's images wherever the file keeps them, and decode them from memory.</li>
+      <li>…say which of a material's pictures are colours and which are measurements, and predict what a mistake about
+          that looks like.</li>
+      <li>…vary roughness and metalness across a surface, in a software rasterizer and in a shader that agree.</li>
+      <li>…apply ambient occlusion to the light it is about, and explain what breaks when it dims everything.</li>
+      <li>…add emission to a lighting equation, and say what it does not do.</li>
+      <li>…draw a mesh of any size with 16-bit indices, and defend that choice with numbers.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a black lump</a></li>
+      <li><a href="#intuition">Building intuition: a number, times a picture</a></li>
+      <li><a href="#inside">A picture inside a file</a></li>
+      <li><a href="#bytes">What the bytes mean</a></li>
+      <li><a href="#varies">A surface that varies</a></li>
+      <li><a href="#sky">What cannot see the sky</a></li>
+      <li><a href="#glow">What gives off light</a></li>
+      <li><a href="#factors">Factors</a></li>
+      <li><a href="#cut">More vertices than an index can name</a></li>
+      <li><a href="#sampler">The sampler, and what we still skip</a></li>
+      <li><a href="#gpu">The same surface on the GPU</a></li>
+      <li><a href="#implementation">Writing it</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#recap">Recap &amp; next — and Module 6's project tree</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: a black lump</h2>
+
+  <p>
+    Every asset this course has drawn so far was made for it. The cube, the torus and the three shapes of 6.6 were
+    written by scripts that knew what the loader could read. That is a comfortable way to test a loader and a poor one,
+    so this lesson starts with an asset made the way an artist makes one. <code>scratch/make_lantern.py</code> builds a
+    lantern in Blender, paints it with procedural materials, bakes those to images, and hands it to Blender's own glTF
+    exporter, which is asked for tangents and otherwise left alone. What comes out is one file, <code>assets/lantern.glb</code>, 981&nbsp;KB.
+  </p>
+
+  <p>
+    Load it with the engine as 6.18b left it and you get the picture on the left of Figure 1.
+  </p>
+
+@@FIG_BEFORE@@
+
+  <p>
+    Nothing failed. The loader reported one primitive, 3,251 vertices, one material and <code>ok</code>. It read the
+    material's numbers, and the file gives none, so it used the defaults the format prescribes: a white base colour,
+    metallic 1, roughness 1. Those describe a rough white metal, and in this light a rough white metal is a dark grey
+    shape. The renderer drew exactly what it was told.
+  </p>
+
+  <p>
+    What the loader did not do is look at the pictures, for three separate reasons:
+  </p>
+
+  <ul>
+    <li><strong>It could not find two of them.</strong> 6.6 reads the base colour image and 6.7 the normal map, but only
+        when the image is a <em>path</em>. A <code>.glb</code> carries its images inside itself, and an image inside a
+        file has no path. This is the usual case: almost every model on the public asset sites is a <code>.glb</code>.</li>
+    <li><strong>It never looked for the other three slots.</strong> 6.6 said so, and recorded a flag called
+        <code>wants_metallic_roughness_texture</code> to say what it was leaving out.</li>
+    <li><strong>It had nowhere to put them.</strong> 6.5's material has one roughness and one metalness for a whole
+        object. This lantern is paint in some places and bare iron in others.</li>
+  </ul>
+
+  <p>
+    There is a fourth limit that the lantern does not reach and the next download will. An index in this engine is a
+    <code>uint16_t</code>, so a primitive with more than 65,536 vertices has been refused since 6.6. A sculpted head or a
+    scanned rock passes that easily.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: a number, times a picture</h2>
+
+  <p>
+    Take any property of a surface: how rough it is, say. The simplest description is one number for the whole object. If
+    the property varies, you need a number at every point, which is a function over the surface, and Lesson 3.9 already
+    has a way of storing one: a picture, looked up through UV coordinates. That picture of roughness is not a picture of
+    anything you could photograph. It is a table that happens to be stored in an image file.
+  </p>
+
+  <p>
+    glTF keeps both, and always combines them the same way:
+  </p>
+
+  <div class="eq"><span class="katex-src">\[ \text{value at a point} \;=\; \text{factor} \times \text{texel} \]</span>
+    <span class="eq-plain">value at a point = factor × texel</span></div>
+
+  <p>
+    Read that with one of the two missing. With no picture, the value should be the factor, so a missing picture must act
+    like a picture that is <strong>1 everywhere</strong>: white. With no factor written, the value should be the texel, so
+    a missing factor must be 1. That one rule covers all of this lesson's slots. It is also why a shader needs no flags
+    for them: bind a white texel where there is no map, and multiply.
+  </p>
+
+  <p>
+    Two exceptions are worth meeting now, since they are where people get caught. The emissive <em>factor</em> defaults
+    to <strong>black</strong>, so that a surface gives off nothing unless it says so. And our own
+    <code>material::tint</code> does not follow the rule at all: since 3.9 a texture has <em>replaced</em> the tint
+    instead of multiplying it. §8 deals with that.
+  </p>
+
+@@FIG_MAPS@@
+
+  <p>
+    Figure 2 shows what is really in the lantern. There are five slots and four images, because occlusion and
+    metallic-roughness are the same one. The format makes that possible on purpose. It says occlusion is read from the
+    <strong>red</strong> channel, roughness from <strong>green</strong>, metalness from <strong>blue</strong>, and each
+    slot ignores the channels that are not its own. So three measurements can share a picture, one fetch can serve all
+    three, and that is what artists mean by an <em>ORM</em> map.
+  </p>
+
+  <h2 id="inside">3. A picture inside a file</h2>
+
+  <p>
+    glTF allows an image to be any of three things:
+  </p>
+
+  <ul>
+    <li>a <strong>path</strong>, relative to the model: <code>"uri": "wood.png"</code>;</li>
+    <li>a <strong><code>data:</code> URI</strong>, the whole picture written out as text in the JSON;</li>
+    <li>a <strong>buffer view</strong>: a run of bytes in the model's binary buffer, like the positions and the indices,
+        with a <code>mimeType</code> beside it.</li>
+  </ul>
+
+  <p>
+    In every case what you end up holding is a PNG or a JPEG, byte for byte, exactly as it would be on disk. The container
+    changed and the picture did not. So nothing about <em>decoding</em> has to change either: <code>stb_image</code> has
+    a function that decodes from memory, and 6.6 was already using it, having read the file into memory first. All
+    <code>load_image</code> needed was to be cut in two, the half that opens a file and the half that decodes bytes.
+  </p>
+
+  <p>
+    The <code>data:</code> form is base64: every three bytes become four characters from an alphabet of 64, six bits
+    each.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A PNG starts with the bytes <code>89 50 4E</code>. As bits that is
+    <code>10001001&nbsp;01010000&nbsp;01001110</code>. Regrouped in sixes: <code>100010</code>, <code>010101</code>,
+    <code>000001</code>, <code>001110</code>, which are 34, 21, 1 and 14. The alphabet runs <code>A–Z</code>,
+    <code>a–z</code>, <code>0–9</code>, <code>+</code>, <code>/</code>, so those are <code>i</code>, <code>V</code>,
+    <code>B</code>, <code>O</code>. Every PNG in base64 begins <code>iVBO</code>, and now you will recognise one in a log.
+    The price is a third: the lantern's packed map is 307,877 bytes and would be 410,504 characters.
+  </p>
+
+  <p>
+    Paths have a wrinkle too. They are URIs, so a space is written <code>%20</code>, and a file called
+    <code>a texture.png</code> is <code>"a%20texture.png"</code> in the JSON. The field has carried a comment promising
+    it was decoded since 6.6. It never was, and nothing in the course had a space in its name. And a path is relative to
+    <em>the model</em>: <code>wood.png</code> in <code>props/chair/chair.gltf</code> is
+    <code>props/chair/wood.png</code>, where the store used to look beside the asset root.
+  </p>
+
+  <p>
+    The harness takes one picture and stores it all three ways: the three decode to the same pixels, byte for byte. Read
+    the old way, by path, 0 of the lantern's 4 images can be found.
+  </p>
+
+  <p>
+    One more thing falls out. The asset store has kept a map from <em>name</em> to image since 5.5, so that two
+    materials using one picture share one texture. An embedded image has no name anyone else could know, so the store
+    makes one up: <code>lantern.glb:image2</code>. From then on it is an image like any other. The occlusion slot and the
+    metallic-roughness slot both ask for image 2 as data, and get the same handle: four decodes, four textures, five
+    slots.
+  </p>
+
+  <h2 id="bytes">4. What the bytes mean</h2>
+
+  <p>
+    Lesson 6.1 established that a colour in an image file is stored through a curve, and has to go back through it before
+    it can be multiplied by light. 6.7 found the other half: a normal map is not a colour, and putting it through the
+    curve bends every normal. This lesson adds two measurements and one colour, so it is time to say the rule in full.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Which material slots are colours and which are data</caption>
+    <thead><tr><th>slot</th><th>channels</th><th>it is</th><th>decode?</th><th>GPU format</th></tr></thead>
+    <tbody>
+      <tr><td>base colour</td><td>RGB, and A for coverage</td><td>a colour</td><td>RGB yes, A no</td><td><code>…_UNORM_SRGB</code></td></tr>
+      <tr><td>metallic-roughness</td><td>G, B</td><td>two measurements</td><td>no</td><td><code>…_UNORM</code></td></tr>
+      <tr><td>normal</td><td>RGB</td><td>a direction</td><td>no</td><td><code>…_UNORM</code></td></tr>
+      <tr><td>occlusion</td><td>R</td><td>a measurement</td><td>no</td><td><code>…_UNORM</code></td></tr>
+      <tr><td>emissive</td><td>RGB</td><td>a colour</td><td>yes</td><td><code>…_UNORM_SRGB</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    Nothing in a PNG tells you which it is. The <em>slot</em> tells you, and only the code that fills the slot knows the
+    slot. That is why the decision is made in the asset store, at the moment it reads the material, and not in the image
+    loader before it or in the renderer after it.
+  </p>
+
+@@FIG_CURVE@@
+
+  <p class="worked">
+    <strong>Worked.</strong> A half-rough surface is stored as 0.5. Through the sRGB curve,
+    ((0.5&nbsp;+&nbsp;0.055)&nbsp;/&nbsp;1.055)<sup>2.4</sup>&nbsp;=&nbsp;<strong>0.2140</strong>. Lesson 6.3's
+    distribution has its peak at 1/(πα²) with α the roughness squared, so the peak goes as 1/roughness<sup>4</sup>, and
+    (0.5&nbsp;/&nbsp;0.2140)<sup>4</sup>&nbsp;=&nbsp;29.8. The highlight comes out <strong>thirty times</strong> as bright
+    at its centre, and much smaller.
+  </p>
+
+  <p>
+    What makes this mistake last is that the curve leaves 0 and 1 where they are. A test texture of black and white
+    squares passes. Real maps live in the middle: over the whole lantern the mean roughness is 0.3023, and read as a
+    colour it is 0.1073.
+  </p>

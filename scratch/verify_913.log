@@ -1,0 +1,43 @@
+
+A. A SECOND OPINION
+------------------------------------------------------------------------------
+  names: 4721 by our reader, 4728 by Doxygen 1.9.8, 4713 by both
+  only Doxygen: 15, of which 15 are in a namespace `detail`, which we leave out on purpose
+  only we: 8, of which 8 are friends, which Doxygen has in another drawer
+  [PASS] every difference has a reason
+
+B. THE DAY BEFORE
+------------------------------------------------------------------------------
+  141 headers, 43624 lines, 27397 of them comments: more than a novel, and no table of contents
+  57 types, functions and constants without a word; 3 comments that speak of what does not exist, for example:
+    asset/asset_store.hpp:227: asset_counters speaks of `leaked()`, and there is no leaked
+    gfx/instancing.hpp:137: batch_key speaks of `batch_report::split_by`, and batch_report has no split_by
+    phys/solver.hpp:1041: island speaks of `contact_solver::island_contacts()`, and there is no island_contacts
+  [PASS] and one of them had lost its comment the day before
+
+C. WOULD IT NOTICE?
+------------------------------------------------------------------------------
+  [PASS] nothing is changed, and it is content
+  [PASS] a comment is changed, and the page is not: docs/api/ui-pick.html: is old. Run tools/apidoc.py
+  [PASS] a function without a word: ui/pick.hpp:14: function pick_twice has no comment
+  [PASS] a name is changed, and the comment that speaks of it is not: ui/gizmo.hpp:52: gizmo_mouse speaks of `gizmo::refresh`, and gizmo has no refresh
+  [PASS] a page is changed by hand: docs/api/ui-pick.html: is old. Run tools/apidoc.py
+  [PASS] the game is changed, and the guide is not: docs/api/../guide.html: is old. Run tools/apidoc.py
+
+D. LINKS
+------------------------------------------------------------------------------
+  12118 links in 143 pages, 1776 of them into the lessons; 0 lead nowhere
+  [PASS] all of them lead to a place that exists
+
+E. WHAT IT COSTS
+------------------------------------------------------------------------------
+  apidoc: 141 headers, 4733 names, no complaints
+  1.0 s for everything; 142 pages, 3.6 MB; 345 lines to read and 457 to write
+  [PASS] nobody will be tempted to leave it out
+
+F. THE GUIDE
+------------------------------------------------------------------------------
+  130 lines of code in the guide, out of a program with 128 different ones
+  [PASS] each of them is in the program, and nearly all of the program is in the guide
+
+PASS: 11 checks, 0 failures

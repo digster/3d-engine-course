@@ -44,9 +44,11 @@ public:
     /// Consume one event drained from the queue.
     ///
     /// Most input needs nothing here: SDL already tracks keys and mouse buttons
-    /// internally, and update() samples that. Only quantities that exist *solely*
-    /// as events — the wheel, which has no "current position" to ask for — must be
-    /// caught as they go past.
+    /// internally, and update() samples that. What exists *solely* as events must be
+    /// caught as it goes past: the wheel, which has no "current position" to ask
+    /// for, and a key that goes down AND up between two frames. When update() asks,
+    /// it is up again, as if nothing had been (Lesson 9.14). Somebody who taps a key
+    /// while a frame takes long has tapped it all the same.
     void feed_event(const SDL_Event& event);
 
     /// Publish one frame of input. Call once per frame, AFTER the event drain.
@@ -115,6 +117,11 @@ private:
 
     float mouse_x_ = 0.0f;
     float mouse_y_ = 0.0f;
+
+    // What has gone down since the last update(). It counts as down for one frame, even if it is up
+    // again by then, so that both edges come out of the two snapshots as usual.
+    std::array<bool, SDL_SCANCODE_COUNT> tapped_{};
+    SDL_MouseButtonFlags tapped_buttons_ = 0;
 
     // The wheel is double-buffered by hand: feed_event() adds into the accumulator
     // during the drain, and update() publishes the total and clears it. Without

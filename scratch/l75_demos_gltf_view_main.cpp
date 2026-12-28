@@ -12,6 +12,9 @@
 //     ./build/demos/gltf_view --model cube.gltf        the textured cube
 //     ./build/demos/gltf_view --shot out.ppm           one frame, no window
 //     ./build/demos/gltf_view --lights                 6.17b: a point and a spot
+//     ./build/demos/gltf_view --model lantern.glb --env --hdr --bloom
+//                                                      6.19: every map a glTF material has
+//     ... --without mr                                 the same with one of them taken away
 //
 // WHAT TO LOOK FOR. Three shapes with three materials, and the materials came
 // out of the FILE: the octahedron is gold because `baseColorFactor` said
@@ -121,6 +124,19 @@ public:
                 // map is GENERATED rather than shipped, which is the same door
                 // `insert_mesh` has used for generated geometry since 5.5.
                 bump_cells_ = SDL_atoi(argv[++i]);
+            }
+            else if (SDL_strcmp(argv[i], "--without") == 0 && i + 1 < argc)
+            {
+                // Lesson 6.19: draw a material with one of its maps taken away, to see
+                // what it was doing. `mr`, `occlusion`, `emissive`, `normal` or
+                // `factors` (the base colour factor and the normal map's scale), and
+                // the flag may be given more than once.
+                const char* w = argv[++i];
+                without_.mr |= SDL_strcmp(w, "mr") == 0;
+                without_.occlusion |= SDL_strcmp(w, "occlusion") == 0;
+                without_.emissive |= SDL_strcmp(w, "emissive") == 0;
+                without_.normal |= SDL_strcmp(w, "normal") == 0;
+                without_.factors |= SDL_strcmp(w, "factors") == 0;
             }
             else if (SDL_strcmp(argv[i], "--lights") == 0)
             {
@@ -434,6 +450,23 @@ public:
             SDL_Log("  %d texture(s) could not be resolved — those surfaces fall "
                     "back to their base colour", model.textures_missing);
         }
+        if (model.report.embedded_images + model.metallic_roughness_maps_loaded
+                + model.occlusion_maps_loaded + model.emissive_maps_loaded > 0)
+        {
+            // Lesson 6.19. What the file asked for and what it got, slot by slot.
+            SDL_Log("  materials     : %d metallic-roughness, %d occlusion, %d emissive, %d normal "
+                    "map(s); %d of %d image(s) were inside the file",
+                    model.metallic_roughness_maps_loaded, model.occlusion_maps_loaded,
+                    model.emissive_maps_loaded, model.normal_maps_loaded,
+                    model.report.embedded_images, model.report.file_images);
+        }
+        if (model.report.split_primitives > 0)
+        {
+            SDL_Log("  split         : %d primitive(s) over %d vertices, now %d pieces "
+                    "(+%d repeated vertices)",
+                    model.report.split_primitives, engine::k_max_primitive_vertices,
+                    model.report.primitives, model.report.repeated_vertices);
+        }
 
         // ---- File data -> scene objects ------------------------------------
         //
@@ -457,6 +490,11 @@ public:
             if (const engine::material* m = assets_.material_at(model.mesh_material[i]))
             {
                 obj.mat = *m;
+                if (without_.mr) { obj.mat.metallic_roughness_map = {}; }
+                if (without_.occlusion) { obj.mat.occlusion_map = {}; }
+                if (without_.emissive) { obj.mat.emissive_map = {}; obj.mat.emissive = {0.0f, 0.0f, 0.0f}; }
+                if (without_.normal) { obj.mat.normal_map = {}; }
+                if (without_.factors) { obj.mat.albedo_factor = {1.0f, 1.0f, 1.0f}; obj.mat.normal_scale = 1.0f; }
             }
 
             // THE FACT, MEASURED, NOT PROMISED — 6.5's `cull_of` pair. A file's
@@ -1258,6 +1296,8 @@ public:
             }
             const engine::texture_binding normals =
                 engine::bind_normal_map(obj.mat, assets_.textures());
+            const engine::surface_bindings maps =
+                engine::bind_surface_maps(obj.mat, assets_.textures());   // 6.19
 
             const engine::fill_style style{
                 .interp = engine::interpolation::perspective,
@@ -1322,7 +1362,17 @@ public:
                 // sixth field on this struct to make that bargain. The
                 // framebuffer is still passed — it supplies the dimensions —
                 // and is simply never written to.
-                .hdr = hdr_ ? hdr_fb_.get() : nullptr};
+                .hdr = hdr_ ? hdr_fb_.get() : nullptr,
+
+                // 6.19. Unbound maps and factors of one for a material that has
+                // none, and then this is the fill it always was.
+                .metallic_roughness = maps.metallic_roughness,
+                .occlusion = maps.occlusion,
+                .occlusion_strength = obj.mat.occlusion_strength,
+                .emissive = obj.mat.emissive,
+                .emissive_map = maps.emissive,
+                .albedo_factor = obj.mat.albedo_factor,
+                .normal_scale = obj.mat.normal_scale};
 
             engine::draw_triangles(target, &target_depth, triangles_, false, style);
             drawn += static_cast<int>(triangles_.size());
@@ -1560,6 +1610,16 @@ private:
     int shadow_res_ = 1024;        ///< the map's side in texels; 0 = no shadows
     int cascades_ = 0;          // 6.9: 0 = 6.8's single map
     bool mips_ = false;         // 6.10
+
+    /// Maps taken away by `--without`. Lesson 6.19.
+    struct
+    {
+        bool mr = false;
+        bool occlusion = false;
+        bool emissive = false;
+        bool normal = false;
+        bool factors = false;
+    } without_;
     bool hdr_ = false;                       ///< 6.12: render into a float buffer
     float ev100_ = engine::k_reference_ev100;///< 6.12: the exposure, as an EV
     float polish_ = -1.0f;                   ///< 6.12: override every roughness

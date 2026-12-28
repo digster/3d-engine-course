@@ -32,6 +32,7 @@ void debug_lines::push(const debug_line& l)
         return;
     }
     lines_.push_back(l);
+    lines_.back().pixels = pen_;
 }
 
 void debug_lines::line(vec3 a, vec3 b, Uint32 colour, float seconds)
@@ -141,6 +142,19 @@ void debug_lines::sphere(vec3 centre, float radius, Uint32 colour,
               {centre.x, centre.y + c1, centre.z + s1}, colour, seconds});   // yz
         push({{centre.x + s0, centre.y, centre.z + c0},
               {centre.x + s1, centre.y, centre.z + c1}, colour, seconds});   // zx
+    }
+}
+
+void debug_lines::ellipse(vec3 centre, vec3 u, vec3 v, Uint32 colour, float turn, float seconds, int segments)
+{
+    segments = std::max(segments, 3);
+    vec3 from = centre + u;
+    for (int i = 1; i <= segments; ++i)
+    {
+        const float t = turn * static_cast<float>(i) / static_cast<float>(segments);
+        const vec3 to = centre + u * std::cos(t) + v * std::sin(t);
+        push({from, to, colour, seconds});
+        from = to;
     }
 }
 

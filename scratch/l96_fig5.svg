@@ -1,0 +1,97 @@
+<svg viewBox="0 0 960 160" role="img" aria-labelledby="p5-t p5-d">
+  <title id="p5-t">Sorted, and grouped</title>
+  <desc id="p5-d">Ten things of three kinds. Sorting compares them n log n times to bring equal ones together. Grouping asks each once and counts, and only the three kinds are sorted. At ten thousand things grouping takes under a third of the time.</desc>
+  <defs>
+    <marker id="e-i-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-red-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<defs><marker id="e-grey-p5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="26" y="26" class="sm" text-anchor="start">sorted: every thing is compared with others, over and over</text>
+<rect x="26" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="39.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<rect x="56" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="69.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="86" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="99.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<rect x="116" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="129.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="146" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="159.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<rect x="176" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="189.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<rect x="206" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="219.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="236" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="249.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<rect x="266" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="279.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="296" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="309.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<line x1="346.00" y1="50.00" x2="420.00" y2="50.00" stroke="#5082e6" stroke-width="1.4" marker-end="url(#e-blue-p5)"/>
+<text x="383" y="42" class="xs mono" text-anchor="middle">n log n</text>
+<rect x="432" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="445.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="462" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="475.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="492" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="505.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="522" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="535.5" y="54" class="xs mono" text-anchor="middle">A</text>
+<rect x="552" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="565.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<rect x="582" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="595.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<rect x="612" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="625.5" y="54" class="xs mono" text-anchor="middle">B</text>
+<rect x="642" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="655.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<rect x="672" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="685.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<rect x="702" y="38" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="715.5" y="54" class="xs mono" text-anchor="middle">C</text>
+<text x="26" y="104" class="sm" text-anchor="start">grouped: every thing is asked once what it is</text>
+<rect x="26" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="39.5" y="132" class="xs mono" text-anchor="middle">C</text>
+<rect x="56" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="69.5" y="132" class="xs mono" text-anchor="middle">A</text>
+<rect x="86" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="99.5" y="132" class="xs mono" text-anchor="middle">B</text>
+<rect x="116" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="129.5" y="132" class="xs mono" text-anchor="middle">A</text>
+<rect x="146" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="159.5" y="132" class="xs mono" text-anchor="middle">C</text>
+<rect x="176" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="189.5" y="132" class="xs mono" text-anchor="middle">B</text>
+<rect x="206" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="219.5" y="132" class="xs mono" text-anchor="middle">A</text>
+<rect x="236" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="249.5" y="132" class="xs mono" text-anchor="middle">C</text>
+<rect x="266" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="279.5" y="132" class="xs mono" text-anchor="middle">A</text>
+<rect x="296" y="116" width="27" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="309.5" y="132" class="xs mono" text-anchor="middle">B</text>
+<line x1="346.00" y1="128.00" x2="420.00" y2="128.00" stroke="#5082e6" stroke-width="1.4" marker-end="url(#e-blue-p5)"/>
+<text x="383" y="120" class="xs mono" text-anchor="middle">n</text>
+<rect x="432" y="116" width="64" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="464" y="132" class="xs mono" text-anchor="middle">C: 3</text>
+<rect x="504" y="116" width="64" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.15"/>
+<text x="536" y="132" class="xs mono" text-anchor="middle">A: 4</text>
+<rect x="576" y="116" width="64" height="24" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="608" y="132" class="xs mono" text-anchor="middle">B: 3</text>
+<text x="654" y="132" class="xs muted" text-anchor="start">then sort these three</text>
+<text x="792" y="48" class="xs mono" text-anchor="end">1,000</text>
+<rect x="800" y="34" width="130" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.2"/>
+<rect x="800" y="47" width="57.52212389380531" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="792" y="88" class="xs mono" text-anchor="end">10,000</text>
+<rect x="800" y="74" width="130" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.2"/>
+<rect x="800" y="87" width="39.86062717770035" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="792" y="128" class="xs mono" text-anchor="end">50,000</text>
+<rect x="800" y="114" width="130" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.2"/>
+<rect x="800" y="127" width="33.334197562872696" height="11" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.6"/>
+<text x="800" y="20" class="xs muted" text-anchor="start">time, sorted and grouped</text>
+</svg>

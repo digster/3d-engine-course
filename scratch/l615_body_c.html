@@ -83,6 +83,16 @@ dest.h = static_cast&lt;Uint32&gt;(n);
 dest.d = 1;</code></pre>
 </figure>
 
+  <div class="callout pitfall">
+    <span class="label">A mistake of ours, found in Lesson 9.5</span>
+    <p>The upload loop in this lesson's <code>create_cube</code> writes each face into the <em>same</em> staging
+       buffer and records a copy. Copies run after the submit, when the buffer holds only the last face, so on
+       the GPU all six sides are −z. Nothing here draws a sky on the GPU, so nothing showed it. In your copy, change
+       the <code>false</code> in that loop's <code>SDL_MapGPUTransferBuffer(device_, staging, false)</code> to
+       <code>true</code>: then every face gets a buffer of its own.
+       <a href="09-05-renderer-assembled.html#sky">Lesson 9.5 §7</a> has the whole story, and a better loop.</p>
+  </div>
+
   <p>
     <strong>What differs is the shader side.</strong> A <code>TextureCube</code> takes a
     <code>float3</code> direction where a <code>Texture2DArray</code> takes a <code>float2</code> and

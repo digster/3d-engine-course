@@ -367,7 +367,16 @@ private:
     the better default, and plenty of excellent engineers would argue for them here. We disable
     them because engines live in the world of frame budgets, C interop, and platforms that ban
     them — and because being explicit about failure is a discipline worth practising while you
-    learn. Module 5.3 makes this argument in full.
+    learn. <a href="lessons/09-01-hardening-the-build.html">Lesson 9.1</a> measured both columns:
+    3&nbsp;% smaller, no faster, and when nothing fails a throwing function is the quicker of the
+    two. The reasons that survive are the ones about being able to <em>see</em> a failure.
+  </p>
+
+  <p>
+    <strong>It is a rule for the whole program, enforced by <code>cmake/BuildRules.cmake</code>.</strong>
+    An exception thrown past code compiled without them does not stop there. It goes through, runs no
+    destructors, and ignores <code>noexcept</code>. If your game uses exceptions, catch before you
+    return to the engine, callbacks included.
   </p>
 
   <h3>The rules</h3>
@@ -496,8 +505,16 @@ private:
   <h2 id="warnings"><span class="num">9</span>Warnings</h2>
 
   <p>
-    <code>-Wall -Wextra</code> on Clang and GCC, <code>/W4</code> on MSVC. <strong>All warnings
-    are fixed, not suppressed.</strong>
+    <code>-Wall -Wextra -Wshadow</code> on Clang and GCC, <code>/W4</code> on MSVC. The engine library
+    adds <code>-Wconversion -Wsign-conversion -Wdouble-promotion -Wold-style-cast -Wnon-virtual-dtor
+    -Woverloaded-virtual -Wcast-qual -Wcast-align -Wundef</code> (Lesson 9.1 §5 says why each, and why not
+    <code>-Wuseless-cast</code>). <strong>All warnings are fixed, not suppressed.</strong>
+  </p>
+
+  <p>
+    Layout is <code>.clang-format</code>'s, checked only on the lines a change touches:
+    <code>git clang-format</code> before you commit. Out of <code>Release</code>, the standard library
+    checks every index.
   </p>
 
   <p>
@@ -509,7 +526,7 @@ private:
   <p>
     We do <em>not</em> set <code>-Werror</code> in normal development builds — it turns an
     unrelated compiler upgrade into a wall you cannot get past to do today's work. CI turns it
-    on. That way warnings cannot be ignored, but they also cannot block you mid-thought.
+    on, with <code>-DENGINE_WERROR=ON</code>. That way warnings cannot be ignored, but they also cannot block you mid-thought.
   </p>
 
   <div class="callout warn">

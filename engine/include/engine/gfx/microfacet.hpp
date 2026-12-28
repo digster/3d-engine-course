@@ -638,6 +638,7 @@ enum class diffuse_coupling
     return {sin_t * std::cos(phi), sin_t * std::sin(phi), cos_t};
 }
 
+/// What `cook_torrance_brdf` has to know about a surface, besides its colour.
 struct microsurface
 {
     /// Perceptual roughness in [0,1]; `alpha_from_roughness` squares it.

@@ -1,0 +1,182 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-03-multithreading.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.3 — Multithreading: Data Hazards and Safety Rules</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-05-renderer-assembled.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.5 — The Renderer, Assembled</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.4</div>
+    <h1>A Job System</h1>
+    <p class="deck">
+      The lantern takes 53 milliseconds a frame, on one processor out of four. By the end of this lesson it takes
+      <strong>20</strong>, the second of waiting when the viewer starts is a third of a second, and every picture is the same
+      <em>to the last bit</em>, whoever drew which part of it. The class that does this is two hundred lines, and most of them
+      are about what does not happen: nobody is woken for work too small to share, nobody waits for a job that is not theirs,
+      and nobody returns while somebody else is still looking at their stack. Then arithmetic takes over. Four threads make
+      the frame 2.7 times faster and not four, sixteen would not make it much better, and Amdahl's law said so before we
+      started.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="03-10-profiling-capstone.html">3.10 — Profiling &amp; the CPU Capstone</a>,
+          <a href="06-15-skybox-ibl.html">6.15 — Skybox and Image-Based Lighting</a>,
+          <a href="09-03-multithreading.html">9.3 — Multithreading: Data Hazards and Safety Rules</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/include/engine/core/jobs.hpp</code>, <code>engine/src/core/jobs.cpp</code> <em>(new)</em>,
+            the software renderer (<code>raster</code>, <code>soft_renderer</code>), <code>cubemap</code>, <code>bloom</code>
+            and <code>hdr</code>, headers and sources, <code>engine/include/engine/engine.hpp</code>,
+            <code>engine/CMakeLists.txt</code>, <code>demos/gltf_view/main.cpp</code>,
+            <code>tests/unit/threads.cpp</code>, <code>raster.cpp</code>, <code>tests/mutate.py</code>,
+            <code>scratch/verify_94.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd><code>gltf_view --show-threads</code>: the picture you know, in stripes of four colours, different every time you
+            run it. And without the flag, the picture you know.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…look at a loop and say whether it can be shared out, by asking what each turn of it writes.</li>
+      <li>…write a job system with one lock, one counter and no allocation in a loop, and defend each of its waits.</li>
+      <li>…choose how finely to cut the work, from what a piece costs to hand out and what a thread costs to wake.</li>
+      <li>…split a rasterizer between threads without a lock on every pixel.</li>
+      <li>…predict with Amdahl's law what another thread is worth, and find the piece to share next.</li>
+      <li>…keep a program's answers the same on one thread and on sixteen, floats included.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: three idle processors</a></li>
+      <li><a href="#intuition">Building intuition: painting a fence</a></li>
+      <li><a href="#system">The machinery</a></li>
+      <li><a href="#cutting">Cutting a picture</a></li>
+      <li><a href="#grain">How fine to cut, and whom to wake</a></li>
+      <li><a href="#amdahl">What it cannot do</a></li>
+      <li><a href="#same">The same answer</a></li>
+      <li><a href="#long">Work that nobody waits for</a></li>
+      <li><a href="#implementation">Giving it to the engine</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: three idle processors</h2>
+
+  <p>
+    Start the model viewer with the lantern and its sky, and wait. It says <code>baking environment</code>, and for 1.1
+    seconds nothing happens: 6.15's three integrals, one texel after another. Then it draws at 19 frames a second. All that
+    time three of this machine's four processors do nothing at all.
+  </p>
+
+  <p>
+    Lesson 9.3 made us careful with a second thread. This one wants four, and wants them to work <em>on the same thing</em>.
+    That sounds like the hard case. It is the easy one, if you choose the work well.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: painting a fence</h2>
+
+  <p>
+    Four people paint a long fence. The rule that keeps them from getting in each other's way is short: everybody paints
+    their own boards. They may share the pot, since nobody changes the colour. They need not talk. All that is left to
+    arrange is who does which boards, and when they may all go home.
+  </p>
+
+  <p>
+    You could give each a quarter of the fence. But one quarter has all the ornaments, and three people will stand and watch
+    the fourth. Better to say: take the next ten boards, and when you are done, take the next ten. Not one board, or
+    you spend the day walking back and forth. Not a hundred.
+  </p>
+
+  <p>
+    And if the fence has four boards, do not telephone anybody. By the time they arrive you will have finished.
+  </p>
+
+  <p>
+    That is a job system. “Their own boards” is 9.3's rule of one owner. “Take the next ten” is a counter. The telephone
+    is the expensive part.
+  </p>
+
+  <h2 id="system">3. The machinery</h2>
+
+  <p>
+    What we want to write is this:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">what we want to write</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">jobs.parallel_for(rows, 8, [&amp;](std::size_t first, std::size_t last) {
+    for (std::size_t y = first; y &lt; last; ++y) { /* write row y, and nothing else */ }
+});
+// here all of it has been done</code></pre>
+  </div>
+
+  <p>
+    A loop from 0 to <code>rows</code>, cut into <strong>pieces</strong> of at most 8. The 8 is called the
+    <strong>grain</strong>. The calling thread works too, so “four threads” means three workers and us.
+  </p>
+
+@@FIG_LIFE@@
+
+  <h3>3.1 — Taking a piece</h3>
+
+@@SNIP:piece@@
+
+  <p>
+    Handing out work is adding one to a number. <code>fetch_add</code> returns what was there before, so two threads never
+    get the same piece. It is <code>relaxed</code>, and 9.3 should make you suspicious of that: is there no parcel that this
+    note is about? There is not. What a piece <em>reads</em> was written before the loop was put on the list, under a lock,
+    and whoever found it there had taken that lock. What it <em>writes</em> is read after everybody has left, and leaving
+    takes the lock as well. The arrows are at the two ends. The counter in the middle only counts.
+  </p>
+
+  <h3>3.2 — The two waits</h3>
+
+@@SNIP:finish@@
+
+  <p>
+    When the counter runs out, every piece has been <em>taken</em>. Some are still being done. So there is a wait. And look
+    at what we wait for: not for the last piece to be finished, but for the last worker to have <em>left</em>. The loop is a
+    variable on this function's stack. A worker that has finished the last piece goes back to the counter once more, to see
+    that there is nothing left. If we had returned by then, it would be reading a stack frame that belongs to somebody else.
+    <code>inside</code> counts who may still look, and it is only touched under the lock.
+  </p>
+
+  <p>
+    The other wait is a worker's, when there is nothing to do:
+  </p>
+
+@@SNIP:idle@@
+
+  <p>
+    It looks for 30 microseconds, and then it sleeps. A frame has a dozen loops with short gaps between them, and from
+    9.3 you know that a sleeping thread takes 19&nbsp;µs to arrive and one that is looking 0.2. Look for longer and the
+    machine gets warm for nothing. The number <code>news</code> is what it looks at, so that it need not take the lock
+    to look; and since it was read under the lock, nothing posted later can be missed.
+  </p>

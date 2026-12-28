@@ -691,6 +691,11 @@ cmake --build build --config Debug
 .\build\demos\Debug\hello_cube.exe</code></pre>
   </figure>
 
+  <p>
+    On Windows, <code>SDL3.dll</code> has to sit beside each program, and the programs have just moved. If it was not
+    found, <code>copy build\_deps\sdl3-build\Debug\SDL3.dll build\demos\Debug\</code>. Lesson 9.2 has the build do this.
+  </p>
+
   <p><strong>Expected result.</strong> Three things, in order:</p>
 
   <p>

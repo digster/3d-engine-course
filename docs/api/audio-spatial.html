@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>audio/spatial.hpp · Engine API</title>
+<meta name="description" content="where a sound is, turned into two gains.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="audio-sound.html"><span class="dir">← Previous</span><span class="ttl">audio/sound.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-actions.html"><span class="dir">Next →</span><span class="ttl">core/actions.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · audio</div>
+    <h1>audio/<wbr>spatial.hpp</h1>
+  </div>
+<p class="deck">where a sound is, turned into two gains.</p>
+<pre class="api-sig"><code>#include &lt;engine/audio/spatial.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#listener"><code>listener</code></a> Where the ears are, and which way they face.</li><li><a href="#listener_from"><code>listener_from</code></a> Read a listener out of a world-space placement.</li><li><a href="#falloff"><code>falloff</code></a> Which distance curve an emitter uses.</li><li><a href="#emitter"><code>emitter</code></a> A sound in the world.</li><li><a href="#stereo_gain"><code>stereo_gain</code></a> Left and right amplitude multipliers, in that order.</li><li><a href="#spatial_result"><code>spatial_result</code></a> Everything <a href="audio-spatial.html#spatialise"><code>spatialise</code></a> worked out, so that a debug panel can show its work.</li><li><a href="#attenuation"><code>attenuation</code></a> The distance curve alone, evaluated at <a href="math-vec2.html#distance"><code>distance</code></a>.</li><li><a href="#pan_of"><code>pan_of</code></a> Where the emitter sits across the listener's stereo image</li><li><a href="#pan_constant_power"><code>pan_constant_power</code></a> The pan law this engine uses</li><li><a href="#pan_linear"><code>pan_linear</code></a> The pan law nobody should use, kept because §4 measures it</li><li><a href="#spatialise"><code>spatialise</code></a> Distance, pan, and the gains, for one emitter heard by one listener.</li><li><a href="#amplitude_to_db"><code>amplitude_to_db</code></a> <code>20 log10(a)</code>, floored at -120 dB so that silence is a number rather than negative infinity.</li><li><a href="#db_to_amplitude"><code>db_to_amplitude</code></a> The inverse</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/07-08-audio.html">7.8</a>. This file is the whole of 3D audio in this engine, and it is eighty lines of arithmetic, which is worth saying plainly at the top: the difference between "a sound plays" and "a sound is over there" is one distance curve and one pair of gains. Everything beyond that — occlusion, reverb zones, head-related transfer functions, ambisonics — is a refinement of these two numbers, and every one of them still multiplies by them.</p>
+<p class="api-sub">A listener is a transform, and that is the new idea</p>
+<p>Six modules of this course have used a placement to decide what is DRAWN. A camera is a <a href="math-transform.html#transform"><code>transform</code></a> (<a href="../lessons/05-09-transform-hierarchy.html">5.9</a>), a light is a <a href="math-transform.html#transform"><code>transform</code></a> (<a href="../lessons/06-03-microfacet-theory.html">6.3</a>), a joint is a <a href="math-transform.html#transform"><code>transform</code></a> (<a href="../lessons/07-06-skeletal-animation.html">7.6</a>). Here a placement decides what is HEARD, and nothing about <a href="ecs-camera.html#camera"><code>ecs::camera</code></a> or <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a> needs to change for it — the listener reads the same three axes out of the same quaternion the renderer reads its view matrix from. The subsystem that shares nothing with graphics shares its most basic type with graphics, which is the clearest evidence this course can offer that <a href="math-transform.html#transform"><code>transform</code></a> was the right thing to build in Module 2.</p>
+<p><strong>The listener is USUALLY the camera and must not be ASSUMED to be.</strong> A third-person game hears from the character and looks from behind them, and a game that conflates the two has footsteps coming from six metres away. So <a href="audio-spatial.html#listener"><code>listener</code></a> is its own struct, built from a transform by a named function, and the demo sets it from something that is deliberately not the camera.</p>
+<p class="api-sub">What this file does not do</p>
+<p>It computes two gains for a stereo device, by ear-level panning and distance attenuation. It does NOT do: elevation (you cannot hear up with two speakers and no HRTF), distance-dependent low-pass filtering (air absorbs treble; it is two lines and an exercise), Doppler (an exercise, and it is a pitch ratio), occlusion, or reverb. This is the ninety-percent picture. The missing ten percent begins with HRTFs, which need a measured impulse response per ear per direction and a convolution per voice, and the reference at the end of the lesson is the place to start.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="listener">listener</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> listener</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Where the ears are, and which way they face.</p>
+<p>Three orthonormal axes rather than a quaternion, because every consumer below wants the axes and nothing wants the quaternion — <a href="audio-spatial.html#pan_of"><code>pan_of</code></a> is one dot product with <code>right</code>, and re-deriving that from a quat on every voice on every buffer would be forty multiplies to avoid storing thirty-six bytes.</p>
+<p>Defaults are the identity placement in this course's world space (conventions.html §2): right-handed, +Y up, <strong>-Z forward</strong>. A listener you forgot to update therefore faces the same way an un-rotated camera does, which puts a sound at the origin dead centre — the least surprising failure available.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="listener-position"><a href="math-vec3.html#vec3">vec3</a> position{0.0f, 0.0f, 0.0f}</span>
+<span id="listener-right"><a href="math-vec3.html#vec3">vec3</a> right{1.0f, 0.0f, 0.0f}</span>
+<span id="listener-up"><a href="math-vec3.html#vec3">vec3</a> up{0.0f, 1.0f, 0.0f}</span>
+<span id="listener-forward"><a href="math-vec3.html#vec3">vec3</a> forward{0.0f, 0.0f, -1.0f}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="listener_from">listener_from</h3>
+<pre class="api-sig"><code><a href="audio-spatial.html#listener">listener</a> listener_from(<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&amp; placement)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Read a listener out of a world-space placement.</p>
+<p>The axes come from the quaternion exactly as <a href="math-quat.html#mat3_from_quat"><code>mat3_from_quat</code></a> would build the matrix's columns (<a href="../lessons/07-04-quaternions.html">7.4</a>): <code>right</code> is where x̂ lands, <code>up</code> is where ŷ lands, and <code>forward</code> is where <strong>-ẑ</strong> lands — note the minus, which is the one place this function can be wrong without looking wrong. A <code>forward</code> of +ẑ gives a listener whose left and right are correct and who hears everything behind them as in front, and since this engine does not do front/back distinction with two speakers, <strong>you would not hear the mistake at all</strong> until the day somebody adds a low-pass for sounds behind the head. Scale is ignored: a listener has no size.</p>
+</section>
+<section class="api-i"><h3 id="falloff">falloff</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> falloff : std::uint8_t</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Which distance curve an emitter uses.</p>
+<p>The names follow OpenAL's, which is the vocabulary every audio person already has, with one addition of our own (<code>inverse_ranged</code>) that fixes a real defect in the standard one — see <a href="audio-spatial.html#attenuation"><code>attenuation</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="falloff-none">none</span></code></pre><div class="api-doc"><p>No attenuation at all. For music, narration, and UI sounds, which are not in the world and must not get quieter when the player walks away from the origin. This is not a degenerate case, it is the second most common one.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falloff-inverse">inverse</span></code></pre><div class="api-doc"><p>The physical law: amplitude falls as <code>1/d</code>. Never reaches zero, which is the defect <code>inverse_ranged</code> exists to fix.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falloff-linear">linear</span></code></pre><div class="api-doc"><p>Straight line from full at <code>ref_distance</code> to silence at <code>max_distance</code>. Not physical and audibly so — it holds up too long and then dies — but it is bounded, predictable, and what a level designer can reason about with a radius gizmo, which is why it ships in real games.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="falloff-inverse_ranged">inverse_ranged</span></code></pre><div class="api-doc"><p><strong>Our default.</strong> The inverse curve, rescaled so it reaches exactly zero at <code>max_distance</code> instead of being cut off there. Physical where it matters (close in, where the curve is steep) and finite where it matters (far away, where the alternative is a step down to silence). §5 of the lesson measures the step it removes: <strong>-33.98 dB at the cutoff</strong>, which is quiet and is still a discontinuity, and a discontinuity is a click.</p></div></div>
+</section>
+<section class="api-i"><h3 id="emitter">emitter</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> emitter</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>A sound in the world.</p>
+<p>Deliberately a plain struct of numbers with no identity: it is an ARGUMENT to <a href="audio-spatial.html#spatialise"><code>spatialise</code></a>, recomputed every frame from wherever the game keeps its truth (an ECS component, a member of a monster). Nothing in the audio system stores one, which means nothing in the audio system can hold a stale position.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-position"><a href="math-vec3.html#vec3">vec3</a> position{0.0f, 0.0f, 0.0f}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-gain"><span class="api-k">float</span> gain = 1.0f</span></code></pre><div class="api-doc"><p>The sound's own loudness, before distance. Multiplied in, so 0.5 is half the amplitude and about <strong>-6 dB</strong>, not half the loudness — see <a href="audio-spatial.html#amplitude_to_db"><code>amplitude_to_db</code></a>, and see §3 for why those are different sentences.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-ref_distance"><span class="api-k">float</span> ref_distance = 1.0f</span></code></pre><div class="api-doc"><p>Inside this radius the sound plays at full <code>gain</code>. It is the source's SIZE, roughly: a mosquito has a reference distance of centimetres and a waterfall has one of tens of metres, and setting it to the default on both is the most common reason a big sound feels small.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-max_distance"><span class="api-k">float</span> max_distance = 50.0f</span></code></pre><div class="api-doc"><p>Where the sound ends. <code>linear</code> and <code>inverse_ranged</code> reach silence here; <a href="math-complex.html#inverse"><code>inverse</code></a> is clamped here. The mixer uses it for a second job the curve does not imply: a voice past <code>max_distance</code> is inaudible, so it can be culled before it costs anything (§8).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-rolloff"><span class="api-k">float</span> rolloff = 1.0f</span></code></pre><div class="api-doc"><p>Steepness. 1.0 is the physical inverse law; larger is a sound that dies faster than physics says it should, which is usually what a mix wants.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter-law"><a href="audio-spatial.html#falloff">falloff</a> law = falloff::inverse_ranged</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="stereo_gain">stereo_gain</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> stereo_gain</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Left and right amplitude multipliers, in that order. Not dB: these get multiplied straight into samples.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="stereo_gain-left"><span class="api-k">float</span> left = 1.0f</span>
+<span id="stereo_gain-right"><span class="api-k">float</span> right = 1.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="stereo_gain-power"><span class="api-k">float</span> power() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>left² + right²</code> — the POWER the pair delivers, and the quantity the pan law of §4 exists to hold constant. A pair that sums to 1 in amplitude and 0.5 in power is 3 dB quiet, and the whole of §4 is that sentence.</p></div></div>
+</section>
+<section class="api-i"><h3 id="spatial_result">spatial_result</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> spatial_result</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Everything <a href="audio-spatial.html#spatialise"><code>spatialise</code></a> worked out, so that a debug panel can show its work.</p>
+<p>Returning the intermediates rather than just the answer is the same decision every <code>_report</code> in this engine makes. When a sound is inaudible the question is never "what were the gains" — it is <em>which of the three factors was zero</em>, and a function that returns only the product cannot answer it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="spatial_result-gain"><a href="audio-spatial.html#stereo_gain">stereo_gain</a> gain</span></code></pre><div class="api-doc"><p>the answer: what the mixer multiplies by</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spatial_result-distance"><span class="api-k">float</span> distance = 0.0f</span></code></pre><div class="api-doc"><p>listener to emitter, world units</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spatial_result-pan"><span class="api-k">float</span> pan = 0.0f</span></code></pre><div class="api-doc"><p>-1 hard left, 0 centre, +1 hard right</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spatial_result-attenuation"><span class="api-k">float</span> attenuation = 1.0f</span></code></pre><div class="api-doc"><p>the distance curve alone, without <a href="audio-spatial.html#emitter"><code>emitter::gain</code></a></p></div></div>
+</section>
+<section class="api-i"><h3 id="attenuation">attenuation</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> attenuation(<span class="api-k">const</span> <a href="audio-spatial.html#emitter">emitter</a>&amp; e, <span class="api-k">float</span> distance)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>The distance curve alone, evaluated at <a href="math-vec2.html#distance"><code>distance</code></a>. In [0, 1].</p>
+<p><strong>The exponent is 1, not 2, and this is the mistake to get out of the way first.</strong> Energy from a point source spreads over a sphere, so INTENSITY falls as <code>1/d²</code> — that part is right and everyone remembers it. But a sample is a PRESSURE, and pressure is the square root of intensity, so amplitude falls as <code>1/d</code>. Using <code>1/d²</code> on samples gives <strong>-12 dB per doubling instead of -6</strong>, which sounds like every sound in your game is at the bottom of a well. §5 measures both curves side by side.</p>
+</section>
+<section class="api-i"><h3 id="pan_of">pan_of</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> pan_of(<span class="api-k">const</span> <a href="audio-spatial.html#listener">listener</a>&amp; l, <a href="math-vec3.html#vec3">vec3</a> emitter_position)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Where the emitter sits across the listener's stereo image: <code>-1</code> hard left, <code>0</code> dead centre, <code>+1</code> hard right.</p>
+<p>One dot product with <a href="audio-spatial.html#listener"><code>listener::right</code></a>, which is the <strong>sine of the angle off the median plane</strong> and therefore already the thing a pan law wants. Two consequences worth knowing:</p>
+<ul><li><strong>Elevation collapses to the centre for free.</strong> A sound directly overhead is perpendicular to <code>right</code>, so <code>pan</code> is 0 — which is exactly where two speakers can put it, and is what you would have had to special-case if you had used an <code>atan2</code> of the ground-plane projection.</li><li><strong>Front and back are indistinguishable.</strong> A sound six metres ahead and one six metres behind produce the same pair of gains. That is not a bug in this function, it is what a stereo pair can express; see this file's header on HRTFs.</li></ul>
+<p>Returns 0 when the emitter is exactly on the listener, because there is no direction there and 0 is the only defensible answer.</p>
+</section>
+<section class="api-i"><h3 id="pan_constant_power">pan_constant_power</h3>
+<pre class="api-sig"><code><a href="audio-spatial.html#stereo_gain">stereo_gain</a> pan_constant_power(<span class="api-k">float</span> pan)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>The pan law this engine uses: <code>L = cos(θ)</code>, <code>R = sin(θ)</code> with <code>θ</code> sweeping 0 to π/2 as <code>pan</code> goes -1 to +1.</p>
+<p>Holds <code>left² + right²</code> at exactly 1 for every pan, which is what "constant power" means and why a sound swept across the image does not dip in the middle. Derived in §4 from the fact that uncorrelated signals add in POWER, not in amplitude.</p>
+</section>
+<section class="api-i"><h3 id="pan_linear">pan_linear</h3>
+<pre class="api-sig"><code><a href="audio-spatial.html#stereo_gain">stereo_gain</a> pan_linear(<span class="api-k">float</span> pan)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>The pan law nobody should use, kept because §4 measures it: <code>L + R = 1</code>.</p>
+<p>Its power at centre is 0.5 — <strong>-3.01 dB</strong> — so a sound panned from left to right audibly ducks as it crosses. This is not a straw man; it is what you get by writing the first thing that occurs to you, and it is what most first mixers do.</p>
+</section>
+<section class="api-i"><h3 id="spatialise">spatialise</h3>
+<pre class="api-sig"><code><a href="audio-spatial.html#spatial_result">spatial_result</a> spatialise(<span class="api-k">const</span> <a href="audio-spatial.html#listener">listener</a>&amp; l, <span class="api-k">const</span> <a href="audio-spatial.html#emitter">emitter</a>&amp; e)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>Distance, pan, and the gains, for one emitter heard by one listener.</p>
+<p>The composition is one multiply: <code>gain = emitter.gain * attenuation(d) * pan</code>. Nothing here is stateful and nothing is remembered, which is what makes the mixer's job the interesting one — these gains change every frame and the mixer has to get from one to the next without a click (§6).</p>
+</section>
+<section class="api-i"><h3 id="amplitude_to_db">amplitude_to_db</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> amplitude_to_db(<span class="api-k">float</span> amplitude)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p><code>20 log10(a)</code>, floored at -120 dB so that silence is a number rather than negative infinity.</p>
+<p><strong>Twenty, not ten</strong>, and the factor of two is the same one as above: decibels are defined on POWER, power goes as amplitude squared, and <code>log(a²) = 2log(a)</code>. The consequences to keep in your head: <strong>halving an amplitude is -6.02 dB</strong>, and a tenth of the amplitude is -20 dB and is roughly a quarter as loud, not a tenth — loudness is a perceptual quantity and it is closer to the cube root of intensity than to intensity.</p>
+</section>
+<section class="api-i"><h3 id="db_to_amplitude">db_to_amplitude</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> db_to_amplitude(<span class="api-k">float</span> db)</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<p>The inverse: <code>10^(db/20)</code>. <code>-6.02 dB</code> gives 0.5, <code>-20 dB</code> gives 0.1.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

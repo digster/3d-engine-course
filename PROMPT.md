@@ -3066,3 +3066,68 @@ could execute SPIR-V, compile DXIL and use the sanitizers, none of which had bee
 (The seven reported defects and four more found while fixing them, each in its own commit; two CI
 jobs that run the programs; headless runs at simulated time; search on every page; 6.19 and 9.5
 planned for the gaps no lesson covered. Logged in `memory/2026-12-28.md`.)
+
+> Open the pull request
+
+(Pull request 2, the review's eighteen commits, opened and later merged by the author.)
+
+> What do you mean by the next lesson is still 8.14?
+
+(Answered in chat: 99 of 115 written; what is left, in order.)
+
+> merged. Work on everything one after the other.
+
+(The sixteen lessons that are left, in order: 8.14, 6.19, then 9.1 to 9.14, each finished and pushed before the
+next. Logged in `memory/2026-12-28.md`.)
+
+Produced Lesson 8.14 — Scene Queries and a Static Mesh Collider (Module 8, complete again).
+
+Produced Lesson 6.19 — The Rest of a Material (Module 6, complete again; Modules 0 to 8 are done).
+
+Produced Lesson 9.1 — Hardening the Build.
+
+Produced Lesson 9.2 — A Testing Strategy for Engine Code.
+
+Produced Lesson 9.3 — Multithreading: Data Hazards and Safety Rules.
+
+Produced Lesson 9.4 — A Job System.
+
+Produced Lesson 9.5 — The Renderer, Assembled.
+
+Produced Lesson 9.6 — CPU and GPU Profiling: Case Studies.
+
+Produced Lesson 9.7 — Custom Allocators: Arena and Pool.
+
+Produced Lesson 9.8 — Serialization and a Scene Format.
+
+Produced Lesson 9.9 — Hot Reloading.
+
+Produced Lesson 9.10 — The Editor: Hierarchy and Inspector.
+
+Produced Lesson 9.11 — Transform Gizmos.
+
+Produced Lesson 9.12 — Packaging and Distribution.
+
+Produced Lesson 9.13 — Documentation.
+
+Produced Lesson 9.14 — Capstone: Lamplighter.
+
+> Are these instructions in the README? Also, do I still need to back up the test harnesses on my machine?
+
+Partly, and yes for the ones of Lessons 3.1 to 5.3.
+
+> Update README & note
+
+README has a section on playing Lamplighter; the note about the harnesses is corrected.
+
+> Also this is a command you had shown me earlier - git add -f scratch/verify_*.cpp scratch/build_verify_*.sh scratch/shot_52.ppm
+
+(Both commands stage more than is missing; an exact one is in `memory/2026-12-28.md`.)
+
+> Open the pull request
+
+(Pull request 3, the sixteen lessons that were left.)
+
+> I added the harness files and pushed. You can check if you want.
+
+(Checked; the notes say so now.)

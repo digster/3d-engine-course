@@ -117,7 +117,8 @@ public:
     [[nodiscard]] bool create(const gpu_device& dev, Uint32 capacity,
                               SDL_GPUShader* vertex, SDL_GPUShader* fragment,
                               SDL_GPUTextureFormat colour_format,
-                              SDL_GPUTextureFormat depth_format);
+                              SDL_GPUTextureFormat depth_format,
+                              SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1);
 
     void destroy();
 

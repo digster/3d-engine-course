@@ -59,15 +59,28 @@
 
 // ---- Core: time, input, diagnostics and storage ----------------------------
 #include <engine/core/actions.hpp>
+#include <engine/core/arena.hpp>
 #include <engine/core/assert.hpp>
+#include <engine/core/block_pool.hpp>
 #include <engine/core/bench.hpp>
+#include <engine/core/build_tree.hpp>
 #include <engine/core/clock.hpp>
+#include <engine/core/denormals.hpp>
+#include <engine/core/file_watcher.hpp>
 #include <engine/core/fixed_step.hpp>
 #include <engine/core/handle.hpp>
 #include <engine/core/input.hpp>
+#include <engine/core/jobs.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/poison.hpp>
 #include <engine/core/pool.hpp>
 #include <engine/core/profile.hpp>
+#include <engine/core/save_file.hpp>
+#include <engine/core/spsc_queue.hpp>
+#include <engine/core/text_tree.hpp>
+#include <engine/core/thread_owner.hpp>
+#include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 
 // ---- Animation: skeletons, and the surfaces they bend ----------------------
 //
@@ -120,6 +133,7 @@
 #include <engine/ecs/camera.hpp>
 #include <engine/ecs/entity.hpp>
 #include <engine/ecs/hierarchy.hpp>
+#include <engine/ecs/name.hpp>
 #include <engine/ecs/pool.hpp>
 #include <engine/ecs/registry.hpp>
 #include <engine/ecs/view.hpp>
@@ -148,6 +162,7 @@
 #include <engine/math/mat3.hpp>
 #include <engine/math/mat4.hpp>
 #include <engine/math/quat.hpp>
+#include <engine/math/ray.hpp>
 #include <engine/math/rotation.hpp>
 #include <engine/math/transform.hpp>
 #include <engine/math/vec2.hpp>
@@ -175,6 +190,7 @@
 #include <engine/gfx/hdr.hpp>
 #include <engine/gfx/image.hpp>
 #include <engine/gfx/instancing.hpp>
+#include <engine/gfx/lens.hpp>
 #include <engine/gfx/light.hpp>
 #include <engine/gfx/material.hpp>
 #include <engine/gfx/mesh.hpp>
@@ -191,13 +207,16 @@
 #include <engine/gfx/soft_renderer.hpp>
 #include <engine/gfx/texture.hpp>
 #include <engine/gfx/viewport.hpp>
+#include <engine/gfx/world_renderer.hpp>
 
 // ---- Graphics: the GPU side -----------------------------------------------
+#include <engine/gfx/gpu_assets.hpp>
 #include <engine/gfx/gpu_buffer.hpp>
 #include <engine/gfx/gpu_compute.hpp>
 #include <engine/gfx/gpu_debug.hpp>
 #include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/gpu_mesh.hpp>
+#include <engine/gfx/gpu_lines.hpp>
 #include <engine/gfx/gpu_overlay.hpp>
 #include <engine/gfx/gpu_particles.hpp>
 #include <engine/gfx/gpu_pipeline.hpp>
@@ -206,6 +225,7 @@
 #include <engine/gfx/gpu_scene.hpp>
 #include <engine/gfx/gpu_shader.hpp>
 #include <engine/gfx/gpu_shadow.hpp>
+#include <engine/gfx/gpu_skybox.hpp>
 #include <engine/gfx/gpu_texture.hpp>
 #include <engine/gfx/gpu_uniform.hpp>
 
@@ -244,7 +264,11 @@
 // (`anim/skeleton.hpp`), which is fine here because this file includes both.
 //
 // Lesson 8.13 added `phys/cast.hpp` and `phys/character.hpp`, both in the same
-// edit, closing the module: fifteen headers, the longest block in this file.
+// edit: fifteen headers, the longest block in this file.
+//
+// Lesson 8.14 added four — `mesh_collider`, `query`, `raycast` and `triangle` —
+// and one to the maths block above (`ray.hpp`). That closes the module at
+// nineteen.
 #include <engine/phys/broadphase.hpp>
 #include <engine/phys/cast.hpp>
 #include <engine/phys/character.hpp>
@@ -255,11 +279,15 @@
 #include <engine/phys/gjk.hpp>
 #include <engine/phys/inertia.hpp>
 #include <engine/phys/manifold.hpp>
+#include <engine/phys/mesh_collider.hpp>
 #include <engine/phys/integrate.hpp>
+#include <engine/phys/query.hpp>
 #include <engine/phys/ragdoll.hpp>
+#include <engine/phys/raycast.hpp>
 #include <engine/phys/rigid_body.hpp>
 #include <engine/phys/shape.hpp>
 #include <engine/phys/solver.hpp>
+#include <engine/phys/triangle.hpp>
 
 // ---- Platform: how a program starts ---------------------------------------
 //
@@ -271,6 +299,16 @@
 #include <engine/platform/app.hpp>
 #include <engine/platform/platform.hpp>
 
+// ---- Scene: a world in a file ----------------------------------------------
+//
+// Lesson 9.8. `component_types.hpp` says what a component consists of, and `scene_file.hpp` writes
+// and reads whatever has been described that way.
+#include <engine/scene/component_types.hpp>
+#include <engine/scene/figure.hpp>
+#include <engine/scene/live_reload.hpp>
+#include <engine/scene/physics_scene.hpp>
+#include <engine/scene/scene_file.hpp>
+
 // ---- Tooling ---------------------------------------------------------------
 //
 // Lesson 5.11. `debug_ui.hpp` is here and <imgui.h> is NOT, and the distinction
@@ -280,3 +318,8 @@
 // that wants panels includes <imgui.h> itself, deliberately, in the file that
 // draws them.
 #include <engine/ui/debug_ui.hpp>
+#include <engine/ui/edit_session.hpp>
+#include <engine/ui/gizmo.hpp>
+#include <engine/ui/pick.hpp>
+#include <engine/ui/world_editor.hpp>
+#include <engine/ui/world_hands.hpp>

@@ -16,6 +16,7 @@
 #include <engine/gfx/frame_graph.hpp>
 
 #include <engine/core/log.hpp>
+#include <engine/gfx/gpu_debug.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -229,11 +230,11 @@ int frame_graph::add_compute_pass(const char* name, fg_execute_fn fn, void* user
     return p;
 }
 
-void frame_graph::read_buffer(int pass, fg_buffer h)
+void frame_graph::read_buffer(int id, fg_buffer h)
 {
-    if (pass < 0 || pass >= pass_count_ || !h.valid()) { return; }
+    if (id < 0 || id >= pass_count_ || !h.valid()) { return; }
 
-    struct pass& p = passes_[pass];
+    pass& p = passes_[id];
     if (p.access_count >= k_max_fg_accesses)
     {
         ENGINE_LOG_ERROR(log_gpu, "frame_graph: pass '%s' exceeded %d accesses",
@@ -250,11 +251,11 @@ void frame_graph::read_buffer(int pass, fg_buffer h)
     a.init = fg_init::keep;      // it needs the value, as a sample does
 }
 
-fg_buffer frame_graph::write_buffer_as(int pass, fg_buffer h, Uint32 slot, fg_init init)
+fg_buffer frame_graph::write_buffer_as(int id, fg_buffer h, Uint32 slot, fg_init init)
 {
-    if (pass < 0 || pass >= pass_count_ || !h.valid()) { return fg_buffer{}; }
+    if (id < 0 || id >= pass_count_ || !h.valid()) { return fg_buffer{}; }
 
-    struct pass& p = passes_[pass];
+    pass& p = passes_[id];
     if (p.access_count >= k_max_fg_accesses)
     {
         ENGINE_LOG_ERROR(log_gpu, "frame_graph: pass '%s' exceeded %d accesses",
@@ -284,26 +285,26 @@ fg_buffer frame_graph::write_buffer_as(int pass, fg_buffer h, Uint32 slot, fg_in
     return result;
 }
 
-fg_buffer frame_graph::write_buffer(int pass, fg_buffer h, Uint32 slot)
+fg_buffer frame_graph::write_buffer(int id, fg_buffer h, Uint32 slot)
 {
-    return write_buffer_as(pass, h, slot, fg_init::discard);
+    return write_buffer_as(id, h, slot, fg_init::discard);
 }
 
-fg_buffer frame_graph::keep_buffer(int pass, fg_buffer h, Uint32 slot)
+fg_buffer frame_graph::keep_buffer(int id, fg_buffer h, Uint32 slot)
 {
-    return write_buffer_as(pass, h, slot, fg_init::keep);
+    return write_buffer_as(id, h, slot, fg_init::keep);
 }
 
-bool frame_graph::pass_is_compute(int pass) const
+bool frame_graph::pass_is_compute(int id) const
 {
-    return (pass >= 0 && pass < pass_count_) && passes_[pass].compute;
+    return (id >= 0 && id < pass_count_) && passes_[id].compute;
 }
 
-void frame_graph::sample(int pass, fg_texture h)
+void frame_graph::sample(int id, fg_texture h)
 {
-    if (pass < 0 || pass >= pass_count_ || !h.valid()) { return; }
+    if (id < 0 || id >= pass_count_ || !h.valid()) { return; }
 
-    struct pass& p = passes_[pass];
+    pass& p = passes_[id];
     if (p.access_count >= k_max_fg_accesses)
     {
         ENGINE_LOG_ERROR(log_gpu, "frame_graph: pass '%s' exceeded %d accesses",
@@ -320,12 +321,12 @@ void frame_graph::sample(int pass, fg_texture h)
     a.init = fg_init::keep;      // unused for a sample; `keep` is the honest word
 }
 
-fg_texture frame_graph::write(int pass, fg_texture h, fg_use use, fg_init init,
+fg_texture frame_graph::write(int id, fg_texture h, fg_use use, fg_init init,
                               Uint32 layer, SDL_FColor colour, float depth)
 {
-    if (pass < 0 || pass >= pass_count_ || !h.valid()) { return fg_texture{}; }
+    if (id < 0 || id >= pass_count_ || !h.valid()) { return fg_texture{}; }
 
-    struct pass& p = passes_[pass];
+    pass& p = passes_[id];
     if (p.access_count >= k_max_fg_accesses)
     {
         ENGINE_LOG_ERROR(log_gpu, "frame_graph: pass '%s' exceeded %d accesses",
@@ -363,49 +364,49 @@ fg_texture frame_graph::write(int pass, fg_texture h, fg_use use, fg_init init,
     return result;
 }
 
-fg_texture frame_graph::discard_write(int pass, fg_texture h, Uint32 layer)
+fg_texture frame_graph::discard_write(int id, fg_texture h, Uint32 layer)
 {
-    return write(pass, h, fg_use::colour, fg_init::discard, layer,
+    return write(id, h, fg_use::colour, fg_init::discard, layer,
                  SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f}, 1.0f);
 }
 
-fg_texture frame_graph::clear(int pass, fg_texture h, SDL_FColor colour, Uint32 layer)
+fg_texture frame_graph::clear(int id, fg_texture h, SDL_FColor colour, Uint32 layer)
 {
-    return write(pass, h, fg_use::colour, fg_init::clear, layer, colour, 1.0f);
+    return write(id, h, fg_use::colour, fg_init::clear, layer, colour, 1.0f);
 }
 
-fg_texture frame_graph::keep(int pass, fg_texture h, Uint32 layer)
+fg_texture frame_graph::keep(int id, fg_texture h, Uint32 layer)
 {
-    return write(pass, h, fg_use::colour, fg_init::keep, layer,
+    return write(id, h, fg_use::colour, fg_init::keep, layer,
                  SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f}, 1.0f);
 }
 
-fg_texture frame_graph::clear_depth(int pass, fg_texture h, float value, Uint32 layer)
+fg_texture frame_graph::clear_depth(int id, fg_texture h, float value, Uint32 layer)
 {
-    return write(pass, h, fg_use::depth, fg_init::clear, layer,
+    return write(id, h, fg_use::depth, fg_init::clear, layer,
                  SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f}, value);
 }
 
-fg_texture frame_graph::keep_depth(int pass, fg_texture h, Uint32 layer)
+fg_texture frame_graph::keep_depth(int id, fg_texture h, Uint32 layer)
 {
-    return write(pass, h, fg_use::depth, fg_init::keep, layer,
+    return write(id, h, fg_use::depth, fg_init::keep, layer,
                  SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f}, 1.0f);
 }
 
-fg_texture frame_graph::discard_depth(int pass, fg_texture h, Uint32 layer)
+fg_texture frame_graph::discard_depth(int id, fg_texture h, Uint32 layer)
 {
-    return write(pass, h, fg_use::depth, fg_init::discard, layer,
+    return write(id, h, fg_use::depth, fg_init::discard, layer,
                  SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f}, 1.0f);
 }
 
-fg_texture frame_graph::resolve(int pass, fg_texture target, fg_texture resolved)
+fg_texture frame_graph::resolve(int id, fg_texture target, fg_texture resolved)
 {
-    if (pass < 0 || pass >= pass_count_ || !target.valid() || !resolved.valid())
+    if (id < 0 || id >= pass_count_ || !target.valid() || !resolved.valid())
     {
         return fg_texture{};
     }
 
-    struct pass& p = passes_[pass];
+    pass& p = passes_[id];
     for (int i = 0; i < p.access_count; ++i)
     {
         access& a = p.accesses[i];
@@ -976,127 +977,160 @@ SDL_GPUBuffer* fg_pass_context::buffer(fg_buffer h) const
 void frame_graph::execute(SDL_GPUCommandBuffer* cb) const
 {
     if (!compiled_ || cb == nullptr) { return; }
+    for (int s = 0; s < live_count_; ++s) { record_pass(cb, s); }
+}
+
+bool frame_graph::execute_one_by_one(const gpu_device& dev, SDL_GPUCommandBuffer* before, std::vector<pass_time>& out) const
+{
+    out.clear();
+    if (!compiled_ || !dev.valid() || before == nullptr) { return false; }
+
+    // Submit, and wait until the card has done it. That it takes a while to say so is measured
+    // first, with a command buffer that has nothing in it.
+    const auto round_trip = [&](SDL_GPUCommandBuffer* cb) -> Uint64 {
+        const Uint64 start = SDL_GetTicksNS();
+        SDL_GPUFence* const fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cb);
+        if (fence == nullptr) { return 0; }
+        (void)SDL_WaitForGPUFences(dev.handle(), true, &fence, 1);
+        const Uint64 took = SDL_GetTicksNS() - start;
+        SDL_ReleaseGPUFence(dev.handle(), fence);
+        return took;
+    };
+    out.push_back({"uploads and what came before", round_trip(before)});
+    SDL_GPUCommandBuffer* const nothing = SDL_AcquireGPUCommandBuffer(dev.handle());
+    if (nothing == nullptr) { return false; }
+    out.push_back({"nothing at all", round_trip(nothing)});
 
     for (int s = 0; s < live_count_; ++s)
     {
-        const pass& pp = passes_[schedule_[s]];
+        SDL_GPUCommandBuffer* const cb = SDL_AcquireGPUCommandBuffer(dev.handle());
+        if (cb == nullptr) { return false; }
+        record_pass(cb, s);
+        out.push_back({pass_name(schedule_[s]), round_trip(cb)});
+    }
+    return true;
+}
 
-        // ---- 6.18b: a compute pass -----------------------------------------
-        //
-        // The read-write buffers go into SDL_BeginGPUComputePass, each at the
-        // slot the pass declared and with the cycle flag `compile` derived.
-        // That array is to a compute pass what the attachments are to a render
-        // pass, and it is built from the declarations the same way.
-        if (pp.compute)
-        {
-            SDL_GPUStorageBufferReadWriteBinding rw[k_max_fg_rw_buffers]{};
-            Uint32 rw_count = 0;
-            for (int i = 0; i < pp.access_count; ++i)
-            {
-                const access& a = pp.accesses[i];
-                if (a.use != fg_use::buffer_write || a.slot >= k_max_fg_rw_buffers) { continue; }
-                rw[a.slot].buffer = resources_[a.resource].buffer;
-                rw[a.slot].cycle = a.cycle;
-                if (a.slot + 1u > rw_count) { rw_count = a.slot + 1u; }
-            }
+void frame_graph::record_pass(SDL_GPUCommandBuffer* cb, int s) const
+{
+    const pass& pp = passes_[schedule_[s]];
+    const debug_group named(cb, pp.name);   // for RenderDoc and its like (4.9): the graph knows what a pass is called
 
-            SDL_GPUComputePass* cp = SDL_BeginGPUComputePass(
-                cb, nullptr, 0, (rw_count > 0u) ? rw : nullptr, rw_count);
-            if (cp == nullptr)
-            {
-                ENGINE_LOG_ERROR(log_gpu, "frame_graph: '%s' could not begin: %s",
-                                 pp.name, SDL_GetError());
-                continue;
-            }
-
-            if (pp.fn != nullptr)
-            {
-                fg_pass_context ctx{};
-                ctx.cb = cb;
-                ctx.compute = cp;
-                ctx.graph = this;
-                ctx.pass_index = schedule_[s];
-                pp.fn(ctx, pp.user);
-            }
-
-            SDL_EndGPUComputePass(cp);
-            continue;
-        }
-
-        SDL_GPUColorTargetInfo colours[k_max_fg_colours]{};
-        int colour_count = 0;
-        SDL_GPUDepthStencilTargetInfo depth_info{};
-        bool has_depth = false;
-
+    // ---- 6.18b: a compute pass -----------------------------------------
+    //
+    // The read-write buffers go into SDL_BeginGPUComputePass, each at the
+    // slot the pass declared and with the cycle flag `compile` derived.
+    // That array is to a compute pass what the attachments are to a render
+    // pass, and it is built from the declarations the same way.
+    if (pp.compute)
+    {
+        SDL_GPUStorageBufferReadWriteBinding rw[k_max_fg_rw_buffers]{};
+        Uint32 rw_count = 0;
         for (int i = 0; i < pp.access_count; ++i)
         {
             const access& a = pp.accesses[i];
-            if (!fg_is_attachment(a.use)) { continue; }
-
-            fg_texture h{};
-            h.index = a.resource;
-            h.version = a.version_out;
-
-            if (a.use == fg_use::colour)
-            {
-                if (colour_count >= k_max_fg_colours) { continue; }
-                SDL_GPUColorTargetInfo& ci = colours[colour_count++];
-                ci = SDL_GPUColorTargetInfo{};
-                ci.texture = texture(h);
-                ci.mip_level = 0;
-                ci.layer_or_depth_plane = a.layer;
-                ci.clear_color = a.clear_colour;
-                ci.load_op = a.load_op;
-                ci.store_op = a.store_op;
-                ci.cycle = false;
-                if (a.resolve_resource != fg_texture::k_none)
-                {
-                    fg_texture rh{};
-                    rh.index = a.resolve_resource;
-                    rh.version = a.resolve_version_out;
-                    ci.resolve_texture = texture(rh);
-                    ci.resolve_mip_level = 0;
-                    ci.resolve_layer = 0;
-                    ci.cycle_resolve_texture = false;
-                }
-            }
-            else
-            {
-                depth_info = SDL_GPUDepthStencilTargetInfo{};
-                depth_info.texture = texture(h);
-                depth_info.clear_depth = a.clear_depth;
-                depth_info.load_op = a.load_op;
-                depth_info.store_op = a.store_op;
-                depth_info.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
-                depth_info.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-                depth_info.cycle = false;
-                depth_info.layer = static_cast<Uint8>(a.layer);
-                has_depth = true;
-            }
+            if (a.use != fg_use::buffer_write || a.slot >= k_max_fg_rw_buffers) { continue; }
+            rw[a.slot].buffer = resources_[a.resource].buffer;
+            rw[a.slot].cycle = a.cycle;
+            if (a.slot + 1u > rw_count) { rw_count = a.slot + 1u; }
         }
 
-        SDL_GPURenderPass* rp = SDL_BeginGPURenderPass(
-            cb, (colour_count > 0) ? colours : nullptr, static_cast<Uint32>(colour_count),
-            has_depth ? &depth_info : nullptr);
-        if (rp == nullptr)
+        SDL_GPUComputePass* cp = SDL_BeginGPUComputePass(
+            cb, nullptr, 0, (rw_count > 0u) ? rw : nullptr, rw_count);
+        if (cp == nullptr)
         {
             ENGINE_LOG_ERROR(log_gpu, "frame_graph: '%s' could not begin: %s",
                              pp.name, SDL_GetError());
-            continue;
+            return;
         }
 
         if (pp.fn != nullptr)
         {
             fg_pass_context ctx{};
             ctx.cb = cb;
-            ctx.pass = rp;
+            ctx.compute = cp;
             ctx.graph = this;
             ctx.pass_index = schedule_[s];
             pp.fn(ctx, pp.user);
         }
 
-        SDL_EndGPURenderPass(rp);
+        SDL_EndGPUComputePass(cp);
+        return;
     }
+
+    SDL_GPUColorTargetInfo colours[k_max_fg_colours]{};
+    int colour_count = 0;
+    SDL_GPUDepthStencilTargetInfo depth_info{};
+    bool has_depth = false;
+
+    for (int i = 0; i < pp.access_count; ++i)
+    {
+        const access& a = pp.accesses[i];
+        if (!fg_is_attachment(a.use)) { continue; }
+
+        fg_texture h{};
+        h.index = a.resource;
+        h.version = a.version_out;
+
+        if (a.use == fg_use::colour)
+        {
+            if (colour_count >= k_max_fg_colours) { continue; }
+            SDL_GPUColorTargetInfo& ci = colours[colour_count++];
+            ci = SDL_GPUColorTargetInfo{};
+            ci.texture = texture(h);
+            ci.mip_level = 0;
+            ci.layer_or_depth_plane = a.layer;
+            ci.clear_color = a.clear_colour;
+            ci.load_op = a.load_op;
+            ci.store_op = a.store_op;
+            ci.cycle = false;
+            if (a.resolve_resource != fg_texture::k_none)
+            {
+                fg_texture rh{};
+                rh.index = a.resolve_resource;
+                rh.version = a.resolve_version_out;
+                ci.resolve_texture = texture(rh);
+                ci.resolve_mip_level = 0;
+                ci.resolve_layer = 0;
+                ci.cycle_resolve_texture = false;
+            }
+        }
+        else
+        {
+            depth_info = SDL_GPUDepthStencilTargetInfo{};
+            depth_info.texture = texture(h);
+            depth_info.clear_depth = a.clear_depth;
+            depth_info.load_op = a.load_op;
+            depth_info.store_op = a.store_op;
+            depth_info.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+            depth_info.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+            depth_info.cycle = false;
+            depth_info.layer = static_cast<Uint8>(a.layer);
+            has_depth = true;
+        }
+    }
+
+    SDL_GPURenderPass* rp = SDL_BeginGPURenderPass(
+        cb, (colour_count > 0) ? colours : nullptr, static_cast<Uint32>(colour_count),
+        has_depth ? &depth_info : nullptr);
+    if (rp == nullptr)
+    {
+        ENGINE_LOG_ERROR(log_gpu, "frame_graph: '%s' could not begin: %s",
+                         pp.name, SDL_GetError());
+        return;
+    }
+
+    if (pp.fn != nullptr)
+    {
+        fg_pass_context ctx{};
+        ctx.cb = cb;
+        ctx.pass = rp;
+        ctx.graph = this;
+        ctx.pass_index = schedule_[s];
+        pp.fn(ctx, pp.user);
+    }
+
+    SDL_EndGPURenderPass(rp);
 }
 
 // ===========================================================================
@@ -1108,9 +1142,9 @@ int frame_graph::scheduled(int i) const
     return (i >= 0 && i < live_count_) ? schedule_[i] : -1;
 }
 
-const char* frame_graph::pass_name(int pass) const
+const char* frame_graph::pass_name(int id) const
 {
-    return (pass >= 0 && pass < pass_count_) ? passes_[pass].name : "";
+    return (id >= 0 && id < pass_count_) ? passes_[id].name : "";
 }
 
 const char* frame_graph::resource_name(int res) const
@@ -1118,21 +1152,21 @@ const char* frame_graph::resource_name(int res) const
     return (res >= 0 && res < resource_count_) ? resources_[res].name : "";
 }
 
-bool frame_graph::pass_alive(int pass) const
+bool frame_graph::pass_alive(int id) const
 {
-    return (pass >= 0 && pass < pass_count_) && passes_[pass].alive;
+    return (id >= 0 && id < pass_count_) && passes_[id].alive;
 }
 
-int frame_graph::access_count(int pass) const
+int frame_graph::access_count(int id) const
 {
-    return (pass >= 0 && pass < pass_count_) ? passes_[pass].access_count : 0;
+    return (id >= 0 && id < pass_count_) ? passes_[id].access_count : 0;
 }
 
-frame_graph::access_report frame_graph::access_at(int pass, int i) const
+frame_graph::access_report frame_graph::access_at(int id, int i) const
 {
     access_report out{};
-    if (pass < 0 || pass >= pass_count_) { return out; }
-    const struct pass& pp = passes_[pass];
+    if (id < 0 || id >= pass_count_) { return out; }
+    const pass& pp = passes_[id];
     if (i < 0 || i >= pp.access_count) { return out; }
 
     const access& a = pp.accesses[i];

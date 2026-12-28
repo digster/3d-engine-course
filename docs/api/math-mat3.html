@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/mat3.hpp · Engine API</title>
+<meta name="description" content="a linear transformation of space.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-mat2.html"><span class="dir">← Previous</span><span class="ttl">math/mat2.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-mat4.html"><span class="dir">Next →</span><span class="ttl">math/mat4.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>mat3.hpp</h1>
+  </div>
+<p class="deck">a linear transformation of space.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/mat3.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#mat3"><code>mat3</code></a> A 3x3 matrix, stored as its three columns.</li><li><a href="#op-mul"><code>operator*</code></a> Transform a vector</li><li><a href="#op-mul-2"><code>operator*</code></a> Compose</li><li><a href="#scale"><code>scale</code></a> Scale along each axis independently.</li><li><a href="#rotation_x"><code>rotation_x</code></a> Rotate about the x axis — turns y toward z, leaves x alone.</li><li><a href="#rotation_y"><code>rotation_y</code></a> Rotate about the y axis — turns z toward x, leaves y alone.</li><li><a href="#rotation_z"><code>rotation_z</code></a> Rotate about the z axis — turns x toward y, leaves z alone.</li><li><a href="#determinant"><code>determinant</code></a> The determinant</li><li><a href="#transpose"><code>transpose</code></a> Rows become columns.</li><li><a href="#inverse"><code>inverse</code></a> The transformation that undoes <code>m</code>, or all zeros if there is none.</li><li><a href="#op-add"><code>operator+</code></a> Element-wise sum.</li><li><a href="#op-sub"><code>operator-</code></a> Element-wise difference — the parallel-axis theorem runs in this direction when it carries a tensor <em>back</em> to the centre of mass (<a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5).</li><li><a href="#op-sub-2"><code>operator-</code></a> Negation, which is the difference from zero and is written out so that <code>-outer(r, r)</code> reads the way the derivation does.</li><li><a href="#op-mul-3"><code>operator*</code></a> </li><li><a href="#op-mul-4"><code>operator*</code></a> </li><li><a href="#op-add-eq"><code>operator+=</code></a> </li><li><a href="#op-sub-eq"><code>operator-=</code></a> </li><li><a href="#op-mul-eq"><code>operator*=</code></a> </li><li><a href="#outer"><code>outer</code></a> The <strong>outer product</strong> <code>a ⊗ b</code>: the matrix whose action is <code>v ↦ a (b · v)</code>.</li><li><a href="#skew"><code>skew</code></a> The <strong>cross-product matrix</strong> <code>[w]ₓ</code>, whose action is <code>v ↦ w × v</code>.</li><li><a href="#trace"><code>trace</code></a> The sum of the diagonal.</li><li><a href="#diagonal"><code>diagonal</code></a> A diagonal matrix from a vector of diagonal entries.</li><li><a href="#asymmetry"><code>asymmetry</code></a> The largest absolute difference between <code>m</code> and its own transpose.</li><li><a href="#op-eq-eq"><code>operator==, operator!=</code></a> </li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/02-05-matrices.html">2.5</a> asked one question and got a matrix out of it:</p>
+<pre class="api-as-is"><code>WHERE DO THE BASIS VECTORS LAND?</code></pre>
+<p>Nothing about that question mentioned how many basis vectors there are. In 3-D there are three, so the answer has three columns, and every rule from 2.5 survives unchanged: the columns are the images, applying is "x of the first plus y of the second plus z of the third", composing is "send each column of B through A", and the determinant is a scale factor — for volume now instead of area.</p>
+<p>If this file feels like it is repeating mat2.hpp, that is the lesson.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="mat3">mat3</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mat3</code></pre>
+<p>A 3x3 matrix, stored as its three columns.</p>
+<p>Same shape as <a href="math-mat2.html#mat2"><code>mat2</code></a> and for the same reasons: the columns are the images of the basis vectors, so naming them as vectors makes the idea structural and makes column-major storage a consequence rather than a rule to enforce. The nine floats sit in memory in the order <code>c0.x, c0.y, c0.z, c1.x, …</code> — the left column first, read downwards.</p>
+<p>Written on paper this is</p>
+<pre class="api-as-is"><code>| c0.x  c1.x  c2.x |
+| c0.y  c1.y  c2.y |
+| c0.z  c1.z  c2.z |</code></pre>
+<p>which is the same written-in-rows / stored-in-columns trap as Lesson <a href="../lessons/02-05-matrices.html">2.5</a> §3.3, now with three chances to fall into it instead of two.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mat3-c0"><a href="math-vec3.html#vec3">vec3</a> c0{1.0f, 0.0f, 0.0f}</span></code></pre><div class="api-doc"><p>where (1,0,0) lands</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat3-c1"><a href="math-vec3.html#vec3">vec3</a> c1{0.0f, 1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>where (0,1,0) lands</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat3-c2"><a href="math-vec3.html#vec3">vec3</a> c2{0.0f, 0.0f, 1.0f}</span></code></pre><div class="api-doc"><p>where (0,0,1) lands</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat3-identity"><span class="api-k">static</span> <span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> identity()</span></code></pre><div class="api-doc"><p>The transformation that does nothing.</p>
+<p>A <strong>static member</strong> rather than a free <code>identity()</code>, because adding a second matrix type made a free function impossible: <code>identity()</code> takes no arguments, so <a href="math-mat2.html#mat2"><code>mat2</code></a> and <a href="math-mat3.html#mat3"><code>mat3</code></a> versions would differ only in return type, and C++ cannot overload on that. Naming the type at the call site — <a href="math-mat3.html#mat3"><code>mat3::identity()</code></a> — is clearer than the free function ever was anyway. Lesson <a href="../lessons/02-06-mat4.html">2.6</a> §4.2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mat3-at"><span class="api-k">constexpr</span> <span class="api-k">float</span> at(<span class="api-k">int</span> row, <span class="api-k">int</span> col) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Element in written notation: <code>at(row, col)</code>, both 0-based.</p></div></div>
+</section>
+<h2 id="part-1">Applying and composing</h2>
+
+<section class="api-i"><h3 id="op-mul">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m, <a href="math-vec3.html#vec3">vec3</a> v)</code></pre>
+<p>Transform a vector: <code>M * v</code> — the recipe, one term wider than Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-2">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+<p>Compose: <code>A * B</code> means <strong>apply B first, then A</strong>, exactly as in 2-D.</p>
+<p>Each column of the result is where that basis vector ends up after B and then A — so it is B's column, put through A. The rule did not change because the argument for it never mentioned dimension.</p>
+</section>
+<h2 id="part-2">The primitives</h2>
+
+<section class="api-i"><h3 id="scale">scale</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> scale(<span class="api-k">float</span> sx, <span class="api-k">float</span> sy, <span class="api-k">float</span> sz)</code></pre>
+<p>Scale along each axis independently.</p>
+</section>
+<section class="api-i"><h3 id="rotation_x">rotation_x</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_x(<span class="api-k">float</span> radians)</code></pre>
+<p>Rotate about the x axis — turns y toward z, leaves x alone.</p>
+</section>
+<section class="api-i"><h3 id="rotation_y">rotation_y</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_y(<span class="api-k">float</span> radians)</code></pre>
+<p>Rotate about the y axis — turns z toward x, leaves y alone.</p>
+<p><strong>This is the one where the signs look wrong, and they are not.</strong> Going around the axes in the cyclic order x -&gt; y -&gt; z -&gt; x, the plane that y's rotation acts in is the z-x plane <em>in that order</em> — so the "first" axis is z and the "second" is x, and the minus sign lands in the column you do not expect. Every graphics programmer has typed this one transposed at least once; the fix is to derive it from the cycle rather than to recall the layout.</p>
+</section>
+<section class="api-i"><h3 id="rotation_z">rotation_z</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_z(<span class="api-k">float</span> radians)</code></pre>
+<p>Rotate about the z axis — turns x toward y, leaves z alone.</p>
+<p>Identical to Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s 2-D rotation with a third row and column of the identity bolted on, which is what "the z axis points out of the 2-D page" means made concrete.</p>
+</section>
+<h2 id="part-3">Measuring</h2>
+
+<section class="api-i"><h3 id="determinant">determinant</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> determinant(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>The determinant: <strong>the factor by which volumes change</strong>, with a sign.</p>
+<p>The 2-D story lifts directly. The unit <em>cube</em> has the three basis vectors as its edges, so after the transformation it is the box spanned by the three columns, and this is that box's signed volume. Every region scales by the same factor because every region can be approximated by small cubes.</p>
+<p>&gt; 0  volumes scale by this much, handedness preserved = 0  space is flattened onto a plane, a line or a point — no inverse &lt; 0  volumes scale by |det| and space is turned inside out</p>
+<p>The sign now measures <strong>handedness</strong> rather than orientation-in-a-plane: a negative determinant turns a right-handed set of axes into a left-handed one. A model scaled by (-1, 1, 1) renders inside-out for exactly this reason, and Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s back-face culling is where that stops being trivia.</p>
+<p>Written as a cofactor expansion along the top row. Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> will show the same number arriving as a triple product once the cross product exists.</p>
+</section>
+<section class="api-i"><h3 id="transpose">transpose</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> transpose(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>Rows become columns.</p>
+<p>Same warning as in 2-D, and it matters more here: transposing equals inverting <strong>only</strong> for a rotation. It is worth knowing that a product of rotations is still a rotation, so <a href="math-mat2.html#transpose"><code>transpose</code></a> does invert a whole chain of them — but the moment a scale joins the chain it stops, silently.</p>
+</section>
+<section class="api-i"><h3 id="inverse">inverse</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inverse(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>The transformation that undoes <code>m</code>, or all zeros if there is none.</p>
+<p>The 2x2 formula had a memorable shape; the 3x3 one does not, and pretending otherwise would be a disservice. It is the <em>adjugate</em> — the matrix of cofactors, transposed — divided by the determinant. Each cofactor is the 2x2 determinant of what is left after deleting one row and one column, with a checkerboard of signs.</p>
+<p>You do not need to hold that in your head. You do need to know what it means when it fails: a zero determinant says the transformation collapsed space onto something lower-dimensional, so many inputs share one output and no inverse can exist. Zeros are returned rather than NaN so the failure is a value you can test — the same choice as <a href="gfx-frustum.html#normalised"><code>normalised()</code></a> (<a href="../lessons/01-07-vectors-2d.html">1.7</a>), <a href="gfx-raster.html#barycentric_at"><code>barycentric_at</code></a> (<a href="../lessons/02-03-barycentric.html">2.3</a>) and <a href="math-mat2.html#mat2"><code>mat2</code></a>'s inverse (<a href="../lessons/02-05-matrices.html">2.5</a>).</p>
+</section>
+<h2 id="part-4">A matrix as a QUANTITY, not a transformation</h2>
+<p>Lesson <a href="../lessons/08-03-angular-dynamics.html">8.3</a>, and the block below is the first thing in this file that is not about moving space around.</p>
+<p>For eighty lessons a <a href="math-mat3.html#mat3"><code>mat3</code></a> has been one thing: "where do the basis vectors land". Under that reading the operators below are meaningless — the sum of two rotations is not a rotation, half a shear is not half as sheared in any useful sense, and nothing in the renderer ever wanted either. That is exactly why they were never written.</p>
+<p>An INERTIA TENSOR is a mat3 under a different reading. It is not a map from vectors to vectors that happens to be useful; it is a <em>quantity</em> — the way a body's mass is spread out around its centre — which turns out to need nine numbers rather than one, and which is USED as a map (it takes an angular velocity to an angular momentum) only because that is what its nine numbers mean. Quantities add. Two lumps of matter bolted together have the sum of their tensors about a common point, for the same reason two lumps have the sum of their masses, and Lesson <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5 builds a compound body by doing exactly that.</p>
+<p>So <a href="math-mat3.html#mat3"><code>mat3</code></a> grows three arithmetic operators and one product, and the reason the arithmetic arrives eighty lessons late is not oversight. It is that until today there was nothing in this engine a matrix could be the <em>amount</em> of.</p>
+<section class="api-i"><h3 id="op-add">operator+</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>+(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+<p>Element-wise sum. Meaningful for tensors; meaningless for transformations.</p>
+</section>
+<section class="api-i"><h3 id="op-sub">operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>-(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+<p>Element-wise difference — the parallel-axis theorem runs in this direction when it carries a tensor <em>back</em> to the centre of mass (<a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5).</p>
+</section>
+<section class="api-i"><h3 id="op-sub-2">operator-</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>-(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>Negation, which is the difference from zero and is written out so that <code>-outer(r, r)</code> reads the way the derivation does.</p>
+</section>
+<section class="api-i"><h3 id="op-mul-3">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>*(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m, <span class="api-k">float</span> s)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul-4">operator*</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <span class="api-k">operator</span>*(<span class="api-k">float</span> s, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-add-eq">operator+=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a>&amp; <span class="api-k">operator</span>+=(<a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-sub-eq">operator-=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a>&amp; <span class="api-k">operator</span>-=(<a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="op-mul-eq">operator*=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a>&amp; <span class="api-k">operator</span>*=(<a href="math-mat3.html#mat3">mat3</a>&amp; m, <span class="api-k">float</span> s)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="outer">outer</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> outer(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<p>The <strong>outer product</strong> <code>a ⊗ b</code>: the matrix whose action is <code>v ↦ a (b · v)</code>.</p>
+<p>The dot product of two vectors is a number. The outer product is the other thing you can do with a pair of vectors, and it is a matrix — which sounds like trivia until you meet the one place in this engine that needs it.</p>
+<p>Read the definition rather than the formula. <code>(a ⊗ b) v</code> measures how much of <code>v</code> lies along <code>b</code> (that is the dot product) and hands back that much of <code>a</code>. Two consequences follow immediately and are worth having in your hands before Lesson <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §4 uses them:</p>
+<ul><li><strong>Its rank is one.</strong> Every output is a multiple of <code>a</code>, so the whole of space is squashed onto a single line. Its determinant is therefore zero and it has no inverse. An outer product is never a transformation you would want; it is always a <em>term</em> in something else.</li><li>**<code>a ⊗ a</code> is the projection onto <code>a</code>, times <code>|a|²</code>.** So <code>|r|²·1 − r ⊗ r</code> — the expression at the centre of the inertia tensor — is "keep everything, then remove the part along <code>r</code>", scaled by <code>|r|²</code>. It annihilates <code>r</code> itself and leaves anything perpendicular to <code>r</code> multiplied by <code>|r|²</code>, which is precisely the statement that a point mass resists being spun about an axis through itself not at all, and about a perpendicular axis by <code>m r²</code>.</li></ul>
+<p>Columns, as always, are the images of the basis vectors: <code>(a ⊗ b) x̂</code> keeps <code>b.x</code> of <code>a</code>.</p>
+</section>
+<section class="api-i"><h3 id="skew">skew</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> skew(<a href="math-vec3.html#vec3">vec3</a> w)</code></pre>
+<p>The <strong>cross-product matrix</strong> <code>[w]ₓ</code>, whose action is <code>v ↦ w × v</code>.</p>
+<p>Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s cross product, written as a matrix so it can be composed with other matrices instead of only applied to vectors. Two uses, one in this lesson and one waiting:</p>
+<ul><li><a href="../lessons/08-03-angular-dynamics.html">8.3</a> §4 checks its own derivation with the identity <code>−[r]ₓ[r]ₓ = |r|²·1 − r ⊗ r</code>, which is the inertia tensor's integrand arriving by a completely different route. Two expressions built from different operators agreeing to the bit is worth more than either one re-read carefully.</li><li>8.9's contact Jacobian is written in terms of <code>[r]ₓ</code>, because the velocity of a point on a body is <code>v + ω × r</code> and that <code>×</code> has to become a matrix before it can be a row of anything.</li></ul>
+<p>It is <strong>antisymmetric</strong>: <a href="math-mat2.html#transpose"><code>transpose(skew(w)) == -skew(w)</code></a>, which is the matrix way of saying <code>w × v = −v × w</code>, and its diagonal is therefore zero.</p>
+</section>
+<section class="api-i"><h3 id="trace">trace</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> trace(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>The sum of the diagonal.</p>
+<p>For an inertia tensor this is not decoration: <a href="math-mat3.html#trace"><code>trace(I) = 2 Σ m|r|²</code></a>, which is twice the body's mass-weighted mean-square radius and is <strong>invariant under any rotation of the axes</strong>. <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §6 uses it as the cheapest possible check that a basis change <code>R I Rᵀ</code> moved a tensor without changing what it is.</p>
+</section>
+<section class="api-i"><h3 id="diagonal">diagonal</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> diagonal(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<p>A diagonal matrix from a vector of diagonal entries.</p>
+<p>Numerically identical to <a href="math-mat2.html#scale"><code>scale(d.x, d.y, d.z)</code></a> and deliberately a separate name: a diagonal inertia tensor is not a scale, it is a body whose principal axes happen to be the coordinate axes, and code that reads <a href="math-mat3.html#diagonal"><code>diagonal(moments)</code></a> says which of the two it meant.</p>
+</section>
+<section class="api-i"><h3 id="asymmetry">asymmetry</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> asymmetry(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<p>The largest absolute difference between <code>m</code> and its own transpose.</p>
+<p>Zero exactly when <code>m</code> is symmetric. An inertia tensor is symmetric by construction — <code>|r|²·1 − r ⊗ r</code> is, and sums of symmetric matrices are — so any nonzero value here is arithmetic error or a bug, and 8.3's harness prints it beside every tensor it builds.</p>
+</section>
+<h2 id="part-5">Comparison</h2>
+
+<section class="api-i"><h3 id="op-eq-eq">operator==, operator!=</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)
+<span id="op-not-eq"><span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>!=(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</span></code></pre>
+
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

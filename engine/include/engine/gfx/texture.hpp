@@ -402,12 +402,15 @@ private:
     return sample_rgba(image, samp, uv.x, uv.y);
 }
 
+/// `sample_rgba` with the filter decided already: the texel at (u, v), or a mixture of the four round it.
 [[nodiscard]] texel_sample sample_nearest_rgba(const texture& image, const sampler& samp,
                                                float u, float v);
 [[nodiscard]] texel_sample sample_bilinear_rgba(const texture& image, const sampler& samp,
                                                 float u, float v);
 
 // ---- Binding -----------------------------------------------------------------
+
+class mip_chain;   // Lesson 6.10. It is defined in `mipmap.hpp`, which includes this file.
 
 /// An image and the rules for reading it, travelling together.
 ///
@@ -419,9 +422,6 @@ private:
 ///
 /// **Non-owning.** The texture outlives the binding, exactly as `fill_style`'s
 /// `lighting*` does (3.8).
-/// Lesson 6.10. Defined in `mipmap.hpp`, which includes this file.
-class mip_chain;
-
 struct texture_binding
 {
     const texture* image = nullptr;

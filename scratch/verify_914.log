@@ -1,0 +1,60 @@
+
+A. THROUGH THE FRONT DOOR
+------------------------------------------------------------------------------
+  rules 358 lines of code, window 391, level 129 lines, of which one word is the game's own: `wick`
+  it includes 29 headers of the engine, and besides them only the standard library; and it uses 157 public names
+  [PASS] nothing of the engine's inside is in it
+  [PASS] and every header is a public one
+
+B. A GAME
+------------------------------------------------------------------------------
+    1.1 s  lantern 1, with 95 % of a flame left
+    2.9 s  lantern 2, with 92 % of a flame left
+    7.5 s  lantern 3, with 79 % of a flame left
+   12.1 s  lantern 4, with 79 % of a flame left
+   16.7 s  lantern 5, with 79 % of a flame left
+   21.6 s  lantern 6, with 78 % of a flame left
+   25.0 s  lantern 7, with 84 % of a flame left
+  won after 25.0 s; the flame was never below 78 %
+  [PASS] it can be won, by somebody who walks and knows the way
+
+C. HOW MUCH TIME IS ENOUGH?
+------------------------------------------------------------------------------
+  at 4.2 m/s:  3 s lost (2)  4 s lost (2)  5 s won  6 s won  8 s won  12 s won  22 s won
+  at 6.5 m/s:  3 s lost (2)  4 s won  5 s won  6 s won  8 s won  12 s won  22 s won
+  who knows the way and walks needs a flame of 5 s. Ours burns 22: 4.4 times as long, for looking round
+  [PASS] it can be lost, and it can be won
+
+D. ONE NUMBER IN A FILE
+------------------------------------------------------------------------------
+  as it is: won, 7 of 7 after 25.0 s
+  the crates before the door weigh 90 kg: lost, 4 of 7 after 34.1 s
+  the lantern in the house stands 1.3 m further into the corner: lost, 6 of 7 after 46.8 s
+  the stairs' lantern hangs 1.5 m higher: lost, 6 of 7 after 46.7 s
+  a lantern can be lit from 1.0 m, and not from 1.7: lost, 2 of 7 after 42.6 s
+  [PASS] each of them would have been a complaint, and is a red test
+
+E. A TAP OF 60 MS
+------------------------------------------------------------------------------
+  frames of  17 ms:   0 % of the taps are lost if one only asks for the state (1 - d/T = 0 %), and 0 % now
+  frames of  33 ms:   0 % of the taps are lost if one only asks for the state (1 - d/T = 0 %), and 0 % now
+  frames of 100 ms:  40 % of the taps are lost if one only asks for the state (1 - d/T = 40 %), and 0 % now
+  frames of 150 ms:  60 % of the taps are lost if one only asks for the state (1 - d/T = 60 %), and 0 % now
+  [PASS] the formula holds, and no tap is lost any more
+
+F. WHAT IT COSTS
+------------------------------------------------------------------------------
+  reading the level again: 42 ms. In it 39,341 solid triangles and 6 things that fall
+  one step of everything: 20 us, and 311 at the 99th percentile; the figure's skin and everybody's place: 52 us
+  [PASS] one step in 16.7 ms: there is room
+  without the player's shadows: 69 draw calls for shadows, so 32 are for that one lamp
+  a picture: 26 things visible, 21 draw calls and 101 for shadows, 31,266 triangles, 22 passes (99 ms on a card made of software)
+
+G. WHAT THE TWO PIECES SAVE
+------------------------------------------------------------------------------
+  the courtyard in 8.14's demo: 124 lines from the file to the end of a step. In the game: 14 calls, and two words in the level
+  the figure: 11 calls. When `world` (9.5) began to use it, 34 lines went out and 8 came in
+  the engine has grown by 387 lines for physics_scene
+  [PASS] written once, and tested once
+
+PASS: 8 checks, 0 failures

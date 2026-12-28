@@ -8326,9 +8326,9 @@ TAN worst over four bones, every tenth of a frame: linear 0.0000, exporter 0.221
     <li><strong>A cubic rotation whose keys change sign</strong> interpolates through a near-zero
         quaternion exactly as the specification's formula does. The specification forbids exporters to
         write one, and the importer follows the formula rather than second-guessing it.</li>
-    <li><strong>The 65,536-vertex ceiling</strong> of <code>mesh_data</code>'s 16-bit indices (6.6) still
-        applies per primitive. A production character exceeds it; splitting or widening is 6.6's
-        exercise.</li>
+    <li><strong>The 65,536-vertex ceiling</strong> of <code>mesh_data</code>'s 16-bit indices still
+        applies to one draw. Lesson 6.19 cuts a larger primitive into several, and
+        <code>cut_into_pieces</code> now carries each vertex's joints and weights along with it.</li>
   </ul>
 
   <!-- =================================================================
@@ -8552,6 +8552,46 @@ enum class gltf_status
 /// The same split every real pipeline makes, and the reason it survives contact
 /// with reality: the importer runs once, offline in Module 9, and its output has
 /// to be serializable. A handle is not.
+/// **An image the file uses: named by a path, or carried inside the file.**
+///
+/// Lesson 6.19. glTF lets an image be any of three things, and a loader that reads
+/// only the first draws most downloaded models untextured:
+///
+///   * a `uri` that is a path, relative to the model&#x27;s own directory;
+///   * a `uri` that is a `data:` URI, the encoded picture in base64;
+///   * a `bufferView`: the encoded picture, byte for byte, inside the `.glb`.
+///
+/// The last two arrive here the same way, as `bytes`. They are still a PNG or a JPEG:
+/// nothing is decoded in this file, because decoding is `image.cpp`&#x27;s job and because
+/// an asset store may decide it already has the picture.
+struct gltf_image_desc
+{
+    std::string name;               ///&lt; as written, or `&quot;image_3&quot;`; never empty
+    std::string uri;                ///&lt; percent-decoded path, or empty when embedded
+    std::string mime;               ///&lt; `&quot;image/png&quot;`, `&quot;image/jpeg&quot;`, or empty if unsaid
+    std::vector&lt;std::byte&gt; bytes;   ///&lt; the encoded file, when it was inside this one
+
+    [[nodiscard]] bool embedded() const { return !bytes.empty(); }
+};
+
+/// **One of a material&#x27;s texture slots.** Lesson 6.19.
+struct gltf_texture_ref
+{
+    int image = -1;             ///&lt; index into `gltf_scene_data::images`, or -1 for none
+    sampler samp{};             ///&lt; filters and wrapping, as for `base_colour_uri`
+
+    /// Whether the sampler&#x27;s `minFilter` asked for mipmaps at all. `NEAREST` and
+    /// `LINEAR` do not; the four `_MIPMAP_` ones and an unsaid filter do.
+    bool wants_mips = true;
+
+    /// Which `TEXCOORD_n` the file wants. **We read set 0 only**, so anything else is
+    /// drawn with the wrong coordinates and is counted in
+    /// `gltf_report::unsupported_texture_views`.
+    int tex_coord = 0;
+
+    [[nodiscard]] bool present() const { return image &gt;= 0; }
+};
+
 struct gltf_material_desc
 {
     /// The material&#x27;s name in the file, or a generated `&quot;material_3&quot;` when it
@@ -8622,7 +8662,8 @@ struct gltf_material_desc
 
     /// The URI of `baseColorTexture`&#x27;s image, or empty for none.
     ///
-    /// A **relative path as written in the file**, percent-decoded. Resolving it
+    /// A **relative path as written in the file**, percent-decoded (since 6.19: this
+    /// comment promised it from 6.6 on, and nothing did it). Resolving it
     /// is the asset store&#x27;s job, against its own search path — which is the
     /// difference between a loader and an asset system, and the reason a `.gltf`
     /// referencing `&quot;../shared/wood.png&quot;` cannot reach outside the search root.
@@ -8676,12 +8717,36 @@ struct gltf_material_desc
     /// flag. Named as a gap rather than silently dropped — see Exercise 3.
     float normal_scale = 1.0f;
 
-    /// Still counted and not read: a metallic-roughness texture is linear data
-    /// like a normal map, so `texel_space` unblocked it too — but reading it
-    /// means per-texel roughness and metallic, which is a change to the shading
-    /// equation&#x27;s inputs rather than to its normal. The factors import
-    /// completely; only the per-texel variation is missing.
+    /// Whether the file asked for one. **Read since Lesson 6.19**; the reference is
+    /// `metallic_roughness` below. The flag stays, like `wants_normal_texture`,
+    /// because &quot;did the file ask&quot; and &quot;did we get it&quot; are different questions.
     bool wants_metallic_roughness_texture = false;
+
+    // ---- Lesson 6.19: the rest of the material -----------------------------
+    //
+    // Five slots, all the same shape. The first two repeat `base_colour_uri` and
+    // `normal_uri` as image references, because an image inside the file has no URI.
+
+    gltf_texture_ref base_colour_map{};
+    gltf_texture_ref normal_map{};
+
+    /// `metallicRoughnessTexture`. **Roughness in G, metallic in B**, both LINEAR, each
+    /// multiplied by its factor in `surface`. R is not used by this slot, which is why
+    /// exporters put occlusion there.
+    gltf_texture_ref metallic_roughness{};
+
+    /// `occlusionTexture`: how much of the sky each point can see, in R, LINEAR. It
+    /// dims INDIRECT light only (§3.9.3). Very often the same image as the slot above.
+    gltf_texture_ref occlusion{};
+    float occlusion_strength = 1.0f;   ///&lt; 0 ignores the map, 1 believes it
+
+    /// `emissiveTexture`, sRGB-encoded like any colour, times `emissive_factor`.
+    gltf_texture_ref emissive{};
+
+    /// `emissiveFactor` times `KHR_materials_emissive_strength`, so it may exceed 1:
+    /// a lamp is brighter than white paper, and 6.12&#x27;s HDR buffer is where that lives.
+    /// **Black by default**, which is what makes a map alone emit nothing.
+    linear_rgb emissive_factor{0.0f, 0.0f, 0.0f};
 
     /// `doubleSided`. Feeds `cull_of`&#x27;s second argument — the INTENT half of
     /// Lesson 6.5&#x27;s pair, which is exactly what this flag is: the mesh still
@@ -8904,6 +8969,7 @@ struct gltf_animation_desc
 /// caller keeps its capacity across loads.
 struct gltf_scene_data
 {
+    std::vector&lt;gltf_image_desc&gt; images;       ///&lt; Lesson 6.19; materials name them by index
     std::vector&lt;gltf_primitive&gt; primitives;
     std::vector&lt;gltf_material_desc&gt; materials;
 
@@ -8915,6 +8981,7 @@ struct gltf_scene_data
 
     void clear()
     {
+        images.clear();
         primitives.clear();
         materials.clear();
         nodes.clear();
@@ -8971,12 +9038,20 @@ struct gltf_report
     // ---- What we did not build ---------------------------------------------
     int skipped_non_triangles = 0;  ///&lt; point/line/strip/fan primitives dropped
     int skipped_no_positions = 0;   ///&lt; primitives with no POSITION
-    int skipped_too_large = 0;      ///&lt; primitives over the uint16 index ceiling
+    int skipped_too_large = 0;      ///&lt; always zero since 6.19, which cuts them instead
 
-    /// The largest vertex count seen in one primitive, whether or not it fit.
-    /// The number to quote when `too_many_vertices` fires, because it says how
-    /// far over the ceiling the asset actually is.
+    /// The largest vertex count seen in one primitive, as the FILE has it.
     int max_primitive_vertices = 0;
+
+    // ---- Lesson 6.19 -------------------------------------------------------
+    int split_primitives = 0;       ///&lt; primitives cut because they were over the ceiling
+    int repeated_vertices = 0;      ///&lt; vertices written twice because a cut ran past them
+    int embedded_images = 0;        ///&lt; images carried inside the file rather than named
+
+    /// Texture slots that asked for something we do not do: a `texCoord` other than 0,
+    /// or a `KHR_texture_transform`. They are drawn, with the wrong coordinates, and
+    /// this is the number that says why.
+    int unsupported_texture_views = 0;
 
     // ---- Skins and animation (Lesson 7.7b) ---------------------------------
     int skins = 0;                  ///&lt; `skins` entries
@@ -9011,13 +9086,16 @@ struct gltf_report
 /// routinely exceed it and a `.glb` from Blender may hold a single 200k-vertex
 /// primitive.
 ///
-/// **It is reported, never silently truncated**, and that distinction is the
-/// whole reason the constant is public. A loader that wraps the index around
-/// produces geometry that renders — as a spray of triangles connecting the wrong
-/// corners of the model — and there is no message anywhere saying what happened.
-/// Widening the index type is a real answer and it costs real bytes; splitting
-/// the primitive is the other real answer and it costs real code. Both are
-/// exercises, and neither is a thing to guess at inside a loader.
+/// **A primitive over it is CUT INTO PIECES that fit** (Lesson 6.19; until then it was
+/// refused, and counted in `skipped_too_large`). A file&#x27;s indices may be 32-bit and all
+/// of them are honoured: what is limited to sixteen bits is a DRAW, not a model. The
+/// other answer is to widen the engine&#x27;s index type, which costs every mesh twice the
+/// index memory for the sake of the few that need it; cutting costs the vertices on the
+/// cut, and 6.19 §9 measures both.
+///
+/// What must never happen is the third thing, wrapping the index round. That produces
+/// geometry that renders, as a spray of triangles between the wrong corners of the
+/// model, with no message anywhere saying what happened.
 inline constexpr int k_max_primitive_vertices = 65536;
 
 /// Parse glTF bytes into descriptions.
@@ -9105,6 +9183,8 @@ inline constexpr int k_max_primitive_vertices = 65536;
 
 #include &lt;algorithm&gt;
 #include &lt;cstddef&gt;
+#include &lt;cstdint&gt;
+#include &lt;cstdlib&gt;
 #include &lt;cstring&gt;
 #include &lt;string&gt;
 #include &lt;string_view&gt;
@@ -9156,9 +9236,10 @@ namespace {
 /// The list is short because it holds only what a test exercises.
 /// `KHR_mesh_quantization` merely allows positions and normals in smaller integer
 /// types, which `cgltf_accessor_read_float` has been reading all along.
+/// `KHR_materials_emissive_strength` is one multiplication (Lesson 6.19).
 [[nodiscard]] bool implements_extension(std::string_view name)
 {
-    return name == &quot;KHR_mesh_quantization&quot;;
+    return name == &quot;KHR_mesh_quantization&quot; || name == &quot;KHR_materials_emissive_strength&quot;;
 }
 
 /// Whether an accessor&#x27;s `count` could possibly be true.
@@ -9184,11 +9265,10 @@ namespace {
 /// `GL_NEAREST` — which is a piece of the format&#x27;s history showing through.
 /// Ours are SDL_GPU&#x27;s (3.9). Hence a switch and not a cast.
 ///
-/// The mip variants all collapse onto their base filter, because this engine has
-/// no mipmaps yet (3.9 §7 names that gap and Module 6 fills it). Collapsing is
-/// the right answer rather than a rejection: a file asking for
-/// `LINEAR_MIPMAP_LINEAR` is asking for linear magnification too, and honouring
-/// the half we can implement is better than refusing the asset.
+/// The mip variants say two things at once, and this function answers the first:
+/// how to read WITHIN a level. `mip_filter_of` below answers the second. (Until
+/// Lesson 6.19 the second half was dropped here, with a comment saying the engine had
+/// no mipmaps; it had had them since 6.10.)
 [[nodiscard]] filter filter_of(cgltf_filter_type f)
 {
     switch (f)
@@ -9200,6 +9280,22 @@ namespace {
     default:
         // Includes `undefined`, which the spec leaves to the client. Linear is
         // the engine&#x27;s default (3.9) and the one an artist expects.
+        return filter::linear;
+    }
+}
+
+/// How to read BETWEEN levels: the last word of the enumerant. Lesson 6.19.
+///
+/// An unsaid filter means trilinear. The spec leaves the choice to the client, and
+/// that is the engine&#x27;s own default (6.10).
+[[nodiscard]] filter mip_filter_of(cgltf_filter_type f)
+{
+    switch (f)
+    {
+    case cgltf_filter_type_nearest_mipmap_nearest:
+    case cgltf_filter_type_linear_mipmap_nearest:
+        return filter::nearest;
+    default:
         return filter::linear;
     }
 }
@@ -9255,6 +9351,109 @@ namespace {
 //  Materials
 // ---------------------------------------------------------------------------
 
+/// The three things a glTF sampler says, in the engine&#x27;s types.
+[[nodiscard]] sampler sampler_of(const cgltf_sampler* s)
+{
+    sampler out;
+    if (s == nullptr) { return out; }   // the spec&#x27;s default is ours: linear, repeat
+    out.texel_filter = filter_of(s-&gt;mag_filter);
+    out.mip_filter = mip_filter_of(s-&gt;min_filter);
+    out.address_u = address_of(s-&gt;wrap_s);
+    out.address_v = address_of(s-&gt;wrap_t);
+    return out;
+}
+
+/// One texture slot of a material. Lesson 6.19.
+///
+/// A slot names a TEXTURE, a texture names an IMAGE and a SAMPLER, and only the image
+/// is worth keeping an index to: two textures over one image are one picture read two
+/// ways, which is what `asset_store` already does with a name and a colour space.
+[[nodiscard]] gltf_texture_ref texture_ref_of(const cgltf_data* data, const cgltf_texture_view&amp; view)
+{
+    gltf_texture_ref ref;
+    if (view.texture == nullptr || view.texture-&gt;image == nullptr) { return ref; }
+    ref.image = static_cast&lt;int&gt;(cgltf_image_index(data, view.texture-&gt;image));
+    ref.samp = sampler_of(view.texture-&gt;sampler);
+    if (view.texture-&gt;sampler != nullptr)
+    {
+        const cgltf_filter_type f = view.texture-&gt;sampler-&gt;min_filter;
+        ref.wants_mips = f != cgltf_filter_type_nearest &amp;&amp; f != cgltf_filter_type_linear;
+    }
+    ref.tex_coord = view.texcoord;
+    return ref;
+}
+
+/// Whether we will read this slot where the artist put it: from the first set of
+/// coordinates, with nothing done to them first.
+[[nodiscard]] bool reads_as_written(const cgltf_texture_view&amp; view)
+{
+    if (view.texture == nullptr) { return true; }
+    if (view.texcoord != 0) { return false; }
+    if (!view.has_transform) { return true; }
+    const cgltf_texture_transform&amp; t = view.transform;
+    return t.offset[0] == 0.0f &amp;&amp; t.offset[1] == 0.0f &amp;&amp; t.rotation == 0.0f
+        &amp;&amp; t.scale[0] == 1.0f &amp;&amp; t.scale[1] == 1.0f &amp;&amp; (!t.has_texcoord || t.texcoord == 0);
+}
+
+/// Every image, as a path or as bytes. Lesson 6.19; see `gltf_image_desc`.
+void describe_images(const cgltf_options&amp; options, const cgltf_data* data,
+                     gltf_scene_data&amp; out, gltf_report&amp; report)
+{
+    out.images.resize(data-&gt;images_count);
+    for (std::size_t i = 0; i &lt; data-&gt;images_count; ++i)
+    {
+        const cgltf_image&amp; img = data-&gt;images[i];
+        gltf_image_desc&amp; d = out.images[i];
+        d.name = (img.name != nullptr &amp;&amp; img.name[0] != &#x27;\0&#x27;) ? img.name
+                                                              : (&quot;image_&quot; + std::to_string(i));
+        if (img.mime_type != nullptr) { d.mime = img.mime_type; }
+
+        if (img.buffer_view != nullptr)
+        {
+            // The .glb case. `cgltf_validate` has already checked that the view lies
+            // inside its buffer, and the buffers were loaded before that.
+            const std::uint8_t* at = cgltf_buffer_view_data(img.buffer_view);
+            if (at != nullptr)
+            {
+                const auto* first = reinterpret_cast&lt;const std::byte*&gt;(at);
+                d.bytes.assign(first, first + img.buffer_view-&gt;size);
+            }
+        }
+        else if (img.uri != nullptr &amp;&amp; std::string_view(img.uri).substr(0, 5) == &quot;data:&quot;)
+        {
+            // `data:image/png;base64,iVBORw0...` — four characters for every three
+            // bytes, with up to two `=` saying how many of the last three are not there.
+            const std::string_view uri(img.uri);
+            const std::size_t comma = uri.find(&#x27;,&#x27;);
+            if (comma != std::string_view::npos
+                &amp;&amp; uri.substr(0, comma).find(&quot;;base64&quot;) != std::string_view::npos)
+            {
+                std::string_view text = uri.substr(comma + 1);
+                while (!text.empty() &amp;&amp; text.back() == &#x27;=&#x27;) { text.remove_suffix(1); }
+                const std::size_t size = text.size() * 3 / 4;
+                void* decoded = nullptr;
+                if (size &gt; 0
+                    &amp;&amp; cgltf_load_buffer_base64(&amp;options, size, img.uri + comma + 1, &amp;decoded)
+                           == cgltf_result_success)
+                {
+                    const auto* first = static_cast&lt;const std::byte*&gt;(decoded);
+                    d.bytes.assign(first, first + size);
+                    std::free(decoded);
+                }
+                if (d.mime.empty()) { d.mime = std::string(uri.substr(5, uri.find(&#x27;;&#x27;) - 5)); }
+            }
+        }
+        else if (img.uri != nullptr)
+        {
+            // &quot;a%20texture.png&quot; is a file called &quot;a texture.png&quot;. cgltf decodes in
+            // place, and shortens, so it gets a copy.
+            d.uri = img.uri;
+            d.uri.resize(cgltf_decode_uri(d.uri.data()));
+        }
+        if (d.embedded()) { ++report.embedded_images; }
+    }
+}
+
 /// Turn one cgltf material into a description.
 ///
 /// Short, and it is worth noticing how short: `metallicFactor` and
@@ -9262,7 +9461,8 @@ namespace {
 /// That is Lessons 6.3 and 6.4 having derived the parameters rather than picking
 /// them — an engine using a hand-tuned &quot;gloss&quot; would need a fitted curve here,
 /// and the fit would be a guess that made every imported asset subtly wrong.
-[[nodiscard]] gltf_material_desc describe_material(const cgltf_material&amp; m, std::size_t index)
+[[nodiscard]] gltf_material_desc describe_material(const cgltf_data* data, const cgltf_material&amp; m,
+                                                   std::size_t index)
 {
     gltf_material_desc desc;
 
@@ -9306,12 +9506,24 @@ namespace {
     if (m.normal_texture.texture != nullptr)
     {
         desc.normal_scale = m.normal_texture.scale;
-        const cgltf_texture* nt = m.normal_texture.texture;
-        if (nt-&gt;image != nullptr &amp;&amp; nt-&gt;image-&gt;uri != nullptr)
-        {
-            desc.normal_uri = nt-&gt;image-&gt;uri;
-        }
+        desc.normal_map = texture_ref_of(data, m.normal_texture);   // 6.19
     }
+
+    // ---- LESSON 6.19: occlusion and emission --------------------------------
+    //
+    // Outside the `pbrMetallicRoughness` block, because the format put them there:
+    // they are not part of the metallic-roughness model and any other model would
+    // use them too. The strength of an occlusion texture is cgltf&#x27;s `scale`, the
+    // same field that is a normal texture&#x27;s scale two lines up.
+    if (m.occlusion_texture.texture != nullptr)
+    {
+        desc.occlusion = texture_ref_of(data, m.occlusion_texture);
+        desc.occlusion_strength = m.occlusion_texture.scale;
+    }
+    desc.emissive = texture_ref_of(data, m.emissive_texture);
+    const float strength = m.has_emissive_strength ? m.emissive_strength.emissive_strength : 1.0f;
+    desc.emissive_factor = {m.emissive_factor[0] * strength, m.emissive_factor[1] * strength,
+                            m.emissive_factor[2] * strength};
 
     // A material may legally have no `pbrMetallicRoughness` block — it might be
     // using an extension we do not implement. Its defaults then apply, which is
@@ -9337,26 +9549,12 @@ namespace {
         desc.wants_metallic_roughness_texture =
             pbr.metallic_roughness_texture.texture != nullptr;
 
-        const cgltf_texture* tex = pbr.base_color_texture.texture;
-        if (tex != nullptr)
-        {
-            if (tex-&gt;image != nullptr &amp;&amp; tex-&gt;image-&gt;uri != nullptr)
-            {
-                desc.base_colour_uri = tex-&gt;image-&gt;uri;
-            }
-            // An image with a `buffer_view` instead of a `uri` is embedded in
-            // the .glb&#x27;s binary chunk. We leave the URI empty rather than
-            // inventing a name, and the counter in the report says the material
-            // wanted a texture — the alternative is a material that silently
-            // looks untextured with nothing anywhere saying why.
-
-            if (tex-&gt;sampler != nullptr)
-            {
-                desc.samp.texel_filter = filter_of(tex-&gt;sampler-&gt;mag_filter);
-                desc.samp.address_u    = address_of(tex-&gt;sampler-&gt;wrap_s);
-                desc.samp.address_v    = address_of(tex-&gt;sampler-&gt;wrap_t);
-            }
-        }
+        // LESSON 6.19: by reference, so that an image inside the file is as good as
+        // one beside it. Until then `base_colour_uri` was all there was, an embedded
+        // image has none, and most downloaded .glb files arrived untextured.
+        desc.base_colour_map = texture_ref_of(data, pbr.base_color_texture);
+        desc.metallic_roughness = texture_ref_of(data, pbr.metallic_roughness_texture);
+        if (desc.base_colour_map.present()) { desc.samp = desc.base_colour_map.samp; }
     }
 
     return desc;
@@ -9513,19 +9711,130 @@ void follow_flat_split(std::span&lt;const std::uint16_t&gt; old_indices, std::si
     built.weights = std::move(weights);
 }
 
-/// Build one primitive&#x27;s geometry from its accessors.
+/// Fill in what the file left out: flat normals, then tangents. One piece at a time.
+void finish_geometry(gltf_primitive&amp; built, bool made_normals, gltf_report&amp; report)
+{
+    mesh_data&amp; out = built.geometry;
+
+    // ---- Normals we had to invent -----------------------------------------
+    //
+    // The spec says a client SHOULD compute flat normals when a primitive has
+    // none, and `with_normals` (3.6) already does exactly that — including
+    // splitting the vertices, which is why the result is assigned back wholesale
+    // rather than having its normals array filled in place.
+    if (made_normals)
+    {
+        // 7.7b: the split renumbers vertices, and the influences read with them are
+        // numbered the old way. Keep the old indices long enough to follow it.
+        const std::vector&lt;std::uint16_t&gt; old_indices = out.indices;
+        const std::size_t old_count = out.vertices.size();
+        out = with_normals(out.view(), normal_style::flat);
+        follow_flat_split(old_indices, old_count, built);
+    }
+
+    // ---- Tangents we had to invent -----------------------------------------
+    //
+    // AFTER the normals, and the order is not arbitrary: `with_tangents`
+    // orthogonalises against the normal, so it needs one to exist — and if flat
+    // generation ran above it also split the vertices, so running the tangent
+    // pass first would compute a frame for an array that no longer exists.
+    //
+    // The spec says a client SHOULD generate tangents with MikkTSpace when a
+    // normal texture is present and TANGENT is not. We generate our own
+    // (`with_tangents`), which is the honest 90% and is named as such: MikkTSpace
+    // is a specific published algorithm whose whole point is that a baker and a
+    // renderer agree bit-for-bit, and ours will differ at seams. §8 says so.
+    if (out.tangents.empty() &amp;&amp; !out.uvs.empty() &amp;&amp; !out.normals.empty())
+    {
+        out = with_tangents(out.view());
+        if (!out.tangents.empty()) { ++report.generated_tangents; }
+    }
+}
+
+/// **Cut a primitive into pieces that a 16-bit index can name.** Lesson 6.19.
 ///
-/// Returns false — having recorded WHY in the report — for the three cases a
-/// primitive can be skipped: it is not made of triangles, it has no positions,
-/// or it has more vertices than a `uint16` index can name.
+/// Walk the triangles in the file&#x27;s order and give each piece its own numbering: a
+/// vertex gets the next free number the first time a piece uses it. When the next
+/// triangle would not fit, start another piece. A vertex whose triangles fall on both
+/// sides of a cut is written into both, and that is the whole cost; exporters write
+/// neighbouring triangles near one another, so cuts are short (6.19 §9 counts them).
 ///
-/// Lesson 7.7b changed what it fills — `built`, the whole primitive, rather than
-/// its geometry alone — because a skinned primitive&#x27;s influences have to be read
-/// beside its positions and must follow them through the normal generation below.
+/// `max_vertices` bounds a piece&#x27;s vertices. `max_triangles` bounds its triangles, for
+/// a primitive whose normals are missing: `with_normals` is about to give every
+/// triangle three vertices of its own, and the ceiling applies to what comes OUT.
+void cut_into_pieces(const gltf_primitive&amp; whole, std::span&lt;const std::uint32_t&gt; indices,
+                     std::size_t max_vertices, std::size_t max_triangles,
+                     std::vector&lt;gltf_primitive&gt;&amp; pieces, gltf_report&amp; report)
+{
+    constexpr std::uint32_t k_unnamed = 0xFFFFFFFFu;
+    const mesh_data&amp; from = whole.geometry;
+    const std::size_t per = static_cast&lt;std::size_t&gt;(whole.influence_sets) * 4u;   // 7.7b
+
+    std::vector&lt;std::uint32_t&gt; local(from.vertices.size(), k_unnamed);   // this piece&#x27;s names
+    std::vector&lt;std::uint32_t&gt; used;                                     // ...and who has one
+    std::vector&lt;std::uint8_t&gt; written(from.vertices.size(), 0);          // in any piece so far
+
+    gltf_primitive piece;
+    piece.influence_sets = whole.influence_sets;
+    const auto close = [&amp;] {
+        if (piece.geometry.indices.empty()) { return; }
+        pieces.push_back(std::move(piece));
+        piece = {};
+        piece.influence_sets = whole.influence_sets;
+        for (const std::uint32_t v : used) { local[v] = k_unnamed; }
+        used.clear();
+    };
+
+    for (std::size_t t = 0; t + 2 &lt; indices.size(); t += 3)
+    {
+        std::size_t fresh = 0;
+        for (std::size_t k = 0; k &lt; 3; ++k) { fresh += local[indices[t + k]] == k_unnamed ? 1u : 0u; }
+        if (used.size() + fresh &gt; max_vertices || piece.geometry.indices.size() / 3 &gt;= max_triangles)
+        {
+            close();
+        }
+
+        for (std::size_t k = 0; k &lt; 3; ++k)
+        {
+            const std::uint32_t v = indices[t + k];
+            if (local[v] == k_unnamed)
+            {
+                local[v] = static_cast&lt;std::uint32_t&gt;(used.size());
+                used.push_back(v);
+                if (written[v] != 0) { ++report.repeated_vertices; }
+                written[v] = 1;
+
+                mesh_data&amp; to = piece.geometry;
+                to.vertices.push_back(from.vertices[v]);
+                if (!from.uvs.empty()) { to.uvs.push_back(from.uvs[v]); }
+                if (!from.normals.empty()) { to.normals.push_back(from.normals[v]); }
+                if (!from.tangents.empty()) { to.tangents.push_back(from.tangents[v]); }
+                for (std::size_t j = v * per; j &lt; (v + 1u) * per; ++j)
+                {
+                    piece.joints.push_back(whole.joints[j]);
+                    piece.weights.push_back(whole.weights[j]);
+                }
+            }
+            piece.geometry.indices.push_back(static_cast&lt;std::uint16_t&gt;(local[v]));
+        }
+    }
+    close();
+}
+
+/// Build one primitive&#x27;s geometry from its accessors: **usually one piece, more if it
+/// is over the ceiling** (Lesson 6.19).
+///
+/// Returns false — having recorded WHY in the report — for the two cases a
+/// primitive can be skipped: it is not made of triangles, or it has no positions.
+///
+/// Lesson 7.7b changed what it fills — whole primitives, rather than geometry
+/// alone — because a skinned primitive&#x27;s influences have to be read beside its
+/// positions and must follow them through everything below.
 [[nodiscard]] bool build_geometry(const cgltf_primitive&amp; prim,
-                                  gltf_primitive&amp; built,
+                                  std::vector&lt;gltf_primitive&gt;&amp; pieces,
                                   gltf_report&amp; report)
 {
+    gltf_primitive built;
     mesh_data&amp; out = built.geometry;
 
     // TRIANGLES ONLY, and the skip is counted rather than silent. Strips and
@@ -9590,18 +9899,6 @@ void follow_flat_split(std::span&lt;const std::uint16_t&gt; old_indices, std::si
 
     const int vertex_count = static_cast&lt;int&gt;(positions-&gt;count);
     report.max_primitive_vertices = std::max(report.max_primitive_vertices, vertex_count);
-
-    // ---- The ceiling -------------------------------------------------------
-    //
-    // REPORTED, NEVER TRUNCATED. See k_max_primitive_vertices in the header for
-    // why this is the one limit worth a named constant and a counter: wrapping
-    // the index around produces geometry that draws, as a spray of triangles
-    // between the wrong corners, with nothing anywhere saying so.
-    if (vertex_count &gt; k_max_primitive_vertices)
-    {
-        ++report.skipped_too_large;
-        return false;
-    }
 
     // ---- Positions ---------------------------------------------------------
     //
@@ -9686,26 +9983,18 @@ void follow_flat_split(std::span&lt;const std::uint16_t&gt; old_indices, std::si
     // order — which is `mesh`&#x27;s &quot;expanded&quot; form (4.5) and is easiest to produce
     // by writing the identity index buffer rather than by giving the rest of the
     // engine a second case to handle.
-    if (prim.indices != nullptr)
+    //
+    // WIDE, until the ceiling below has been dealt with (6.19). The file&#x27;s component
+    // type may be uint8, uint16 or uint32, and `cgltf_accessor_read_index` returns a
+    // cgltf_size whichever it was; narrowing here, before knowing whether the numbers
+    // fit, is how a model turns into a spray of triangles.
+    std::vector&lt;std::uint32_t&gt; wide(prim.indices != nullptr ? prim.indices-&gt;count
+                                                            : static_cast&lt;std::size_t&gt;(vertex_count));
+    for (std::size_t i = 0; i &lt; wide.size(); ++i)
     {
-        out.indices.resize(prim.indices-&gt;count);
-        for (std::size_t i = 0; i &lt; prim.indices-&gt;count; ++i)
-        {
-            // `cgltf_accessor_read_index` returns a cgltf_size whatever the
-            // file&#x27;s component type was — uint8, uint16 or uint32 — so the
-            // narrowing happens HERE, once, where the ceiling above has already
-            // guaranteed it is lossless.
-            out.indices[i] =
-                static_cast&lt;std::uint16_t&gt;(cgltf_accessor_read_index(prim.indices, i));
-        }
-    }
-    else
-    {
-        out.indices.resize(static_cast&lt;std::size_t&gt;(vertex_count));
-        for (int i = 0; i &lt; vertex_count; ++i)
-        {
-            out.indices[static_cast&lt;std::size_t&gt;(i)] = static_cast&lt;std::uint16_t&gt;(i);
-        }
+        wide[i] = prim.indices != nullptr
+            ? static_cast&lt;std::uint32_t&gt;(cgltf_accessor_read_index(prim.indices, i))
+            : static_cast&lt;std::uint32_t&gt;(i);
     }
 
     // ---- Influences (Lesson 7.7b) ------------------------------------------
@@ -9714,40 +10003,32 @@ void follow_flat_split(std::span&lt;const std::uint16_t&gt; old_indices, std::si
     // can renumber the vertices.
     read_influences(prim, static_cast&lt;std::size_t&gt;(vertex_count), built, report);
 
-    // ---- Normals we had to invent -----------------------------------------
+    // ---- The ceiling, Lesson 6.19 -------------------------------------------
     //
-    // The spec says a client SHOULD compute flat normals when a primitive has
-    // none, and `with_normals` (3.6) already does exactly that — including
-    // splitting the vertices, which is why the result is assigned back wholesale
-    // rather than having its normals array filled in place.
-    if (out.normals.empty())
-    {
-        // 7.7b: the split renumbers vertices, and the influences read above are
-        // numbered the old way. Keep the old indices long enough to follow it.
-        const std::vector&lt;std::uint16_t&gt; old_indices = out.indices;
-        out = with_normals(out.view(), normal_style::flat);
-        follow_flat_split(old_indices, static_cast&lt;std::size_t&gt;(vertex_count), built);
-        ++report.generated_normals;
-    }
+    // Two ways to be over it, and the second was a silent bug from 6.6 to 6.19. A
+    // primitive with no normals is about to have its vertices un-shared, three to a
+    // triangle, so 65,536 vertices allow only 21,845 triangles: a 150 x 150 grid
+    // without normals was already past it, its indices wrapped, and it drew as the
+    // spray this file&#x27;s header warns about.
+    const bool make_normals = out.normals.empty();
+    if (make_normals) { ++report.generated_normals; }
+    const std::size_t ceiling = static_cast&lt;std::size_t&gt;(k_max_primitive_vertices);
+    const std::size_t triangles = wide.size() / 3;
+    const bool fits = out.vertices.size() &lt;= ceiling &amp;&amp; (!make_normals || triangles * 3 &lt;= ceiling);
 
-    // ---- Tangents we had to invent -----------------------------------------
-    //
-    // AFTER the normals, and the order is not arbitrary: `with_tangents`
-    // orthogonalises against the normal, so it needs one to exist — and if flat
-    // generation ran above it also split the vertices, so running the tangent
-    // pass first would compute a frame for an array that no longer exists.
-    //
-    // The spec says a client SHOULD generate tangents with MikkTSpace when a
-    // normal texture is present and TANGENT is not. We generate our own
-    // (`with_tangents`), which is the honest 90% and is named as such: MikkTSpace
-    // is a specific published algorithm whose whole point is that a baker and a
-    // renderer agree bit-for-bit, and ours will differ at seams. §8 says so.
-    if (out.tangents.empty() &amp;&amp; !out.uvs.empty() &amp;&amp; !out.normals.empty())
+    const std::size_t first = pieces.size();
+    if (fits)
     {
-        out = with_tangents(out.view());
-        if (!out.tangents.empty()) { ++report.generated_tangents; }
+        out.indices.assign(wide.size(), 0);
+        for (std::size_t i = 0; i &lt; wide.size(); ++i) { out.indices[i] = static_cast&lt;std::uint16_t&gt;(wide[i]); }
+        pieces.push_back(std::move(built));
     }
-
+    else
+    {
+        ++report.split_primitives;
+        cut_into_pieces(built, wide, ceiling, make_normals ? ceiling / 3 : triangles + 1, pieces, report);
+    }
+    for (std::size_t i = first; i &lt; pieces.size(); ++i) { finish_geometry(pieces[i], make_normals, report); }
     return true;
 }
 
@@ -9777,27 +10058,33 @@ void walk_node(const cgltf_node* node,
         {
             const cgltf_primitive&amp; prim = node-&gt;mesh-&gt;primitives[p];
 
-            gltf_primitive built;
-            if (!build_geometry(prim, built, report)) { continue; }
+            std::vector&lt;gltf_primitive&gt; pieces;
+            if (!build_geometry(prim, pieces, report)) { continue; }
 
-            built.world_from_local = to_mat4_column_major(world);
-            built.node = static_cast&lt;int&gt;(cgltf_node_index(data, node));
-            built.skin = (node-&gt;skin != nullptr)
-                ? static_cast&lt;int&gt;(cgltf_skin_index(data, node-&gt;skin))
-                : -1;
-            if (built.skin &gt;= 0 &amp;&amp; built.influence_sets &gt; 0) { ++report.skinned_primitives; }
-            built.material = (prim.material != nullptr)
-                ? static_cast&lt;int&gt;(cgltf_material_index(data, prim.material))
-                : -1;
-            built.node_name = (node-&gt;name != nullptr &amp;&amp; node-&gt;name[0] != &#x27;\0&#x27;)
-                ? node-&gt;name
-                : (&quot;node_&quot; + std::to_string(cgltf_node_index(data, node)));
+            // One, except for a primitive that had to be cut (6.19). The pieces share a
+            // node, a skin and a material, so to everything downstream they are what a
+            // file with several primitives in one mesh has always been.
+            for (gltf_primitive&amp; built : pieces)
+            {
+                built.world_from_local = to_mat4_column_major(world);
+                built.node = static_cast&lt;int&gt;(cgltf_node_index(data, node));
+                built.skin = (node-&gt;skin != nullptr)
+                    ? static_cast&lt;int&gt;(cgltf_skin_index(data, node-&gt;skin))
+                    : -1;
+                if (built.skin &gt;= 0 &amp;&amp; built.influence_sets &gt; 0) { ++report.skinned_primitives; }
+                built.material = (prim.material != nullptr)
+                    ? static_cast&lt;int&gt;(cgltf_material_index(data, prim.material))
+                    : -1;
+                built.node_name = (node-&gt;name != nullptr &amp;&amp; node-&gt;name[0] != &#x27;\0&#x27;)
+                    ? node-&gt;name
+                    : (&quot;node_&quot; + std::to_string(cgltf_node_index(data, node)));
 
-            report.vertices  += static_cast&lt;int&gt;(built.geometry.vertices.size());
-            report.triangles += static_cast&lt;int&gt;(built.geometry.triangle_count());
-            ++report.primitives;
+                report.vertices  += static_cast&lt;int&gt;(built.geometry.vertices.size());
+                report.triangles += static_cast&lt;int&gt;(built.geometry.triangle_count());
+                ++report.primitives;
 
-            out.primitives.push_back(std::move(built));
+                out.primitives.push_back(std::move(built));
+            }
         }
     }
 
@@ -10124,11 +10411,23 @@ gltf_report parse_gltf(std::span&lt;const std::byte&gt; bytes,
         return report;
     }
 
-    // ---- Materials first, so a primitive&#x27;s index means something -----------
+    // ---- Images, then materials, so that each index means something --------
+    describe_images(options, data, out, report);
+
     out.materials.reserve(data-&gt;materials_count);
     for (std::size_t i = 0; i &lt; data-&gt;materials_count; ++i)
     {
-        out.materials.push_back(describe_material(data-&gt;materials[i], i));
+        const cgltf_material&amp; m = data-&gt;materials[i];
+        out.materials.push_back(describe_material(data, m, i));
+        gltf_material_desc&amp; desc = out.materials.back();
+        if (desc.base_colour_map.present()) { desc.base_colour_uri = out.images[static_cast&lt;std::size_t&gt;(desc.base_colour_map.image)].uri; }
+        if (desc.normal_map.present()) { desc.normal_uri = out.images[static_cast&lt;std::size_t&gt;(desc.normal_map.image)].uri; }
+        for (const cgltf_texture_view* view : {&amp;m.pbr_metallic_roughness.base_color_texture,
+                                               &amp;m.pbr_metallic_roughness.metallic_roughness_texture,
+                                               &amp;m.normal_texture, &amp;m.occlusion_texture, &amp;m.emissive_texture})
+        {
+            if (!reads_as_written(*view)) { ++report.unsupported_texture_views; }
+        }
 
         // LESSON 6.11. Counted here rather than inside `describe_material`,
         // because that function is pure — a `cgltf_material` in, a description
@@ -10186,11 +10485,10 @@ gltf_report parse_gltf(std::span&lt;const std::byte&gt; bytes,
     // ---- Was any of that worth having? ------------------------------------
     if (out.primitives.empty())
     {
-        // The three skip counters are what makes this diagnosable. &quot;Nothing to
-        // draw&quot; plus &quot;skipped_too_large = 1, max 197,346&quot; is a bug report; the
-        // status alone is a shrug.
-        report.status = report.skipped_too_large &gt; 0    ? gltf_status::too_many_vertices
-                      : report.skipped_no_positions &gt; 0 ? gltf_status::missing_positions
+        // The skip counters are what makes this diagnosable: &quot;nothing to draw&quot; plus
+        // &quot;3 primitives with no positions&quot; is a bug report, and the status alone is a
+        // shrug. (`too_many_vertices` is never the answer since 6.19.)
+        report.status = report.skipped_no_positions &gt; 0 ? gltf_status::missing_positions
                       : report.skipped_non_triangles &gt; 0
                           ? gltf_status::unsupported_primitive
                           : gltf_status::no_primitives;

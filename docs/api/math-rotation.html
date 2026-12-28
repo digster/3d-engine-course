@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/rotation.hpp · Engine API</title>
+<meta name="description" content="what is true of a rotation whatever">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-ray.html"><span class="dir">← Previous</span><span class="ttl">math/ray.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-transform.html"><span class="dir">Next →</span><span class="ttl">math/transform.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>rotation.hpp</h1>
+  </div>
+<p class="deck">what is true of a rotation whatever</p>
+<pre class="api-sig"><code>#include &lt;engine/math/rotation.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#angle_between_rotations"><code>angle_between_rotations</code></a> The angle, in radians, of the shortest rotation carrying <code>a</code> onto <code>b</code>.</li><li><a href="#angle_between_rotations_by_trace"><code>angle_between_rotations_by_trace</code></a> The same distance, computed the way every reference states it.</li></ul></details>
+<div class="api-about"><p>you store it in.</p>
+<p>This engine is about to accumulate three more ways to write down an orientation — axis-angle (<a href="../lessons/07-02-axis-angle.html">7.2</a>), a complex number's 3-D descendant (<a href="../lessons/07-03-complex-numbers.html">7.3</a>), a quaternion (<a href="../lessons/07-04-quaternions.html">7.4</a>) — on top of the <a href="math-mat3.html#mat3"><code>mat3</code></a> it has used since Lesson <a href="../lessons/02-05-matrices.html">2.5</a> and the <a href="math-euler.html#euler_angles"><code>euler_angles</code></a> Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> added. Four representations of one thing is not indulgence; each is the right answer to a different question, and choosing between them is a real engineering skill. But it does mean the engine needs a place for the facts that belong to <em>rotation itself</em> rather than to any one spelling of it.</p>
+<p>This is that place, and today it holds exactly one idea: <strong>the distance between two orientations</strong>. Ask "how far apart are these two poses?" and there is one answer that does not depend on how either was written down — the angle of the single turn that carries one onto the other. Euler's rotation theorem (Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §4.1) is what guarantees such a turn always exists.</p>
+<p>WHY IT IS ITS OWN FILE, and why it was not one until now. This function was written in Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> and lived in <code>math/euler.hpp</code>, whose own doc comment said, in as many words, that it did not belong there and that 7.2 should move it. That was the right call twice over: a <code>rotation.hpp</code> containing one function is a cupboard built for a thing you own one of, and a header only earns its existence once a second inhabitant justifies the shelf. 7.2 brings axis-angle, at which point the θ below stops being an implementation detail inside a measurement and becomes half of a representation — so the metric is now shared by two files and belongs above both of them.</p>
+<p><code>math/euler.hpp</code> includes this header, so nothing that used to call <a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> has to change. That is deliberate. A refactor that makes its callers edit is a refactor that will not be done.</p></div>
+<h2 id="part-1">The metric on rotations</h2>
+
+<section class="api-i"><h3 id="angle_between_rotations">angle_between_rotations</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_between_rotations(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+<p>The angle, in radians, of the shortest rotation carrying <code>a</code> onto <code>b</code>.</p>
+<p>This is the distance function on rotations — the length of the geodesic between two orientations — and it is what lets a sentence like "that interpolation wanders off course" be replaced by a number of degrees. Every measurement in Lessons <a href="../lessons/07-01-euler-angles.html">7.1</a> and 7.2 is taken with it.</p>
+<p><strong>The derivation, and then the reason the code does not follow it.</strong> Any rotation is a turn of some angle θ about some axis — that is Euler's rotation theorem, proved in Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §4.1. In a basis whose first axis IS that axis, the matrix is block-diagonal with a 2x2 rotation in the corner, so its trace is 1 + 2cos(θ); trace survives a change of basis, so that holds in every basis. With R = Aᵀ·B — undo <code>a</code>, then do <code>b</code> — the textbook formula falls straight out:</p>
+<pre class="api-as-is"><code>θ = acos( (tr(R) − 1) / 2 )</code></pre>
+<p><strong>It is correct and it cannot measure a small angle.</strong> Near θ = 0 the trace is 3 − θ², so a turn of 0.004 rad moves the trace by 1.6e-5 — an eighth of a <code>float</code>'s resolution at 3.0. The information is gone before <code>acos</code> is called, and <code>acos</code> then amplifies whatever is left by its infinite slope at 1. The measured relative error at 0.004 rad is <strong>1.00</strong> — it returns zero — and a path length is a sum of several thousand such steps, so that error is the answer.</p>
+<p>So we take the sine as well. The antisymmetric part of a rotation is R − Rᵀ = 2·sin(θ)·[n]ₓ, whose three distinct entries are a vector of length 2|sin(θ)| — computed as differences of matrix entries, which stay proportional to θ instead of hiding inside a 3. Feed both to <code>atan2</code> and the result is accurate at both ends, where each half alone is accurate at one:</p>
+<pre class="api-as-is"><code>θ = atan2( |R − Rᵀ| / 2 , (tr(R) − 1) / 2 )</code></pre>
+<p><code>atan2</code>'s first argument is a magnitude, so the answer is in [0, π] — which is what "the SHORTEST rotation" means, and why no sign is returned. Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> §6.4 measures both forms against a known answer; this one is exact to 1e-6 across the range.</p>
+<p><strong>That vector is not only a magnitude, and 7.2 is where that stops being wasted.</strong> <a href="math-mat3.html#skew"><code>skew</code></a> below is <code>2·sin(θ)·n</code> — its <em>direction</em> is the axis of the turn, and this function has been normalising it away and returning a length since the day it was written. <a href="math-axis_angle.html#axis_angle_from_rotation"><code>axis_angle_from_rotation</code></a> in <code>math/axis_angle.hpp</code> is the same four lines with the division not thrown out.</p>
+</section>
+<section class="api-i"><h3 id="angle_between_rotations_by_trace">angle_between_rotations_by_trace</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_between_rotations_by_trace(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; a, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; b)</code></pre>
+<p>The same distance, computed the way every reference states it.</p>
+<p>Kept <strong>only</strong> so that Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> §6.4 and Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §7.3 can measure the two against each other, and kept in the engine rather than in the harness so that the comparison is against the real thing. It is the right formula to have in your head and the wrong one to call: see <a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> above for the measurement. Nothing in the engine calls this.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

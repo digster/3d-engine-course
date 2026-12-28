@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_assets.hpp · Engine API</title>
+<meta name="description" content="what has been sent to the graphics card.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gltf.html"><span class="dir">← Previous</span><span class="ttl">gfx/gltf.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_buffer.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_buffer.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>assets.hpp</h1>
+  </div>
+<p class="deck">what has been sent to the graphics card.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_assets.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_assets"><code>gpu_assets</code></a> The card's copies of what is in an <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a>: a mesh or a texture is sent when it is first drawn.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>. The asset store (<a href="../lessons/05-05-asset-system.html">5.5</a>) keeps meshes and textures in our memory and names them with handles. The card has memory of its own. This is the list of what is there: ask it for a handle, and the first time it uploads, and after that it answers.</p>
+<p>A handle is a slot and a generation (<a href="../lessons/05-04-handles.html">5.4</a>), and both matter here. The slot says where to look. If the generation is another one, the mesh that was in that slot has been unloaded and something else has moved in, and what the card has is a picture of the previous tenant.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_assets">gpu_assets</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_assets</code></pre>
+<p>The card's copies of what is in an <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a>: a mesh or a texture is sent when it is first drawn. See the top of this file.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-create"><span class="api-k">void</span> create(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev)</span>
+<span id="gpu_assets-destroy"><span class="api-k">void</span> destroy()</span></code></pre><div class="api-doc"><p>The device must outlive this.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-mesh"><span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>* mesh(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <a href="gfx-mesh.html#mesh_pool">mesh_pool</a>&amp; meshes, <a href="gfx-mesh.html#mesh_handle">mesh_handle</a> h)</span></code></pre><div class="api-doc"><p>The mesh on the card, or nullptr if the handle is dead or the upload failed. Uploading records a copy into <code>cb</code>, so call it before any pass of the frame has begun.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-bounds"><a href="math-bounds.html#aabb">aabb</a> bounds(<a href="gfx-mesh.html#mesh_handle">mesh_handle</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The mesh's own box, in model space. Of a mesh that <a href="gfx-mesh.html#mesh"><code>mesh</code></a> has returned.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-texture">SDL_GPUTexture* texture(
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures,
+    <a href="gfx-texture.html#texture_handle">texture_handle</a> h)</span></code></pre><div class="api-doc"><p>The texture on the card, with its mipmaps, or nullptr. Colours go up as sRGB and data as it is, by what the texture says it holds (<a href="gfx-texture.html#texture"><code>texture::space</code></a>, 6.7).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-changed"><span class="api-k">void</span> changed(<a href="gfx-mesh.html#mesh_handle">mesh_handle</a> h)</span>
+<span id="gpu_assets-changed-2"><span class="api-k">void</span> changed(<a href="gfx-texture.html#texture_handle">texture_handle</a> h)</span></code></pre><div class="api-doc"><p>The mesh or texture behind this handle has been written to: send it again when it is next asked for. (A character skinned on the CPU does this every frame.)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-forget_unloaded"><span class="api-k">void</span> forget_unloaded(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh_pool">mesh_pool</a>&amp; meshes, <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures)</span></code></pre><div class="api-doc"><p>Give back everything whose handle no longer names anything. Call it when something has been unloaded, or now and then.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_assets-uploads"><span class="api-k">int</span> uploads() <span class="api-k">const</span></span>
+<span id="gpu_assets-reset_uploads"><span class="api-k">void</span> reset_uploads()</span></code></pre></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

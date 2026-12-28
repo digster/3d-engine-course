@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>engine.hpp · Engine API</title>
+<meta name="description" content="the whole public API, in one include.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ecs-view.html"><span class="dir">← Previous</span><span class="ttl">ecs/view.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-antialias.html"><span class="dir">Next →</span><span class="ttl">gfx/antialias.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · engine.hpp</div>
+    <h1>engine.hpp</h1>
+  </div>
+<p class="deck">the whole public API, in one include.</p>
+<pre class="api-sig"><code>#include &lt;engine/engine.hpp&gt;</code></pre>
+<div class="api-about"><p>AN UMBRELLA HEADER, and a contested idea, so here is the honest account rather than a recommendation.</p>
+<p>WHAT IT BUYS. Discoverability, mostly. A newcomer who writes <code>#include &lt;engine/engine.hpp&gt;</code> gets everything and can start typing; they do not have to know that <a href="gfx-light.html#lambert"><code>lambert</code></a> lives in gfx/light.hpp before they have any idea what Lambert is. It is also a TABLE OF CONTENTS: this file is the shortest complete statement of what the engine offers, and the fastest way to see whether something is public is to look for it here.</p>
+<p>WHAT IT COSTS. Compile time, and the cost is not theoretical. Including this pulls in every public header and, transitively, most of SDL — so every translation unit that uses it pays for the whole surface whether it touches three symbols or three hundred. Worse, it destroys the ONE property that makes incremental builds fast: with explicit includes, editing gpu_scene.hpp recompiles the files that use the GPU scene; with an umbrella, it recompiles everything. Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> measures both numbers on this project rather than asserting them.</p>
+<p>SO WHO SHOULD USE IT. Small programs, throwaway tests, and the first hour of learning the API — where the whole build is a second and nobody edits the engine. Anything that will be built more than a few hundred times should include what it uses, and the demos in this repository do.</p>
+<p>SDL ships exactly this arrangement — &lt;SDL3/SDL.h&gt; is an umbrella over &lt;SDL3/SDL_video.h&gt; and forty siblings — and the same advice applies to it for the same reasons. We are in respectable company either way.</p></div>
+<h2 id="part-1">One rule, and lesson 5.12 found out why it needs a machine</h2>
+<p><strong>Every public header appears below.</strong> That sentence is the only thing that makes the paragraph above true, and for thirteen lessons it was false.</p>
+<p>Lesson <a href="../lessons/05-12-checkpoint-game.html">5.12</a> counted: this file listed 40 of the engine's 55 public headers. One of the fifteen absences was correct and is documented below; the other fourteen were not obscure — they were the ENTIRE ECS, the asset store, handles, logging, assertions and the action map, which is to say very nearly everything Module 5 built. Its history explains itself: 5.2 remembered to add <code>platform/</code>, 5.11 remembered <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a>, and 5.3, 5.4, 5.5, 5.8, 5.9 and 5.10 did not. A rule kept by memory is kept about half the time.</p>
+<p>The failure mode is what makes it worth a paragraph. A newcomer does exactly what the comment above tells them to do, writes <code>#include &lt;engine/engine.hpp&gt;</code> and then <a href="ecs-registry.html#registry"><code>engine::ecs::registry</code></a>, and gets an error saying that name does not exist — which reads as <em>"this engine has no ECS"</em> rather than <em>"the umbrella is stale"</em>. The one document whose job is to answer "is this public?" was answering "no" about eleven headers that are.</p>
+<p>So it is now CHECKED rather than remembered, at configure time, in <code>engine/CMakeLists.txt</code>: CMake globs <code>include/engine/**.hpp</code>, greps this file, and fails the configure listing anything missing. That is a glob used as a LINT and not as a source list, which is the distinction that makes it the right tool here — a missed header is a silent wrong answer, and the check costs 4 ms.</p>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

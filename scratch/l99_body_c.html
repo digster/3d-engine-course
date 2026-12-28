@@ -1,0 +1,76 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.9</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/file_watcher.hpp</code>, <code>engine/src/core/file_watcher.cpp</code></td><td>new</td><td>which files have changed and come to rest</td></tr>
+      <tr><td><code>engine/include/engine/core/build_tree.hpp</code>, <code>engine/src/core/build_tree.cpp</code></td><td>new</td><td>the note that the build leaves</td></tr>
+      <tr><td><code>engine/include/engine/scene/live_reload.hpp</code>, <code>engine/src/scene/live_reload.cpp</code></td><td>new</td><td>ties it together, and starts the build</td></tr>
+      <tr><td><code>engine/include/engine/asset/asset_store.hpp</code>, <code>engine/src/asset/asset_store.cpp</code></td><td>modified</td><td><code>reload</code>: new data behind old handles</td></tr>
+      <tr><td><code>engine/include/engine/asset/search_path.hpp</code>, <code>engine/src/asset/search_path.cpp</code></td><td>modified</td><td>the originals first</td></tr>
+      <tr><td><code>engine/include/engine/gfx/renderable.hpp</code>, <code>engine/src/gfx/renderable.cpp</code></td><td>modified</td><td><code>refresh_model</code></td></tr>
+      <tr><td><code>engine/include/engine/gfx/world_renderer.hpp</code>, <code>engine/src/gfx/world_renderer.cpp</code>, <code>engine/include/engine/gfx/gpu_shader.hpp</code></td><td>modified</td><td><code>reload_shaders</code></td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>cmake/EngineHelpers.cmake</code></td><td>modified</td><td>writes the note; one copy of the shaders for a directory</td></tr>
+      <tr><td><code>demos/world/main.cpp</code></td><td>modified</td><td>changes while it runs</td></tr>
+      <tr><td><code>tests/unit/core.cpp</code>, <code>assets.cpp</code>, <code>tests/gpu/renderer.cpp</code>, <code>tests/mutate.py</code></td><td>modified</td><td>four tests, four for the card, and nine more bugs</td></tr>
+      <tr><td><code>scratch/verify_99.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in six parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/world</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+.\build\demos\RelWithDebInfo\world.exe</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    Put the window beside your editor. In <code>assets/world.scene</code>, change the lantern's <code>colour</code> to <code>0.2 1 0.3</code> and save. The light on the floor turns green, and the name of the file stands on the screen for two seconds. Now
+    open <code>shaders/skybox.frag.hlsl</code> and change its last line so that it returns <code>radiance * intensity * 3.0f</code>. After a second, the sky is brighter. Delete a bracket: an orange line tells you where, and the picture goes on. Put it back. All the time the person
+    has been walking, and the camera has not moved.
+  </p>
+
+  <p>
+    For the shader you need <code>shadercross</code>, as in 4.3. The tests are 130 now, and 25 with a graphics card. The harness takes half a minute and ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    Four pieces. One notices, and has the patience to wait until a file is whole. One reads into an empty store and moves the data behind the handles that everybody has already. One makes the shaders a second time and exchanges a pointer. And one knows where the originals are, or that there are none.
+    All of them follow the same rule: <strong>the new one is complete before the old one goes.</strong>
+  </p>
+
+  <p>
+    And you have seen what it was that made this easy. Not today's code. Handles in 5.4, one place that loads things in 5.5, a renderer that is told what has changed in 9.5, a level that is a file in 9.8. An architecture shows its quality when something arrives that nobody had planned for.
+  </p>
+
+  <p>
+    <strong>Next: 9.10 — The Editor.</strong> We change numbers in a text file and see what happens. Then why not change them where we see it? The descriptions of 9.8 know every component and every field. In the next lesson a panel walks over them, and the program can edit itself.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>SDL's wiki on <a href="https://wiki.libsdl.org/SDL3/CategoryProcess">processes</a> and on
+        <a href="https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUGraphicsPipeline">releasing a pipeline</a>.</li>
+    <li><a href="https://man7.org/linux/man-pages/man7/inotify.7.html">inotify(7)</a>: read the section “Limitations and caveats” before you do exercise 5.</li>
+    <li>Bret Victor, <a href="https://worrydream.com/InventingOnPrinciple/">Inventing on Principle</a>, 2012: why seeing at once changes what people make.</li>
+    <li>Casey Muratori, <a href="https://guide.handmadehero.org/code/day021/">Handmade Hero, day 21</a>: loading game code dynamically, which we did not do. See for yourself what it asks of a program.</li>
+    <li>Jason Gregory, <em>Game Engine Architecture</em>, 3rd edition, §7.2: the runtime resource manager of a large engine.</li>
+  </ul>

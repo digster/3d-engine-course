@@ -1,0 +1,385 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="08-13-character-controller.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">8.13 — A Character Controller</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-01-hardening-the-build.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.1 — Hardening the Build</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 8 — Physics · Lesson 8.14</div>
+    <h1>Scene Queries and a Static Mesh Collider</h1>
+    <p class="deck">
+      A guard needs to know whether it can see you. A camera needs to know how far it can back away. A
+      character needs to walk on a place an artist built, which arrives as twelve thousand triangles and not
+      as ten boxes. This lesson lets a game ask the whole world a question, and lets the world be a mesh. The
+      questions are three: a <strong>ray</strong>, a <strong>swept shape</strong>, an
+      <strong>overlap</strong>. Asked through 8.8's grid, 8.13's character costs 3.6&nbsp;µs a move past ten
+      boxes or ten thousand, where it cost 1,355. A ray against a triangle turns out to be Lesson 2.2's
+      rasterizer with one pixel, and written that way <strong>no ray slips between two triangles</strong>;
+      written the usual way, one in twelve aimed at an edge does. The level goes in a <strong>tree</strong>,
+      which beats the grid on it by a third and not by the landslide the books promise, until twelve small
+      detailed things are spread over a street and the grid is 33 times slower. And then the crates stop.
+      Pushed over a perfectly flat floor made of triangles, 21 of 40 frictionless crates trip over
+      <strong>edges that are not there</strong>, because the narrow phase is shown one triangle at a time. The
+      fix is a question about neighbours, and it needs the neighbours to be found, which in an exported file
+      they are not.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ 15 hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="02-03-barycentric.html">2.3 — Barycentric Coordinates from Signed Areas</a>,
+          <a href="06-06-gltf.html">6.6 — glTF 2.0 Loading</a>,
+          <a href="08-07-contact-manifolds.html">8.7 — Contact Manifolds and Persistence</a>,
+          <a href="08-08-broadphase.html">8.8 — Broadphase: A Uniform Grid</a>,
+          <a href="08-13-character-controller.html">8.13 — A Character Controller</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/include/engine/math/ray.hpp</code> <em>(new)</em>,
+            <code>engine/include/engine/phys/raycast.hpp</code>, <code>raycast.cpp</code> <em>(new)</em>,
+            <code>engine/include/engine/phys/triangle.hpp</code>, <code>triangle.cpp</code> <em>(new)</em>,
+            <code>engine/include/engine/phys/mesh_collider.hpp</code>, <code>mesh_collider.cpp</code> <em>(new)</em>,
+            <code>engine/include/engine/phys/query.hpp</code>, <code>query.cpp</code> <em>(new)</em>,
+            <code>engine/include/engine/phys/broadphase.hpp</code>, <code>broadphase.cpp</code>,
+            <code>engine/include/engine/phys/character.hpp</code>, <code>character.cpp</code>,
+            <code>engine/include/engine/engine.hpp</code>,
+            <code>engine/CMakeLists.txt</code>,
+            <code>demos/queries/main.cpp</code> <em>(new)</em>,
+            <code>demos/CMakeLists.txt</code>,
+            <code>assets/courtyard.glb</code> <em>(new, binary)</em>,
+            <code>scratch/make_level.py</code> <em>(new)</em>,
+            <code>scratch/verify_814.cpp</code> <em>(new)</em>,
+            <code>scratch/build_verify_814.sh</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>A character walks through a level modelled in Blender: up its stairs, down its ramp, through its
+            doorway, with a camera that stays out of the walls. Any code can ask the world where a ray, a shape or
+            a blast lands. <strong>Module 8 is complete</strong>, with nine measured sections and
+            <strong>90 checks</strong>.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…intersect a ray with a sphere, a box, a capsule and a triangle, and say which textbook version of
+          each breaks and where.</li>
+      <li>…explain why a ray against a triangle is a one-pixel rasterizer, and why that closes the gaps between
+          neighbouring triangles.</li>
+      <li>…walk a ray and a swept shape through a uniform grid in order, visit each body once with nothing
+          remembered, and say when the walk may stop.</li>
+      <li>…build a bounding volume tree by the surface-area rule, and decide from measurements when a grid would
+          have done.</li>
+      <li>…recognise a ghost collision, derive the wedge of directions a surface can push in, and repair a contact
+          normal with it.</li>
+      <li>…name what a triangle mesh cannot do as a collider, and design around it.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: a world that cannot be asked</a></li>
+      <li><a href="#intuition">Building intuition: three questions, three steps</a></li>
+      <li><a href="#solids">A ray against a solid</a></li>
+      <li><a href="#triangle">A ray against a triangle is a one-pixel rasterizer</a></li>
+      <li><a href="#walk">A ray through the grid</a></li>
+      <li><a href="#sweep">A shape through the grid, and a stale one</a></li>
+      <li><a href="#tree">The tree</a></li>
+      <li><a href="#mesh">A shape against a mesh</a></li>
+      <li><a href="#seams">The edge that is not there</a></li>
+      <li><a href="#sheet">What a sheet cannot do</a></li>
+      <li><a href="#level">The level, and the bill</a></li>
+      <li><a href="#implementation">Writing it</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#recap">Recap &amp; next — and Module 8's project tree</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: a world that cannot be asked</h2>
+
+  <p>
+    Lesson 8.13 finished with a character that walks. Look at what it walks <em>on</em>. Every obstacle in that
+    lesson's course is a box, typed in by hand: a curb, five stairs, a tilted slab for a ramp. No game is
+    built that way. A level comes out of Blender or Maya as triangles, and nothing in <code>phys/</code> can
+    stand on a triangle.
+  </p>
+
+  <p>
+    Now look at what the character <em>asks</em>. Its one question, "how far can this capsule move before it
+    touches something", is written inside <code>character.cpp</code>, with the character's own rules about proxies
+    and pushable crates mixed into the loop. The next thing in the game that needs an answer like it cannot
+    have it. A guard that should see the player, a bullet, a camera that must not end up inside a wall, an
+    explosion looking for who was near: each of those is one line of gameplay code, if the world can be asked,
+    and a hundred lines of broadphase and GJK if it cannot.
+  </p>
+
+  <p>
+    And the loop is linear. 8.13 §12 measured it and left it as an exercise: the character tests the bounding box
+    of every body in the scene, on every sweep. On the machine this lesson was measured on, a stroll past ten
+    thousand boxes costs <strong>1,355&nbsp;µs</strong> a move, which is a twelfth of a frame, for one character.
+    Every one of those boxes is already filed in 8.8's grid. The grid just has no way to be asked either. It can
+    say which bodies are near <em>each other</em>, once a step, and nothing else.
+  </p>
+
+  <p>
+    So this lesson has two halves. The first teaches the world to answer questions. The second teaches it to be
+    made of triangles. They belong together because the second depends on the first at every point: a mesh is
+    twelve thousand small obstacles, and it is only usable if you never look at more than a handful of them.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: three questions, three steps</h2>
+
+  <p>
+    Figure&nbsp;1 has the three questions. They look different and they are one thing at three sizes. A
+    <strong>raycast</strong> asks what a point would meet on its way along a line. A
+    <strong>shapecast</strong> asks what a ball, a box or a capsule would meet on the same trip; 8.13 called it a
+    sweep. An <strong>overlap</strong> asks what a shape is touching without going anywhere. A point is a
+    shape of no size, and an overlap is a trip of no length.
+  </p>
+
+  @@FIG_THREE@@
+
+  <p>
+    All three are answered in the same three steps. First, <em>which bodies could possibly matter?</em> That is a
+    question for boxes, and it must be answered without looking at the bodies that could not. Second, <em>of
+    those, which do matter, and exactly where?</em> That is geometry, and most of it exists: 8.13's
+    <code>cast</code> for a moving shape, 8.5's GJK for a resting one. Third, <em>keep the nearest</em>, and
+    use it. Once something has been found ten metres away, nothing beyond ten metres is worth looking at, and a
+    query that remembers this gets cheaper the more it finds.
+  </p>
+
+  <p>
+    One convention before we start. A ray here has an <strong>end</strong>. The textbook ray is
+    <code>o&nbsp;+&nbsp;t·d</code> with <code>d</code> a unit vector and <code>t</code> running to infinity. Ours
+    stores the whole displacement, and <code>t</code> runs from 0 to 1, exactly as in 8.13's cast. The two are
+    then the same operation, and an answer from one can be compared with an answer from the other. It also makes
+    the range impossible to forget. A guard sees thirty metres. A bullet travels as far as it travels this frame.
+    A ray with no end walks to the edge of the world to report nothing.
+  </p>
+
+  <h2 id="solids">3. A ray against a solid</h2>
+
+  <p>
+    We could stop before starting. <code>cast</code> sweeps any convex shape, a point is a sphere of radius zero,
+    and so <code>cast</code> is already a raycast against everything in the engine. It is worth writing the other
+    kind anyway, for two reasons. The formulas are 26 to 240 times cheaper. And having both means having two
+    programs that share no code and must agree, which is the best test there is.
+  </p>
+
+  <h3>A box: two pairs of planes at once</h3>
+
+  <p>
+    A box is the space between three pairs of parallel planes. A ray is between any one pair for some interval of
+    <code>t</code>, and it is inside the box while it is between all three pairs <em>at the same time</em>. So work
+    out the three intervals, and see whether they overlap. The ray goes in at the <strong>latest entry</strong>,
+    because until then it is still outside one of the pairs. It comes out at the <strong>earliest exit</strong>.
+    If the latest entry comes after the earliest exit there was never a moment when it was inside.
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ t_\text{in} = \max_i \min\!\left(\frac{lo_i - o_i}{d_i}, \frac{hi_i - o_i}{d_i}\right) \qquad t_\text{out} = \min_i \max\!\left(\frac{lo_i - o_i}{d_i}, \frac{hi_i - o_i}{d_i}\right) \]</span>
+    <span class="eq-plain">for each axis i, the two plane crossings are (lo - o)/d and (hi - o)/d; t_in is the largest of the three smaller ones, t_out the smallest of the three larger ones; hit when t_in &lt;= t_out</span>
+  </div>
+
+  <p class="worked">
+    <strong>With numbers, in two dimensions.</strong> A box from (2,&nbsp;1) to (5,&nbsp;3), and a ray from the
+    origin with <code>d&nbsp;=&nbsp;(8,&nbsp;3.2)</code>. It crosses <code>x&nbsp;=&nbsp;2</code> at
+    <code>2/8&nbsp;=&nbsp;0.25</code> and <code>x&nbsp;=&nbsp;5</code> at <code>0.625</code>. It crosses
+    <code>y&nbsp;=&nbsp;1</code> at <code>1/3.2&nbsp;=&nbsp;0.3125</code> and <code>y&nbsp;=&nbsp;3</code> at
+    <code>0.9375</code>. Latest entry 0.3125, earliest exit 0.625: a hit, at (2.5,&nbsp;1). The latest entry came
+    from <code>y</code>, so the face it went in through is the bottom one, and that is the normal. Now flatten the
+    ray to <code>d&nbsp;=&nbsp;(8,&nbsp;1.2)</code>. The <code>y</code> crossings move to 0.833 and 2.5, the
+    latest entry is after the earliest exit, and the ray passes underneath. Figure&nbsp;2 is both.
+  </p>
+
+  @@FIG_SLAB@@
+
+  <p>
+    There is a trap in this, and it is not a rare one. Suppose the ray runs straight down, so
+    <code>d<sub>x</sub>&nbsp;=&nbsp;0</code>, and suppose it starts at exactly the <code>x</code> of one of the
+    box's faces. Rays straight down are what every "where is the ground" check casts, and levels are built on
+    whole-metre grids, so this happens all the time. The inverse direction is infinite, which is fine: a ray
+    between two parallel planes meets them at minus and plus infinity. But the plane it lies <em>in</em> gives
+    <code>0&nbsp;×&nbsp;∞</code>, which is not a number, and every comparison with a NaN is false.
+  </p>
+
+  <p>
+    The version of this code found in most places takes <code>min(t0, t1)</code> and <code>max(t0, t1)</code>, and
+    which operand a <code>min</code> returns when one of them is NaN depends on their order. So it gets one of the
+    two faces right and the other wrong. The harness drops 10,000 rays down each. Lying in the near face, all
+    10,000 hit. Lying in the far face, <strong>none do</strong>. Ours picks the near and far plane by the sign of
+    the direction and then reads "replace the bound only if the new one is provably tighter". A NaN is never
+    provably anything, the bound stays, and both faces belong to the box.
+  </p>
+
+  <h3>A sphere, and what distance does to the textbook</h3>
+
+  <p>
+    Put the ray into the equation of a sphere and a quadratic comes out. With <code>m</code> the vector from the
+    centre to the ray's origin:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ |m + t\,d|^2 = r^2 \quad\Rightarrow\quad (d\cdot d)\,t^2 + 2(m\cdot d)\,t + (m\cdot m - r^2) = 0 \]</span>
+    <span class="eq-plain">|m + t d|^2 = r^2, so (d.d) t^2 + 2 (m.d) t + (m.m - r^2) = 0</span>
+  </div>
+
+  <p>
+    School then says: compute the discriminant <code>b²&nbsp;−&nbsp;4ac</code>, and if it is not negative there is
+    a hit. That is correct, and in floating point it is a disaster at a distance. Aim at a ball half a metre in
+    radius from four kilometres away. Both <code>b²</code> and <code>4ac</code> are of the order of the distance
+    to the fourth power, and the difference between them is where the radius lives: a part in
+    <code>(D/r)²</code>, which at four kilometres is one in 64 million. A float carries seven digits, and the
+    radius is in the eighth. The harness aims 20,000 rays at such a ball, a quarter of which should hit:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">Wrong answers from two arrangements of the same quadratic, by distance</caption>
+    <thead>
+      <tr><th>distance</th><th>b² − 4ac: wrong of 20,000</th><th>worst position</th><th>ours: wrong</th><th>worst position</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>10 m</td><td>0</td><td>0.5 mm</td><td>0</td><td>0.0 mm</td></tr>
+      <tr><td>100 m</td><td>21</td><td>4.1 cm</td><td>0</td><td>0.1 mm</td></tr>
+      <tr><td>1 km</td><td>1,614</td><td>0.50 m</td><td>0</td><td>1.1 mm</td></tr>
+      <tr><td>4 km</td><td>10,204</td><td>2.11 m</td><td>0</td><td>2.8 mm</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    At four kilometres the textbook is wrong half the time, which is what guessing would give. The repair is to ask
+    a better question of the same algebra. Where does the ray pass <em>closest to the centre</em>? That is
+    <code>t&nbsp;=&nbsp;−(m·d)/(d·d)</code>, and the vector from the centre to that point is a few metres long
+    however far away the ray began. Compare <em>its</em> length with the radius. Two numbers the size of the ball,
+    and nothing left to cancel. Haines and his co-authors tell the story in <em>Ray Tracing Gems</em>; the listing
+    is <code>enter_ball</code> in <code>raycast.cpp</code>.
+  </p>
+
+  <h3>A capsule is a circle and two spheres</h3>
+
+  <p>
+    8.5 described a capsule as a segment with thickness. Look along the segment and its side is a <em>circle</em>.
+    So take out of the ray whatever runs along the axis, and what is left is the same "enter a ball" question in
+    two dimensions, answered by the same function. If the entry is somewhere along the segment, that is the hit.
+    If it is past an end, the ray meets one of the two end spheres or nothing.
+  </p>
+
+  <h3>Two programs that must agree</h3>
+
+  <p>
+    §A of the harness fires 40,000 rays at each of the three shapes and checks the answers against a third program
+    altogether, a march in double precision that steps along the ray by the distance to the shape until it is a
+    nanometre away. The formulas are right about whether <strong>120,000 times out of 120,000</strong>, and about
+    where to within 1.1&nbsp;µm. They take 15 to 30&nbsp;ns. Casting a point at the same shapes takes 480&nbsp;ns
+    against a box and 3,700 against a sphere, and says yes to about sixty rays that miss, because it stops a
+    millimetre short of the surface and a ray that grazes within that millimetre looks like a hit.
+  </p>
+
+  <p>
+    That millimetre taught something. A cast cannot finish <em>at</em> a surface (8.13 §3), so
+    <code>raycast</code> against a general convex shape casts to one millimetre away and closes the rest with one
+    division. The first draft took the remaining gap from <code>cast_result::distance</code>, and against a capsule
+    it was wrong by up to <strong>4.9&nbsp;cm</strong>. That field is GJK's certified <em>lower</em> bound. It is
+    the right number for stepping toward something without hitting it, and 8.13 §6 measured how loose it is as a
+    measurement of how far off the thing is. The repair is to use the point and the normal the cast also returns:
+    they make a plane, and a ray meets a plane in one division. Worst case now, 0.64&nbsp;mm. A bound is not a
+    measurement, even when it is stored in a field called <code>distance</code>.
+  </p>
+
+  <h2 id="triangle">4. A ray against a triangle is a one-pixel rasterizer</h2>
+
+  <p>
+    Lesson 2.2 asked, for a pixel and a triangle, whether the pixel is inside, and answered with the signs of
+    three edge functions. Lesson 2.3 found that the same three numbers, divided by their sum, are the weights that
+    interpolate anything across the triangle, depth included. Now look <em>along</em> a ray. From there the ray is
+    a single point, and a triangle in space is a triangle on a plane. "Does the ray hit it?" is 2.2's question.
+    "How far along?" is 2.3's.
+  </p>
+
+  <p>
+    To look along the ray, change coordinates so that it starts at the origin and runs down the <code>z</code>
+    axis. A rotation would do that. A <strong>shear</strong> does it more cheaply: subtract from each vertex's
+    <code>x</code> and <code>y</code> whatever the ray itself has moved by the time it reaches that vertex's
+    <code>z</code>.
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ x' = x - \frac{d_x}{d_z}\,z \qquad y' = y - \frac{d_y}{d_z}\,z \]</span>
+    <span class="eq-plain">x' = x - (d_x / d_z) z, and the same for y: slide each vertex back by how far the ray has drifted when it gets there</span>
+  </div>
+
+  <p>
+    Shearing squashes the picture and cannot change which side of a line a point is on, and sides are all we need.
+    For <code>z</code> choose the axis the ray moves along most, so that the division is never by something small.
+  </p>
+
+  <p class="worked">
+    <strong>With numbers.</strong> The triangle a&nbsp;(0,&nbsp;0,&nbsp;0), b&nbsp;(4,&nbsp;0,&nbsp;0),
+    c&nbsp;(0,&nbsp;0,&nbsp;−4) lies on the ground facing up. A ray comes straight down from
+    (1,&nbsp;2,&nbsp;−1) for four metres. It moves along <code>y</code>, so <code>y</code> plays <code>z</code>,
+    and it has no drift, so the shear does nothing. Relative to the ray, on the ground plane, the vertices are
+    a&nbsp;(−1,&nbsp;1), b&nbsp;(3,&nbsp;1) and c&nbsp;(−1,&nbsp;−3). The three edge functions at the origin come to
+    8, 4 and 4. All positive: inside. Their sum is 16, so the weights are 0.5, 0.25 and 0.25. All three vertices
+    are two metres below the start of a four-metre ray, so <code>t&nbsp;=&nbsp;0.5</code>. And
+    0.5·a&nbsp;+&nbsp;0.25·b&nbsp;+&nbsp;0.25·c is (1,&nbsp;0,&nbsp;−1), directly under where the ray began.
+    Figure&nbsp;3, left, is this triangle.
+  </p>
+
+  @@FIG_TRIANGLE@@
+
+  <h3>The gap between two triangles</h3>
+
+  <p>
+    The usual ray–triangle test is Möller and Trumbore's, from 1997. It is short, it is fast, and it solves for the
+    hit in the triangle's <em>own</em> frame: two of its edges as axes, one of its corners as the origin. Take two
+    triangles that share an edge. Each one measures the ray in its own frame, with its own subtractions, and each
+    rounds differently. A ray aimed at the shared edge can be found to be a hair outside the one and also a hair
+    outside the other.
+  </p>
+
+  <p>
+    The harness builds a closed ball of 1,280 triangles and shoots at it from <em>inside</em>, so that every ray
+    must hit something. Aimed at the middles of faces, all 30,000 do. Aimed at points on edges,
+    <strong>2,544 of 30,000 get out</strong>. At corners, 2,580. One in twelve. A game does not aim at edges, so
+    in a game it is one in many thousands, which is worse, because it is a bullet through a closed wall that
+    nobody can reproduce.
+  </p>
+
+  <p>
+    The one-pixel rasterizer has no gap, and the reason is 2.2's. Two triangles sharing an edge evaluate that
+    edge's function from the <em>same two vertices</em>, sheared by the same ray into the same two points. One
+    walks the edge from p to q and the other from q to p. The two results are the same two products subtracted the
+    other way round, so they are exact negatives, down to the last bit. If one says the ray is outside, the other
+    says inside. This is Woop, Benthin and Wald's <em>watertight</em> test, and in 90,000 shots the ball let nothing
+    out. (On x86-64, that is. On a Mac it leaked until <a href="09-02-testing-strategy.html#break">Lesson 9.2</a>, because
+    the compiler there quietly leaves one of the two products unrounded, and then they are not exact negatives. The cure
+    is one build flag, <code>-ffp-contract=off</code>. If you are on ARM, set it now.) 2.2 needed a tie-break, the top-left rule, because a pixel on an edge must be painted once. A query does
+    not. It wants the nearest hit, and finding it twice is finding it.
+  </p>
+
+  <p>
+    The popular alternative is to widen every triangle by a small epsilon. That works on this ball, and it is a
+    number somebody chose, which will be too small for a large level and too large for a small one. The measured
+    price of not needing it is a nanosecond or two in seven.
+  </p>

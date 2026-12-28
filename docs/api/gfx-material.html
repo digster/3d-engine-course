@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/material.hpp · Engine API</title>
+<meta name="description" content="what a surface IS.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-light.html"><span class="dir">← Previous</span><span class="ttl">gfx/light.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-mesh.html"><span class="dir">Next →</span><span class="ttl">gfx/mesh.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>material.hpp</h1>
+  </div>
+<p class="deck">what a surface IS.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/material.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#material"><code>material</code></a> <strong>Everything about a surface that can be a number in a buffer.</strong></li><li><a href="#material_handle"><code>material_handle</code></a> A reference to a material held in a <a href="gfx-material.html#material_pool"><code>material_pool</code></a>.</li><li><a href="#material_pool"><code>material_pool</code></a> Storage for materials, for when many objects share one.</li><li><a href="#bind_albedo"><code>bind_albedo</code></a> Resolve a material's texture reference into something the fill loop can read.</li><li><a href="#bind_albedo_mipped"><code>bind_albedo_mipped</code></a> The same binding, with a mip chain attached.</li><li><a href="#bind_normal_map"><code>bind_normal_map</code></a> The same resolve, for the normal map — Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>.</li><li><a href="#surface_bindings"><code>surface_bindings</code></a> The three maps Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a> added, resolved together, because every caller that wants one of them wants them all.</li><li><a href="#bind_surface_maps"><code>bind_surface_maps</code></a> </li><li><a href="#cull_of"><code>cull_of</code></a> The cull mode a mesh's own geometry justifies.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-05-material-system.html">6.5</a>, and this file is the answer to a question the codebase has been asking since Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>. It is worth reading the evidence before the type, because the type is unremarkable and the evidence is the lesson.</p>
+<p>THREE PLACES GREW THE SAME STRUCT-SHAPED HOLE, INDEPENDENTLY.</p>
+<ol><li><a href="gfx-scene.html#scene_object"><code>scene_object</code></a> (<a href="../lessons/03-04-back-face-culling.html">3.4</a>, 3.7) collected <code>tint</code>, <code>closed</code> and <a href="platform-platform.html#surface"><code>surface</code></a> alongside <code>xform</code> and <code>geometry</code>, and its own doc comment says so: "that is two different kinds of data wearing one struct, and the second kind has a name: a material. Module 6 gives it one."</li><li><a href="gfx-raster.html#fill_style"><code>fill_style</code></a> (<a href="../lessons/03-08-shading-models.html">3.8</a>) collected <code>lights</code>, <a href="platform-platform.html#surface"><code>surface</code></a>, <code>eye</code> and <code>albedo</code> beside the four rasterizer knobs, and its own comment says "<a href="gfx-raster.html#fill_style"><code>fill_style</code></a> is now two structs wearing one name."</li><li><code>ecs_swarm</code> — a DEMO, restricted to the public API — declared <code>struct material { Uint32 tint; microsurface surface; }</code> because the engine did not offer one. A demo that has to invent an engine type is the strongest evidence available that the type is missing.</li></ol>
+<p>AND LESSON <a href="../lessons/06-04-cook-torrance.html">6.4</a> PRICED IT. Changing the surface description meant editing forty-four call sites across the engine, four demos and six harnesses. That number is not a complaint about 6.4; it is the measurement that says the description had no single home.</p>
+<p>THE SPLIT THAT MATTERS IS NOT struct-VERSUS-struct. It is:</p>
+<pre class="api-as-is"><code>WHICH HALF CAN BE A NUMBER IN A BUFFER?</code></pre>
+<p>Everything in <a href="gfx-material.html#material"><code>material</code></a> below can. It is per-draw data: the fragment stage reads it, a GPU pushes it as a uniform block, and two objects that differ only in these fields can be drawn back to back with no state change between them. Cull mode, fill mode and the choice of BRDF cannot — they are baked into a PIPELINE OBJECT, and two objects that differ in them need two pipelines and a sort between them. Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a> measured that: three pipelines, and the sort that keeps the bind count at three instead of one per draw.</p>
+<p>So this file draws the line where the hardware draws it, and the things on the other side of it stay where they are — in <a href="gfx-raster.html#fill_style"><code>fill_style</code></a>, <a href="gfx-gpu_scene.html#surface_style"><code>surface_style</code></a> and <a href="gfx-soft_renderer.html#render_options"><code>render_options</code></a>. A material that swallowed them would be a material that cannot be a uniform, which is not a material at all.</p>
+<p>AND ONE THING TURNED OUT TO BE ON NEITHER SIDE. <a href="gfx-scene.html#scene_object"><code>scene_object::closed</code></a> says "this mesh is a closed solid", which reads like material state and is not: it is a fact about the GEOMETRY, true of a cube whatever colour you paint it. <a href="gfx-mesh.html#validate"><code>validate()</code></a> already reports it, as <code>mesh_report::closed()</code>. See <a href="gfx-material.html#cull_of"><code>cull_of</code></a>.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="material">material</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> material</code></pre>
+<p><strong>Everything about a surface that can be a number in a buffer.</strong></p>
+<p>Five fields, and every one of them is read by the fragment stage and by nothing else. That is the test this struct is built to pass, and it is worth applying to anything you are tempted to add: <em>could this be pushed as a uniform, or does it change which pipeline runs?</em></p>
+<p><strong>It is a VALUE, and small.</strong> 36 bytes as measured — a <code>Uint32</code>, a 4-byte handle, a 16-byte <a href="gfx-texture.html#sampler"><code>sampler</code></a> and three floats — so it is copied rather than referenced wherever there is one of them. <a href="gfx-material.html#material_handle"><code>material_handle</code></a> exists for where there are many; see the note on <a href="gfx-material.html#material_pool"><code>material_pool</code></a>.</p>
+<p>(The sampler is the largest field, and it is worth knowing that is where the bytes went: it is four enums that a real engine would intern into a handle of its own, exactly as this lesson does for the texture. Named rather than done, because nothing has yet needed two materials to share a sampler.)</p>
+<div class="api-m"><pre class="api-sig"><code><span id="material-tint">Uint32 tint = 0xFFFFFFFFu</span></code></pre><div class="api-doc"><p>The surface's own colour, <strong>sRGB-encoded</strong>, as an artist types it.</p>
+<p>It stays a <code>Uint32</code> rather than becoming a <a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a>, and the reason is Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a>'s rule rather than laziness: <em>decode once at the input edge</em>. A hex colour is authored data, it arrives sRGB-encoded, and the decode belongs at the point where it meets arithmetic — which is <a href="gfx-light.html#shade_encoded"><code>shade_encoded</code></a> on the CPU side and the uniform push on the GPU side. Storing it decoded would move the conversion earlier without removing it, and would quietly widen an 8-bit authored value into a float that looks more precise than the thing it came from.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-albedo_map"><a href="gfx-texture.html#texture_handle">texture_handle</a> albedo_map{}</span></code></pre><div class="api-doc"><p>The albedo image, or an invalid handle for "this surface has none".</p>
+<p>**A HANDLE, not a <code>const texture*</code>, and that is Lesson <a href="../lessons/05-04-handles.html">5.4</a> collecting.** A material outlives the frame it was used in; a pointer into a container that can reallocate does not. A handle is checkable — <code>pool::contains()</code> answers "does this still resolve?" and a raw pointer cannot be asked.</p>
+<p>**When it is valid it REPLACES <code>tint</code>; it does not multiply it** — Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s rule, and the reason is that both of them <em>are</em> the albedo and a surface has one albedo. That is why there is no separate "textured" flag here: see <code>textured()</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-normal_map"><a href="gfx-texture.html#texture_handle">texture_handle</a> normal_map{}</span></code></pre><div class="api-doc"><p>The <strong>normal map</strong>, or an invalid handle for "this surface is as flat as its triangles". Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>.</p>
+<p>A second texture handle, and it passes 6.5's membership test for exactly the same reason the first one does: it is a number in a buffer — an index the fragment stage reads, not a decision about which pipeline runs.</p>
+<p>**The image behind it must have <a href="gfx-texture.html#texel_space"><code>texel_space::linear</code></a>**, and that is not a convention this field can enforce. A normal map is a direction packed into bytes, not a colour, so reading it through the sRGB curve is arithmetic on numbers that were never a colour — see <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>. <a href="asset-asset_store.html#asset_store"><code>asset_store::load_texture</code></a> takes the space as a parameter and the glTF importer supplies it from which slot the texture was bound to, so the engine's own paths cannot get it wrong; a caller building a material by hand can, which is why <code>verify_67</code> §C asserts it on every shipped path.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-samp"><a href="gfx-texture.html#sampler">sampler</a> samp{}</span></code></pre><div class="api-doc"><p>How to read those images. Independent of <em>which</em> image, which is why it is a separate field and why <code>SDL_GPUTextureSamplerBinding</code> is a pair (<a href="../lessons/03-09-textures.html">3.9</a>).</p>
+<p><strong>ONE sampler for both maps</strong>, and that is a compromise named rather than hidden. glTF gives every texture its own sampler, and a material whose albedo tiles while its normal map clamps is legal and unrepresentable here. In practice an exporter emits the same sampler for both, because they are baked against the same uv chart; and the right fix is the one 6.5 already named as a debt — intern the sampler into a handle of its own, at which point a second one costs four bytes instead of sixteen.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> surface{}</span></code></pre><div class="api-doc"><p>Roughness, metallic, F0 — Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>'s <a href="gfx-microfacet.html#microsurface"><code>microsurface</code></a>.</p></div></div>
+<h4>Lesson 6.11: transparency</h4><p>THREE FIELDS, AND THEY TEST 6.5'S OWN LINE. This file opens by asking "which half can be a number in a buffer?" and putting everything that can on this struct. Two of the three below can. The first cannot — and it is here anyway, on purpose, which needs justifying rather than glossing.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="material-mode"><a href="gfx-blend.html#alpha_mode">alpha_mode</a> mode = alpha_mode::opaque</span></code></pre><div class="api-doc"><p>Opaque, alpha-tested, or blended. <strong>The one field on this struct that is not a number in a buffer</strong>, and the precedent for keeping it here is four declarations further down: <a href="gfx-material.html#cull_of"><code>cull_of</code></a>.</p>
+<p>The distinction 6.5 drew was between per-draw DATA and pipeline STATE. A blend mode is pipeline state — <code>SDL_GPUColorTargetBlendState</code> lives inside the create-info, and two objects that differ in it need two pipelines and a sort between them. So by that rule this field belongs in <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> and <a href="gfx-gpu_scene.html#surface_style"><code>surface_style</code></a>, not here.</p>
+<p>But <a href="gfx-material.html#cull_of"><code>cull_of</code></a> already settled the shape of this argument, about <code>closed</code>: <strong>what belongs to the material is the INTENT, not the state.</strong> A window <em>is</em> transparent — that is a fact about the surface, true whichever renderer draws it and true in a file on disk with no pipeline anywhere near it. What the renderer does about it (which pipeline, which pass, which sort) is derived at draw time, in one place, from this. The GPU path derives a <a href="gfx-gpu_scene.html#blend_style"><code>blend_style</code></a>, the software path derives a <a href="gfx-raster.html#fill_style"><code>fill_style</code></a>, and neither of them is where an artist's decision should have been stored.</p>
+<p>**Defaults to <code>opaque</code>, and that is what keeps this lesson an addition rather than a re-baseline.** Every material written in the previous sixty-five lessons means precisely what it meant.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-alpha"><span class="api-k">float</span> alpha = 1.0f</span></code></pre><div class="api-doc"><p>The surface's own opacity, **linear and independent of <code>tint</code>**.</p>
+<p>glTF calls it <code>baseColorFactor[3]</code>, and Lesson <a href="../lessons/06-06-gltf.html">6.6</a> has been importing it into <a href="gfx-gltf.html#gltf_material_desc"><code>gltf_material_desc::alpha</code></a> and dropping it on the floor ever since, because there was nothing here to put it in. There is now.</p>
+<p><strong>It multiplies the albedo texture's alpha; it does not replace it.</strong> Note that this is the opposite of the rule <code>tint</code> and <code>albedo_map</code> follow — there, the texture REPLACES the factor, because both of them <em>are</em> the albedo and a surface has one albedo (<a href="../lessons/03-09-textures.html">3.9</a>). Here they compose, because they are two different statements: the image says which <em>parts</em> of the surface are there, and this says how transparent the <em>whole</em> surface is. A glass pane with a decal needs both. glTF specifies the multiply, and it is the only reading that lets a fade-out animate an existing material.</p>
+<p>Ignored entirely under <a href="gfx-blend.html#alpha_mode"><code>alpha_mode::opaque</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-alpha_cutoff"><span class="api-k">float</span> alpha_cutoff = <a href="gfx-blend.html#k_default_alpha_cutoff">k_default_alpha_cutoff</a></span></code></pre><div class="api-doc"><p>Under <a href="gfx-blend.html#alpha_mode"><code>alpha_mode::mask</code></a>, the coverage at which a fragment starts to exist. glTF's <code>alphaCutoff</code>, default 0.5.</p>
+<p><strong>A number in a buffer, unambiguously</strong> — the fragment stage reads it and nothing else does, which is 6.5's test passed on the first try. It is why masking needs no pipeline of its own in this engine (see <a href="gfx-blend.html#alpha_mode"><code>alpha_mode</code></a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-textured"><span class="api-k">bool</span> textured() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Does the albedo come from the image rather than from <code>tint</code>?</p>
+<p><strong>DERIVED, never stored</strong>, and that is the point of writing it as a function. Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>'s <a href="gfx-gpu_uniform.html#material_uniforms"><code>material_uniforms</code></a> carries a <code>textured</code> float beside the texture pointer, which is two fields that can disagree — and a material with <code>textured = 1</code> and no image bound draws the sampler's debug magenta, while one with <code>textured = 0</code> and an image bound silently ignores it. Neither is diagnosable at the point of the mistake.</p>
+<p>One field cannot contradict itself. The GPU still needs the flag as a number, and <a href="gfx-gpu_uniform.html#material_uniforms"><code>material_uniforms</code></a> still has it — but it is now <em>computed</em> at the push, from the only field that knows.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-normal_mapped"><span class="api-k">bool</span> normal_mapped() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Does this surface perturb its normal per pixel? <strong>Derived</strong>, for the same reason <code>textured()</code> is: one field cannot contradict itself, and a <code>normal_mapped</code> bool beside a separately-chosen handle is two opinions that can disagree (<a href="../lessons/06-05-material-system.html">6.5</a> §5).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-needs_sorting"><span class="api-k">bool</span> needs_sorting() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Does this surface need the sorted, depth-write-disabled pass?</p>
+<p><strong>Derived, and deliberately NOT "is it see-through"</strong> — masked geometry is see-through and belongs with the opaque draws, because a discarded fragment writes no depth and therefore occludes nothing, so no order can be wrong. Only <code>blend</code> makes draw order part of the answer, and only <code>blend</code> is what a renderer must sort for. Confusing the two costs a per-frame sort over every leaf in the scene for no benefit whatsoever.</p></div></div>
+<h4>Lesson 6.19: the rest of a glTF material</h4><p>Three more pictures of the surface, and the numbers that multiply them. Every default leaves a surface exactly as it was before the lesson.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="material-albedo_factor"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo_factor{1.0f, 1.0f, 1.0f}</span></code></pre><div class="api-doc"><p>Multiplies <code>albedo_map</code>, LINEAR. **Not <code>tint</code>**, which the map replaces (<a href="../lessons/03-09-textures.html">3.9</a>): a hand-made material that sets both has always been drawn with the map alone, and glTF's <code>baseColorFactor</code> means a multiplication. Two rules, so two fields.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-metallic_roughness_map"><a href="gfx-texture.html#texture_handle">texture_handle</a> metallic_roughness_map{}</span></code></pre><div class="api-doc"><p>Roughness in G and metallic in B, as LINEAR data, multiplying <a href="platform-platform.html#surface"><code>surface</code></a>'s.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-occlusion_map"><a href="gfx-texture.html#texture_handle">texture_handle</a> occlusion_map{}</span>
+<span id="material-occlusion_strength"><span class="api-k">float</span> occlusion_strength = 1.0f</span></code></pre><div class="api-doc"><p>How much of the sky each point can see, in R, as LINEAR data. Dims indirect light only. Often the same image as the one above.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-emissive"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> emissive{0.0f, 0.0f, 0.0f}</span>
+<span id="material-emissive_map"><a href="gfx-texture.html#texture_handle">texture_handle</a> emissive_map{}</span></code></pre><div class="api-doc"><p>Light the surface gives off, LINEAR, and free to exceed 1; and the picture that multiplies it, which is a colour and so sRGB-encoded.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="material-normal_scale"><span class="api-k">float</span> normal_scale = 1.0f</span></code></pre><div class="api-doc"><p>How steep <code>normal_map</code> is drawn: glTF's <code>normalTexture.scale</code>.</p></div></div>
+</section>
+<section class="api-i"><h3 id="material_handle">material_handle</h3>
+<pre class="api-sig"><code><span class="api-k">using</span> material_handle = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-material.html#material">material</a>&gt;</code></pre>
+<p>A reference to a material held in a <a href="gfx-material.html#material_pool"><code>material_pool</code></a>.</p>
+</section>
+<section class="api-i"><h3 id="material_pool">material_pool</h3>
+<pre class="api-sig"><code><span class="api-k">using</span> material_pool = pool&lt;<a href="gfx-material.html#material">material</a>&gt;</code></pre>
+<p>Storage for materials, for when many objects share one.</p>
+<p><strong>A pool is not automatically the right answer, and it is worth saying when it is.</strong> With one material per object, a <a href="gfx-material.html#material"><code>material</code></a> value on the object is simpler, cheaper and cannot dangle — which is why <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> holds one by value. The pool earns its place the moment objects SHARE: <code>ecs_swarm</code> gives two hundred drones the same appearance, and a handle makes that one material instead of two hundred copies of it (§6.5 measures what that saves).</p>
+<p>It is the same judgement Lesson <a href="../lessons/05-04-handles.html">5.4</a> made about meshes and 5.5 about images, arriving a third time — and the third time it is worth noticing that the rule is about <em>sharing</em>, not about size.</p>
+</section>
+<section class="api-i"><h3 id="bind_albedo">bind_albedo</h3>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture_binding">texture_binding</a> bind_albedo(<span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m, <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures)</code></pre>
+<p>Resolve a material's texture reference into something the fill loop can read.</p>
+<p><strong>This function is the whole handle/pointer story in four lines, and the separation it makes is the architectural point of this lesson:</strong></p>
+<ul><li>a <strong>handle</strong> is how you STORE a reference — durable, checkable, safe across a reallocation, and cheap to copy into a component or a file;</li><li>a <strong>pointer</strong> is how you USE one in an inner loop — a dereference, no lookup, no branch;</li><li>and the <strong>resolve</strong> is a named step that happens ONCE PER DRAW, between the two.</li></ul>
+<p>Getting that boundary wrong in either direction is a real cost. Store pointers and the scene dangles the first time a pool grows. Resolve inside the fill loop and you have added a bounds check and a generation compare to every pixel — Lesson <a href="../lessons/05-04-handles.html">5.4</a> measured what a handle lookup costs, and per-pixel is exactly where you cannot afford it.</p>
+<p>Returns an unbound binding for an invalid or stale handle, which is not an error: it is a surface with no image, and the fill falls back to <code>tint</code> exactly as it did before this lesson existed.</p>
+</section>
+<section class="api-i"><h3 id="bind_albedo_mipped">bind_albedo_mipped</h3>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture_binding">texture_binding</a> bind_albedo_mipped(
+    <span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m,
+    <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures,
+    <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a>* chain)</code></pre>
+<p>The same binding, with a mip chain attached. Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>.</p>
+<p>A separate function rather than a defaulted argument, because the chain does not live in the <a href="gfx-texture.html#texture_pool"><code>texture_pool</code></a> — it is built by whoever wanted mipmapping and owned by them. Making <a href="gfx-material.html#bind_albedo"><code>bind_albedo</code></a> take it would force every existing caller to pass a null, which is the sort of change that makes nineteen lessons of listings stop compiling to add one feature none of them use.</p>
+</section>
+<section class="api-i"><h3 id="bind_normal_map">bind_normal_map</h3>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture_binding">texture_binding</a> bind_normal_map(<span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m, <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures)</code></pre>
+<p>The same resolve, for the normal map — Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>.</p>
+<p>A second function rather than a second field on one binding, because the two images are independent: a surface may have an albedo and no normal map, a normal map and no albedo, both, or neither, and all four are ordinary. The fill loop reads whichever bindings are bound and falls back where they are not.</p>
+<p>Note that it resolves against the same pool and with the same sampler, so the per-draw cost is one extra pointer lookup and nothing else.</p>
+</section>
+<section class="api-i"><h3 id="surface_bindings">surface_bindings</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> surface_bindings</code></pre>
+<p>The three maps Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a> added, resolved together, because every caller that wants one of them wants them all.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="surface_bindings-metallic_roughness"><a href="gfx-texture.html#texture_binding">texture_binding</a> metallic_roughness{}</span>
+<span id="surface_bindings-occlusion"><a href="gfx-texture.html#texture_binding">texture_binding</a> occlusion{}</span>
+<span id="surface_bindings-emissive"><a href="gfx-texture.html#texture_binding">texture_binding</a> emissive{}</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="bind_surface_maps">bind_surface_maps</h3>
+<pre class="api-sig"><code><a href="gfx-material.html#surface_bindings">surface_bindings</a> bind_surface_maps(<span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m, <span class="api-k">const</span> <a href="gfx-texture.html#texture_pool">texture_pool</a>&amp; textures)</code></pre>
+
+</section>
+<section class="api-i"><h3 id="cull_of">cull_of</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-cull.html#cull_mode">cull_mode</a> cull_of(<span class="api-k">bool</span> mesh_is_closed, <span class="api-k">bool</span> want_two_sided = <span class="api-k">false</span>)</code></pre>
+<p>The cull mode a mesh's own geometry justifies.</p>
+<p>**<code>closed</code> was never material state, and this is where that gets fixed.** <a href="gfx-scene.html#scene_object"><code>scene_object::closed</code></a> has carried a hand-typed bool since Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>, and its doc comment predicted it would move onto the material in Module 6. It should not: it is a fact about the <em>mesh</em> — a cube is closed whatever colour you paint it — and <a href="gfx-mesh.html#validate"><code>validate()</code></a> already reports it, as <code>mesh_report::closed()</code>, from the geometry rather than taking anyone's word.</p>
+<p>What belongs to the material is the DECISION, not the fact. Back-face culling is only valid on a closed surface, so a sheet must not be culled; but a closed mesh may still be drawn two-sided deliberately (to see inside it, to debug a winding). Hence: the mesh supplies the fact, the caller supplies the intent, and this function is the one place the rule lives.</p>
+<p>Note what that means for the demo's <code>closed</code> flags. They stop being a promise somebody typed and become a cached answer — which is exactly the transition <code>demos/common/demo_scene.cpp</code> already made for the loaded model in Lesson <a href="../lessons/05-04-handles.html">5.4</a>, and now makes everywhere.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

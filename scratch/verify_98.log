@@ -1,0 +1,53 @@
+
+A. SAVED AS IT LIES IN MEMORY
+------------------------------------------------------------------------------
+  a renderable is 116 bytes, and the four of its mesh are the number 1048576, which means 'cube'
+  read by a program that makes its torus first, the same number means 'torus'
+  [PASS] every box in the level has become a ring
+
+B. THE COURTYARD FROM ITS FILE
+------------------------------------------------------------------------------
+  [PASS] read and written again, 19436 bytes are the same
+  the camera's angle a millionth of a degree smaller: 499 bytes of the picture change, one of them by 162
+  [PASS] the last digit of a number can be seen
+
+C. HOW MANY DIGITS A FLOAT NEEDS
+------------------------------------------------------------------------------
+  numbers that come back as they were, with 6 digits: 4.8 %, 7: 48.4, 8: 99.9, 9: 100.0
+  characters for a number, on average: 10.5 with nine digits always, 9.1 with as many as it needs
+  [PASS] six are not enough, and nine always are
+
+D. NUMBERS IN GERMANY
+------------------------------------------------------------------------------
+  printf writes 1.5 as 1,5, and strtod reads '1.5' as 1
+  our OBJ loader in that country: refuses the torus (0 vertices)
+  [PASS] both of them follow the country
+  [PASS] the scene is read and written as everywhere else
+
+E. WHAT VERSION CONTROL SHOWS
+------------------------------------------------------------------------------
+  the lantern moved by 20 cm: 2 lines, the old one and the new
+  [PASS] one fact, one line
+  something new at the beginning: 4 lines with names, and 172 if the entities were numbered
+  [PASS] numbers move when something is put before them
+
+F. ONE WRONG CHARACTER
+------------------------------------------------------------------------------
+  of 10000 files: 941 cannot be read, 8434 are read with a complaint and its line,
+  119 mean what they meant, and 506 mean something else and nobody can tell
+  [PASS] and no file brought the program down
+
+G. THE DISK IS FULL
+------------------------------------------------------------------------------
+  written over the old one: NO FAILURE, and 8192 bytes of the level are left
+  written beside it, then moved: reports a failure, and 19436 bytes of the level are left
+  [PASS] written over the old one, half a level is left and no whole one
+  [PASS] written beside it, the old one is as it was, and nothing lies about
+
+H. TWENTY THOUSAND THINGS
+------------------------------------------------------------------------------
+  made by code 1.7 ms; written 53.3 ms, 3.4 MB; read 26.5 ms, of which the text into a tree 13.3
+  the courtyard itself: 110 us
+  [PASS] a level is read faster than its first texture
+
+PASS: 12 checks, 0 failures

@@ -57,6 +57,7 @@ gjk --preset 3
 gltf_view --shadow 1 --cascades 3 --hdr --bloom --env --lights --pcf 2 --bumps 1
 gltf_view --alpha --mips --aa 2 --spec-aa --aniso 4
 gltf_view --model twisted.obj
+gltf_view --model lantern.glb --env --hdr --bloom
 hello_cube
 impulse --t 1
 impulse --scene 1 --t 1
@@ -69,6 +70,9 @@ manifold --preset 2
 mannequin --time 0.5
 mannequin --clip 1 --time 1.0 --fade 0.5
 plane --t 1
+queries --auto --t 5
+queries --scene 2 --auto --t 5
+queries --scene 3 --t 3
 ragdoll --t 2
 ragdoll --scene 1 --t 2
 rig --time 0.5

@@ -1,0 +1,134 @@
+  <nav class="lesson-nav" aria-label="Lesson navigation (top)">
+    <a class="prev-l" href="09-09-hot-reloading.html">
+      <span class="dir">← Previous</span>
+      <span class="ttl">9.9 — Hot Reloading</span>
+    </a>
+    <a class="idx-l" href="../index.html">
+      <span class="dir">Index</span>
+      <span class="ttl">All lessons</span>
+    </a>
+    <a class="next-l" href="09-11-gizmos.html">
+      <span class="dir">Next →</span>
+      <span class="ttl">9.11 — Transform Gizmos</span>
+    </a>
+  </nav>
+
+  <div class="lesson-head">
+    <div class="eyebrow">Module 9 — Professional Polish &amp; Capstone · Lesson 9.10</div>
+    <h1>The Editor: Hierarchy and Inspector</h1>
+    <p class="deck">
+      Press F1, and the running game is an editor. On the left everything in the level, on the right the thing you have selected, with a widget for every number in it. Drag one, and the lantern moves while you drag. Undo, duplicate, copy as text, play, stop, save. There is <strong>not one
+      line</strong> in it that knows what a lamp is, and undo is sixty lines for every change there is or ever will be. Both come from the same place: the text format of 9.8.
+    </p>
+
+    <div class="meta">
+      <dl>
+        <dt>Time</dt>
+        <dd>≈ @@HOURS@@ hours</dd>
+
+        <dt>Prereqs</dt>
+        <dd>
+          <a href="05-11-imgui-debug-draw.html">5.11 — Dear ImGui and Debug Draw</a>,
+          <a href="07-02-axis-angle.html">7.2 — Axis-Angle</a>,
+          <a href="09-05-renderer-assembled.html">9.5 — The Renderer, Assembled</a>,
+          <a href="09-08-scene-format.html">9.8 — A Scene Format</a>,
+          <a href="09-09-hot-reloading.html">9.9 — Hot Reloading</a>
+        </dd>
+
+        <dt>Files</dt>
+        <dd><code>engine/…/ui/edit_session</code>, <code>ui/world_editor</code> <em>(new)</em>, <code>ui/debug_ui</code>, <code>scene/scene_file</code>,
+            <code>scene/component_types.hpp</code>, <code>asset_store.hpp</code>, <code>renderable</code>, <code>demos/world</code>, <code>CMakeLists.txt</code>, the tests,
+            <code>scratch/verify_910.py</code> <em>(new)</em></dd>
+
+        <dt>Milestone</dt>
+        <dd>You move a lantern with the mouse, save, and <code>git diff</code> shows two lines.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <section class="objectives" aria-labelledby="obj-h">
+    <h2 id="obj-h">By the end of this lesson you will be able to…</h2>
+    <ul>
+      <li>…divide an editor into a half that has windows and a half that can be tested.</li>
+      <li>…draw an inspector for components that did not exist when you wrote it.</li>
+      <li>…give a program undo without writing a way back for any change.</li>
+      <li>…show a rotation as three angles without the numbers jumping under the hand.</li>
+      <li>…hang a thing on another so that it stays where it is.</li>
+      <li>…keep apart what a level is and what happens in it while it plays.</li>
+      <li>…let a monkey test a user interface.</li>
+    </ul>
+  </section>
+
+  <nav class="toc" aria-labelledby="toc-h">
+    <h2 id="toc-h">On this page</h2>
+    <ol>
+      <li><a href="#problem">The problem: numbers in the wrong window</a></li>
+      <li><a href="#intuition">Building intuition: hands and a head</a></li>
+      <li><a href="#tree">The tree</a></li>
+      <li><a href="#inspector">The inspector</a></li>
+      <li><a href="#undo">Undo</a></li>
+      <li><a href="#changes">Four changes that are not so simple</a></li>
+      <li><a href="#play">Play and stop</a></li>
+      <li><a href="#monkey">A monkey at the keyboard</a></li>
+      <li><a href="#card">ImGui on the card</a></li>
+      <li><a href="#pitfalls">Common pitfalls &amp; debugging</a></li>
+      <li><a href="#exercises">Exercises</a></li>
+      <li><a href="#listings">Complete code listings</a></li>
+      <li><a href="#build">Build &amp; run</a></li>
+      <li><a href="#recap">Recap &amp; next</a></li>
+      <li><a href="#reading">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="problem">1. The problem: numbers in the wrong window</h2>
+
+  <p>
+    Since 9.9 you change a number in a text file, and the picture follows a quarter of a second later. That is good for one lantern. Now furnish a room. You look for <code>entity "shelf 3"</code> among nine hundred lines, guess a number, look up, look down, guess again. Your eyes are in the picture, and your
+    hands are in another window.
+  </p>
+
+@@FIG_EDITOR@@
+
+  <p>
+    This is where we are going. It is the program from 9.5, running, with two panels over it.
+  </p>
+
+  <h2 id="intuition">2. Building intuition: hands and a head</h2>
+
+  <p>
+    Ask what an editor <em>is</em>, and you think of windows. But let us look at what it does, and close our eyes to the windows. Something is selected. It is moved, removed, copied. One changes one's mind. It is saved. None of this needs a window. It is a <strong>head</strong>, and it can be asked and tested like everything else in our engine.
+  </p>
+
+  <p>
+    What is left is <strong>hands</strong>: buttons and sliders that tell the head what somebody wants.
+  </p>
+
+@@FIG_PARTS@@
+
+  <p>
+    So we write two classes. <code>edit_session</code> does not include ImGui. <code>world_editor</code> does, and has almost no opinions. If you have written user interfaces before, you know why that matters. If you have not: a user interface is hard to test, and people's work is lost in the head, not in the hands.
+  </p>
+
+  <h2 id="tree">3. The tree</h2>
+
+  <p>
+    The registry knows for each entity what it hangs on (5.9). A tree needs it the other way round: what hangs on <em>this</em>? We build that anew in every frame, in one walk, with two arrays.
+  </p>
+
+@@SNIP:lists@@
+
+  <p>
+    <code>first_</code> has the first child for each entity, and <code>next_</code> the next one with the same parent. It is the linked list of 9.8 again, with numbers for pointers. We go through the entities <em>backwards</em>, because each one is put in front of the list, and so the lists come out forwards. For things without a parent
+    there is one place more, at the end.
+  </p>
+
+  <p>
+    Then we walk down from there, into every branch that is open, and note the rows. And of those, only the ones on the screen are drawn:
+  </p>
+
+  <pre><code class="lang-text">   100 things: 0.01 ms a frame,  584 vertices
+ 20000 things: 0.61 ms a frame, 1578 vertices</code></pre>
+
+  <p>
+    <code>ImGuiListClipper</code> does that. It asks how high one row is, looks at where the list is scrolled to, and says: draw 412 to 447. The rows must all have the same height, and you must be able to go to number 412 without having drawn 411. That is why we collect them first.
+  </p>

@@ -115,7 +115,7 @@
             <code>scratch/verify_617b.cpp</code> <em>(new)</em></dd>
 
         <dt>Milestone</dt>
-        <dd>The engine has lamps. <strong>50 checks green</strong>, on the GPU and off it; the
+        <dd>The engine has lamps. <strong>51 checks green</strong>, on the GPU and off it; the
             inverse square measured as the same power through spheres of 0.5, 2 and 8 metres to
             2.6&nbsp;×&nbsp;10<sup>−6</sup>; a derived perspective bias with <strong>zero</strong>
             acne and <strong>zero</strong> leaks over 411,075 points judged by ray-casting; CPU and
@@ -4225,7 +4225,9 @@
         near-clipped polygon first; a triangle that never touched the band takes exactly the path it
         always took, bit for bit. <code>clip_stats::guard_clipped</code> counts the ones that did.</li>
     <li><strong>The reference render proves it.</strong> §D compares the eight-frame golden render
-        byte for byte: 1,382,416 bytes, <strong>0</strong> differing, E917C06C. No frame in Modules 3
+        byte for byte: 1,382,416 bytes, <strong>0</strong> differing, E917C06C. (That is on the Mac which
+        drew it. An x86-64 processor rounds two of those bytes the other way, each by one, and the
+        harness allows for that and for nothing more.) No frame in Modules 3
         to 6 ever reached the band, so none of them changes; and the harnesses of every later lesson
         agree (§11).</li>
   </ul>
@@ -24399,6 +24401,29 @@ std::string slurp(const char* path)
     return s.str();
 }
 
+/// How two pictures differ: in how many bytes, and by how much at most. scratch/shot_52.ppm was drawn on an Apple
+/// Silicon Mac, and another processor rounds a last bit differently here and there (9.2). On x86-64 that is two
+/// bytes of 1,382,416, each out by one. So a handful may be out by one, and none by more.
+struct picture_difference
+{
+    std::size_t bytes = 0;
+    int worst = 0;
+    [[nodiscard]] bool only_rounding() const { return bytes &lt;= 16 &amp;&amp; worst &lt;= 1; }
+};
+
+picture_difference compare_pictures(const std::string&amp; a, const std::string&amp; b)
+{
+    if (a.empty() || a.size() != b.size()) { return {a.size() + b.size(), 255}; }
+    picture_difference d;
+    for (std::size_t i = 0; i &lt; a.size(); ++i)
+    {
+        const int by = std::abs(static_cast&lt;int&gt;(static_cast&lt;unsigned char&gt;(a[i])) - static_cast&lt;int&gt;(static_cast&lt;unsigned char&gt;(b[i])));
+        d.bytes += by != 0 ? 1u : 0u;
+        d.worst = by &gt; d.worst ? by : d.worst;
+    }
+    return d;
+}
+
 void section_d()
 {
     section(&quot;D  ONE BRDF, TWO KINDS OF LIGHT — and the golden, which cannot see this&quot;);
@@ -24474,18 +24499,13 @@ void section_d()
     const std::string golden = slurp(&quot;scratch/shot_52.ppm&quot;);
     if (golden.empty())
     {
-        std::printf(&quot;  [skip] no scratch/shot_52.ppm here. It is one machine&#x27;s render and is not in\n&quot;
-                    &quot;         the repository, so there is nothing on this one to compare with.\n&quot;);
+        std::printf(&quot;  [skip] no scratch/shot_52.ppm here, so there is nothing to compare with.\n&quot;);
         return;
     }
-    std::size_t differing = (ours.size() == golden.size()) ? 0u : ours.size() + golden.size();
-    if (differing == 0)
-    {
-        for (std::size_t i = 0; i &lt; ours.size(); ++i) { differing += (ours[i] != golden[i]) ? 1u : 0u; }
-    }
-    checkf(rc == 0 &amp;&amp; !ours.empty() &amp;&amp; differing == 0,
-           &quot;the reference render is BYTE-IDENTICAL (%zu bytes, %zu differing) — golden E917C06C&quot;,
-           ours.size(), differing);
+    const picture_difference d = compare_pictures(ours, golden);
+    checkf(rc == 0 &amp;&amp; d.only_rounding(),
+           &quot;the reference render is the golden E917C06C (%zu bytes; %zu differ, by %d at most)&quot;,
+           ours.size(), d.bytes, d.worst);
     std::string flipped = golden;
     if (!flipped.empty()) { flipped[flipped.size() / 2] ^= 0x01; }
     std::size_t control = 0;
@@ -24494,6 +24514,8 @@ void section_d()
         control += (flipped[i] != golden[i]) ? 1u : 0u;
     }
     checkf(control == 1, &quot;control: one flipped bit reports %zu differing byte&quot;, control);
+    if (!flipped.empty()) { flipped[flipped.size() / 2] ^= 0x40; }
+    checkf(!compare_pictures(flipped, golden).only_rounding(), &quot;control: one byte that is out by more than one is no rounding&quot;);
 }
 
 // ===========================================================================
@@ -26235,7 +26257,7 @@ ENGINE_CFLAGS="-O2 -DNDEBUG" sh scratch/build_verify_617b.sh   # for §J's timin
   <h3>Expected result</h3>
 
   <p>
-    The harness ends with <code>50 checks, 0 failure(s)</code>. §A–§E need no GPU; from §F onwards it
+    The harness ends with <code>51 checks, 0 failure(s)</code>. §A–§E need no GPU; from §F onwards it
     prints the device it found (<code>device: metal; colour RGBA32F; depth D32_FLOAT</code> on a Mac)
     and the GPU sections run. The tables to read are §F's four bias policies — 19,502 acne with no
     bias, 0 and 50 for 6.8's formula, 0 and 0 derived — and §G's distance histogram, whose every

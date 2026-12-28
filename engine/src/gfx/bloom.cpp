@@ -9,6 +9,8 @@
 
 #include <engine/gfx/bloom.hpp>
 
+#include <engine/core/jobs.hpp>
+
 #include <cmath>
 
 namespace engine {
@@ -146,10 +148,9 @@ std::size_t bloom_pyramid::texels() const
 // ---- The stages -------------------------------------------------------------
 
 void bright_pass(const hdr_buffer& src, hdr_buffer& dst,
-                 const bloom_settings& s, float exposure)
+                 const bloom_settings& s, float exposure, job_system* jobs)
 {
-    for (int y = 0; y < dst.height(); ++y)
-    {
+    parallel_each(jobs, dst.height(), 8, [&](int y) {
         linear_rgb* out = dst.row(y);
         for (int x = 0; x < dst.width(); ++x)
         {
@@ -191,23 +192,22 @@ void bright_pass(const hdr_buffer& src, hdr_buffer& dst,
 
             out[x] = {c.r * scale, c.g * scale, c.b * scale};
         }
-    }
+    });
 }
 
-void downsample(const hdr_buffer& src, hdr_buffer& dst)
+void downsample(const hdr_buffer& src, hdr_buffer& dst, job_system* jobs)
 {
-    for (int y = 0; y < dst.height(); ++y)
-    {
+    parallel_each(jobs, dst.height(), 8, [&](int y) {
         linear_rgb* out = dst.row(y);
         for (int x = 0; x < dst.width(); ++x)
         {
             out[x] = sample_bilinear(src, static_cast<float>(x * 2 + 1),
                                           static_cast<float>(y * 2 + 1));
         }
-    }
+    });
 }
 
-void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius)
+void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius, job_system* jobs)
 {
     // The 1-2-1 tent, as an outer product. `[1 2 1] x [1 2 1] / 16` is the 3x3
     // kernel, and it sums to 1 — so the filter neither brightens nor darkens what
@@ -215,8 +215,7 @@ void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius)
     // else about this function.
     static constexpr float k_tent[3] = {1.0f, 2.0f, 1.0f};
 
-    for (int y = 0; y < dst.height(); ++y)
-    {
+    parallel_each(jobs, dst.height(), 8, [&](int y) {
         linear_rgb* out = dst.row(y);
         for (int x = 0; x < dst.width(); ++x)
         {
@@ -248,11 +247,11 @@ void upsample_add(const hdr_buffer& small, hdr_buffer& dst, float radius)
             // one, and therefore the line that produces the power-law tail.
             out[x] = {out[x].r + acc.r, out[x].g + acc.g, out[x].b + acc.b};
         }
-    }
+    });
 }
 
 void compute_bloom(const hdr_buffer& src, bloom_pyramid& py,
-                   const bloom_settings& s, float exposure)
+                   const bloom_settings& s, float exposure, job_system* jobs)
 {
     py.resize(src.width(), src.height(), s.levels);
     if (py.empty()) { return; }
@@ -262,10 +261,10 @@ void compute_bloom(const hdr_buffer& src, bloom_pyramid& py,
     // DOWN. The bright pass writes level 0 while halving, so it replaces the
     // first downsample rather than preceding it — one full-resolution read of the
     // scene buffer for the whole chain.
-    bright_pass(src, py.level(0), s, exposure);
+    bright_pass(src, py.level(0), s, exposure, jobs);
     for (int i = 1; i < n; ++i)
     {
-        downsample(py.level(i - 1), py.level(i));
+        downsample(py.level(i - 1), py.level(i), jobs);
     }
 
     // UP. From the smallest level back to level 0, each one added into the level
@@ -275,7 +274,7 @@ void compute_bloom(const hdr_buffer& src, bloom_pyramid& py,
     // why the chain cannot be run twice without a fresh bright pass.
     for (int i = n - 1; i > 0; --i)
     {
-        upsample_add(py.level(i), py.level(i - 1), s.radius);
+        upsample_add(py.level(i), py.level(i - 1), s.radius, jobs);
     }
 }
 

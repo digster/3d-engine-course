@@ -5,12 +5,226 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  short_taps: A KEY THAT GOES DOWN AND UP BETWEEN TWO FRAMES COUNTS AS DOWN FOR ONE FRAME.
+        (9.14 §5.3; the debt named in 1.2 §3.6.) input::feed_event remembers it; the app must hand every event on, as before.
+  the_level_can_be_won: A LEVEL HAS ITS AUTHOR'S MARKS (`way N`) IN IT, AND A TEST WALKS ALONG THEM.
+        (9.14 §6.) game.the_level_can_be_won. After each change of assets/lamplighter.scene run ctest -R game.
+  rules_know_no_window: A GAME'S RULES ARE A LIBRARY OF THEIR OWN, WITHOUT KEYS, CAMERA OR SOUND; main.cpp IS HANDS, EYES AND EARS.
+        (9.14 §2; pong and collector had the beginnings.) step(controls, h) and a list of what is to be heard. So that a test can
+        play.
+  physics_in_a_level: `solid` AND `falling` ARE COMPONENTS; physics_scene READS THEM. ORDER: read_scene, rebuild_and_resolve, begin().
+        (9.14 §5.1.) add_physics_components(types) makes them known to scene files and the editor. solid = its mesh and every mesh
+        below it, for ever; falling = a box or ball round its mesh, with a mass. Each step: walk() for walkers, then step(h); for each
+        picture place(alpha), then resolve again.
+  names_in_comments: `type::member` AND `name()` IN A COMMENT MUST EXIST.
+        (9.13 §5.3.) What is deliberately not there is written without brackets, or goes into NOT_OURS.
+  blank_line_means: A DECLARATION WITHOUT A COMMENT DIRECTLY UNDER ANOTHER SHARES ITS `///`; A BLANK LINE ENDS THAT; A `///<` IS NEVER SHARED.
+        (9.13 §4.) And nothing between a comment and its declaration, not even a forward declaration.
+  what_needs_a_comment: EVERY PUBLIC TYPE, FREE FUNCTION AND CONSTANT HAS A `///`. MEMBERS, OPERATORS AND name_of NEED NONE.
+        (9.13 §5.2.) The first sentence says what the thing is: it is what stands in the list.
+  docs_from_headers: docs/api/ AND docs/guide.html ARE WRITTEN BY tools/apidoc.py. NEVER EDIT THEM; RUN IT AFTER CHANGING A PUBLIC HEADER, first_game OR tools/guide.in.html.
+        (9.13.) CI and ctest (docs.api_is_current) run --check. The generated pages are committed, so that the site has no build
+        step.
+  vs_ps_registers: A PIXEL SHADER MUST READ EVERY OUTPUT OF ITS VERTEX SHADER THAT COMES BEFORE THE LAST ONE IT NEEDS; SV_Position COMES LAST.
+        (9.12 §8.1.) Otherwise Direct3D 12 refuses the pair. tests/shader_linkage.py compares; new pairs go into its PAIRS.
+  license_where_fetched: engine_license(...) STANDS WHERE THE DEPENDENCY IS FETCHED.
+        (9.12 §3.1.) tests/package.py knows the list as well: a new dependency must be added there.
+  ship_build: PACKAGES COME FROM A BUILD DIRECTORY OF THEIR OWN WITH -DENGINE_SHIP=ON; ON LINUX, BUILT IN AN OLD SYSTEM.
+        (9.12 §4.) packaging/old-linux.Dockerfile, Debian 12. glibc: what is needed is the largest label of any symbol used.
+  write_where: A PROGRAM WRITES TO user_file(...), AND NEVER BESIDE ITSELF.
+        (9.12 §6.1.) The directory has the program's NAME, which is chosen once.
+  on_its_own: A PROGRAM IS "ON ITS OWN" WHEN build_tree.txt IS NOT BESIDE IT. THEN IT KEEPS A LOG AND SHOWS ITS FIRST ERROR IN A WINDOW.
+        (9.12 §6.) Never a window from a headless run. The name, version and identifier come from engine_package through
+        ENGINE_MAIN.
+  typed_numbers: NUMBERS THAT A HAND HAS MADE ARE ROUNDED TO BELOW ONE PIXEL, BY DIVIDING BY A POWER OF TEN IN double.
+        (9.11 §5.2.) 1913 * 0.001f is not the float nearest to 1.913.
+  mouse_order: THE MOUSE BELONGS TO PANELS FIRST, THEN TO A HANDLE, THEN TO THE CAMERA; A CLICK IS A PRESS AND A RELEASE AT ONE PLACE.
+        (9.11 §9.) ui.wants_mouse(), world_hands::update's return value, and then orbit.
+  drag_from_start: A DRAG IS WORKED OUT FROM WHERE IT BEGAN, NOT FROM THE LAST FRAME.
+        (9.11 §5.) Rounding each frame's little piece rounds it to nothing. Cancel is one assignment. A ring's angle is the
+        exception: it is added up, unrounded, to go round more than once.
+  gizmo_no_window: PICKING AND HANDLES GET A lens AND THE MOUSE IN PIXELS, AND KNOW NO WINDOW.
+        (9.11.) gfx/lens.hpp is the only place that turns a pixel into a ray and back. SDL's mouse is in window units:
+        multiply by SDL_GetWindowPixelDensity.
+  imgui_on_card: ImGui WITH world_renderer: ui.begin_frame, PANELS, ui.send(), THEN draw(…, on_top = ui.record).
+        (9.10 §9.) send uses a command buffer of its own, before the frame's.
+  looking_is_no_change: WHAT IS COMPUTED EACH FRAME (A VIEW, AN ANIMATION) GOES INTO world_transform OR A GENERATED ENTITY, NEVER INTO A LEVEL COMPONENT.
+        (9.10 §7.) Otherwise looking round makes the level "not saved". Systems that write level data run only while
+        session.playing().
+  undo_is_text: A STEP OF UNDO IS THE LEVEL AS TEXT. CALL commit("what") WHEN SOMEBODY HAS LET GO; ONCE TOO OFTEN IS HARMLESS.
+        (9.10 §5.) After undo, redo and stop the registry is a new one: entity handles are dead, and on_new_world puts back
+        what is `generated`. The selection is remembered by its place in the text.
+  editor_halves: WHAT AN EDITOR DOES IS IN edit_session (NO ImGui, TESTED); WHAT IT SHOWS IS IN world_editor.
+        (9.10.) A new action is a function of the session with a test, and then a button. Buttons that change the shape of the
+        world use `later`: nothing is removed while a loop stands on it.
+  shader_needs: A NEW SHADER MUST READ AS MANY TEXTURES AND BUFFERS AS THE FIRST ONE DID, OR IT IS REFUSED.
+        (9.9 §9.) What is bound is C++. world_renderer compares shader_resources. A new shader goes into k_shader_files.
+  build_note: build_tree.txt BESIDE A PROGRAM MEANS "IN DEVELOPMENT": ORIGINALS FIRST, AND LIVE RELOAD WORKS. NEVER SHIP IT.
+        (9.9 §6.) Written by engine_use_assets; read by engine::this_build(). search_path::standard() puts <source>/assets
+        first. 9.12 must leave it out. The shaders' finished mark is shaders_of_<dir>_<config>.stamp.
+  handles_stay: A RELOAD KEEPS HANDLES. WHOEVER COPIES DATA OUT OF AN ASSET OWES IT AN UPDATE.
+        (9.9 §4.) The card: world_renderer::changed. Parts of a model: refresh_model. Derived meshes: unloaded. ENTITY handles
+        do not survive a level that is read again: look them up afterwards.
+  new_before_old: WHAT IS REPLACED WHILE RUNNING IS COMPLETE BEFORE THE OLD ONE GOES: FILES, ASSETS, SHADERS, LEVELS.
+        (9.9.) asset_store::reload reads into a store of its own and adopts it by name; reload_shaders makes all of
+        shader_programs again and swaps a pointer; world reads a level into a fresh registry and moves. Do it between frames.
+  warnings_are_seen: THE ENGINE SHOWS ITS WARNINGS BY DEFAULT (configure_logging BEGINS AT warn).
+        (9.8, correcting 5.3.) So a warning must be worth reading: no program of ours prints one when nothing is wrong.
+  numbers_as_text: A NUMBER GOES INTO A FILE WITH text_writer::number AND COMES OUT WITH read_number.
+        (9.8.) The shortest digits that come back the same; no country's comma. strtod and printf follow setlocale.
+  save_file: FILES ARE REPLACED WITH engine::save_file, NOT WITH SDL_SaveFile.
+        (9.8.) Beside the old one, flushed, closed, renamed. SDL_SaveFile (3.4.12) returns true on a full disk.
+  generated: WHAT THE PROGRAM MAKES AND WILL MAKE AGAIN GETS THE TAG generated, AND IS NOT SAVED, NOR WHAT HANGS ON IT.
+        (9.8.) Parts of a model, the skin of a character, crowds. spawn_model does it.
+  describe_components: A COMPONENT THAT IS SAVED IS DESCRIBED ONCE: types.add<T>("name", {field<&T::member>("member")}). ANY OTHER IS types.skip<T>().
+        (9.8.) Neither is a problem when saving. Engine types: add_engine_components in scene_file.cpp. Give a component
+        another member and scene.no_member_is_forgotten fails until it is described. 9.10's inspector walks the same table.
+  scene_format: A WORLD IS SAVED AS TEXT, ONE FACT A LINE: engine/scene/scene_file.hpp. THE SAME WORLD GIVES THE SAME BYTES.
+        (9.8.) Children stand in their parent's braces; other references are names; meshes and textures by their name in the
+        store; a model as "model { file x.glb }". Defaults and everything derived are left out, so a DEFAULT IS PART OF THE
+        FORMAT. Angles in degrees, rotations four numbers with w first (three = degrees about x y z, for typing). Problems
+        are reported with their line, unknown components are kept, unknown fields only reported. Version 1; it goes up
+        only when a MEANING changes (renames: field(...).formerly("old")).
+  job_closures: A JOB HOLDS WHAT IT CAPTURED, 64 BYTES AT MOST. MORE: CAPTURE A POINTER.
+        (9.7.) submit is a template with a static_assert; jobs come from a block_pool under the system's lock. Asking the
+        heap here and giving back on a worker costs 170 ns, 25 times a malloc and free on one thread.
+  poison: AN ALLOCATOR OF OURS TELLS ADDRESSSANITIZER WHAT BELONGS TO NOBODY: ENGINE_FORBID, ENGINE_PERMIT.
+        (9.7 §8.) engine/core/poison.hpp; nothing in other builds. core.what_was_given_back_is_forbidden asks.
+  scratch_is_lent: A FUNCTION THAT NEEDS SCRATCH MEMORY TAKES AN arena* LAST, AND OPENS A SCOPE. NO static thread_local LISTS.
+        (9.7.) nullptr means it makes its own and gives it back. The caller decides how long a RESULT lives.
+  memory_choice: CHOOSE BY LIFETIME: VARIABLE, MEMBER, REUSED VECTOR, HANDLE POOL, ARENA, BLOCK POOL, AND new IS FINE.
+        (9.7 §9.) arena for what is needed until something ends (scopes inside scopes; trivially destructible types
+        only; arena_vector for the standard containers; reset once a frame and it keeps one block). block_pool for
+        many of one kind that must not move. engine::pool (5.4) moves things and hands out handles. A frame of ours
+        allocates nothing: keep it so, and count (scratch/verify_97.py --frames) before writing an allocator.
+  measuring: EXPECT, THEN MEASURE; COMPARE; BEST OR MEDIAN OF SEVERAL STARTS; THE BUILD YOU SHIP; ONE CHANGE.
+        (9.6 §9.) A profile that is flat, or a frame in which somebody else is slowest, is where to stop. An optimisation
+        not made is written down: sub-stepping (9.6 §8).
+  casters_by_mesh: SHADOW CASTERS ARE DRAWN BY THE MESH: gpu_instanced_depth, PLACEMENTS IN THE ONE INSTANCE BUFFER OF THE FRAME.
+        (9.6.) A depth pass sees no materials. scene_instanced.vert with shadow.frag, so no shader of its own.
+        9 us a draw on lavapipe: 2 ms in the courtyard, 112 with four thousand things more.
+  gpu_timing: SDL_GPU HAS NO TIMESTAMPS: execute_one_by_one SUBMITS AND WAITS AFTER EACH PASS. COMPARE, DO NOT ADD UP.
+        (9.6.) world --passes; world_renderer::time_next_frame and pass_costs, only without a window. The entry
+        "nothing at all" is the limit of what the others mean. Every pass of the frame graph is a debug group.
+  denormals: DENORMALS ARE OFF ON EVERY THREAD OF OURS. A THREAD YOU START YOURSELF CALLS flush_denormals().
+        (9.6.) platform::start, job workers, the mixer's callback and the test runner do. On Linux a thread inherits
+        the setting from its maker; on Windows it does not. Why: a packed division of a vec3 takes two lanes of
+        stack leftovers along, half a pointer is a denormal float, and one costs a hundred cycles.
+  zones: ENGINE_ZONE("name") ROUND WHAT TAKES MICROSECONDS; NEVER INSIDE A LOOP OVER PIXELS. NAMES ARE LITERALS.
+        (9.6.) engine/core/timeline.hpp. 66 ns each while recording, one relaxed load while not, so they stay in the
+        code. `--timeline FILE` in every program (platform::start), Chrome's JSON for ui.perfetto.dev. Each thread
+        writes its own buffer; start, stop, lanes, totals and save are for one thread. timeline::add for what is not
+        a scope. The namespace is `timeline` because engine::trace is a matrix's.
+  skipped_is_not_passed: A TEST THAT CANNOT RUN SAYS SKIPPED (EXIT 77), AND ONE PLACE TREATS THAT AS A FAILURE.
+        (9.5.) tests/gpu, label gpu: test::why_not in check.hpp, SKIP_RETURN_CODE and SKIP_REGULAR_EXPRESSION in
+        CMake; run-gpu.sh fails on the word. SDL_VIDEODRIVER=offscreen has a card and no display; dummy has neither.
+        No test compares with another machine's picture except golden.world, which may be out by 3 steps.
+  no_pointer_into_vector: WHAT HANDS OUT POINTERS TO ITS ELEMENTS MAY NOT BE A VECTOR.
+        (9.5.) gpu_assets keeps deques: they grow at the end without moving anything.
+  recorded_uploads: AN UPLOAD IS RECORDED, NOT RUN: WRITE NO PART OF A STAGING BUFFER TWICE IN ONE COMMAND BUFFER.
+        (9.5.) create_cube mapped one face-sized buffer six times and every face became the last. Give each upload its
+        own offset in one buffer, or map with cycle = true. 6.15 has a note.
+  scene_pass_order: SOLIDS TOGETHER, SOLIDS ONE BY ONE, SKY, GLASS FROM THE BACK, SPARKS. ONE PASS.
+        (9.5.) Only the solids write depth. The sky's triangle is at depth 1 exactly: LESS_OR_EQUAL, and cull none.
+        Glass is sorted by depth along the view, by the middle of its box, with a stable sort. Culling and
+        instancing may change the work and never the picture; shadow casters are culled by the LIGHT's frustum.
+  world_renderer: A PROGRAM DRAWS ON THE CARD THROUGH world_renderer, WHICH READS COMPONENTS AND WRITES NONE.
+        (9.5.) It looks for world_transform with renderable, local_light, camera (+ active_camera). No add_light,
+        no per-entity call. Meshes and textures go up when first drawn; tell it `changed(handle)` when you write to
+        one (asset_store::edit_mesh) and `forget_unloaded` when something is unloaded. set_sky(sky_settings) shows
+        the sun and does not light with it: the sun is frame_settings::sun. Anything more goes through `on_top`,
+        called at the end of the last pass. Limits: one sampler for all surfaces, 64 lamps, 4 spot and 2 point
+        shadows by default, 21 shadow passes at most (create refuses more), glass casts no shadow.
+  raster_bands: THE RASTERIZER IS SHARED OUT BY ROWS: fill_style::first_row, last_row.
+        (9.4.) Every band draws all the triangles; k_band_rows = 16, even because of 2x2 quads (6.10). Binning is
+        exercise 3.
+  deterministic_threads: THE RESULT DOES NOT DEPEND ON THE NUMBER OF THREADS, TO THE BIT.
+        (9.4.) Cut by the grain, never by threads(); reduce with parallel_reduce, which joins in order. Goldens and
+        unit tests run the parallel paths. Two hundred thousand floats added in the order threads finish gave 14
+        different sums in 200 tries.
+  jobs: A FUNCTION THAT CAN SHARE ITS WORK TAKES A job_system* LAST, nullptr BY DEFAULT. THERE IS NO GLOBAL ONE.
+        (9.4.) parallel_for(count, grain, body(first, last)); parallel_each(jobs, rows, grain, body(i)); submit and
+        wait on a job_group. A piece writes only its own. The body is const. Aim for pieces of 5 to 500 us and at
+        least ten for each thread: handing one out costs 22 ns, waking a thread 9 us for the waker and 19 until it
+        arrives. A loop shorter than 50 us wakes nobody. wait(group) runs that group's jobs and nobody else's.
+  only_ours: A TEST THAT WRITES A FILE PUTS test::only_ours IN ITS NAME, AND NO TEST ASSUMES THAT ANOTHER THREAD HAD A TURN.
+        (9.3.) Several copies run at once (mutate.py, two build directories). Loop until the other side has done
+        enough, with a yield, instead of checking afterwards that it did.
+  two_writes: TO ASK "WHO CAME FIRST" ACROSS TWO VARIABLES, BOTH SIDES WRITE ONE OF THEM.
+        (9.3.) Write A then read B, against write B then read A: with release and acquire both can miss
+        (store buffers, 10 % of tries here). Either seq_cst on all four, or make the read a fetch_add(0). See
+        mixer::state::wait_for_the_reader. ThreadSanitizer cannot see this mistake.
+  no_waiting_audio: THE AUDIO THREAD WAITS FOR NOBODY. NOBODY WITH A DEADLINE WAITS FOR ANYBODY WITHOUT ONE.
+        (9.3.) No mutex in the mixer: commands through spsc_queue, `ended[slot]` back. At most three starts and
+        stops can be outstanding for a slot, so 3 x max_voices places are reserved and those pushes cannot fail;
+        gains may be refused (commands_refused). stop_sound and stop_all may wait for the buffer being mixed.
+  threads: EVERYTHING THAT CHANGES HAS ONE OWNING THREAD; WHAT DOES NOT CHANGE IS FREE FOR ALL; THE TABLE IS ON THE CONVENTIONS PAGE.
+        (9.3.) Anybody: maths, queries, culling, clip sampling, loaders into their own result, logging. One thread
+        at a time: registry, asset_store, body_world, solvers. The mixer: the thread that opened it, except
+        mix_into. Main thread: windows, events, ImGui. A GPU command buffer: the thread that acquired it (SDL).
+        `thread_owner` + ENGINE_ASSERT(owner_.here()) enforces it in debug builds. No `mutable` and no non-const
+        static in engine/, except thread_local scratch and atomics. A std::thread that calls SDL ends with
+        SDL_CleanupTLS().
+  empty_is_none: AN EMPTY LIST MEANS NONE. "ALL OF THEM" IS ANOTHER FUNCTION.
+        (9.2.) batch_instances(items, {}, ...) drew everything when everything was culled, from 6.16 to 9.2.
+  dlls: WINDOWS NEEDS SDL3.dll BESIDE EVERY PROGRAM: engine_copy_dlls() ENDS EACH CMakeLists THAT MAKES ONE.
+        (9.2.) cmake/EngineHelpers.cmake. A new directory with executables calls it last. Until 9.2 nothing did
+        it and CI, which only compiled there, was green. Exit code 0xc0000135 is "DLL not found".
+  fp_contract: -ffp-contract=off IN THE WHOLE PROGRAM: a*b - c*d IS EXACTLY -(c*d - a*b).
+        (9.2.) cmake/BuildRules.cmake. ARM always has fused multiply-add and GCC and Clang use it unasked; with
+        one product unrounded, 8.14's two neighbours can both refuse a ray on their edge (4.2 % of rays aimed at
+        an edge, on every Mac, since 8.14). VS2022 does not contract unless told. 9 % of the software render, 5 %
+        of physics where there is an fma instruction. Also what made ragdoll, character and courtyard differ
+        between machines. Test: math.swapping_the_two_sides_only_changes_the_sign, which can only fail where
+        there is something to fuse.
+  goldens: A GOLDEN IS 64 x 36 BLOCK AVERAGES, 0.75 OF A STEP, AND SOMEBODY LOOKED AT IT.
+        (9.2.) tests/golden/*.ppm, `cmake --build build --target bless`, look at the diff. One rounding of a
+        whole step costs 0.5, scattered last bits under 0.02, one wrong pixel about 4. No demo that prints a time. A picture must survive
+        `verify_92.py --elsewhere` (another platform's sinf): physics does until things land. *.ppm is `binary` in
+        .gitattributes, or Windows rewrites the ones without a zero byte.
+  mutation: A NEW TEST IS WORTH WHAT IT CATCHES: tests/mutate.py PLANTS BUGS AND NAMES THE SURVIVORS.
+        (9.2.) Fifty entries (file, old, new, what, reason if known to be harmless); swaps one object before
+        libengine.a; 45 s on four cores; needs Makefiles or Ninja (compile_commands.json, tests/link.txt). Add an
+        entry with each subsystem. "stale" means the line has been rewritten: re-plant it. Not in CI.
+  tests: A TEST IS TRUE ON EVERY MACHINE UNLESS SOMETHING IS BROKEN. MEASUREMENTS STAY IN THE HARNESS.
+        (9.2.) tests/unit/<group>.cpp, one ctest per group, `engine_tests group.name --seed N`. No timings, no
+        struct sizes, no hashes of pictures. Prefer a law or a slower twin on random input (for_random) to an
+        example; take expected numbers from outside the program. Tolerances are worked out and written down.
+        Every bug that got out comes back as a test, written first. A lesson from 9.2 on adds its regression-worthy
+        checks to tests/unit and its numbers to scratch/verify_NN.
+  checked_stl: THE STANDARD LIBRARY CHECKS EVERY INDEX EXCEPT IN Release.
+        (9.1.) _GLIBCXX_ASSERTIONS, _LIBCPP_HARDENING_MODE_FAST, _MSVC_STL_HARDENING. No ABI change, 1-4 % of
+        time, 75 KB of messages. Never _GLIBCXX_DEBUG or _ITERATOR_DEBUG_LEVEL by halves: those change layouts.
+  format: .clang-format DESCRIBES THE CODE THERE IS, AND CHECKS ONLY THE LINES A CHANGE TOUCHES.
+        (9.1.) `git clang-format` before committing; .github/scripts/check-format.sh in CI. ColumnLimit 0:
+        line breaks are the author's. Never reformat a file wholesale: every page prints whole files.
+  compile_fail: A RULE HAS A PROGRAM THAT BREAKS IT, AND THE TEST LOOKS FOR THE COMPILER'S WORDS, NEVER A FLAG'S NAME.
+        (9.1.) tests/build_rules/, ctest, each file an OBJECT target built by the real build. The failing
+        command line is echoed with every flag in it, so a pattern like "Wshadow" matches any failure. See
+        each test fail once with its rule taken away. MSVC says "warning C4456" after "error C2220".
+  warnings: A WARNING IS AN ERROR IN CI AND A SUGGESTION ON YOUR MACHINE; THE ENGINE IS STRICT, THE DEMOS ARE NOT.
+        (9.1.) ENGINE_WERROR (COMPILE_WARNING_AS_ERROR). engine_set_warnings(t STRICT) adds -Wconversion
+        -Wsign-conversion -Wdouble-promotion -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual
+        -Wcast-qual -Wcast-align -Wundef, and names -Wimplicit-int-float-conversion for Clang because Apple's
+        leaves it out of -Wconversion. Not -Wuseless-cast: its verdict depends on the platform's typedefs.
+        Third-party headers are SYSTEM through engine_system_headers. A template's warning is reported
+        against the file it is WRITTEN in: never count warnings by path.
+  build_rules: EXCEPTIONS AND RTTI ARE OFF IN THE WHOLE PROGRAM, AND THE DIRECTORY SAYS SO, NOT EACH TARGET.
+        (9.1.) cmake/BuildRules.cmake, included after the third-party targets and before engine/. A throw
+        that meets code compiled with -fno-exceptions does NOT stop: the unwind table is still there and the
+        handler list is not, so it goes past, runs no destructors, and `noexcept` (an entry in that list) is
+        ignored. With no `catch` in the program it ends at the throw, stack intact. A game that uses exceptions
+        catches before returning to the engine, callbacks included. MSVC: strip /EHsc from CMAKE_CXX_FLAGS
+        first, then /EHs-c- /GR- and _HAS_EXCEPTIONS=0. add_compile_definitions reaches targets that already
+        exist in the directory; add_compile_options does not. The reasons are about seeing failure, not speed.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
         (2026-12-28.) sandbox and particles released objects through a freed device: silent on Metal,
         a hang on exit on Vulkan (the release takes a lock inside the device). In a function, declare
         the gpu_device first and write no destroy() calls. In an `app`, members outlive the window and
         the device must release the window first, so on_stop() has to name every GPU member and then the
         device; nothing checks that list, so keep it short (shaders are locals: 6.18b shader_set).
+        CHANGED IN 9.4: an app's members now go BEFORE its window, so scope is enough in an app too, and
+        world_renderer (9.5) relies on it. sandbox and particles still have their lists, which do no harm.
         6.8 §8.5, 6.18b §12.6. The gpu CI job fails a program that does not exit.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
         (2026-12-28.) DXC compiles HLSL 2021, where a vector condition in ?: is an error; glslc 14 takes
@@ -34,6 +248,21 @@ conventions:
   headless_time: A HEADLESS FRAME IS ONE FIXED STEP LONG; THE FIRST SHOWS t = 0.
         (2026-12-28.) platform::begin_frame gives the accumulator h, not the clock, when there is no
         window. The first frame gets zero, which is what `--shot` at the default time always showed. 5.2.
+  gltf_material: *** A VALUE IS A FACTOR TIMES A TEXEL; THE SLOT DECIDES THE COLOUR SPACE; OCCLUSION DIMS
+        THE SKY AND NEVER THE SUN. *** (6.19.) Absent picture = white, absent factor = 1, so there is no
+        flag to disagree with a pointer; emissiveFactor alone defaults to BLACK. Roughness G, metallic B,
+        occlusion R, all LINEAR; base colour and emissive sRGB. The asset store decides, at the slot; an
+        image file cannot say. Read as sRGB a roughness of 0.5 is 0.2140 and its highlight 30x too high,
+        and a black-and-white test map shows nothing. An ignored map leaves metallic 1, roughness 1: bare
+        metal, not a plainer material. open = 1 + strength (R - 1), on ambient or on BOTH halves of the
+        IBL, never on a lamp. Emission is added last, times KHR_materials_emissive_strength, and lights
+        nothing. `albedo_factor` multiplies the image; `tint` is still what an image REPLACES (3.9).
+        normal_scale multiplies x and y. t8 MR, t9 occlusion, t10 emissive, t11 the lights (storage slot 0).
+  index_ceiling: SIXTEEN BITS LIMIT A DRAW AND NOT A MODEL: CUT IT, AND CHECK THE CEILING ON WHAT COMES
+        OUT. (6.19.) cut_into_pieces walks triangles in file order and renames vertices from 0 per piece:
+        0.33 % repeated on a 300 x 300 grid and on a 127,073-vertex Blender head, against twice the index
+        memory for every mesh. 6.6 checked the ceiling on the FILE's vertices and generated flat normals
+        after it, three vertices a triangle: a 22,500-vertex grid wrapped 22,557 of 44,402 triangles.
   gltf_rotation: A FILE ROTATION IS x, y, z, w AND BECOMES A quat ONLY THROUGH quat_from_xyzw.
         7.7b, gfx/gltf.hpp (quat_from_xyzw) + docs/conventions.html §7r. The spec (§3.5.3):
         "rotation is a unit quaternion value, XYZW ... where W is the scalar"; quat is {w, v}.
@@ -378,6 +607,34 @@ conventions:
         steps max (worst seen 7). cast_result::surface_normal points OBSTACLE
         -> MOVER — the named exception to 9e's a -> b. ONE CONVEX OBSTACLE PER
         CAST. skin >= 1 mm (0 and 0.1 mm both measured worse).
+  ray: A RAY HAS AN END: t IS A FRACTION OF ITS DISPLACEMENT, AS IN cast; A FILTER ERRS TOWARD "MAYBE".
+        (8.14.) `ray` stores origin + displacement and t is in [0,1]; metres are t * r.length(). A ray
+        that starts inside a solid reports started_inside and is NOT a hit (as cast); a triangle has no
+        inside. Normals point out of the surface. The slab test picks near/far planes by the SIGN of the
+        direction and replaces a bound only if provably tighter, so 0*inf keeps the box; its exit is
+        nudged by k_slab_slack (5e-7): without it a triangle's own box denied 18,277 of 273,616 rim hits.
+        Neighbouring triangles must do the SAME arithmetic (shared shear), never each its own frame:
+        Moeller-Trumbore let out 1 ray in 12 aimed at an edge. Never close a gap with an epsilon.
+        cast_result::distance is a certified LOWER BOUND: step with it, never measure with it (a point
+        cast finished from it was 49 mm wrong on a capsule; from `point` and the normal, 0.6 mm).
+  query: *** THE GRID IS BUILT AT THE END OF THE STEP, AND A QUERY IS const WITH NO SCRATCH. ***
+        (8.14.) After integrate_positions: current for gameplay, and the next step's broadphase, because
+        integrate_velocities moves nothing. Built before the step, 1,091 of 6,959 rays at 10 m/s missed
+        a ball they were aimed at. Otherwise set grid_slack >= the travel. Rebuild after adding or
+        teleporting. Once-only visits are STATELESS: a body is new if the previous cell (ray) or piece
+        (sweep) could not see it, or by owner_cell (region). A walk stops when t_max is nearer than the
+        wall it is about to cross, never at the first hit. Meshes are asked first. `ignore` is the
+        asker's own body. query_world's grid indices are body indices.
+  mesh_collider: *** A MESH IS A STATIC ONE-SIDED SHEET, WELDED BEFORE IT IS LINKED, AND ITS NORMALS
+        ARE CLAMPED TO THE WEDGE. *** (8.14.) World-space vertices, no pose; front = CCW; a body whose
+        centre is behind a triangle is not touching it; bodies in the simulation see it as a make_fixed
+        body with no_shape(). Weld by EXACT position (an exporter's split vertices are copies): by index
+        an exported mesh has no neighbours and the clamp silently does nothing. A contact normal is
+        clamped to the wedge between the triangle's normal and the neighbour's across the edge it leans
+        over: open at a ridge, one direction at a flat or hollow seam, anything at a border. A sharp-edge
+        flag is worse than nothing on gentle ridges. Depth is re-measured along the clamped axis.
+        Cache key: mesh_pair_key(body, mesh body, triangle). Print mesh_report for a level you did not
+        make. Thickness zero: a body passes through with odds 1 - r/(v h) unless it is cast first.
   character: *** A CHARACTER IS A QUESTION, NOT A BODY. *** 8.13,
         engine/include/engine/phys/character.hpp. Capsule along world +y,
         position = capsule CENTRE, no mass, radius 0.3, half_height 0.6, skin

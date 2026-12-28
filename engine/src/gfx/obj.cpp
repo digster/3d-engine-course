@@ -10,6 +10,7 @@
 
 #include <engine/gfx/obj.hpp>
 
+#include <engine/core/save_file.hpp>
 #include <engine/asset/search_path.hpp>
 
 #include <SDL3/SDL.h>
@@ -662,7 +663,7 @@ bool save_obj(const char* path, const mesh& m)
         text += '\n';
     }
 
-    return SDL_SaveFile(path, text.data(), text.size());
+    return save_file(path, text);   // Lesson 9.8: whole, or not at all
 }
 
 std::string asset_path(const char* relative)

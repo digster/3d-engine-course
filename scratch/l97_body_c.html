@@ -1,0 +1,86 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.7</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>engine/include/engine/core/arena.hpp</code>, <code>engine/src/core/arena.cpp</code></td><td>new</td><td>memory that is given back all at once</td></tr>
+      <tr><td><code>engine/include/engine/core/block_pool.hpp</code></td><td>new</td><td>many things of one kind, that come and go</td></tr>
+      <tr><td><code>engine/include/engine/core/poison.hpp</code></td><td>new</td><td>what the sanitizer must be told</td></tr>
+      <tr><td><code>engine/include/engine/core/jobs.hpp</code>, <code>engine/src/core/jobs.cpp</code></td><td>modified</td><td>a job keeps what it captured, and comes from a pool</td></tr>
+      <tr><td><code>engine/include/engine/gfx/instancing.hpp</code>, <code>engine/src/gfx/instancing.cpp</code></td><td>modified</td><td>scratch memory that is lent</td></tr>
+      <tr><td><code>engine/src/gfx/world_renderer.cpp</code></td><td>modified</td><td>and who lends it</td></tr>
+      <tr><td><code>engine/src/anim/import.cpp</code></td><td>modified</td><td>a tenth of the requests</td></tr>
+      <tr><td><code>engine/include/engine/engine.hpp</code>, <code>engine/CMakeLists.txt</code></td><td>modified</td><td>the new files</td></tr>
+      <tr><td><code>tests/unit/core.cpp</code>, <code>threads.cpp</code></td><td>modified</td><td>six more tests</td></tr>
+      <tr><td><code>tests/mutate.py</code></td><td>modified</td><td>five more bugs</td></tr>
+      <tr><td><code>scratch/verify_97.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in eight parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+ctest --test-dir build --output-on-failure
+python3 scratch/verify_97.py</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <p>And a build that is watched (GCC or Clang; with Visual Studio it is <code>/fsanitize=address</code>):</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=address
+cmake --build build-asan
+./build-asan/tests/engine_tests core threads</code></pre>
+
+  <h3>Expected result</h3>
+
+  <p>
+    Nothing on the screen has changed, and that is right. The tests are 108 now. In the watched build put a line that reads
+    <code>old[0]</code> after the <code>a.reset()</code> of the test <code>what_was_given_back_is_forbidden</code>, and it
+    ends with <code>use-after-poison</code> and the number of your line. The harness takes half a minute, needs Linux for two of its parts,
+    and ends with <code>PASS: @@CHECKS@@ checks, 0 failures</code>.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    An arena is a block and a number, and is given back all at once. A pool is a row of equal rooms, with the list of the free ones written into
+    them. Both are quicker than the heap, by nanoseconds, and our frames had no use for nanoseconds. The one place where the heap was dear is where one
+    thread asks and another gives back.
+  </p>
+
+  <p>
+    What they are really for is saying how long things live. Tell the heap nothing, and a level that is gone stays in memory for the sake of one string. Put
+    it into an arena, and it goes when it goes. That is the end of a road that began with <code>new</code>: from <em>who frees this?</em> to
+    <em>when does all of this end?</em>
+  </p>
+
+  <p>
+    <strong>Next: 9.8 — Serialization and a Scene Format.</strong> The courtyard of 9.5 is C++ code. Whoever wants to move a lantern must compile. We
+    write a world to a file that people can read, read it back into an arena, and find out what makes a format that is still readable in a year.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Ryan Fleury, <a href="https://www.rfleury.com/p/untangling-lifetimes-the-arena-allocator">Untangling Lifetimes: The Arena
+        Allocator</a>, 2022: the argument of §7, made at length and very well.</li>
+    <li>Ginger Bill, <a href="https://www.gingerbill.org/series/memory-allocation-strategies/">Memory Allocation Strategies</a>: arenas, stacks, pools and
+        free lists, in C, one at a time.</li>
+    <li>Jason Gregory, <em>Game Engine Architecture</em>, 3rd edition, §6.2: how a large studio's engine divides its memory.</li>
+    <li>John Lakos, <a href="https://www.youtube.com/watch?v=nZNd5FjSquk">Local (“Arena”) Memory Allocators</a>, CppCon 2017: measurements of what
+        locality is worth, and the standard library's own answer, <code>std::pmr</code>.</li>
+    <li>glibc's wiki, <a href="https://sourceware.org/glibc/wiki/MallocInternals">Overview of Malloc</a>: the thread caches of §3, from the
+        inside.</li>
+  </ul>

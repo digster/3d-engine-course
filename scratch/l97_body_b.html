@@ -1,0 +1,344 @@
+  <h2 id="arena">4. The arena</h2>
+
+  <p>
+    A block of memory, and a number that says how much of it is taken. Here is the whole idea:
+  </p>
+
+@@SNIP:allocate@@
+
+  <p>
+    Ask, and the number goes up. Nothing is written down about who has what, because nobody will ever give back a single piece. One line
+    in it is not obvious, and every allocator has it.
+  </p>
+
+  <h3>4.1 — Alignment</h3>
+
+  <p>
+    A <code>double</code> must begin at an address that is a multiple of 8. A processor may read it slowly otherwise, or not at all, and the
+    compiler assumes that you never try. So before something is put down, the number has to move up to the next multiple of what
+    it needs. That multiple is a power of two, and then there is a trick. A multiple of 8 is a number whose last three
+    bits are zero. Add 7, so that we land in the right group of eight, and wipe out the last three bits:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \text{align\_up}(n, a) = (n + a - 1)\ \mathbin{\&}\ \lnot(a - 1) \]</span>
+    <span class="eq-plain">align_up(n, a) = (n + a − 1) &amp; ~(a − 1)</span>
+  </div>
+
+  <p class="worked">
+    <strong>Worked.</strong> 13 bytes are taken and we want a <code>double</code>. 13&nbsp;+&nbsp;7 = 20, which is 10100 in binary. ~7 has
+    zeros in the last three places: 10100 becomes 10000, which is <strong>16</strong>. Three bytes are wasted, and the double lies from 16 to 24. If
+    16 had been taken already: 16&nbsp;+&nbsp;7 = 23 = 10111, and without the last three bits that is 16 again. Nothing is wasted if nothing has to be.
+  </p>
+
+@@FIG_ARENA@@
+
+  <h3>4.2 — When it is full</h3>
+
+  <p>
+    How large should the block be? You do not know, and guessing is how programs come to have <code>MAX_THINGS</code> in them. So when it is full, the
+    arena takes another, twice as large. And at the <code>reset</code> it does something clever. It knows now how much was needed. It throws all
+    blocks away and takes <em>one</em> that has room for everything:
+  </p>
+
+  <pre><code class="lang-text">frame 0: 4 blocks, 49040 bytes used of 61440
+frame 1: 1 block,  49040 bytes used of 61440
+frame 2: 1 block,  49040 bytes used of 61440</code></pre>
+
+  <p>
+    From the second frame on nobody asks the system for anything. You never told it a size, and <code>most_used()</code> tells <em>you</em>.
+  </p>
+
+  <h3>4.3 — Scopes, and the standard library</h3>
+
+  <p>
+    A function that needs scratch memory should not reset an arena that its caller is still using. So it notes where the number stood and puts
+    it back at the end. That is <code>arena_scope</code>, four lines of RAII, and scopes may lie inside scopes like the functions they
+    belong to.
+  </p>
+
+  <p>
+    And you should not have to give up <code>std::vector</code>. Every container of the standard library takes a second type, the one it asks for
+    memory. An allocator is a small class with two functions:
+  </p>
+
+@@SNIP:allocator@@
+
+  <p>
+    <code>deallocate</code> does nothing. That is correct, and it has a price you should know:
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A vector that grows takes a larger block and moves. From one element to a thousand it has blocks for 1, 2, 4,
+    … 1,024. In an arena the old ones are not reused. They add up to 1&nbsp;+&nbsp;2&nbsp;+&nbsp;…&nbsp;+&nbsp;512 = <strong>1,023</strong>
+    places left behind, as many again as the last one has. If you know the size, call <code>reserve</code>, and there is no waste at
+    all.
+  </p>
+
+  <h3>4.4 — What it is good at</h3>
+
+@@FIG_TREE@@
+
+  <p>
+    A hundred thousand nodes that point at each other: the shape of any nested file. In the arena they are made in a third of the time. They
+    lie side by side in the order they were made, so walking is a little quicker. And giving back does not depend on how many there are. For the heap it
+    is a hundred thousand calls; here it is one number. In 9.8 we read files like that.
+  </p>
+
+  <h2 id="pool">5. The pool</h2>
+
+  <p>
+    A pool has many rooms of one size, and has to know which are free. Where does it keep that list? In the free rooms. Nobody is using
+    them, and each is large enough for a pointer to the next:
+  </p>
+
+@@FIG_POOL@@
+
+@@SNIP:pool@@
+
+  <p>
+    Taking a room is reading one pointer, and giving it back is writing one. The rooms come in slabs, each twice as large as the last, and
+    they never move, so a pointer into a pool stays good as long as the thing lives. (That is the difference to
+    <code>engine::pool</code> of 5.4. That one keeps its things close together and moves them, and you hold a handle.)
+  </p>
+
+  <h3>5.1 — Forty bytes too many</h3>
+
+  <p>
+    A job in 9.4 was a <code>std::function</code>. It can hold any lambda, and so it must be ready for one of any size. Two pointers' worth it
+    keeps inside itself. For anything more it asks the heap: on the thread that submits. And the worker gives it back.
+    That is the last bar of Figure 1, and nobody had written <code>new</code> anywhere.
+  </p>
+
+  <p>
+    A job has room for 64 bytes of its own now, and is itself a room in a pool. The pool needs a lock, since jobs are made here and thrown away there;
+    the job system was taking one anyway.
+  </p>
+
+@@SNIP:submit@@
+
+  <p>
+    We build the lambda <em>in</em> the job, with placement <code>new</code>, and must remember that nobody else will destroy it. A lambda that needs
+    more does not compile, and the message says what to do. On four threads a job costs 0.58&nbsp;µs instead of 0.91.
+  </p>
+
+  <h2 id="where">6. Four attempts to use them</h2>
+
+  <p>
+    An allocator that nobody uses is a hobby. So I looked for work for them. Outside the frame there is some. These are all the places where
+    the engine asks for memory more than a hundred times:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Four places, before and after</caption>
+    <thead><tr><th></th><th>requests</th><th>time</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>1,000 jobs that capture 40 bytes</td><td>1,086 → 0</td><td>0.91 → 0.58 ms</td><td>kept</td></tr>
+      <tr><td><code>import_rig</code>, a character</td><td>3,757 → 387</td><td>550 → 522 µs</td><td>kept</td></tr>
+      <tr><td><code>load_obj</code>, a torus</td><td>1,320 → 88</td><td>1,088 → 1,040 µs</td><td><strong>taken out again</strong></td></tr>
+      <tr><td><code>batch_instances</code>, 10,000 things</td><td>0 → 0</td><td>0.53 → 0.51 ms</td><td>kept</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    <strong>The jobs</strong> are the only place where an allocator is clearly faster. And be honest about what it means: a third of a
+    microsecond for a job that should be doing a hundred of them. No player will ever notice. I kept it because the code did not get worse and there is
+    one thing less that can wait for a lock you do not see.
+  </p>
+
+  <p>
+    <strong>The importer</strong> asked nearly four thousand times. 2,681 of those were <code>std::stable_sort</code>, which borrows a buffer to
+    merge into. It was called once for every vertex, to sort four numbers. The cure for that is not an allocator. It is five lines of
+    insertion sort. Most of the rest was a small vector in a function that is called for every key of a curve; that is an arena scope now. A
+    tenth of the requests, and 5&nbsp;% faster.
+  </p>
+
+  <p>
+    <strong>The OBJ loader</strong> has a hash map with a node for every corner of the mesh, all thrown away at the same moment. If there is a perfect customer
+    for an arena, it is this. It gained 4&nbsp;%, and the declaration grew to
+    <code>std::unordered_map&lt;corner_key, std::uint16_t, corner_hash, std::equal_to&lt;corner_key&gt;, arena_allocator&lt;std::pair&lt;const corner_key,
+    std::uint16_t&gt;&gt;&gt;</code>. I took it out. Most of that time goes into turning text into numbers, and a faster heap
+    does not help with that.
+  </p>
+
+  <p>
+    <strong>The renderer's lists</strong> did not get faster. They had been <code>static thread_local</code> vectors: no request in a frame, and
+    also memory that belonged to nobody. Every thread that ever came by kept six lists until the program ended. The renderer lends
+    <code>batch_instances</code> its own arena now. It belongs to somebody, it is reset in one place, and you can ask how large it is. That is worth
+    something even at the same speed.
+  </p>
+
+  <h2 id="kept">7. What the heap cannot give back</h2>
+
+  <p>
+    So far allocators have won us a few per cent of things that did not matter. Now for the reason why every engine has one.
+  </p>
+
+  <p>
+    Load a level: two hundred thousand small things, 47&nbsp;MB. While it loads, other parts of the program ask for memory too. A sound, a string, a
+    line of the log. Say one small thing for every hundred of the level's. Then the level is unloaded. We free everything, every single block, no leak. What
+    does the system have back?
+  </p>
+
+@@FIG_KEPT@@
+
+  <p>
+    <strong>Nothing.</strong> The heap grows at one end, and can only shrink from that end. Somewhere near it lies a string that is still alive.
+    All 47&nbsp;MB stay with the process. They are not lost: the heap will use them for the next level, as far as the sizes fit. But no other part of the program
+    can have them, a tool that watches your memory sees a leak that is none, and after ten levels nobody can say
+    any more what the memory is for.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> You can ask politely. <code>malloc_trim</code> makes this heap look for whole pages inside it that are empty. 47&nbsp;MB
+    are 12,100 pages of 4&nbsp;KB. The 2,000 survivors lie in 2,000 different ones, and those cannot go: 2,000&nbsp;×&nbsp;4&nbsp;KB =
+    <strong>8&nbsp;MB</strong>, for 96&nbsp;KB of survivors. Measured: 8.1.
+  </p>
+
+  <p>
+    The two kinds of things have different <em>lifetimes</em>, and the heap mixes them, because nobody told it. An arena is how you tell it. Whatever belongs to
+    the level goes into the level's arena, and when that goes, all of it goes, whoever is still alive elsewhere. This is the thought to keep from this lesson:
+    <strong>an allocator is a statement about lifetime.</strong> Speed is what you get for having made it.
+  </p>
+
+  <h2 id="poison">8. A pointer kept too long</h2>
+
+  <p>
+    There is a price. With <code>delete</code> a mistake is one pointer too old. With an arena it is every pointer into it, all at once, and nothing
+    happens when you use one:
+  </p>
+
+  <div class="listing">
+    <figcaption><span class="path">a page that has been torn off</span>
+      <span class="lang" data-lang="cpp">C++</span></figcaption>
+<pre><code class="lang-cpp">float* const kept = &amp;names[3];   // 1.5
+frame.reset();                   // the next frame
+std::printf("still %g\n", *kept);</code></pre>
+  </div>
+
+  <p>
+    This prints <code>still 1.5</code>. The memory is there, the number is in it, and the program is wrong. Next frame somebody else writes there, and it
+    prints 0. That is the worst kind of bug: far from its cause, and only sometimes.
+  </p>
+
+  <p>
+    AddressSanitizer finds this for <code>new</code> and <code>delete</code>, because it replaces them. Our arena is one big block to it, and that is
+    in use. But you can <em>tell</em> it. Two functions mark a stretch of memory as forbidden, or permitted. So the arena forbids
+    a block when it gets it, permits exactly what it hands out, and forbids everything again at the reset:
+  </p>
+
+  <pre><code class="lang-text">ERROR: AddressSanitizer: use-after-poison
+    #0 in main torn.cpp:12</code></pre>
+
+  <p>
+    The very line. The gaps that alignment leaves are forbidden too, so running one element over the end is found as well. In a build without
+    the sanitizer both functions are nothing. <strong>If you write an allocator, do this on the same day.</strong> CI runs all our tests in
+    such a build (9.3), and one of them asks the sanitizer whether what we gave back is really forbidden.
+  </p>
+
+  <h2 id="choose">9. Which one, when</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption>Ask how long it lives, and who knows when it ends</caption>
+    <thead><tr><th>It lives…</th><th>so use</th><th>since</th></tr></thead>
+    <tbody>
+      <tr><td>until this function returns, and I know the size</td><td>a variable, a <code>std::array</code></td><td>Module 1</td></tr>
+      <tr><td>as long as its owner</td><td>a member; <code>std::vector</code>, <code>std::unique_ptr</code></td><td>Module 1</td></tr>
+      <tr><td>for a frame, and next frame there is one like it</td><td>a member vector, cleared and not freed</td><td>3.10</td></tr>
+      <tr><td>until something is unloaded, and others point at it</td><td><code>engine::pool</code> and handles</td><td>5.4</td></tr>
+      <tr><td>until something ends, with many others of all sizes</td><td><code>arena</code></td><td>9.7</td></tr>
+      <tr><td>on its own terms, one of many alike, and must not move</td><td><code>block_pool</code></td><td>9.7</td></tr>
+      <tr><td>none of these</td><td><code>new</code>, through a smart pointer. It is fast</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="pitfalls">10. Common pitfalls &amp; debugging</h2>
+
+  <h3>A std::string in an arena leaks</h3>
+  <p>
+    <strong>Cause:</strong> no destructor runs at a reset, and that string owns a block of the heap. <strong>Fix:</strong> <code>make</code> and
+    <code>make_array</code> refuse such types at compile time. Keep the characters in the arena and a <code>std::string_view</code> of them.
+  </p>
+
+  <h3>The arena grows and grows</h3>
+  <p>
+    <strong>Cause:</strong> nobody resets it, or a vector in it grows without <code>reserve</code> and leaves its smaller selves behind.
+    <strong>Fix:</strong> look at <code>most_used()</code>, and put a zone (9.6) round the reset to see whether it happens.
+  </p>
+
+  <h3>use-after-poison, and the pointer is only a line old</h3>
+  <p>
+    <strong>Cause:</strong> an <code>arena_scope</code> ended between the two lines. A function returned a span into its own scratch memory.
+    <strong>Fix:</strong> let the caller open the scope. Whoever wants the result decides how long it lives.
+  </p>
+
+  <h3>static assertion failed: a job has 64 bytes for what it captures</h3>
+  <p>
+    <strong>Cause:</strong> the lambda captures something large by value, often a <code>std::string</code> and a few numbers more.
+    <strong>Fix:</strong> put it into a struct that lives as long as the <code>job_group</code>, and capture a pointer.
+  </p>
+
+  <h3>The assertion “living_ == 0” at the end of the program</h3>
+  <p>
+    <strong>Cause:</strong> something taken from a <code>block_pool</code> was not given back. That is a leak, found for free.
+    <strong>Fix:</strong> find it with <code>living()</code> after each phase of the program.
+  </p>
+
+  <h3>It is not faster</h3>
+  <p>
+    <strong>Cause:</strong> the allocations were not what took the time. They rarely are. <strong>Fix:</strong> profile first. And ask whether
+    you wanted it for the lifetime.
+  </p>
+
+  <h2 id="exercises">11. Exercises</h2>
+
+  <h3>1 — Three numbers (guided)</h3>
+  <p>
+    An arena has 21 bytes taken. You ask for a <code>vec4</code> (16 bytes, alignment 4), a <code>char</code>, and a pointer. Where does each
+    begin, and how many bytes are taken at the end?
+  </p>
+  <p>
+    <em>Hint:</em> §4.1, three times. <em>Solution:</em> align_up(21, 4) = 24, so the <code>vec4</code> is at 24 to 40. The <code>char</code> is at
+    40. align_up(41, 8) = 48 for the pointer, and 56 are taken. Ten of those are gaps. In another order, the pointer first, there would be three.
+  </p>
+
+  <h3>2 — The last two requests (guided)</h3>
+  <p>
+    <code>ragdoll</code> asks for memory twice in every frame, and <code>stack</code> once. Find out who it is.
+  </p>
+  <p>
+    <em>Hint:</em> a debugger, with a breakpoint on <code>operator new</code> that ignores the first few hundred hits. <em>Solution
+    sketch:</em> <code>manifold_cache</code> (8.7) builds its table anew at the end of every frame and throws the old one away. Keep both,
+    and swap them. The other is a local vector in <code>ragdoll.cpp</code>. No allocator needed for either.
+  </p>
+
+  <h3>3 — A level of your own (engine challenge)</h3>
+  <p>
+    Give <code>asset_store</code> an arena for everything that is loaded for one level, and an <code>unload_level</code> that resets it.
+  </p>
+  <p>
+    <em>Hint:</em> <code>mesh_data</code> has six vectors, and handles must not find what is gone. <em>Solution sketch:</em>
+    a type for meshes whose vectors take an <code>arena_allocator</code>, a list of the handles that belong to the level, and
+    <code>unload</code> for each of them <em>before</em> the reset, so that every generation goes up. Measure §7 again with your own levels.
+  </p>
+
+  <h3>4 — A page for each worker (engine challenge)</h3>
+  <p>
+    An arena is for one thread. Give every worker of the job system its own, and a function that returns the one of the thread you are on.
+    When may they be reset?
+  </p>
+  <p>
+    <em>Hint:</em> <code>this_thread()</code> is an index. <em>Solution sketch:</em> an array of arenas in the job system, each on its own cache
+    lines (9.3). A <em>piece</em> may open a scope and close it. Nobody may reset them while a job runs, so do it between frames, when
+    <code>loops</code> is empty; or let every piece have its scope, and never reset at all.
+  </p>
+
+  <h3>5 — Other people's allocators (open)</h3>
+  <p>
+    Start one of our programs with another heap, without compiling anything: <code>LD_PRELOAD=libmimalloc.so ./build/demos/gltf_view</code>. What
+    changes in Figure 1? And in a frame?
+  </p>

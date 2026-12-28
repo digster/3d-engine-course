@@ -1,0 +1,57 @@
+<svg viewBox="0 0 960 204" role="img" aria-labelledby="j5-t j5-d">
+  <title id="j5-t">A frame, shared out one stage at a time</title>
+  <desc id="j5-d">Stacked bars. On one thread the frame takes 53.5 milliseconds: sky 16.8, draw 18.2, post 12.9, shadow 5.0, collect 0.7. With the sky and the drawing on four threads, 28.4. With post as well, 20.2. The shadow map and collect, 5.6 together, are the same in all three.</desc>
+  <defs>
+    <marker id="e-i-j5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-j5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-j5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-j5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-j5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<text x="26" y="26" class="sm" text-anchor="start">one frame of the lantern, in milliseconds</text>
+<text x="26" y="61" class="xs" text-anchor="start">one thread</text>
+<rect x="150" y="44" width="221.89199999999997" height="24" rx="1.5" fill="#5082e6" stroke="#5082e6" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="260.94599999999997" y="60" class="xs mono" text-anchor="middle">16.8</text>
+<rect x="371.89199999999994" y="44" width="239.712" height="24" rx="1.5" fill="#5ac878" stroke="#5ac878" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="491.74799999999993" y="60" class="xs mono" text-anchor="middle">18.2</text>
+<rect x="611.6039999999999" y="44" width="170.016" height="24" rx="1.5" fill="#f0961e" stroke="#f0961e" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="696.612" y="60" class="xs mono" text-anchor="middle">12.9</text>
+<rect x="781.6199999999999" y="44" width="65.34" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="814.2899999999998" y="60" class="xs mono" text-anchor="middle">5.0</text>
+<rect x="846.9599999999999" y="44" width="8.844" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.8"/>
+<text x="863.804" y="61" class="xs mono" text-anchor="start">53.5</text>
+<text x="26" y="93" class="xs" text-anchor="start">four, sky and draw</text>
+<rect x="150" y="76" width="62.568" height="24" rx="1.5" fill="#5082e6" stroke="#5082e6" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="181.284" y="92" class="xs mono" text-anchor="middle">4.7</text>
+<rect x="212.56799999999998" y="76" width="74.712" height="24" rx="1.5" fill="#5ac878" stroke="#5ac878" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="249.92399999999998" y="92" class="xs mono" text-anchor="middle">5.7</text>
+<rect x="287.28" y="76" width="170.016" height="24" rx="1.5" fill="#f0961e" stroke="#f0961e" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="372.28799999999995" y="92" class="xs mono" text-anchor="middle">12.9</text>
+<rect x="457.29599999999994" y="76" width="59.663999999999994" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="487.12799999999993" y="92" class="xs mono" text-anchor="middle">4.5</text>
+<rect x="516.9599999999999" y="76" width="8.448" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.8"/>
+<text x="533.4079999999999" y="93" class="xs mono" text-anchor="start">28.4</text>
+<text x="26" y="125" class="xs" text-anchor="start">four, and post</text>
+<rect x="150" y="108" width="62.568" height="24" rx="1.5" fill="#5082e6" stroke="#5082e6" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="181.284" y="124" class="xs mono" text-anchor="middle">4.7</text>
+<rect x="212.56799999999998" y="108" width="74.712" height="24" rx="1.5" fill="#5ac878" stroke="#5ac878" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="249.92399999999998" y="124" class="xs mono" text-anchor="middle">5.7</text>
+<rect x="287.28" y="108" width="60.71999999999999" height="24" rx="1.5" fill="#f0961e" stroke="#f0961e" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="317.64" y="124" class="xs mono" text-anchor="middle">4.6</text>
+<rect x="347.99999999999994" y="108" width="59.663999999999994" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.45"/>
+<text x="377.83199999999994" y="124" class="xs mono" text-anchor="middle">4.5</text>
+<rect x="407.66399999999993" y="108" width="8.448" height="24" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.8"/>
+<text x="424.1119999999999" y="125" class="xs mono" text-anchor="start">20.2</text>
+<rect x="150" y="146" width="74.184" height="14" rx="1.5" fill="#8f918a" stroke="#8f918a" stroke-width="0.7" fill-opacity="0.6"/>
+<text x="232.184" y="157" class="xs" text-anchor="start">5.6: what no number of threads can shorten, until somebody shares that out too</text>
+<rect x="26" y="180" width="12" height="12" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.45"/>
+<text x="44" y="190" class="xs" text-anchor="start">sky</text>
+<rect x="116" y="180" width="12" height="12" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.45"/>
+<text x="134" y="190" class="xs" text-anchor="start">draw</text>
+<rect x="206" y="180" width="12" height="12" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.45"/>
+<text x="224" y="190" class="xs" text-anchor="start">post</text>
+<rect x="296" y="180" width="12" height="12" rx="3" fill="#8f918a" stroke="#8f918a" stroke-width="1.2" fill-opacity="0.45"/>
+<text x="314" y="190" class="xs" text-anchor="start">shadow (one thread)</text>
+<rect x="446" y="180" width="12" height="12" rx="3" fill="#8f918a" stroke="#8f918a" stroke-width="1.2" fill-opacity="0.8"/>
+<text x="464" y="190" class="xs" text-anchor="start">collect (one thread)</text>
+</svg>

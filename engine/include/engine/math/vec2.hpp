@@ -80,6 +80,7 @@ constexpr vec2& operator/=(vec2& v, float s) { v.x /= s; v.y /= s; return v; }
 /// itself rather than a comparison.
 [[nodiscard]] inline float length(vec2 v) { return std::sqrt(length_squared(v)); }
 
+/// How far apart two points are. Squared is enough to compare, and cheaper.
 [[nodiscard]] constexpr float distance_squared(vec2 a, vec2 b) { return length_squared(b - a); }
 [[nodiscard]] inline float distance(vec2 a, vec2 b) { return length(b - a); }
 

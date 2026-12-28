@@ -81,19 +81,27 @@
 
 #pragma once
 
+#include <engine/ecs/entity.hpp>
 #include <engine/gfx/light.hpp>
 #include <engine/gfx/material.hpp>   // 6.5
 #include <engine/gfx/mesh.hpp>
 #include <engine/gfx/scene.hpp>
+#include <engine/math/transform.hpp>
 
 #include <SDL3/SDL_stdinc.h>
 
 #include <cstddef>
+#include <string>
+#include <string_view>
 #include <vector>
 
 // Named, not included — see the note above. `collect_renderables` takes a
 // reference, and a reference to an incomplete type is legal C++.
 namespace engine::ecs { class registry; }
+namespace engine {
+class asset_store;
+struct model_load;
+}
 
 namespace engine {
 
@@ -204,7 +212,7 @@ struct renderable_report
 /// stopped compiling and the trick had to become the decomposition it was always
 /// pretending to be: scale off as the three column lengths, sign of the
 /// determinant handed back so a mirrored object stays mirrored, then extract.
-/// `renderable.cpp`'s `placement_of` is the whole of it and carries the
+/// `transform_from_affine` (math/transform.hpp) is the whole of it and carries the
 /// derivation.
 ///
 /// **One case is genuinely outside the struct now, and `skewed` counts it.** A
@@ -241,5 +249,38 @@ struct renderable_report
 [[nodiscard]] renderable_report collect_renderables(ecs::registry& world,
                                                     const mesh_pool& meshes,
                                                     std::vector<scene_object>& out);
+
+/// "Here stands the whole of this file." Lesson 9.8.
+struct model_instance
+{
+    std::string file;
+};
+
+/// The program made this entity, from something else or by itself, and will make it again when it
+/// needs it. So it is not saved, nor is anything that hangs on it. Lesson 9.8.
+struct generated
+{
+};
+
+/// Put a loaded model into the world: an entity for the whole of it at `at`, and one below it
+/// for each of its meshes, where the file says it goes (6.6). Lesson 9.5.
+///
+/// Returns the one for the whole. Move that and the rest follows; `ecs::destroy_subtree` removes
+/// it all. The meshes and materials stay in the store, however many copies there are.
+///
+/// Since Lesson 9.8 the whole has a `model_instance` and the parts are `generated`, so that a
+/// scene file names the model and does not copy it.
+ecs::entity spawn_model(ecs::registry& world, const asset_store& assets, const model_load& model,
+                        const transform& at = {});
+
+/// Only the parts, below an entity that is there already.
+void add_model_parts(ecs::registry& world, ecs::entity whole, const asset_store& assets, const model_load& model);
+
+/// Take the parts away again. Whatever hung on one of them goes with it. Lesson 9.10.
+void remove_model_parts(ecs::registry& world, ecs::entity whole);
+
+/// The model `name` has been read again (Lesson 9.9): give every instance of it new parts. Returns
+/// how many there were. Whatever hung on an old part goes with it.
+int refresh_model(ecs::registry& world, asset_store& assets, std::string_view name);
 
 }   // namespace engine

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_shadow.hpp · Engine API</title>
+<meta name="description" content="the shadow map, on the GPU.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_shader.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_shader.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_skybox.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_skybox.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>shadow.hpp</h1>
+  </div>
+<p class="deck">the shadow map, on the GPU.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_shadow.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_pcf_reach_texels"><code>gpu_pcf_reach_texels</code></a> How far a GPU shadow lookup reads, in texels</li><li><a href="#gpu_shadow_map"><code>gpu_shadow_map</code></a> Owns the depth texture, the depth-only pipeline and the comparison sampler that a GPU shadow map is made of.</li><li><a href="#pack_local_light"><code>pack_local_light</code></a> <strong>An unshadowed local light, packed for the shader.</strong> Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</li><li><a href="#local_shadow_job"><code>local_shadow_job</code></a> One depth pass a set of local shadows needs this frame: a spot light's map, or one face of a point light's cube.</li><li><a href="#gpu_local_shadows"><code>gpu_local_shadows</code></a> <strong>Every local light's shadow maps on the GPU</strong> — one layer of a depth 2D array per shadowed spot, one cube of a depth CUBE ARRAY per shadowed point.</li><li><a href="#depth_batch"><code>depth_batch</code></a> Some copies of one mesh, for a pass that writes depth and nothing else.</li><li><a href="#gpu_instanced_depth"><code>gpu_instanced_depth</code></a> Casters by the batch, into any shadow map: a cascade, a spot's or a side of a point's cube.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>. <code>gfx/shadow.hpp</code> is the same idea on the CPU and is where every derivation in the lesson is done; this file is the port, and the port is interesting for exactly three reasons, all of them things the software version could not express.</p>
+<ol><li><strong>A SECOND RENDER PASS.</strong> Everything the GPU renderer has drawn since Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a> has happened inside one <code>SDL_BeginGPURenderPass</code>. A shadow map is a pass that runs BEFORE that one, into a different attachment, with a different pipeline — and passes are the unit SDL_GPU synchronises on, so the write and the later read need no barrier of ours at all.</li><li><strong>A PASS WITH NO COLOUR ATTACHMENT.</strong> <code>num_color_targets = 0</code> and <code>has_depth_stencil_target = true</code>, which the CPU rasterizer cannot say (<a href="gfx-raster.html#fill_style"><code>fill_style::depth_only</code></a> still needs a framebuffer to size the pass). On tiled hardware — every phone, and Apple silicon — that absence is the whole tile write, and it is the single largest saving in this lesson.</li><li><strong>A DEPTH TARGET THAT IS ALSO A TEXTURE</strong>, which is <code>create_depth</code>'s new <code>sampled</code> flag, and which forces <code>store_op</code> to <code>STORE</code> where the scene's own depth buffer has been <code>DONT_CARE</code> since 4.7. The comment in <code>gpu_scene.cpp</code> predicted this exact moment.</li></ol>
+<p>WHAT THIS FILE DOES NOT OWN. The fit — <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a>, in shadow.hpp — is shared, because the arithmetic that decides where a light's box goes is not a GPU question and having two versions of it is how a CPU shadow and a GPU shadow end up in different places.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_pcf_reach_texels">gpu_pcf_reach_texels</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> gpu_pcf_reach_texels(<span class="api-k">int</span> radius)</code></pre>
+<p>**How far a GPU shadow lookup reads, in texels: <code>(radius + 1) * sqrt(2)</code>.**</p>
+<p>Not <a href="gfx-shadow.html#pcf_reach_texels"><code>pcf_reach_texels</code></a>, which is the CPU's <code>(radius + 1/2) * sqrt(2)</code>, and the difference is the FILTER, not the kernel. The CPU compares the nearest texel, whose sample is at most half a texel away along each axis. Every GPU tap here is <code>SampleCmp</code> through a LINEAR comparison sampler, which compares a 2x2 block and blends the four answers — and any of the four can carry weight while a whole texel away along each axis. The bias has to cover the furthest depth the filter reads, so it is sized for this.</p>
+<p>Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a> found it for the lamps (11,098 disagreeing pixels -&gt; 0) and the fix after it measured it for the sun: on a bare ground, with one tap, the CPU's reach left 27-36% of the pixels as acne at every elevation from 20 to 75 degrees, and this reach leaves none (<code>verify_617b</code> §K). With the default 3x3 kernel neither shows acne, which is how the sun's lookup carried the CPU's number from 6.8 to here.</p>
+</section>
+<section class="api-i"><h3 id="gpu_shadow_map">gpu_shadow_map</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_shadow_map</code></pre>
+<p>Owns the depth texture, the depth-only pipeline and the comparison sampler that a GPU shadow map is made of.</p>
+<p><strong>Movable, not copyable</strong>, like every device resource in this engine.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-gpu_shadow_map">gpu_shadow_map()= <span class="api-k">default</span></span>
+<span id="gpu_shadow_map-not-gpu_shadow_map">~<a href="gfx-gpu_shadow.html#gpu_shadow_map">gpu_shadow_map</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-gpu_shadow_map-2">gpu_shadow_map(<span class="api-k">const</span> gpu_shadow_map&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_shadow_map-op-eq"><a href="gfx-gpu_shadow.html#gpu_shadow_map">gpu_shadow_map</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_shadow.html#gpu_shadow_map">gpu_shadow_map</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    <span class="api-k">int</span> resolution,
+    SDL_GPUTextureFormat format,
+    <span class="api-k">int</span> layers = 1)</span></code></pre><div class="api-doc"><p>Build everything.</p>
+<dl class="api-params"><dt><code>vertex</code></dt><dd><code>shadow.vert</code> — position only.</dd><dt><code>fragment</code></dt><dd><code>shadow.frag</code> — writes nothing. See that file for why it exists rather than being NULL.</dd><dt><code>resolution</code></dt><dd>the map's side in texels; square, because <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a> squares the box so that "one texel" has a single size.</dd><dt><code>format</code></dt><dd>the depth format, from <a href="gfx-gpu_texture.html#supported_depth_format"><code>supported_depth_format</code></a>. **Prefer <code>D32_FLOAT</code> here even though the scene's own buffer does not need it**: a shadow map's precision budget is spent on a comparison rather than on ordering two nearby surfaces, and §4.3 measures what a 16-bit map costs in bias.</dd><dt><code>layers</code></dt><dd>how many cascades. Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a>. <strong>The texture is always a 2D ARRAY, even at one layer</strong>, so the single-map case of 6.8 is the one-cascade case of 6.9 and the shader has exactly one code path. A <code>Texture2D</code> binding and a <code>Texture2DArray</code> binding cannot both be right, and carrying two would mean two shaders.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_shadow_map-resolution"><span class="api-k">int</span> resolution() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-render"><span class="api-k">void</span> render(
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>* items,
+    <span class="api-k">int</span> count,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; cam,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>,
+    <span class="api-k">int</span> layer = 0) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record the whole depth pass onto <code>cb</code>: begin, draw, end.</p>
+<p><strong>It owns its own pass</strong>, which is the opposite of <a href="gfx-gpu_scene.html#gpu_scene_renderer"><code>gpu_scene_renderer:: render</code></a> — that one is handed a pass because it draws into the caller's swapchain and the caller decides what else shares it. Nothing else can ever share this attachment, so a caller who had to open the pass would only be able to get it wrong.</p>
+<p>Items are drawn in the order given and <code>item.style</code> is ignored: a depth pass has one pipeline. <code>item.texture</code>, <code>item.normal_map</code> and <code>item.material</code> are ignored too — there is no fragment stage to read them.</p>
+<dl class="api-params"><dt><code>cam</code></dt><dd>the fit, from <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a>. Its <code>clip_from_world</code> is the only per-frame uniform this pass has.</dd><dt><code>layer</code></dt><dd>which cascade to render into. <code>SDL_GPUDepthStencilTargetInfo</code> has a <code>layer</code> field and no way to say "all of them", so N cascades are N passes — which they were always going to be anyway, since each has its own camera.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-render_into"><span class="api-k">void</span> render_into(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>* items,
+    <span class="api-k">int</span> count,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; cam,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record the draws into a pass <strong>somebody else</strong> began — Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
+<p><code>render</code> above is now this function with a begin and an end around it, so there is one copy of the viewport, the pipeline bind and the draw loop rather than two. The split exists because a frame graph derives the attachment, the layer and both ops from the passes' declared dataflow, so a pass that begins its own attachment is a pass the graph cannot schedule.</p>
+<p><strong>The layer is not a parameter here</strong>, and that is the point: under the graph it is part of the write declaration, which is the only place that can also know whether the previous cascade's contents must survive.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-texture">SDL_GPUTexture* texture() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The map, for binding into the scene pass at fragment slot 2.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-sampler">SDL_GPUSampler* sampler() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The comparison sampler that goes with it. See <a href="gfx-gpu_texture.html#gpu_sampler"><code>gpu_sampler::create_comparison</code></a> for why an ordinary one will not do.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-format">SDL_GPUTextureFormat format() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-fill_uniforms"><span class="api-k">static</span> <span class="api-k">void</span> fill_uniforms(
+    <a href="gfx-gpu_uniform.html#scene_light_uniforms">scene_light_uniforms</a>&amp; out,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; cam,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#shadow_settings">shadow_settings</a>&amp; set,
+    <span class="api-k">int</span> resolution)</span></code></pre><div class="api-doc"><p>Fill in <a href="gfx-gpu_uniform.html#scene_light_uniforms"><code>scene_light_uniforms</code></a>' shadow half from a fit and a settings block, so the CPU and GPU paths cannot disagree about what a bias means.</p>
+<p><strong>One function, because the alternative is two transcriptions of eleven floats</strong> — and eleven floats transcribed twice is a shadow that behaves differently on the two renderers for a reason nobody can find.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-fill_cascade_uniforms"><span class="api-k">static</span> <span class="api-k">void</span> fill_cascade_uniforms(
+    <a href="gfx-gpu_uniform.html#cascade_uniforms">cascade_uniforms</a>&amp; out,
+    <span class="api-k">const</span> <a href="gfx-cascade.html#cascade_fit">cascade_fit</a>&amp; fit,
+    <a href="math-vec3.html#vec3">vec3</a> view_forward)</span></code></pre><div class="api-doc"><p>Fill in the per-cascade block. Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a>, and the same argument as <code>fill_uniforms</code>: the splits, the matrices and the per-cascade texel sizes are transcribed once or they are transcribed inconsistently.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-fill_cascade_uniforms-2"><span class="api-k">static</span> <span class="api-k">void</span> fill_cascade_uniforms(
+    <a href="gfx-gpu_uniform.html#cascade_uniforms">cascade_uniforms</a>&amp; out,
+    <span class="api-k">const</span> <a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp; csm,
+    <a href="math-vec3.html#vec3">vec3</a> view_forward)</span></code></pre><div class="api-doc"><p>The same from a CPU map, which has worked its fit out already.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shadow_map-layers"><span class="api-k">int</span> layers() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<h2 id="part-1">Lesson 6.17b — local lights on the GPU</h2>
+
+<section class="api-i"><h3 id="pack_local_light">pack_local_light</h3>
+<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#gpu_local_light">gpu_local_light</a> pack_local_light(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light)</code></pre>
+<p><strong>An unshadowed local light, packed for the shader.</strong> Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</p>
+<p>Every field the shader reads that does not depend on a shadow map: the position and range, <code>colour * intensity</code> premultiplied (so the fragment multiplies once), the kind, the spot axis and glTF's cone scale and offset (<a href="gfx-light.html#cone_terms_of"><code>cone_terms_of</code></a> — the CPU computes the cosines, the shader never calls <code>cos</code>). The shadow slot is -1.</p>
+<p>A free function rather than a <a href="gfx-gpu_shadow.html#gpu_local_shadows"><code>gpu_local_shadows</code></a> member because a scene can have lights and no shadow maps at all, and that caller should not have to create a shadow object to describe a lamp.</p>
+</section>
+<section class="api-i"><h3 id="local_shadow_job">local_shadow_job</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> local_shadow_job</code></pre>
+<p>One depth pass a set of local shadows needs this frame: a spot light's map, or one face of a point light's cube. Reported so a caller can DECLARE each pass to a frame graph (<a href="../lessons/06-17-frame-graph.html">6.17</a>) rather than have them begun behind its back.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-light"><span class="api-k">int</span> light = -1</span></code></pre><div class="api-doc"><p>index into the span <code>prepare</code> was given The kind of SHADOW map this pass renders: <a href="math-vec4.html#point"><code>point</code></a> for a cube face — every point light's, and a spot's wider than <a href="gfx-shadow.html#k_max_spot_shadow_angle"><code>k_max_spot_shadow_angle</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-kind"><a href="gfx-light.html#local_light_kind">local_light_kind</a> kind = <a href="math-vec4.html#point">local_light_kind::point</a></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-face"><span class="api-k">int</span> face = 0</span></code></pre><div class="api-doc"><p>the cube face, 0-5 in SDL order; 0 for a spot</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-texture">SDL_GPUTexture* texture = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>the spot array or the cube array</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-layer">Uint32 layer = 0</span></code></pre><div class="api-doc"><p>spot: its slot; point: 6 * slot + face</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-resolution"><span class="api-k">int</span> resolution = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_job-cam"><a href="gfx-shadow.html#light_camera">light_camera</a> cam{}</span></code></pre><div class="api-doc"><p>what the pass projects with</p></div></div>
+</section>
+<section class="api-i"><h3 id="gpu_local_shadows">gpu_local_shadows</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_local_shadows</code></pre>
+<p><strong>Every local light's shadow maps on the GPU</strong> — one layer of a depth 2D array per shadowed spot, one cube of a depth CUBE ARRAY per shadowed point. Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</p>
+<p><strong>A FIXED BUDGET OF SLOTS</strong>, chosen at <code>create</code>, and that is the honest shape of the problem rather than a shortcut. The shader binds ONE spot texture and ONE cube texture — a fragment shader's texture slots are declared, not counted at run time — so the number of shadowed lights a frame can have is a CAPACITY of the binding layout, and choosing it is a memory decision made once rather than a per-frame one. Lights past the budget are packed without a shadow and counted in <code>dropped()</code>, never silently shadowed wrongly. (The alternative that removes the cap — one big atlas texture, each light given a rectangle of it per frame — is the ninety-percent picture's missing ten percent; the lesson's §12 names it.)</p>
+<p><strong>The pipeline, the draw loop and the comparison sampler are 6.8's</strong>: one depth-only pipeline serves every map here and the cascades too, because a pipeline is bound to a depth FORMAT, not to a texture type or a size. Which is also why the cube faces' mirrored cameras cost nothing here — the pipeline culls nothing (<a href="../lessons/06-08-shadow-mapping.html">6.8</a> chose NONE for a ground plane's sake), so a reversed winding changes no pixel of the map.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-gpu_local_shadows">gpu_local_shadows()= <span class="api-k">default</span></span>
+<span id="gpu_local_shadows-not-gpu_local_shadows">~<a href="gfx-gpu_shadow.html#gpu_local_shadows">gpu_local_shadows</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-gpu_local_shadows-2">gpu_local_shadows(<span class="api-k">const</span> gpu_local_shadows&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_local_shadows-op-eq"><a href="gfx-gpu_shadow.html#gpu_local_shadows">gpu_local_shadows</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_shadow.html#gpu_local_shadows">gpu_local_shadows</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat format,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a>&amp; settings = {},
+    <span class="api-k">int</span> max_spots = 4,
+    <span class="api-k">int</span> max_points = 2)</span></code></pre><div class="api-doc"><p>Build the two depth textures, the pipeline and the sampler.</p>
+<dl class="api-params"><dt><code>format</code></dt><dd>the depth format for both maps (<code>D32_FLOAT</code> preferred, for 6.8's reason, and doubly here: a perspective map spends its precision near the lamp and needs every bit it can get far away).</dd><dt><code>max_spots</code></dt><dd>layers in the spot array. At least 1 is always made, so the shader's binding is never empty.</dd><dt><code>max_points</code></dt><dd>cubes in the cube array; likewise at least 1.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-prepare"><span class="api-k">int</span> prepare(std::span&lt;<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&gt; lights, std::span&lt;<a href="gfx-gpu_uniform.html#gpu_local_light">gpu_local_light</a>&gt; out)</span></code></pre><div class="api-doc"><p>Assign every shadow-casting light a slot, fit its cameras, list its passes, and pack one record per light into <code>out</code>.</p>
+<dl class="api-params"><dt>returns</dt><dd>how many records were written: <code>lights.size()</code>, or <code>out.size()</code> if that is smaller (the rest are simply not uploaded).</dd></dl>
+<p><strong>The records and the passes come from ONE call</strong> so that the camera a pass renders with and the matrix the shader samples with cannot be two computations of one thing — the argument <code>fill_uniforms</code> made in 6.8, for ten floats; here it is sixteen more.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-job_count"><span class="api-k">int</span> job_count() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-job"><span class="api-k">const</span> <a href="gfx-gpu_shadow.html#local_shadow_job">local_shadow_job</a>&amp; job(<span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The passes the last <code>prepare</code> asked for: one per shadowed spot, six per shadowed point, in light order and SDL face order.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-dropped"><span class="api-k">int</span> dropped() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Shadowed lights past the slot budget in the last <code>prepare</code>, packed without a shadow. Non-zero is worth a log line and a larger budget.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-render"><span class="api-k">void</span> render(
+    SDL_GPUCommandBuffer* cb,
+    <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>* items,
+    <span class="api-k">int</span> count,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record every job, each in a pass of its own: begin, draw, end — 6.8's <a href="gfx-gpu_shadow.html#gpu_shadow_map"><code>gpu_shadow_map::render</code></a> shape, for a caller without a frame graph.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-render_into"><span class="api-k">void</span> render_into(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">int</span> job_index,
+    <span class="api-k">const</span> <a href="gfx-gpu_scene.html#gpu_draw_item">gpu_draw_item</a>* items,
+    <span class="api-k">int</span> count,
+    <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Record job <code>job_index</code>'s draws into a pass somebody else began, with the job's <a href="gfx-texture.html#texture"><code>texture</code></a> and <code>layer</code> as its depth attachment — 6.17's <code>render_into</code> shape, so a frame graph can own the attachment and derive its ops.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-spot_texture">SDL_GPUTexture* spot_texture() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-point_texture">SDL_GPUTexture* point_texture() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-sampler">SDL_GPUSampler* sampler() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-format">SDL_GPUTextureFormat format() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-max_spots"><span class="api-k">int</span> max_spots() <span class="api-k">const</span></span>
+<span id="gpu_local_shadows-max_points"><span class="api-k">int</span> max_points() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_shadows-settings"><a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a>&amp; settings()</span>
+<span id="gpu_local_shadows-settings-2"><span class="api-k">const</span> <a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a>&amp; settings() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="depth_batch">depth_batch</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> depth_batch</code></pre>
+<p>Some copies of one mesh, for a pass that writes depth and nothing else. Their placements lie one after another in an instance buffer (<a href="../lessons/06-16-frustum-culling.html">6.16</a>), from <code>first</code> on.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="depth_batch-mesh"><span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>* mesh = <span class="api-k">nullptr</span></span>
+<span id="depth_batch-first"><span class="api-k">int</span> first = 0</span>
+<span id="depth_batch-count"><span class="api-k">int</span> count = 0</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gpu_instanced_depth">gpu_instanced_depth</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_instanced_depth</code></pre>
+<p>Casters by the batch, into any shadow map: a cascade, a spot's or a side of a point's cube. Lesson <a href="../lessons/09-06-profiling.html">9.6</a>.</p>
+<p>The two classes above draw one caster at a time, which measured 10 us each on a software card and is why a crowd's shadows cost more than the crowd. A shadow map does not see materials, so here everything with the same MESH goes together. The vertex shader is <code>scene_instanced.vert</code>: it works out more than depth needs, and saves having another one to keep in step.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_instanced_depth-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* instanced_vertex,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat format)</span>
+<span id="gpu_instanced_depth-destroy"><span class="api-k">void</span> destroy()</span>
+<span id="gpu_instanced_depth-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_instanced_depth-record"><span class="api-k">void</span> record(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">int</span> resolution,
+    <span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; cam,
+    std::span&lt;<span class="api-k">const</span> <a href="gfx-gpu_shadow.html#depth_batch">depth_batch</a>&gt; batches,
+    SDL_GPUBuffer* instances) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Into a pass that somebody else has begun, whose target is <code>resolution</code> square.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

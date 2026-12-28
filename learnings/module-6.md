@@ -1894,3 +1894,23 @@ Written after 8.13 and inserted between 6.18 and 7.1: the course's first compute
   wrong on Metal. Both are inside SDL's "undefined".
 - **A pipeline's `target_info` describes the pass.** Test off is a depth-stencil STATE; "no depth
   target" is a claim about the attachment, and it was false for 4.4's triangle from 4.7 on.
+
+## Lesson 6.19: the rest of a material
+
+- **A limit is checked on what comes out, not on what went in.** The 16-bit ceiling was tested on the file's
+  vertex count and the flat-normal pass then tripled it. The check and the narrowing cast were twenty lines
+  apart, and everything between them could change the number.
+- **An asset the author made cannot test an importer.** Every slot this lesson adds was described in 6.6 and
+  none was missed, because the shipped models had none. One ordinary export from Blender showed all of it.
+- **When two implementations disagree a little, find the term before touching the tolerance.** Removing one
+  map at a time pointed at the two sRGB textures: Mesa's decode is an approximation (1.8 % at worst), and the
+  shading agrees to 1.5e-4. A tolerance wide enough for the first hides the second.
+- **A loader that ignores a metallic-roughness map does not draw a plainer material.** The factors default to
+  1 and 1: rough bare metal. "It looks like dark tin" is the symptom.
+- **Joining Blender objects by script drops their material indices** unless each mesh has its material SLOTS
+  before `join`; and removing the slots afterwards resets every polygon to 0. The bake runs and paints the
+  whole object with the first material.
+- **`pointiness` bakes per vertex**, so on a low-polygon model it is a smear. A bevel node's normal against the
+  true normal finds edges per texel.
+- **PNG noise does not compress.** Rounding the baked maps to 64 levels took the lantern from 1,150 KB to 981, less
+  than hoped: the normal and packed maps are most of it, and their detail is real.

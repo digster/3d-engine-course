@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scene/component_types.hpp · Engine API</title>
+<meta name="description" content="what a component consists of, as data.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="platform-platform.html"><span class="dir">← Previous</span><span class="ttl">platform/platform.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="scene-figure.html"><span class="dir">Next →</span><span class="ttl">scene/figure.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · scene</div>
+    <h1>scene/<wbr>component_<wbr>types.hpp</h1>
+  </div>
+<p class="deck">what a component consists of, as data.</p>
+<pre class="api-sig"><code>#include &lt;engine/scene/component_types.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#field_kind"><code>field_kind</code></a> What a field holds, and with it how it is written down.</li><li><a href="#field_type"><code>field_type</code></a> One member of a component.</li><li><a href="#field_of"><code>field_of</code></a> A field that belongs to <code>T</code>, so that nobody can describe one type with the members of another.</li><li><a href="#field"><code>field</code></a> A member, or with several arguments a member of a member</li><li><a href="#angle_field"><code>angle_field</code></a> A <code>float</code> in radians.</li><li><a href="#choice_field"><code>choice_field</code></a> An enumeration, with a name for each value from 0 on.</li><li><a href="#map_field"><code>map_field</code></a> A picture of colours, or of measurements: the handle does not say which (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>).</li><li><a href="#component_type"><code>component_type</code></a> One type of component: its name, its fields, and how to get at one in a world.</li><li><a href="#component_types"><code>component_types</code></a> All the types that a program saves, in the order in which they are written.</li><li><a href="#add_engine_components"><code>add_engine_components</code></a> The engine's own: transform, renderable, the lamps, the sun and the sky, camera, model.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>. C++ forgets the names of things when it compiles. To write a <a href="math-transform.html#transform"><code>transform</code></a> to a file, or to show it in an editor (<a href="../lessons/09-10-editor.html">9.10</a>), a program has to know that there is something called "position", that it is three numbers, and where it lies. So we tell it, once for each type:</p>
+<pre class="api-as-is"><code>types.add&lt;transform&gt;(&quot;transform&quot;, {field&lt;&amp;transform::position&gt;(&quot;position&quot;),
+                                   field&lt;&amp;transform::rotation&gt;(&quot;rotation&quot;),
+                                   field&lt;&amp;transform::scale&gt;(&quot;scale&quot;)});</code></pre>
+<p>From then on it is a list, and code that has never heard of <a href="math-transform.html#transform"><code>transform</code></a> can walk it. A game describes its own components in the same way, and they are saved like ours.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="field_kind">field_kind</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> field_kind : std::uint8_t</code></pre>
+<p>What a field holds, and with it how it is written down.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-yes_no">yes_no</span></code></pre><div class="api-doc"><p><code>bool</code>:            yes</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-whole">whole</span></code></pre><div class="api-doc"><p><code>int</code>:             8</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-number">number</span></code></pre><div class="api-doc"><p><code>float</code>:           0.35</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-angle">angle</span></code></pre><div class="api-doc"><p><code>float</code>, radians:  40, in degrees</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-vec3">vec3</span></code></pre><div class="api-doc"><p>1.5 0.6 1.2</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-rotation">rotation</span></code></pre><div class="api-doc"><p><a href="math-quat.html#quat"><code>quat</code></a>, w first:   0.969 0 0.247 0, or three angles in degrees</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-colour">colour</span></code></pre><div class="api-doc"><p><a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a>:      1 0.62 0.25</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-tint">tint</span></code></pre><div class="api-doc"><p><code>Uint32</code>:          #6f6f71</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-choice">choice</span></code></pre><div class="api-doc"><p>an enumeration:    spot</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-text">text</span></code></pre><div class="api-doc"><p><code>std::string</code>:     "old lantern.glb"</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-entity">entity</span></code></pre><div class="api-doc"><p>the name of one</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-mesh">mesh</span></code></pre><div class="api-doc"><p><a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a>:     the name it has in the asset store</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-colour_map">colour_map</span></code></pre><div class="api-doc"><p><a href="gfx-texture.html#texture_handle"><code>texture_handle</code></a>:  the name of a picture of colours the same, of measurements (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>): roughness, normals</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_kind-data_map">data_map</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="field_type">field_type</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> field_type</code></pre>
+<p>One member of a component. The strings are literals: nobody copies them.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-name">std::string_view name</span>
+<span id="field_type-kind"><a href="scene-component_types.html#field_kind">field_kind</a> kind = field_kind::number</span>
+<span id="field_type-size">std::size_t size = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-at"><span class="api-k">void</span>*(*at)(<span class="api-k">void</span>* component)= <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>where it lies in this one</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-choices">std::span&lt;<span class="api-k">const</span> std::string_view&gt; choices{}</span></code></pre><div class="api-doc"><p>for <code>choice</code>: the names, from 0</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-was">std::string_view was{}</span></code></pre><div class="api-doc"><p>what older files call it</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-in"><span class="api-k">const</span> <span class="api-k">void</span>* in(<span class="api-k">const</span> <span class="api-k">void</span>* component) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="field_type-copy"><span class="api-k">void</span> copy(<span class="api-k">void</span>* to, <span class="api-k">const</span> <span class="api-k">void</span>* from) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Give this field of <code>to</code> the value that it has in <code>from</code>, another component of the same type.</p></div></div>
+</section>
+<section class="api-i"><h3 id="field_of">field_of</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">struct</span> field_of : <a href="scene-component_types.html#field_type">field_type</a></code></pre>
+<p>A field that belongs to <code>T</code>, so that nobody can describe one type with the members of another.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="field_of-formerly"><a href="scene-component_types.html#field_of">field_of</a> formerly(std::string_view old) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>This field had another name, and files from then can still be read.</p></div></div>
+</section>
+<section class="api-i"><h3 id="field">field</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">auto</span> First, <span class="api-k">auto</span>... Rest&gt; <span class="api-k">auto</span> field(std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
+<p>A member, or with several arguments a member of a member: <code>field&lt;&amp;renderable::mat, &amp;material::alpha&gt;</code>.</p>
+</section>
+<section class="api-i"><h3 id="angle_field">angle_field</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">auto</span> First, <span class="api-k">auto</span>... Rest&gt; <span class="api-k">auto</span> angle_field(std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
+<p>A <code>float</code> in radians. People think in degrees, so that is what the file has.</p>
+</section>
+<section class="api-i"><h3 id="choice_field">choice_field</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">auto</span> First, <span class="api-k">auto</span>... Rest&gt; <span class="api-k">auto</span> choice_field(
+    std::string_view <a href="ecs-name.html#name">name</a>,
+    std::span&lt;<span class="api-k">const</span> std::string_view&gt; choices)</code></pre>
+<p>An enumeration, with a name for each value from 0 on. In the file is the name: a number would mean something else as soon as somebody puts a new value in the middle.</p>
+</section>
+<section class="api-i"><h3 id="map_field">map_field</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">auto</span> First, <span class="api-k">auto</span>... Rest&gt; <span class="api-k">auto</span> map_field(std::string_view <a href="ecs-name.html#name">name</a>, <a href="gfx-texture.html#texel_space">texel_space</a> space)</code></pre>
+<p>A picture of colours, or of measurements: the handle does not say which (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>).</p>
+</section>
+<section class="api-i"><h3 id="component_type">component_type</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> component_type</code></pre>
+<p>One type of component: its name, its fields, and how to get at one in a world.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-name">std::string_view name</span>
+<span id="component_type-id"><a href="ecs-registry.html#component_id">ecs::component_id</a> id = 0</span>
+<span id="component_type-size">std::size_t size = 0</span>
+<span id="component_type-fields">std::vector&lt;<a href="scene-component_types.html#field_type">field_type</a>&gt; fields</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-fresh"><span class="api-k">const</span> <span class="api-k">void</span>* fresh = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>one as its constructor leaves it</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-find"><span class="api-k">void</span>*(*find)(<a href="ecs-registry.html#registry">ecs::registry</a>&amp;, <a href="ecs-entity.html#entity">ecs::entity</a>)= <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>null if it has none</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-add"><span class="api-k">void</span>*(*add)(<a href="ecs-registry.html#registry">ecs::registry</a>&amp;, <a href="ecs-entity.html#entity">ecs::entity</a>)= <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>a fresh one</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-remove"><span class="api-k">bool</span>(*remove)(<a href="ecs-registry.html#registry">ecs::registry</a>&amp;, <a href="ecs-entity.html#entity">ecs::entity</a>)= <span class="api-k">nullptr</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_type-field"><span class="api-k">const</span> <a href="scene-component_types.html#field_type">field_type</a>* field(std::string_view wanted) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The field with that name, or that once had it.</p></div></div>
+</section>
+<section class="api-i"><h3 id="component_types">component_types</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> component_types</code></pre>
+<p>All the types that a program saves, in the order in which they are written.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="component_types-add"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <a href="scene-component_types.html#component_types">component_types</a>&amp; add(
+    std::string_view <a href="ecs-name.html#name">name</a>,
+    std::initializer_list&lt;<a href="scene-component_types.html#field_of">field_of</a>&lt;T&gt;&gt; fields = {})</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_types-skip"><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <a href="scene-component_types.html#component_types">component_types</a>&amp; skip()</span></code></pre><div class="api-doc"><p>This one is not saved, and that is on purpose: it is worked out from others, or lives only while the program runs. Whatever is neither added nor skipped is a problem when saving.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_types-all">std::span&lt;<span class="api-k">const</span> <a href="scene-component_types.html#component_type">component_type</a>&gt; all() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_types-find"><span class="api-k">const</span> <a href="scene-component_types.html#component_type">component_type</a>* find(std::string_view <a href="ecs-name.html#name">name</a>) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="component_types-knows"><span class="api-k">bool</span> knows(<a href="ecs-registry.html#component_id">ecs::component_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Whether anybody has said anything about this type.</p></div></div>
+</section>
+<section class="api-i"><h3 id="add_engine_components">add_engine_components</h3>
+<pre class="api-sig"><code><span class="api-k">void</span> add_engine_components(<a href="scene-component_types.html#component_types">component_types</a>&amp; types)</code></pre>
+<p>The engine's own: transform, renderable, the lamps, the sun and the sky, camera, model.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

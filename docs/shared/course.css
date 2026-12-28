@@ -373,7 +373,7 @@ blockquote {
   font-size: 0.82rem;
   margin: 1.5rem auto;
 }
-.lesson-nav a, .lesson-nav span {
+.lesson-nav > a, .lesson-nav > span {
   flex: 1;
   padding: 0.55rem 0.8rem;
   border: 1px solid var(--rule);
@@ -387,7 +387,7 @@ blockquote {
   min-width: 0;
 }
 .lesson-nav a:hover { border-color: var(--accent); }
-.lesson-nav span { opacity: 0.45; }        /* disabled edge (no prev / no next) */
+.lesson-nav > span { opacity: 0.45; }      /* disabled edge (no prev / no next), and not the words inside a link */
 .lesson-nav .dir {
   font-size: 0.68rem;
   text-transform: uppercase;
@@ -572,8 +572,23 @@ blockquote {
    without this they had `overflow-x: visible` — a 677px compiler error spilling
    out of a 302px column and dragging the whole page into horizontal scroll at
    390px. `.listing pre` restates this; harmless, and it keeps each
-   rule readable on its own. */
-pre { overflow-x: auto; }
+   rule readable on its own.
+
+   The box came in December 2026, with Lesson 9.8. What a program prints and what
+   you type stood on the page without one, in letters larger than the text, more
+   than three hundred times. Quieter than a listing on purpose: it is not code. */
+pre {
+  overflow-x: auto;
+  margin: 1.4em 0;
+  padding: 0.7rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.79rem;
+  line-height: 1.62;
+  background: var(--bg-sunken);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+pre code { font: inherit; }
 
 /* Horizontal scroll — NEVER wrap. Wrapped code lies about its structure. */
 .listing pre {
@@ -581,6 +596,8 @@ pre { overflow-x: auto; }
   padding: 0.9rem 1rem;
   overflow-x: auto;
   background: var(--code-bg);
+  border: 0;
+  border-radius: 0;
 
   /* The fold, and the reason it needs no markup change anywhere: max-height is
      a no-op on anything already shorter than it. Roughly 560 of the course's

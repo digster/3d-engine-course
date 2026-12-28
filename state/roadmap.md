@@ -843,7 +843,7 @@ roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLIN
           8. NEW: THE CONTROLLER IS NOT PUSHED BY ANYTHING (one-way coupling; the
              proxy is kinematic) and puts no weight on what it stands on. Both
              are 8.13 ex. 4, with the proxy's contact impulses as the input.
-          9. NEW: THE CONTROLLER'S CULL IS LINEAR IN THE SCENE (847 us at
+          9. (FIXED BY 8.14: hand character_world a grid.) THE CONTROLLER'S CULL IS LINEAR IN THE SCENE (847 us at
              10,000 bodies). A region query on 8.8's uniform_grid is 8.13 ex. 5,
              and a natural Module 9 profiling case study.
          10. NEW: GJK's certified lower bound is loose by about the obstacle's

@@ -866,3 +866,36 @@ the published page stayed correct, so nothing looked wrong until `check-builders
 as DIFF. The fix came from the page itself, which archives its figures; the lesson is to run the
 builder check at the START of a session too, and to treat a "known failure" note as a claim to
 re-verify, because the note had attributed this to `--figures` only.
+
+## A repair that has nothing to work on looks exactly like no repair
+
+8.14's `clamp_normal` was correct, compiled in, called on every contact, and changed nothing: on a mesh
+whose vertices the exporter had split, no triangle had a neighbour, so every edge read as a border and every
+normal was kept. The unwelded run matched the unrepaired one to the last digit. A structure that a fix depends on
+needs its own count in the build report (`open_edges`), printed for data you did not make, and the harness needs a
+row for "the fix, without its precondition".
+
+## Which statistic a chaotic system gives you
+
+The first seam experiment slid ONE crate and compared end speeds. The unwelded mesh looked fine: a last-bit
+difference in the first contact had sent it down a different path that met every seam at a lucky phase. Forty
+starts a couple of centimetres apart gave 21 of 40, repeatably. When the effect depends on the phase of a step,
+measure a population, never a run.
+
+## A bound is not a measurement, even when the field is called `distance`
+
+`cast_result::distance` is GJK's certified lower bound. Stepping from it is safe; finishing a point cast with it
+was 49 mm wrong on a capsule. The witness point and the normal make a plane, and a plane gives a distance.
+(8.13 §6 had already measured how loose the bound is. It was written down and not remembered.)
+
+## A headless run that draws every frame is slow, and looks like a hang
+
+`queries --t 15.5 --shot` took more than 20 s and was first read as an infinite loop; a debugger showed it
+clearing a depth buffer for the nine-hundredth time. If nothing drawn feeds back into the simulation, return from
+`on_frame` until the frame that was asked for: 0.2 s.
+
+## The popular claim about a grid needs the popular scene
+
+"A uniform grid is hopeless for a level" came out as 1.4x on the level, a WIN on a teapot in a stadium, and 33x
+worse on twelve teapots in a street. The guards of 8.8 (an oversized list, a box around everything) had quietly
+removed the textbook failure and left a different one. Measure the structure you have, on the case you will meet.

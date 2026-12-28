@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/cast.hpp · Engine API</title>
+<meta name="description" content="how far can this shape move before it">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-broadphase.html"><span class="dir">← Previous</span><span class="ttl">phys/broadphase.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-character.html"><span class="dir">Next →</span><span class="ttl">phys/character.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>cast.hpp</h1>
+  </div>
+<p class="deck">how far can this shape move before it</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/cast.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#cast_status"><code>cast_status</code></a> How a cast finished.</li><li><a href="#name_of"><code>name_of</code></a> <code>&quot;clear&quot;</code>, <code>&quot;hit&quot;</code>, <code>&quot;started inside&quot;</code>, <code>&quot;iteration limit&quot;</code>.</li><li><a href="#cast_config"><code>cast_config</code></a> Knobs.</li><li><a href="#cast_result"><code>cast_result</code></a> What a cast found.</li><li><a href="#cast"><code>cast</code></a> **Sweep <code>mover</code> along <code>displacement</code> and report where it first comes within <code>cfg.skin</code> of <code>obstacle</code>.**</li></ul></details>
+<div class="api-about"><p>touches that one?</p>
+<p>Lesson <a href="../lessons/08-13-character-controller.html">8.13</a>. Every query in Module 8 so far has been asked of an INSTANT: are these two shapes touching now (<a href="../lessons/08-04-collision-primitives.html">8.4</a>), how far apart are they now (<a href="../lessons/08-05-gjk.html">8.5</a>), how deep are they now (<a href="../lessons/08-06-epa.html">8.6</a>). A physics step asks its questions at instants, and <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §6 measured what that costs — a body arriving at a wall is sampled up to one step's travel deep, uniformly, and a thin enough wall is not sampled at all.</p>
+<p>A CAST asks about an INTERVAL. The mover travels along <code>displacement</code>; the answer is the fraction <code>t</code> of that trip it can make before it comes within <code>skin</code> of the obstacle, and the surface it would meet there. Nothing is ever sampled at a step boundary, so nothing is ever skipped: the swept test of Lesson <a href="../lessons/01-08-pong.html">1.8</a>, where a ball's straight path across one frame was checked against a paddle's face, generalised to any pair of convex shapes.</p>
+<p class="api-sub">The algorithm is newton's method, and it cannot overshoot</p>
+<p>Let <code>f(t)</code> be the distance between the mover, displaced by <code>t·d</code>, and the obstacle. 8.5's GJK computes <code>f</code> at any <code>t</code> and hands back the direction <code>n</code> from the mover's closest point to the obstacle's. The gap closes at the rate the motion points along that direction:</p>
+<pre class="api-as-is"><code>f&#x27;(t) = −dot(d, n)</code></pre>
+<p>so one Newton step toward the level <code>skin</code> is</p>
+<pre class="api-as-is"><code>t  ←  t + (f(t) − skin) / dot(d, n)</code></pre>
+<p>which is CONSERVATIVE ADVANCEMENT, the name the collision literature gives it. It would be a guess for most functions. Here it is a proof, and there are two ways to see why — one says how fast it converges, the other why it is safe:</p>
+<ul><li><code>f</code> IS CONVEX in <code>t</code>: it is the distance from a point moving along a line (−t·d) to a fixed convex set (the Minkowski difference of 8.5), and the distance to a convex set is a convex function. A convex function lies above every one of its tangent lines, and a Newton step lands exactly where the tangent reaches the target — so the function has not reached it yet. The steps rise monotonically toward the contact and converge QUADRATICALLY once close. <a href="../lessons/08-13-character-controller.html">8.13</a> §3 works a case through by hand.</li><li>GJK'S DIRECTION IS A SEPARATING PLANE. The slab between the two supporting planes normal to <code>n</code> is empty, its width is a LOWER bound on the gap, and under a translation it narrows at exactly <a href="math-vec2.html#dot"><code>dot(d, n)</code></a> per unit <code>t</code>, for ANY <code>n</code>. Stepping to where the slab is <code>skin</code> wide therefore cannot bring the shapes closer than <code>skin</code> — even if <code>n</code> is not quite the true normal. That is 8.4's separating axis, turned into a time, and it is why <a href="phys-cast.html#cast"><code>cast</code></a> steps from GJK's certified lower bound (<a href="phys-gjk.html#certify"><code>certify</code></a>) and not from its <a href="math-vec2.html#distance"><code>distance</code></a>: <a href="math-vec2.html#distance"><code>distance</code></a> is the gap between two witness points, an UPPER bound, and stepping from it finished inside the skin in 377 of 6,049 random hits, by up to 0.17 mm. From the lower bound: none.</li></ul>
+<p>Two special cases are worth seeing in that light:</p>
+<ul><li>AGAINST A FLAT FACE <code>f</code> is a straight line, the tangent IS the function, and the first step lands exactly. That is 1.8's swept test: one division, the gap over the closing speed. It was always the first Newton step.</li><li>AGAINST ANYTHING CURVED the steps converge QUADRATICALLY — the error roughly squares each time — which is why a cast against a capsule or a sphere finishes in three or four GJK calls rather than dozens.</li></ul>
+<p class="api-sub">What it requires, and the mistake that breaks it</p>
+<p>ONE convex obstacle per cast. A separating plane separates ONE pair, and the distance to a UNION of two obstacles is the minimum of two convex functions, which is not convex: a Newton step taken on the nearer one's tangent can fly straight through the farther one. <a href="../lessons/08-13-character-controller.html">8.13</a> §3 measures it — through a wall in 11,194 of 20,000 grazing passes. The fix is the obvious one and it is the only correct one: cast against each obstacle separately and keep the smallest <code>t</code>, which is what <code>character.cpp</code> does, and which went through nothing.</p>
+<p>And a TRANSLATION. A rotating mover sweeps a volume that is not the Minkowski sum of anything, <code>f</code> loses its convexity, and conservative advancement then needs a bound on the rotational speed to stay conservative. A character does not turn its collision capsule, so this file does not pay for that.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="cast_status">cast_status</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> cast_status : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How a cast finished.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_status-clear">clear</span></code></pre><div class="api-doc"><p>Nothing in the way: the whole displacement is free and <code>t</code> is one.</p>
+<p>Includes the case where the mover is already within <code>skin</code> of the obstacle but moving AWAY from it or ALONG it — a character sliding along a wall at its skin distance is not hitting the wall. See <a href="phys-cast.html#cast_config"><code>cast_config::min_approach</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_status-hit">hit</span></code></pre><div class="api-doc"><p>The mover can travel <code>t</code> of the way and is then <code>skin</code> from the obstacle. <code>surface_normal</code> and <a href="math-vec4.html#point"><code>point</code></a> describe where.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_status-started_inside">started_inside</span></code></pre><div class="api-doc"><p>**The two shapes already overlap at <code>t = 0</code>.** A cast has no answer for this — there is no amount of travel that brings them into contact, because they are past it — and <code>t</code> is zero. The overlap is 8.6's question: ask EPA for the minimum translation out. <code>character.cpp</code>'s <a href="phys-character.html#recover"><code>recover</code></a> does.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_status-iteration_limit">iteration_limit</span></code></pre><div class="api-doc"><p>Ran out of iterations. <code>t</code> is still SAFE — every iterate of a conservative advancement is short of the contact — but it is not the contact. Counted by the harness, and <a href="../lessons/08-13-character-controller.html">8.13</a> §3 has never seen one at the default.</p></div></div>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="phys-cast.html#cast_status">cast_status</a> status)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><code>&quot;clear&quot;</code>, <code>&quot;hit&quot;</code>, <code>&quot;started inside&quot;</code>, <code>&quot;iteration limit&quot;</code>.</p>
+</section>
+<section class="api-i"><h3 id="cast_config">cast_config</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> cast_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>Knobs. The defaults are what <a href="../lessons/08-13-character-controller.html">8.13</a> §3 measured.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_config-skin"><span class="api-k">float</span> skin = 0.0f</span></code></pre><div class="api-doc"><p><strong>Stop this far short of contact</strong>, in metres. Zero means "to touching".</p>
+<p>A cast that stops exactly at contact leaves the two shapes TOUCHING, and the next query from there is a query about touching shapes — which GJK answers as <code>intersecting</code> whenever the gap is inside its own contact margin, with no separating direction to report. A controller that casts every frame would then spend every other frame in EPA. The skin keeps every query a query about two shapes that are APART, where GJK's answer is a proven distance with a direction attached.</p>
+<p><strong>And with no skin the cast often cannot finish at all.</strong> Against a flat face Newton lands on the contact in ONE step — exactly on it — and GJK reports that as <code>intersecting</code>, so the cast has to fall back to the step before: the start. <a href="../lessons/08-13-character-controller.html">8.13</a> §3 measured casts with no skin stopping 134 mm short on average and 2.3 m short at worst. A skin THINNER than GJK's margin is worse than none (<a href="../lessons/07-03-complex-numbers.html">7.3</a>% of slides then start inside, against 2.1%); a millimetre or more, and none do.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_config-tolerance"><span class="api-k">float</span> tolerance = 1e-4f</span></code></pre><div class="api-doc"><p>Stop iterating when the gap is within <code>tolerance · |displacement|</code> of <code>skin</code>. <strong>Relative to the length of the motion</strong>, for <a href="../lessons/08-05-gjk.html">8.5</a> §11's reason: an absolute tolerance quits early on a long cast and spins on a short one, and the quantity this function returns is a FRACTION of the motion. At the default, a 5 cm step is resolved to 5 µm.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_config-min_approach"><span class="api-k">float</span> min_approach = 1e-4f</span></code></pre><div class="api-doc"><p><strong>A motion whose closing rate is below this fraction of its length is not approaching.</strong> <a href="math-vec2.html#dot"><code>dot(d̂, n) ≤ min_approach</code></a> counts as sliding along.</p>
+<p>Without it, a character sliding along a wall at exactly its skin distance reads a closing rate of a few parts in 10⁸ from rounding, is already within tolerance of the skin, and is reported as HITTING a wall it is running PARALLEL to. <a href="../lessons/08-13-character-controller.html">8.13</a> §4 measured it: at <code>min_approach = 0</code> a character running along a wall at 3 m/s moves at 0.0000 m/s. The slab argument above bounds what the threshold can cost: the gap can close by at most <code>min_approach · |d|</code> more — 5 µm on a 5 cm step at the default.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_config-max_iterations"><span class="api-k">int</span> max_iterations = 32</span></code></pre><div class="api-doc"><p>Give up after this many Newton steps and report <code>iteration_limit</code>. Measured in <a href="../lessons/08-13-character-controller.html">8.13</a> §3: the worst of ten thousand random casts took 7, and the mean was 2.75.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_config-gjk"><a href="phys-gjk.html#gjk_config">gjk_config</a> gjk{}</span></code></pre><div class="api-doc"><p>Handed to every GJK call. <code>initial_direction</code> is overwritten with the previous iterate's direction, which is the warm start <a href="../lessons/08-05-gjk.html">8.5</a> §G measured. A tighter <code>tolerance</code> does NOT make a cast at a centimetre more precise: GJK stalls on float rounding before it gets there (<a href="../lessons/08-13-character-controller.html">8.13</a> §6).</p></div></div>
+</section>
+<section class="api-i"><h3 id="cast_result">cast_result</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> cast_result</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What a cast found.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-status"><a href="phys-cast.html#cast_status">cast_status</a> status = cast_status::clear</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p><strong>The fraction of the displacement that is free</strong>, in <code>[0, 1]</code>. The mover may be placed at <code>origin + t·displacement</code> and is then at least <code>skin</code> from the obstacle.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-distance"><span class="api-k">float</span> distance = 0.0f</span></code></pre><div class="api-doc"><p>The gap at <code>t</code>, in metres: GJK's CERTIFIED LOWER BOUND, the number the step was taken from. <code>skin</code> to within the tolerance when <code>hit</code> — and the true gap may be larger by however loose that bound was, which at a centimetre between metre-sized shapes is up to 2 mm when GJK stalls (<a href="../lessons/08-05-gjk.html">8.5</a> §F.5; <a href="../lessons/08-13-character-controller.html">8.13</a> §3 saw it in 67 hits of 6,049). Short of the skin, never past.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-surface_normal"><a href="math-vec3.html#vec3">vec3</a> surface_normal{}</span></code></pre><div class="api-doc"><p><strong>Unit, pointing from the OBSTACLE toward the MOVER</strong> — the normal of the surface the mover meets, as the mover sees it. Meaningful when <code>hit</code>.</p>
+<p>Note which way this points, because it is the OPPOSITE of the engine's pair convention (conventions.html §9e: an axis points from the first argument toward the second). Every consumer of a cast wants the surface's outward normal — to slide along it, to test whether it can be stood on, to push away from it — and naming it for what it is beats making every caller write a minus sign it can forget. The field is called <code>surface_normal</code> and not <code>normal</code> so that the difference is visible at the point of use.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-point"><a href="math-vec3.html#vec3">vec3</a> point{}</span></code></pre><div class="api-doc"><p>The point on the obstacle closest to the mover at <code>t</code>, in world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-iterations"><span class="api-k">int</span> iterations = 0</span></code></pre><div class="api-doc"><p>Newton steps taken. One against a flat face that is hit head on.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-gjk_iterations"><span class="api-k">int</span> gjk_iterations = 0</span></code></pre><div class="api-doc"><p>GJK iterations summed over every step. The cost that scales with shape.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cast_result-hit"><span class="api-k">bool</span> hit() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="cast">cast</h3>
+<pre class="api-sig"><code><a href="phys-cast.html#cast_result">cast_result</a> cast(
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; mover,
+    <a href="math-vec3.html#vec3">vec3</a> displacement,
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; obstacle,
+    <span class="api-k">const</span> <a href="phys-cast.html#cast_config">cast_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>**Sweep <code>mover</code> along <code>displacement</code> and report where it first comes within <code>cfg.skin</code> of <code>obstacle</code>.**</p>
+<p>Translation only; one convex obstacle; see the file comment for why both restrictions are load-bearing. The mover's <code>origin</code> is where the motion starts. Neither shape is modified.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

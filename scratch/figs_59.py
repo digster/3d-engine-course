@@ -239,7 +239,7 @@ def fig_depth():
         y = y0 + h - (t / top) * h
         b.append(rule(x0, y, x0 + w, y, "grid", 0.7, "2 4"))
         b.append(label(x0 - 8, y + 4, str(t), "xs mono muted", "end"))
-    b.append(label(x0 - 8, y0 - 6, "ns/entity", "xs muted", "end"))
+    b.append(label(x0 - 8, y0 - 14, "ns/entity", "xs muted", "end"))
 
     step = w / len(depths)
     for i, d in enumerate(depths):

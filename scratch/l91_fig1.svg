@@ -1,0 +1,103 @@
+<svg viewBox="0 0 900 376" role="img" aria-labelledby="k1-t k1-d">
+  <title id="k1-t">Which net catches which bug</title>
+  <desc id="k1-d">A grid of ten bugs against five ways of catching them. The default warnings catch two, the strict flags five, the checked standard library three, the sanitizers four and a test seven. No column is full, and one bug, an index wrapped at sixteen bits, is caught only by a test.</desc>
+  <defs>
+    <marker id="e-i-k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<text x="26" y="26" class="sm" text-anchor="start">Ten bugs, and the lesson each one belongs to</text>
+<text x="432" y="26" class="xs muted" text-anchor="middle">before the program runs</text>
+<text x="712.0" y="26" class="xs muted" text-anchor="middle">while it runs</text>
+<line x1="326.0" y1="34.0" x2="538.0" y2="34.0" stroke="#8f918a" stroke-width="0.8" fill="none"/>
+<line x1="550.0" y1="34.0" x2="874.0" y2="34.0" stroke="#8f918a" stroke-width="0.8" fill="none"/>
+<text x="376.0" y="54" class="xs mono" text-anchor="middle">-Wall</text>
+<text x="376.0" y="69" class="xs mono" text-anchor="middle">-Wextra</text>
+<text x="488.0" y="54" class="xs" text-anchor="middle">the strict</text>
+<text x="488.0" y="69" class="xs" text-anchor="middle">flags</text>
+<text x="600.0" y="54" class="xs" text-anchor="middle">a checked</text>
+<text x="600.0" y="69" class="xs" text-anchor="middle">library</text>
+<text x="712.0" y="54" class="xs" text-anchor="middle">ASan and</text>
+<text x="712.0" y="69" class="xs" text-anchor="middle">UBSan</text>
+<text x="824.0" y="54" class="xs" text-anchor="middle">a test</text>
+<text x="824.0" y="69" class="xs" text-anchor="middle">of the answer</text>
+<text x="26" y="102" class="xs" text-anchor="start">a frame counter in a float</text>
+<text x="306" y="102" class="xs mono muted" text-anchor="end">1.3</text>
+<rect x="326" y="89" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="89" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="550" y="89" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="89" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="89" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="127" class="xs" text-anchor="start">an inner variable hides the answer</text>
+<text x="306" y="127" class="xs mono muted" text-anchor="end">2.2</text>
+<rect x="326" y="114" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="114" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="550" y="114" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="114" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="114" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="152" class="xs" text-anchor="start">“not found” is −1, used as an index</text>
+<text x="306" y="152" class="xs mono muted" text-anchor="end">5.4</text>
+<rect x="326" y="139" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="139" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="550" y="139" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="662" y="139" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="774" y="139" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="177" class="xs" text-anchor="start">one past the end</text>
+<text x="306" y="177" class="xs mono muted" text-anchor="end">2.12</text>
+<rect x="326" y="164" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="164" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="550" y="164" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="662" y="164" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="774" y="164" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<text x="26" y="202" class="xs" text-anchor="start">past the end, inside the capacity</text>
+<text x="306" y="202" class="xs mono muted" text-anchor="end">5.6</text>
+<rect x="326" y="189" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="189" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="550" y="189" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="662" y="189" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="189" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<text x="26" y="227" class="xs" text-anchor="start">a span kept across a push_back</text>
+<text x="306" y="227" class="xs mono muted" text-anchor="end">5.8</text>
+<rect x="326" y="214" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="214" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="550" y="214" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="214" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="774" y="214" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="252" class="xs" text-anchor="start">an enumerator the switch forgot</text>
+<text x="306" y="252" class="xs mono muted" text-anchor="end">3.7</text>
+<rect x="326" y="239" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="438" y="239" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="550" y="239" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="239" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="239" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="277" class="xs" text-anchor="start">one over zero, in a slab test</text>
+<text x="306" y="277" class="xs mono muted" text-anchor="end">8.14</text>
+<rect x="326" y="264" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="264" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="550" y="264" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="264" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="774" y="264" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<text x="26" y="302" class="xs" text-anchor="start">delete through the wrong base</text>
+<text x="306" y="302" class="xs mono muted" text-anchor="end">5.2</text>
+<rect x="326" y="289" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="438" y="289" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<rect x="550" y="289" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="289" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="289" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<text x="26" y="327" class="xs" text-anchor="start">65,536 stored in sixteen bits</text>
+<text x="306" y="327" class="xs mono muted" text-anchor="end">6.19</text>
+<rect x="326" y="314" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="438" y="314" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="550" y="314" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="662" y="314" width="100" height="19" rx="3" fill="none" stroke="#8f918a" stroke-width="0.7" stroke-dasharray="3 4"/>
+<rect x="774" y="314" width="100" height="19" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.55"/>
+<line x1="26.0" y1="342.0" x2="880.0" y2="342.0" stroke="#8f918a" stroke-width="0.8" fill="none"/>
+<text x="26" y="360" class="xs" text-anchor="start">caught, of ten</text>
+<text x="376.0" y="360" class="xs mono" text-anchor="middle">2</text>
+<text x="488.0" y="360" class="xs mono" text-anchor="middle">5</text>
+<text x="600.0" y="360" class="xs mono" text-anchor="middle">3</text>
+<text x="712.0" y="360" class="xs mono" text-anchor="middle">4</text>
+<text x="824.0" y="360" class="xs mono" text-anchor="middle">7</text>
+</svg>

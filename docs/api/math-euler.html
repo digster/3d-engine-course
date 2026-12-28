@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>math/euler.hpp · Engine API</title>
+<meta name="description" content="three numbers for three degrees of freedom.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="math-complex.html"><span class="dir">← Previous</span><span class="ttl">math/complex.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="math-mat2.html"><span class="dir">Next →</span><span class="ttl">math/mat2.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · math</div>
+    <h1>math/<wbr>euler.hpp</h1>
+  </div>
+<p class="deck">three numbers for three degrees of freedom.</p>
+<pre class="api-sig"><code>#include &lt;engine/math/euler.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#euler_angles"><code>euler_angles</code></a> Three angles, in radians, under this engine's intrinsic Y-X-Z convention.</li><li><a href="#rotation_from_euler"><code>rotation_from_euler</code></a> Build the rotation these three angles name, under the convention above.</li><li><a href="#k_euler_lock_epsilon"><code>k_euler_lock_epsilon</code></a> Below this, <a href="math-euler.html#euler_from_rotation"><code>euler_from_rotation</code></a> reports <code>degenerate</code> and stops splitting.</li><li><a href="#euler_extraction"><code>euler_extraction</code></a> The angles recovered from a rotation, <strong>plus the two facts you need to judge them</strong>.</li><li><a href="#euler_from_rotation"><code>euler_from_rotation</code></a> Recover this engine's three angles from a rotation matrix.</li><li><a href="#euler_rate_jacobian"><code>euler_rate_jacobian</code></a> The matrix that turns <strong>angle rates into angular velocity</strong>, at this pose.</li><li><a href="#wrap_angle"><code>wrap_angle</code></a> Fold an angle into (−π, +π].</li><li><a href="#shortest_angle_delta"><code>shortest_angle_delta</code></a> The shortest signed turn that takes <code>from</code> to <code>to</code>, in (−π, +π].</li></ul></details>
+<div class="api-about"><p>A rotation has three degrees of freedom. Every tool a human uses to author one offers exactly three numbers, because three is what a human can hold in their head and type into a field. This file is the conversion between those three numbers and the <a href="math-mat3.html#mat3"><code>mat3</code></a> the renderer actually multiplies by.</p>
+<p>It is also the file that says, out loud, what those three numbers MEAN — and that sentence is doing more work than it looks like. "Yaw 30, pitch 40, roll 50" is not an orientation. It is an orientation only once you have also fixed which axes the three turns are about, in which order they are applied, and whether each later turn is about a world axis or about the axis the previous turns just moved. There are TWENTY-FOUR self-consistent ways to answer that (Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> §4.2), they are all in use, and the same three numbers read under two of them can differ by more than sixty degrees. A file that converts Euler angles without naming its convention has not converted anything.</p>
+<p>THIS ENGINE'S CONVENTION, fixed here and on the Conventions page (§8b):</p>
+<pre class="api-as-is"><code>INTRINSIC Y-X-Z, active, right-handed, radians.
+
+    rotation_from_euler({yaw, pitch, roll})
+        == rotation_y(yaw) * rotation_x(pitch) * rotation_z(roll)
+
+Read it right to left, the way every matrix product in this engine is
+read (Conventions §6): roll happens first, in the object&#x27;s own frame,
+then pitch, then yaw. Read it LEFT to right and it is the intrinsic
+story: yaw about world +Y, then pitch about the +X that the yaw just
+moved, then roll about the +Z that both just moved. Those are the same
+matrix. §4.3 of the lesson proves it rather than asserting it.</code></pre>
+<p>WHY Y-X-Z AND NOT ONE OF THE OTHER TWENTY-THREE. Every three-angle parameterisation of rotation is singular somewhere — that is a theorem, not a design flaw (§3.4), and no choice of order escapes it. What a choice of order DOES decide is <em>where</em> the singularity sits. For an X-Y-Z order it sits at yaw = ±90°, which a camera passes through constantly. For Y-X-Z it sits at pitch = ±90° — nose straight up or straight down — which is the one orientation every first-person camera already clamps away from for reasons that have nothing to do with mathematics. We are not avoiding the problem; we are putting it where the product already forbids the user to go.</p>
+<p>WHAT THIS FILE IS NOT. It is not the engine's storage format for rotation. <a href="math-transform.html#transform"><code>transform</code></a> still holds a <a href="math-mat3.html#mat3"><code>mat3</code></a> and will hold a quaternion from Lesson <a href="../lessons/07-04-quaternions.html">7.4</a>; Euler angles are an INTERFACE — for a human, for a file written by somebody else's tool, for a debug panel with three sliders in it. Storing them, and especially interpolating them, is what §5 of the lesson measures and argues against, with numbers.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="euler_angles">euler_angles</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> euler_angles</code></pre>
+<p>Three angles, in radians, under this engine's intrinsic Y-X-Z convention.</p>
+<p>The member names are aviation's and they are worth keeping, because they say which axis each angle turns about in a way that "x, y, z" cannot:</p>
+<ul><li><strong>yaw</strong> turns you left and right, about world <strong>+Y</strong> (our up, Conventions §2).</li><li><strong>pitch</strong> tips your nose up and down, about the <strong>+X</strong> that the yaw moved.</li><li><strong>roll</strong> banks you, about the <strong>+Z</strong> that the yaw and pitch both moved.</li></ul>
+<p>Our forward is <strong>−Z</strong> (Conventions §2), so positive yaw turns the nose from −Z toward −X: to the left, counter-clockwise seen from above, which is what the right-hand rule about +Y says it must be. That is worth checking once by hand rather than trusting, and §4.1 of the lesson does exactly that.</p>
+<p>Radians, because §8 of the Conventions page says radians internally, always. Degrees belong at the two edges where a human reads or types a number, and nowhere between them.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_angles-yaw"><span class="api-k">float</span> yaw = 0.0f</span></code></pre><div class="api-doc"><p>about world +Y — left and right</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_angles-pitch"><span class="api-k">float</span> pitch = 0.0f</span></code></pre><div class="api-doc"><p>about the yawed +X — nose up and down</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_angles-roll"><span class="api-k">float</span> roll = 0.0f</span></code></pre><div class="api-doc"><p>about the yawed-and-pitched +Z — banking</p></div></div>
+</section>
+<h2 id="part-1">Angles to a matrix</h2>
+
+<section class="api-i"><h3 id="rotation_from_euler">rotation_from_euler</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_from_euler(<a href="math-euler.html#euler_angles">euler_angles</a> e)</code></pre>
+<p>Build the rotation these three angles name, under the convention above.</p>
+<p><strong>Written as the product of the three elementary rotations, on purpose</strong>, and not as the expanded nine-float closed form that §4.4 of the lesson derives. The expanded form is about four times cheaper — twelve multiplies instead of the fifty-four two <a href="math-mat3.html#mat3"><code>mat3</code></a> products cost — and that is not the deciding argument, because the deciding argument is that THIS LINE IS THE CONVENTION. A reader who wants to know what order this engine applies its angles in can read it off the code. Nobody can read it off nine transcribed sines.</p>
+<p>If a profile ever says this matters, the closed form is in the lesson and in <code>scratch/verify_71.cpp</code>, which checks the two agree to 1e-6 across a sweep of 9,261 angle triples. Replace it then, with the test already written.</p>
+</section>
+<h2 id="part-2">A matrix back to angles</h2>
+
+<section class="api-i"><h3 id="k_euler_lock_epsilon">k_euler_lock_epsilon</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_euler_lock_epsilon = 1e-4f</code></pre>
+<p>Below this, <a href="math-euler.html#euler_from_rotation"><code>euler_from_rotation</code></a> reports <code>degenerate</code> and stops splitting.</p>
+<p><strong>A measured threshold, not a round number.</strong> Near pitch = ±90° the yaw and roll come out of <code>atan2</code> of two quantities that are both proportional to cos(pitch), so a <code>float</code>'s ~1e-7 of absolute error in a matrix entry arrives in the recovered angle divided by cos(pitch). Setting the floor at 1e-4 bounds that amplification at about 1e-3 radians — <strong>0.06°</strong> — which is below what any consumer of these angles can notice. Lower it and the split starts being noise while the flag still says it is fine; raise it and you refuse to answer questions you could have answered. §6.2 of the lesson measures both edges.</p>
+<p>It corresponds to pitch within <strong>0.0057°</strong> of vertical. That number is only reachable at all because <code>cos_pitch</code> below is computed by <code>hypot</code> rather than by the usual <code>sqrt(1 - sin²)</code>, which in <code>float</code> hits exactly zero — and so declares lock — a full 0.01° early.</p>
+</section>
+<section class="api-i"><h3 id="euler_extraction">euler_extraction</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> euler_extraction</code></pre>
+<p>The angles recovered from a rotation, <strong>plus the two facts you need to judge them</strong>.</p>
+<p>A function that returns only <code>angles</code> here would be hiding its own confidence. <code>cos_pitch</code> is computed inside the extraction and thrown away by every implementation of this routine you will find elsewhere; it is the entire difference between "here are your three angles" and "here are your three angles, and here is how much the last two of them mean". Lesson <a href="../lessons/06-18-text-overlay.html">6.18</a> learned this the small way — a packer that computed its own occupancy and discarded it, leaving no way to judge the result from outside. If a routine computes a quantity a caller would need in order to judge it, return it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_extraction-angles"><a href="math-euler.html#euler_angles">euler_angles</a> angles{}</span></code></pre><div class="api-doc"><p>The recovered angles. Round-tripping them through <a href="math-euler.html#rotation_from_euler"><code>rotation_from_euler</code></a> reproduces the input matrix to float precision **even when <code>degenerate</code> is true** — that is the point of the degenerate branch, and §6.1 measures it. What is lost at lock is not the orientation, it is the SPLIT.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_extraction-cos_pitch"><span class="api-k">float</span> cos_pitch = 1.0f</span></code></pre><div class="api-doc"><p>cos(pitch), always in [0, 1].</p>
+<p>Non-negative by construction, and the reason is worth one line: pitch comes out of <code>std::asin</code>, whose range is [−π/2, +π/2], where cosine is never negative. So this is a magnitude — the conditioning of the split — and never a signed component. 1 is a clean extraction; 0 is gimbal lock.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="euler_extraction-degenerate"><span class="api-k">bool</span> degenerate = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p><code>cos_pitch &lt; k_euler_lock_epsilon</code>: yaw and roll were <strong>not separable</strong>, so the whole of their combination was put into <code>yaw</code> and <code>roll</code> was set to zero. The matrix is still reproduced exactly; the two angles are one of infinitely many pairs that produce it.</p></div></div>
+</section>
+<section class="api-i"><h3 id="euler_from_rotation">euler_from_rotation</h3>
+<pre class="api-sig"><code><a href="math-euler.html#euler_extraction">euler_extraction</a> euler_from_rotation(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; r)</code></pre>
+<p>Recover this engine's three angles from a rotation matrix.</p>
+<p>This is the inverse of <a href="math-euler.html#rotation_from_euler"><code>rotation_from_euler</code></a>, and it is only a true inverse on the strip pitch ∈ [−90°, +90°] — <code>std::asin</code> cannot return anything else, so an input built with pitch = 100° comes back as a <em>different</em> angle triple naming the <em>same</em> rotation. That is not a bug and it cannot be fixed: the map from angles to rotations is many-to-one, so its inverse has to choose, and choosing the shortest pitch is the choice every library makes. §4.5.</p>
+<p><strong>Requires a rotation.</strong> Feed it a matrix with scale or shear in it and you get angles that mean nothing, silently — <code>asin</code> of an entry greater than one would be NaN, so the entry is clamped first, which turns a nonsense input into a plausible-looking output. The engine has no <code>is_rotation</code> predicate to assert on yet; <a href="math-mat4.html#mat4"><code>mat4</code></a>'s <a href="math-mat4.html#is_rigid"><code>is_rigid</code></a> (<a href="../lessons/02-09-view-matrix.html">2.9</a>) is the closest thing and works on the wrong type. Named as a gap, not papered over (Exercise 4).</p>
+</section>
+<h2 id="part-3">The derivative, which is where gimbal lock stops being a metaphor</h2>
+
+<section class="api-i"><h3 id="euler_rate_jacobian">euler_rate_jacobian</h3>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> euler_rate_jacobian(<a href="math-euler.html#euler_angles">euler_angles</a> e)</code></pre>
+<p>The matrix that turns <strong>angle rates into angular velocity</strong>, at this pose.</p>
+<p>Turning the three knobs at rates (dyaw, dpitch, droll) spins the body at some angular velocity ω, in rad/s about a world axis (Conventions §9b). The relationship is linear in the rates and depends only on where you currently are, so it is a 3x3 matrix, and it is the Jacobian of the angle-to-rotation map. Its columns are just <strong>the three axes the three knobs actually turn about, written in world space</strong>:</p>
+<pre class="api-as-is"><code>column 0   world +Y                    — yaw&#x27;s axis, never moves
+column 1   Ry(yaw) · +X                — pitch&#x27;s axis, carried by the yaw
+column 2   Ry(yaw)·Rx(pitch) · +Z      — roll&#x27;s axis, carried by both</code></pre>
+<p>That is the whole content of the function, and it is also the whole content of gimbal lock. <strong>det(J) = −cos(pitch)</strong> (§4.7 derives it, and the minus sign is only the odd column ordering, not a fact about rotation). At pitch = ±90° the first and third columns become parallel: two knobs, one axis, and a direction of angular velocity that no combination of rates can produce. The rank drops from three to two, and a degree of freedom is gone — not from the body, which can still be turned any way you like, but from the PARAMETERISATION.</p>
+<p>Use it to answer "how bad is it here?" with a number instead of a shrug: <code>std::abs(determinant(euler_rate_jacobian(e)))</code> is 1 when the three knobs are orthogonal and 0 at lock. §6.3 sweeps it and prints the singular values too.</p>
+</section>
+<h2 id="part-4">Angles are circular, and the code has to know it</h2>
+
+<section class="api-i"><h3 id="wrap_angle">wrap_angle</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> wrap_angle(<span class="api-k">float</span> radians)</code></pre>
+<p>Fold an angle into (−π, +π].</p>
+<p>Angles are not numbers on a line, they are positions on a circle, and every bug in this area comes from code that forgot. 350° and −10° are the same direction; their <em>difference as floats</em> is 360. §5.1 shows the artifact.</p>
+<p><code>std::remainder</code> rather than <code>fmod</code> — and the difference is the whole function. <code>fmod</code> truncates toward zero and so keeps the sign of its left operand, landing in (−2π, 2π); <code>remainder</code> rounds to NEAREST and lands in [−π, π], which is the interval we actually want. Getting this from <code>fmod</code> takes a conditional fixup that people write wrong.</p>
+</section>
+<section class="api-i"><h3 id="shortest_angle_delta">shortest_angle_delta</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> shortest_angle_delta(<span class="api-k">float</span> from, <span class="api-k">float</span> to)</code></pre>
+<p>The shortest signed turn that takes <code>from</code> to <code>to</code>, in (−π, +π].</p>
+<p>The one function that makes angle blending behave. Interpolating <code>from + t * shortest_angle_delta(from, to)</code> always goes the short way round; interpolating <code>from + t * (to - from)</code> goes whichever way the numbers happen to be written, which for a compass heading crossing north is the wrong way by 350 degrees. That this is <em>necessary</em> is a fact about the representation, not about rotation, and it is the first of the three indictments in §5.</p>
+</section>
+<h2 id="part-5">Where the instrument went</h2>
+<p><a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> — the angle of the shortest turn carrying one orientation onto another, with which every claim in Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a> was measured — **used to be defined here, and Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> moved it to <code>math/rotation.hpp</code>.** The doc comment it carried said it did not belong in this file and named 7.2 as the lesson that should move it; 7.2 arrived with a second thing that needs it, which is what a shared header waits for.</p>
+<p>Nothing has to change at a call site: this header includes that one, so a translation unit that includes <code>math/euler.hpp</code> still sees the function. The note is here so that a reader following Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>'s listing does not conclude the function was deleted.</p>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

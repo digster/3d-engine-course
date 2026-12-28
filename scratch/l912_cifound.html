@@ -1,0 +1,33 @@
+  <h3>8.1 — What it found on its first day</h3>
+
+  <p>
+    I expected a missing file. On Windows, this came:
+  </p>
+
+  <pre><code class="lang-text">[info]  gpu: direct3d12, on Microsoft Basic Render Driver
+[error] gpu: SDL_CreateGPUGraphicsPipeline failed: Could not create graphics pipeline
+             state! Error Code: The parameter is incorrect. (0x80070057)
+[error] gpu: gpu_bloom: the bright-pass pipeline was not created</code></pre>
+
+  <p>
+    The renderer did not start. Not on this machine: <strong>on no Windows machine with Direct3D 12</strong>, since the day I wrote bloom, three and a half months before. CI had compiled everything for Windows with every commit, and it was green. The tests ran there too. But none of them had drawn a picture on Windows, and I had not noticed that nobody did.
+  </p>
+
+@@FIG_REGISTERS@@
+
+  <p>
+    A vertex shader puts its outputs into registers, one after another, and the pixel shader counts its inputs in the same way. Each compiler counts for itself. Our three bloom shaders take <code>uv</code> and never read it, and what is not read, the compiler leaves out. Then the position moves up by one place, and the two do not fit. Vulkan and Metal connect them by number and do not mind. Direct3D 12 says that a
+    parameter is incorrect, and does not say which.
+  </p>
+
+  <p>
+    The correction is a term that is always zero but reads <code>uv</code>. More interesting is how one makes sure of it. The lists of registers are in the <code>.dxil</code> files, and a file can be read anywhere. So <code>tests/shader_linkage.py</code> compares all 18 pairs of our shaders, on Linux too, in a twentieth of a second. It names the same three.
+  </p>
+
+@@SNIP:fit@@
+
+@@FIG_THREE@@
+
+  <p>
+    And now all three draw the courtyard. <strong>“It compiles there” and “it runs there” are two sentences.</strong> For Windows I had proved the first for months, and believed the second.
+  </p>

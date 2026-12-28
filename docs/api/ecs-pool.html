@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecs/pool.hpp · Engine API</title>
+<meta name="description" content="one component type&#x27;s storage: a sparse set.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="ecs-name.html"><span class="dir">← Previous</span><span class="ttl">ecs/name.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="ecs-registry.html"><span class="dir">Next →</span><span class="ttl">ecs/registry.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · ecs</div>
+    <h1>ecs/<wbr>pool.hpp</h1>
+  </div>
+<p class="deck">one component type's storage: a sparse set.</p>
+<pre class="api-sig"><code>#include &lt;engine/ecs/pool.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#pool_base"><code>pool_base</code></a> Everything the registry can do to a pool without knowing what it stores.</li><li><a href="#pool"><code>pool</code></a> One component type's storage, keyed by entity.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>, building what Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> decided. Three arrays:</p>
+<pre class="api-as-is"><code>sparse_   [ 2 ][ - ][ 0 ][ - ][ 1 ]        indexed by ENTITY INDEX
+            |         |         |          value = where that entity&#x27;s
+            |         |         |                  component sits below
+            +----+    +--+   +--+
+                 |       |   |
+                 v       v   v
+dense_    [ entity 2 ][ entity 4 ][ entity 0 ]   who owns each component
+data_     [    T     ][    T     ][    T     ]   the components themselves</code></pre>
+<ul><li><code>sparse_</code> is indexed by an entity's INDEX FIELD and is as long as the allocator's high-water mark, whether or not those entities have this component. Four bytes per entity per component type; Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §5.4 costs that honestly (12.8 MB at 32 types and 100,000 entities, ~80% of it meaning "absent") and rules that paging it can wait.</li><li><code>dense_</code> and <code>data_</code> are packed, in lockstep, with no holes. A system that wants every velocity walks <code>data_</code> and touches nothing else — which is Lesson <a href="../lessons/05-06-data-oriented-design.html">5.6</a>'s whole finding, in a container.</li><li><code>dense_[i]</code> is the FULL entity word, generation included, not just an index. That is the one line that makes a stale id fail a lookup instead of quietly reading somebody else's component.</li></ul>
+<p>A NAME COLLISION, ON PURPOSE. <code>engine::pool&lt;T&gt;</code> in core/pool.hpp is a DIFFERENT CONTAINER with the same name, and the difference is the whole of Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a> §2:</p>
+<pre class="api-as-is"><code>engine::pool&lt;T&gt;       mints its own keys. Ask it to store something and it
+                      gives you a handle&lt;T&gt; that only it can read. One
+                      container, one id space, no relationship to any other
+                      pool in the program.
+engine::ecs::pool&lt;T&gt;  is KEYED BY AN ID IT DID NOT MINT. It cannot create
+                      an entity and has no opinion about which ones exist;
+                      it is a map from somebody else&#x27;s id to a value, and
+                      that is exactly what lets ten of them describe one
+                      entity between them.</code></pre>
+<p>Same three arrays, same swap-and-pop, same generational staleness check — opposite jobs. Giving this one a different name (<code>component_storage</code>, <code>component_pool</code>) would hide a relationship the course spends two lessons drawing out; the namespace keeps them apart without pretending they are unrelated. Inside <code>engine::ecs</code>, plain <a href="core-pool.html#pool"><code>pool</code></a> is this one.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="pool_base">pool_base</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> pool_base</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>Everything the registry can do to a pool without knowing what it stores.</p>
+<p><strong>Type erasure, and no RTTI was harmed.</strong> <a href="ecs-registry.html#registry"><code>registry</code></a> holds a vector of these so that <code>destroy(e)</code> can walk every pool in the world and erase <code>e</code>'s row from each — an operation that must not know, and cannot know, what any of those pools contain. The engine forbids RTTI (Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>), so <code>dynamic_cast</code> is not available and is not wanted: the registry recovers the concrete type from the component id that indexed the pointer, which is a fact it established when it created the pool, not a guess it makes when it uses it.</p>
+<p><strong>Every function here is cold, and that is a constraint rather than a coincidence.</strong> Lesson <a href="../lessons/05-06-data-oriented-design.html">5.6</a> measured virtual dispatch on an iteration at 1.5–1.7× <em>at every world size, including four objects in L1</em>, and concluded that ECS iteration must not be virtual. So nothing on the hot path goes through this interface: a view holds concrete <code>pool&lt;T&gt;*</code> and calls non-virtual members on it. What is left here runs once per pool per entity destruction, and once per pool at teardown. <code>pool&lt;T&gt;</code> is <code>final</code> besides, so even these calls devirtualise wherever the static type is known.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-pool_base">pool_base()= <span class="api-k">default</span></span>
+<span id="pool_base-not-pool_base"><span class="api-k">virtual</span> ~<a href="ecs-pool.html#pool_base">pool_base</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-pool_base-2">pool_base(<span class="api-k">const</span> pool_base&amp;)= <span class="api-k">delete</span></span>
+<span id="pool_base-op-eq"><a href="ecs-pool.html#pool_base">pool_base</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="ecs-pool.html#pool_base">pool_base</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-erase"><span class="api-k">virtual</span> <span class="api-k">bool</span> erase(<a href="ecs-entity.html#entity">entity</a> e)= 0</span></code></pre><div class="api-doc"><p>Erase <code>e</code>'s component if it has one. False if it did not.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-clear"><span class="api-k">virtual</span> <span class="api-k">void</span> clear()= 0</span></code></pre><div class="api-doc"><p>Drop every component, keeping the sparse array's capacity.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-size"><span class="api-k">virtual</span> std::size_t size() <span class="api-k">const</span> = 0</span></code></pre><div class="api-doc"><p>How many components this pool holds.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-entities"><span class="api-k">virtual</span> std::span&lt;<span class="api-k">const</span> <a href="ecs-entity.html#entity">entity</a>&gt; entities() <span class="api-k">const</span> = 0</span></code></pre><div class="api-doc"><p>Which entities own them, in dense order.</p>
+<p>Type-INDEPENDENT, which is the property the view is built on: every pool, whatever it stores, can hand back the same <code>std::span&lt;const entity&gt;</code>. That is what lets a view over four component types pick the smallest of the four with a plain loop over an array of spans instead of a pile of template machinery. Cheap enough to be virtual — a view calls it once at construction, never per entity.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool_base-type_name"><span class="api-k">virtual</span> std::string_view type_name() <span class="api-k">const</span> = 0</span></code></pre><div class="api-doc"><p>What the source code calls the component. For messages, not for files.</p></div></div>
+</section>
+<section class="api-i"><h3 id="pool">pool</h3>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">class</span> pool <span class="api-k">final</span> : <span class="api-k">public</span> <a href="ecs-pool.html#pool_base">pool_base</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<p>One component type's storage, keyed by entity.</p>
+<p><code>T</code> must be movable. It does NOT have to be default-constructible, trivially copyable or small — but Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a>'s rule 1 says it should be small and single-purpose anyway, and the reason is mechanical rather than stylistic: the entire model is that a system pays only for the pools it names, and a fat component drags unread bytes through cache exactly as Lesson <a href="../lessons/05-06-data-oriented-design.html">5.6</a>'s 96-byte <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> did. Two components of 16 bytes are strictly better than one of 32 whenever any system wants only one of them.</p>
+<p>Complexity: <code>insert</code>, <code>erase</code>, <code>get</code> and <code>contains</code> are O(1). <code>insert</code> may grow two vectors and, when it sees a new high-water entity index, the sparse array as well.</p>
+<p><strong>Not thread-safe.</strong></p>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-value_type"><span class="api-k">using</span> value_type = T</span></code></pre></div>
+<h4>Adding and removing</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-insert">T* insert(<a href="ecs-entity.html#entity">entity</a> e, T value)</span></code></pre><div class="api-doc"><p>File <code>value</code> under <code>e</code>. Returns a pointer to the stored component, or nullptr if <code>e</code> is null.</p>
+<p>A pointer rather than a reference, because there is a case in which there is nothing to refer to, and Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>'s error strategy says to return the failure rather than invent a value or throw. Most call sites ignore it.</p>
+<p><strong>Adding a component an entity already has is a programmer error</strong>, so it asserts — a correct program knows what it has attached. In a release build the assertion is gone and the new value REPLACES the old one, which is the least surprising of the available behaviours and is documented rather than discovered.</p>
+<p>This pool cannot tell whether <code>e</code> is alive; it has never met the allocator. <a href="ecs-registry.html#registry"><code>registry::add</code></a> checks first, and going around the registry to call this directly is how you file a component under a dead id.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-erase"><span class="api-k">bool</span> erase(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">override</span></span></code></pre><div class="api-doc"><p>Erase <code>e</code>'s component. False if it did not have one.</p>
+<p><strong>Swap and pop, and the patch is the part people get wrong.</strong> The last component is moved into the hole, which means the entity that owned the last component now owns a different dense slot — and its sparse entry still points at the old one. Patching that entry is the second line below, and forgetting it produces a corruption that shows up an arbitrary number of frames later, in a different system, as one entity reading another's data. Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §7 hit exactly this bug in the archetype arm and it took a 200-frame churn test to find.</p>
+<p>The edge case is the one worth stepping through: when the erased component IS the last one, <code>moved</code> is the entity being erased, and the patch writes its sparse entry back to where it already was — immediately before the final line marks it absent. Harmless, and the order is what makes it so.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-clear"><span class="api-k">void</span> clear() <span class="api-k">override</span></span></code></pre><div class="api-doc"><p>Drop every component. The sparse array keeps its length (and so its capacity), because the entities it is sized for have not gone anywhere.</p></div></div>
+<h4>Resolving</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-contains"><span class="api-k">bool</span> contains(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Does <code>e</code> own a component in this pool?</p>
+<p>Three tests, and the third is the one that costs a line and buys the design. The range test rejects an entity this pool has never seen; the <code>k_none</code> test rejects one whose component was erased; and <code>dense_[at] == e</code> compares the FULL entity word, so an id that names the same slot with an older generation — a stale entity, or a recycled one looking for its predecessor's data — is rejected. Store bare indices in <code>dense_</code> and that third test cannot be written at all, which is Lesson <a href="../lessons/05-04-handles.html">5.4</a>'s "aliasing" failure with a new coat on.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-get">T* get(<a href="ecs-entity.html#entity">entity</a> e)</span></code></pre><div class="api-doc"><p><code>e</code>'s component, or nullptr if it has none.</p>
+<p>**The returned pointer is valid until the next <code>insert</code> or <code>erase</code> on this pool, and not one instruction longer** — the same rule <a href="core-pool.html#pool"><code>engine::pool</code></a> set in Lesson <a href="../lessons/05-04-handles.html">5.4</a>, for the same reason: both vectors may reallocate and a removal moves the last element regardless. Resolve late, use immediately, never store.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-get-2"><span class="api-k">const</span> T* get(<a href="ecs-entity.html#entity">entity</a> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Const overload; same rules.</p></div></div>
+<h4>Iterating</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-components">std::span&lt;T&gt; components()</span>
+<span id="pool-components-2">std::span&lt;<span class="api-k">const</span> T&gt; components() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Every component, contiguously, in an order that is nobody's business but this pool's.</p>
+<p>Depending on that order is depending on the history of your insertions and removals — with one exception, and it is the interesting one. Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> measured that if two pools are <em>sorted to agree</em> on dense order, a query over the pair needs no sparse lookup at all and runs at 0.99× a real archetype. That is what a GROUP is, and it is a thing this class could be taught to maintain later precisely because the order was never promised to anyone. See §9 for why it is not here yet.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-entities">std::span&lt;<span class="api-k">const</span> <a href="ecs-entity.html#entity">entity</a>&gt; entities() <span class="api-k">const</span> <span class="api-k">override</span></span></code></pre><div class="api-doc"><p>Who owns each component, in the same order.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-type_name">std::string_view type_name() <span class="api-k">const</span> <span class="api-k">override</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-at">T&amp; at(std::size_t d)</span></code></pre><div class="api-doc"><p>The component at dense position <code>d</code>. No bounds check in release; this is the accessor a view uses once it already knows <code>d</code> is in range because it is the loop counter.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-at-2"><span class="api-k">const</span> T&amp; at(std::size_t d) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-entity_at"><a href="ecs-entity.html#entity">entity</a> entity_at(std::size_t d) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Who owns the component at dense position <code>d</code>.</p></div></div>
+<h4>Facts</h4>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-size">std::size_t size() <span class="api-k">const</span> <span class="api-k">override</span></span>
+<span id="pool-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="pool-sparse_extent">std::size_t sparse_extent() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How long the sparse array is — the largest entity index ever filed here, plus one. The gap between this and <code>size()</code> is the pool's memory overhead in entries, and it is the number Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §5.4 multiplies by four bytes and by the component-type count.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

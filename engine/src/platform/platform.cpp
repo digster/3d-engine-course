@@ -9,12 +9,31 @@
 #include <engine/platform/platform.hpp>
 
 #include <engine/core/assert.hpp>
+#include <engine/core/build_tree.hpp>
+#include <engine/core/denormals.hpp>
 #include <engine/core/log.hpp>
+#include <engine/core/timeline.hpp>
+#include <engine/core/user_files.hpp>
 
 #include <cstddef>
 #include <cstring>
 
 namespace engine {
+
+namespace {
+
+/// A program that somebody has started with a click has no terminal, and what it says is heard by
+/// nobody (Lesson 9.12). So it writes that into a file, and keeps the one from the time before: who
+/// has a problem starts the program once more before they ask for help.
+void keep_a_log()
+{
+    const std::string log = user_file("log.txt");
+    if (log.empty()) { return; }
+    (void)SDL_RenamePath(log.c_str(), user_file("log.before.txt").c_str());   // there may be none yet
+    (void)set_log_file(log.c_str());
+}
+
+} // namespace
 
 const char* name_of(surface s)
 {
@@ -45,21 +64,32 @@ bool platform::start(const app_config& cfg)
 
     cfg_ = cfg;
 
-    // FIRST, before anything that could want to say something. A `--log` flag
-    // that only took effect after start-up would be unable to explain a
-    // start-up failure, which is the failure people most want explained.
-    if (cfg.argv != nullptr && !configure_logging(cfg.argc, cfg.argv))
-    {
-        return false;
-    }
+    // For this thread; the others that compute say it for themselves (9.6).
+    flush_denormals();
+    timeline::name_this_thread("main");
 
     // Metadata before SDL_Init, because that is when SDL reads it. It is what the
     // window manager, the taskbar, and (on some platforms) the audio mixer call
     // us. Costs one line and removes "SDL Application" from the alt-tab list.
-    if (!SDL_SetAppMetadata(cfg.title, "0.5.2", "org.engine-course.engine"))
+    const app_identity& who = cfg.identity;
+    const char* const name = who.name != nullptr ? who.name : cfg.title;
+    const char* const version = who.version != nullptr ? who.version : ENGINE_VERSION;
+    const bool known = SDL_SetAppMetadata(name, version, who.identifier != nullptr ? who.identifier : "org.engine-course.engine");
+
+    // Then this, before anything that could want to say something. A `--log` flag
+    // that only took effect after start-up would be unable to explain a
+    // start-up failure, which is the failure people most want explained.
+    const bool on_its_own = !this_build().found();
+    if (on_its_own) { keep_a_log(); }
+    if (!configure_logging(cfg.argv != nullptr ? cfg.argc : 0, cfg.argv, on_its_own ? "info" : "warn")) { return false; }
+    if (!known) { ENGINE_LOG_WARN(engine::log_platform, "SDL_SetAppMetadata failed: %s — continuing", SDL_GetError()); }
+
+    // `--timeline FILE`, in every program: what happened when, from here to the end (Lesson 9.6).
+    for (int i = 1; i + 1 < cfg.argc && cfg.argv != nullptr; ++i)
     {
-        ENGINE_LOG_WARN(engine::log_platform, "SDL_SetAppMetadata failed: %s — continuing", SDL_GetError());
+        if (SDL_strcmp(cfg.argv[i], "--timeline") == 0) { timeline_path_ = cfg.argv[i + 1]; }
     }
+    if (timeline_path_ != nullptr) { timeline::start(); }
 
     // Video is implied by the surface rather than requested by the caller, and a
     // headless run deliberately does not ask for it. That is not a micro-
@@ -76,14 +106,19 @@ bool platform::start(const app_config& cfg)
     }
     started_ = true;
 
-    const int version = SDL_GetVersion();
+    // The first lines of every log, and the first questions that one would ask otherwise.
+    ENGINE_LOG_INFO(log_platform, "%s %s, engine %s, on %s with %d threads and %d MB",
+                    name, version, ENGINE_VERSION, SDL_GetPlatform(), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM());
+
+    const int sdl = SDL_GetVersion();
     // INFO, not the old SDL_Log: a fact worth having on a bug report, and
     // therefore off by default. `--log platform=info` brings it back.
-    ENGINE_LOG_INFO(log_platform, "platform: SDL %d.%d.%d, surface=%s,"
+    ENGINE_LOG_INFO(log_platform,
+                    "platform: SDL %d.%d.%d, surface=%s,"
                     " assertions level %d, log floor %s",
-                    SDL_VERSIONNUM_MAJOR(version),
-                    SDL_VERSIONNUM_MINOR(version),
-                    SDL_VERSIONNUM_MICRO(version),
+                    SDL_VERSIONNUM_MAJOR(sdl),
+                    SDL_VERSIONNUM_MINOR(sdl),
+                    SDL_VERSIONNUM_MICRO(sdl),
                     name_of(cfg.draw_to),
                     engine::assert_level(),
                     name_of(compiled_log_floor()));
@@ -177,6 +212,14 @@ bool platform::start(const app_config& cfg)
 
 void platform::stop()
 {
+    if (timeline_path_ != nullptr)
+    {
+        timeline::stop();
+        if (timeline::save(timeline_path_)) { SDL_Log("timeline: wrote %s; open it at https://ui.perfetto.dev", timeline_path_); }
+        else { ENGINE_LOG_ERROR(engine::log_platform, "timeline: could not write %s: %s", timeline_path_, SDL_GetError()); }
+        timeline_path_ = nullptr;
+    }
+
     // Reverse order, and each guard matters: stop() is called from start()'s
     // error paths, where only some of this exists.
     if (screen_ != nullptr)   { SDL_DestroyTexture(screen_);   screen_ = nullptr; }
@@ -197,6 +240,7 @@ void platform::stop()
     }
 
     running_ = false;
+    (void)set_log_file(nullptr);   // the last to go, so that it has heard everything
 }
 
 void platform::request_quit(bool success)

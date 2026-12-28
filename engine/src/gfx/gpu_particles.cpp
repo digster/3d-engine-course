@@ -37,7 +37,8 @@ gpu_particles::~gpu_particles()
 bool gpu_particles::create(const gpu_device& dev, Uint32 capacity,
                            SDL_GPUShader* vertex, SDL_GPUShader* fragment,
                            SDL_GPUTextureFormat colour_format,
-                           SDL_GPUTextureFormat depth_format)
+                           SDL_GPUTextureFormat depth_format,
+                           SDL_GPUSampleCount samples)
 {
     destroy();
 
@@ -91,6 +92,7 @@ bool gpu_particles::create(const gpu_device& dev, Uint32 capacity,
     // ---- The draw pipeline ---------------------------------------------------
     pipeline_desc desc(dev, vertex, fragment);
     desc.colour_target_format(colour_format);
+    desc.samples(samples);   // 9.5: drawn in the scene's pass, so as many as the scene has
 
     // NO VERTEX BUFFERS AND NO ATTRIBUTES. The vertex shader indexes storage
     // buffers by SV_InstanceID and SV_VertexID, so the pipeline's vertex input

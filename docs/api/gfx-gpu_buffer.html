@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_buffer.hpp · Engine API</title>
+<meta name="description" content="geometry (and later, uniforms) on the device.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_assets.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_assets.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_compute.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_compute.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>buffer.hpp</h1>
+  </div>
+<p class="deck">geometry (and later, uniforms) on the device.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_buffer.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_buffer"><code>gpu_buffer</code></a> Owns an <code>SDL_GPUBuffer</code>.</li><li><a href="#gpu_stream_buffer"><code>gpu_stream_buffer</code></a> A device buffer written every frame, with the staging memory to do it.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> built the smallest thing that can hold three vertices. Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> adds the second kind of buffer every renderer needs, and the distinction between them is not about what they CONTAIN — both hold bytes — but about how often they are written:</p>
+<p><a href="gfx-gpu_buffer.html#gpu_buffer"><code>gpu_buffer</code></a>         written ONCE, at load time. Geometry. Its staging buffer is created for the upload and released immediately. <a href="gfx-gpu_buffer.html#gpu_stream_buffer"><code>gpu_stream_buffer</code></a>  written EVERY FRAME. Per-instance transforms, and from Module 6 anything else that changes. It KEEPS its staging buffer and cycles it, because creating one per frame is an allocation per frame, and because the write has to be protected against a read the GPU has not performed yet.</p>
+<p>Getting this backwards is a real cost in both directions: a one-shot buffer with permanent staging wastes memory that is never touched again, and a per-frame buffer with one-shot staging allocates 60 times a second and — worse — can overwrite data the GPU is still reading.</p>
+<p>The upload path is the one Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> built for textures, with the destination changed: CPU memory -&gt; transfer buffer -&gt; device buffer, the first hop happening now and the second recorded for later. If that sentence needs refreshing, <a href="gfx-gpu_present.html#gpu_present_target"><code>gpu_present_target::upload</code></a> is the same three lines with a texture on the end.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_buffer">gpu_buffer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_buffer</code></pre>
+<p>Owns an <code>SDL_GPUBuffer</code>. Move-only, like every device resource here.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-gpu_buffer">gpu_buffer()= <span class="api-k">default</span></span>
+<span id="gpu_buffer-not-gpu_buffer">~<a href="gfx-gpu_buffer.html#gpu_buffer">gpu_buffer</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-gpu_buffer-2">gpu_buffer(<span class="api-k">const</span> gpu_buffer&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_buffer-op-eq"><a href="gfx-gpu_buffer.html#gpu_buffer">gpu_buffer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_buffer.html#gpu_buffer">gpu_buffer</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-gpu_buffer-3">gpu_buffer(gpu_buffer&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_buffer-op-eq-2"><a href="gfx-gpu_buffer.html#gpu_buffer">gpu_buffer</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_buffer.html#gpu_buffer">gpu_buffer</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUBufferUsageFlags usage,
+    Uint32 size,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Allocate <code>size</code> bytes on the device.</p>
+<dl class="api-params"><dt><code>usage</code></dt><dd><code>SDL_GPU_BUFFERUSAGE_VERTEX</code>, <code>_INDEX</code>, and so on. It is a bitmask, and it is not advisory: a buffer bound as a vertex buffer must have been created with the VERTEX bit, and SDL says so field by field in <code>SDL_GPUBufferBinding</code>.</dd><dt><code>name</code></dt><dd>For debuggers and frame captures (Lesson <a href="../lessons/04-09-renderdoc.html">4.9</a>), attached at CREATION through <code>SDL_PROP_GPU_BUFFER_CREATE_NAME_STRING</code>.</dd></dl>
+<pre class="api-as-is"><code>         This doc comment used to say buffers &quot;have a real setter,
+         `SDL_SetGPUBufferName` — unlike shaders, which are named
+         through a creation property because they are immutable&quot;.
+         **That was wrong**, and Lesson 4.9 fixed both the comment and
+         the call: SDL&#x27;s own documentation for the setter says to
+         prefer the creation property &quot;to avoid thread safety issues&quot;,
+         so the property is the recommended path for every resource
+         type and the setters are simply the older API. See
+         `gfx/gpu_debug.hpp`.</code></pre></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-upload"><span class="api-k">bool</span> upload(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <span class="api-k">void</span>* data, Uint32 bytes)</span></code></pre><div class="api-doc"><p>Copy <code>bytes</code> of <code>data</code> into the buffer, through a staging buffer.</p>
+<p>The memcpy happens before this returns; the device-side copy is <em>recorded</em> into <code>cb</code> and happens when the GPU reaches it. Same split as every upload since Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>, and the reason the staging buffer can be released immediately afterwards is documented rather than assumed: SDL frees a resource "as soon as it is safe to do so", which in an API with pending work means <em>after</em> the copy, not now.</p>
+<p>One-shot by design. A buffer written every frame wants a staging buffer it keeps and cycles — <a href="gfx-gpu_present.html#gpu_present_target"><code>gpu_present_target</code></a> does exactly that — and this one is for geometry uploaded once at startup.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_buffer-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_buffer-handle">SDL_GPUBuffer* handle() <span class="api-k">const</span></span>
+<span id="gpu_buffer-size">Uint32 size() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="gpu_stream_buffer">gpu_stream_buffer</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_stream_buffer</code></pre>
+<p>A device buffer written every frame, with the staging memory to do it.</p>
+<p>Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a>. The per-instance data is this: 28 bytes per instance, rewritten each frame while the geometry it decorates — 40 KB of torus — never moves again. That ratio is the entire argument for instancing, and it is why this type exists separately from <a href="gfx-gpu_buffer.html#gpu_buffer"><code>gpu_buffer</code></a> rather than as a flag on it.</p>
+<p><strong>Cycling is the whole of the correctness story.</strong> The buffer you are about to write may still be referenced by last frame's command buffer, which the GPU may not have reached. <code>cycle = true</code> hands you a <em>different</em> internal buffer in exactly that case, so a write can never land on a read that has not happened. Pass false and nothing goes wrong until the GPU falls behind — that is, until somebody with a slower machine than yours runs it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-gpu_stream_buffer">gpu_stream_buffer()= <span class="api-k">default</span></span>
+<span id="gpu_stream_buffer-not-gpu_stream_buffer">~<a href="gfx-gpu_buffer.html#gpu_stream_buffer">gpu_stream_buffer</a>()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-gpu_stream_buffer-2">gpu_stream_buffer(<span class="api-k">const</span> gpu_stream_buffer&amp;)= <span class="api-k">delete</span></span>
+<span id="gpu_stream_buffer-op-eq"><a href="gfx-gpu_buffer.html#gpu_stream_buffer">gpu_stream_buffer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_buffer.html#gpu_stream_buffer">gpu_stream_buffer</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-gpu_stream_buffer-3">gpu_stream_buffer(gpu_stream_buffer&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<span id="gpu_stream_buffer-op-eq-2"><a href="gfx-gpu_buffer.html#gpu_stream_buffer">gpu_stream_buffer</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_buffer.html#gpu_stream_buffer">gpu_stream_buffer</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUBufferUsageFlags usage,
+    Uint32 size,
+    <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Allocate <code>size</code> bytes on the device <strong>and</strong> a transfer buffer of the same size that stays alive for as long as this object does.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-write"><span class="api-k">bool</span> write(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <span class="api-k">void</span>* data, Uint32 bytes)</span></code></pre><div class="api-doc"><p>Write <code>bytes</code> of <code>data</code>, cycling both halves.</p>
+<p>Fewer bytes than the buffer holds is normal and expected — the buffer is sized for the most instances we will ever draw and a frame may draw fewer. More is refused, as in <a href="gfx-gpu_buffer.html#gpu_buffer"><code>gpu_buffer::upload</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="gpu_stream_buffer-handle">SDL_GPUBuffer* handle() <span class="api-k">const</span></span>
+<span id="gpu_stream_buffer-size">Uint32 size() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_stream_buffer-last_write_bytes">Uint32 last_write_bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bytes written by the last <code>write</code>. The number the instancing argument is made of, so it is worth being able to print.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

@@ -1,0 +1,450 @@
+  <h2 id="order">4. What puts things in order</h2>
+
+  <p>
+    So a program is correct if, for any two accesses to the same memory of which one is a write, something says which came
+    first. The formal name for that is <strong>happens before</strong>. Think of it as arrows. Within one thread, each step
+    has an arrow to the next. Between threads there are none, until you draw one. There are only a few ways to:
+  </p>
+
+  <ul>
+    <li><strong>Unlocking a mutex</strong> has an arrow to the next locking of it.</li>
+    <li><strong>An atomic store with <code>release</code></strong> has one to any <strong>load with <code>acquire</code></strong>
+        that reads the value it stored.</li>
+    <li><strong>Starting a thread</strong> has one to the first thing it does, and the last thing it does has one to the
+        <code>join</code> that waited for it.</li>
+  </ul>
+
+  <p>
+    If you can walk along arrows from the write to the read, the read sees it. If you can walk from neither to the other, it
+    is a race.
+  </p>
+
+@@FIG_ARROWS@@
+
+  <p>
+    That is the parcel and the note. <code>release</code> on the note's store means “everything I did before this goes
+    first”. <code>acquire</code> on its load means “everything I do after this comes later”. Each is half of an arrow and
+    useless alone. On an x86-64 processor they cost nothing at all, since it keeps those orders anyway; what they stop is
+    the compiler. On ARM they are different instructions.
+  </p>
+
+  <p>
+    An atomic with <code>relaxed</code> draws no arrow. Its reads and writes are whole, and additions are not lost, and that
+    is all it promises. Good for a counter that somebody will look at some day, like the mixer's <code>buffers</code>. No
+    good for a note about anything else.
+  </p>
+
+  <h2 id="doors">5. When that is not enough</h2>
+
+  <p>
+    Look at the two doors again with <code>release</code> and <code>acquire</code>. An arrow goes from a store to a load that
+    <em>reads what it stored</em>. In the bad case neither load does. There are no arrows, nothing is forbidden, and it
+    happened 180,974 times in a million: no less often than with <code>relaxed</code>.
+  </p>
+
+  <p>
+    There are two ways to get what we want. The first is the third kind of atomic, <strong>sequentially consistent</strong>,
+    which is what you get when you write no order at all. All such operations in the whole program behave as if they had
+    happened one after another in <em>some</em> order, the same for everybody. Then the argument of §3.3 is right, and
+    “neither” happens 0 times in a million. The price is that the store has to wait for the store buffer to empty.
+  </p>
+
+  <p>
+    The second way is to notice that both threads want to know <em>who came first</em>, and that two writes to
+    <strong>one</strong> variable always have an order. So let both write to the same one. The mixer needs exactly this in
+    §9, and does it by adding zero.
+  </p>
+
+  <h2 id="locks">6. What a lock costs</h2>
+
+  <p>
+    A mutex is the plainest arrow there is, and should be your first choice. Locking one that nobody holds takes 13&nbsp;ns
+    here. When four threads want it all the time it takes 176, and an atomic addition 87, because what costs is not the lock
+    but moving the memory from core to core. Neither is a number to worry about sixty times a second.
+  </p>
+
+  <p>
+    What a lock costs is <em>waiting</em>, and a lock that is held briefly can be waited for at length. From Lesson 7.8 on,
+    the main thread held the mixer's lock for the time of a few stores. But an operating system with more threads than
+    processors stops one to run another, whenever it likes. If it stops the main thread between locking and unlocking, the
+    lock is held for as long as that thread is asleep. The audio thread, the most urgent in the program, is now waiting for
+    the least urgent, and for everybody that the operating system puts ahead of it.
+  </p>
+
+@@FIG_INVERSION@@
+
+  <p>
+    This is called <strong>priority inversion</strong>. It rebooted a spacecraft on Mars in 1997. In our measurement the main
+    thread sets gains as fast as it can, while eight other programs want the processor. Half of the buffers are ready in 20
+    microseconds. Of 1,875, <strong>125 are late</strong>, the worst by three deadlines.
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> A real game does not set gains as fast as it can. It sets perhaps 32 of them each frame, at about
+    10&nbsp;ns with the lock held: 320&nbsp;ns out of 16.7&nbsp;ms, or one part in 52,000. The test's main thread held the lock
+    about half of the time and was caught 125 times in ten seconds. Scale by the time held: 12.5&nbsp;a second ×
+    2&nbsp;/&nbsp;52,000 is one late buffer every <strong>2,000 seconds</strong>, or a click each half hour, on a busy
+    machine. That is not a bug anybody will reproduce for you. It is a bug in the reviews.
+  </p>
+
+  <p>
+    Two more things about locks, since the next lesson will want them.
+  </p>
+
+  <ul>
+    <li><strong>Deadlock.</strong> One thread holds A and wants B, another holds B and wants A. Both wait for ever. If
+        everybody takes them in the same order it cannot happen. <code>std::scoped_lock(a, b)</code> takes two without
+        caring about the order.</li>
+    <li><strong>Sleeping.</strong> A thread with nothing to do should not spin. A <code>std::condition_variable</code> lets
+        it sleep until somebody rings. Always wait in a loop that checks the condition, because it may wake for no reason,
+        and because the bell may have rung before you lay down. Waking takes 19&nbsp;µs here, a hundred times as long as a
+        thread that is spinning takes to notice. In a 16.7&nbsp;ms frame, that is a budget of its own.</li>
+  </ul>
+
+  <h2 id="neighbours">7. Sharing by accident</h2>
+
+  <p>
+    Give four threads a counter each. Nothing is shared, nothing can be lost, and it should be four times as fast. It is
+    twenty times slower than it should be: 96&nbsp;ns for each addition, against 4.7.
+  </p>
+
+  <p>
+    Lesson 5.6 is the reason. Memory moves in <strong>cache lines</strong>, 64 bytes on most processors and 128 on Apple's.
+    A core has to own a whole line to write any part of it. Four counters in one array are four neighbours on one line, and
+    each addition fetches the line from whoever had it last. This is called <strong>false sharing</strong>. The cure is
+    distance: <code>alignas(128)</code>, so that what different threads write is on different lines.
+  </p>
+
+  <p>
+    You cannot see it in the code, and no tool in this lesson will point it out. The sign is a program that gets
+    <em>slower</em> with more threads.
+  </p>
+
+  <h2 id="rules">8. The rules</h2>
+
+  <p>
+    All of that is why nobody should be clever by default. The rules that keep an engine out of trouble are few and dull.
+  </p>
+
+  <ol>
+    <li><strong>Shared or changing, not both.</strong> Data that nobody changes may be read by everybody, without a lock or a
+        thought. This is why Lesson 8.14 made every query <code>const</code> and gave it no hidden scratch memory.</li>
+    <li><strong>One owner.</strong> Everything that changes belongs to one thread, and the others ask. Write down which.
+        <code>thread_owner</code> lets a debug build check.</li>
+    <li><strong>Hand over, do not share.</strong> Pass a complete thing through a queue or a <code>join</code>, and do not
+        touch it again.</li>
+    <li><strong>If it must be shared and changing, one mutex for one invariant,</strong> declared next to what it guards.
+        What it says must be true at every unlock, and not merely when you are finished; that was December's bug. Never call
+        somebody else's code while you hold it.</li>
+    <li><strong>Nobody with a deadline waits for anybody without one.</strong></li>
+    <li><strong>Atomics are for counters, and for the inside of one small class with a test.</strong> If you are choosing a
+        memory order in game code, something has gone wrong earlier.</li>
+  </ol>
+
+  <h3>8.1 — And this engine?</h3>
+
+  <p>
+    How bad is it here? Shared data that changes is either a global or hidden in something that claims to be
+    <code>const</code>. Two searches find all of it: <code>mutable</code> does not occur in <code>engine/</code> at all, and
+    of the variables declared <code>static</code>, three are one thread's own (<code>static thread_local</code>, the batching
+    scratch), the log's are set once at the start, and one was the component counter.
+  </p>
+
+@@SNIP:counter@@
+
+  <p>
+    That one deserves a second look, because it seems safe. The language promises that a <code>static</code> inside a
+    function is initialised once, whatever the threads do, and <code>component_id_of&lt;T&gt;</code> relies on it. But that
+    is a promise for each <code>T</code>. Two threads asking for two <em>different</em> types run two different
+    initialisers at the same time, and both come here. With a plain integer, a test that does it fails in eleven runs of
+    twenty.
+  </p>
+
+  <p>
+    So, from today, this is the engine's promise. It is on the <a href="../conventions.html#threads">Conventions page</a>
+    too.
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">What may be called from which thread</caption>
+    <thead><tr><th>what</th><th>who may call it</th><th>because</th></tr></thead>
+    <tbody>
+      <tr><td>mathematics, <code>raycast</code>, <code>collide</code>, <code>gjk</code>, sampling a clip, culling</td><td>anybody</td><td>functions of their arguments</td></tr>
+      <tr><td><code>query_world</code>, <code>mesh_collider</code>, a <code>texture</code>, a <code>mesh</code></td><td>anybody, while nobody changes it</td><td>rule 1</td></tr>
+      <tr><td><code>load_gltf</code>, <code>load_image</code>, <code>load_obj</code></td><td>anybody, into their own result</td><td>and there is a test</td></tr>
+      <tr><td>logging</td><td>anybody, once the main thread has</td><td>SDL holds a lock, and makes it when the first line is written (§11)</td></tr>
+      <tr><td><code>registry</code>, <code>asset_store</code>, <code>body_world</code>, a solver</td><td>one thread at a time</td><td>rule 2; next lesson divides the work <em>inside</em> them</td></tr>
+      <tr><td><code>mixer</code></td><td>the thread that opened it; <code>mix_into</code>, the one that mixes</td><td>§9</td></tr>
+      <tr><td>windows, events, ImGui</td><td>the main thread</td><td>the operating system says so</td></tr>
+      <tr><td>an <code>SDL_GPUCommandBuffer</code></td><td>the thread that acquired it</td><td>SDL's rule; several threads may each have one</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="mixer">9. A mixer that never waits</h2>
+
+  <p>
+    Rule 5 says that the audio thread may not wait for the main one. Rule 2 says how: give every piece of the mixer one
+    owner.
+  </p>
+
+@@FIG_OWNERS@@
+
+  <p>
+    What did the old mixer keep in one table, under one lock? The playhead and the gains, which only mixing needs. And which
+    voices exist, which only the game asks about. Those are two tables. The main thread keeps a <code>pool</code> of small
+    records, one for each id it has given out. The audio thread keeps an array of <code>channel</code>s, and a voice's slot
+    in the first is its place in the second. Neither looks at the other's.
+  </p>
+
+  <p>
+    What is left is <em>telling</em>. “Start this in slot 3.” “Slot 3 is a little to the left now.” “Stop.” Each is a small
+    value, complete in itself, and it goes into a queue.
+  </p>
+
+  <h3>9.1 — The queue</h3>
+
+@@SNIP:push@@
+
+@@SNIP:pop@@
+
+  <p>
+    One thread puts in and one takes out, and that makes it simple. <code>tail_</code> is written only by the producer and
+    <code>head_</code> only by the consumer, so nothing is ever written twice at once. What remains is order, in both
+    directions, and each is a parcel and a note:
+  </p>
+
+  <ul>
+    <li>The item is the parcel and the new <code>tail_</code> the note. <code>release</code>, so that the item goes first;
+        <code>acquire</code>, so that the consumer looks at it afterwards.</li>
+    <li>Coming back, the <em>empty slot</em> is the parcel, and the new <code>head_</code> says “I have finished reading that
+        one”. Without this pair the producer could write over an item that is still being copied. It is the one that
+        people forget.</li>
+  </ul>
+
+  <p>
+    A thread reads its own index with <code>relaxed</code>, since nobody else writes it. And two refinements, which the
+    harness takes out one at a time. The two indices are on lines of their own (§7): without that, an item costs 33&nbsp;ns
+    and not 16. And each side remembers what it last saw of the other's index, and only looks again when that says there is
+    no room: 2.5. A <code>std::deque</code> under a mutex takes 138.
+  </p>
+
+  <h3>9.2 — Taking orders</h3>
+
+@@SNIP:obey@@
+
+  <p>
+    The audio thread reads the queue to the end before each buffer, and then mixes. So an order takes effect at the start of
+    a buffer and never in the middle. December's bug is now impossible to write: a voice arrives with its gains in one
+    piece, or it has not arrived.
+  </p>
+
+  <p>
+    The assertion was an <code>if</code> when I first wrote it, to skip orders meant for an older voice in the same slot. It
+    looks prudent. Last lesson's tool said that taking it out changes nothing, and it was right. A slot goes to the next
+    voice only after the main thread has seen the last one end, so everything it had to say about the last one is
+    <em>ahead</em> in the queue. The order of a queue is a guarantee you can lean on.
+  </p>
+
+  <h3>9.3 — When it is full</h3>
+
+  <p>
+    It holds a fixed number of orders, because the audio thread may not allocate. Suppose the device stops asking for sound:
+    a laptop is closed, a headset unplugged. The main thread goes on setting gains, and the queue fills. What may be lost?
+  </p>
+
+  <p>
+    A gain may. There will be another one along next frame. A <em>stop</em> may not, because nobody will send it twice, and
+    the voice would play for ever. So keep room for those. How much?
+  </p>
+
+  <p class="worked">
+    <strong>Worked.</strong> Count what can be waiting for one slot. A voice ends by itself, and the main thread, not knowing
+    yet, stops it: <strong>1</strong>. It sees the end, and starts the next voice there: <strong>2</strong>. It stops that
+    one: <strong>3</strong>. A fourth would need the slot to be free again, which means that the audio thread has said this
+    voice ended, which means that it has read its start, and with it everything before. So three for each slot, and with 64
+    voices 192 places that a change of gain may not take. Then <code>push</code> cannot fail for a start or a stop, and the
+    code asserts it.
+  </p>
+
+  <h3>9.4 — The one place that waits</h3>
+
+  <p>
+    <code>stop_sound</code> has an older promise to keep. When it returns, the caller may throw the samples away. So nobody
+    may be reading them. A mix that starts <em>later</em> will read the queue first and find the stop. The danger is one that
+    is running <em>now</em>, and to know about that there is a counter, <code>mixes</code>, that is odd while one is.
+  </p>
+
+  <p>
+    So: write “stop” into the queue, then look at <code>mixes</code>. And the audio thread: write <code>mixes</code>, then
+    look into the queue. Read those two sentences again. They are the two doors of §3.3. If each one's write is still in its
+    store buffer when it looks, the main thread sees “nobody is mixing”, the audio thread sees “no orders”, and it reads
+    samples that have just been freed.
+  </p>
+
+@@SNIP:wait@@
+
+  <p>
+    §5's second cure. Adding zero is a write, and two writes to one variable have an order. If ours comes first, the audio
+    thread's addition reads what ours left, and with <code>acq_rel</code> that is an arrow: it sees the queue as we left it.
+    If theirs comes first, we read an odd number, and wait. There is no third case.
+  </p>
+
+  <p>
+    It waits for one buffer at most, and it is the main thread that waits. That is the right way round.
+  </p>
+
+  <h2 id="tsan">10. Finding a race that did not happen</h2>
+
+  <p>
+    All of the above is an argument. Arguments about threads are wrong more often than most. How would we know?
+  </p>
+
+  <p>
+    <strong>ThreadSanitizer</strong> is a compiler option, <code>-fsanitize=thread</code>, that watches every access to
+    memory. For each thread it keeps a clock, and for each piece of memory the time of the last write and the last reads.
+    When a thread unlocks, stores with <code>release</code> or ends, its clock goes with it, and whoever locks, loads with
+    <code>acquire</code> or joins takes it over. In other words it draws the arrows. If two accesses meet with no path
+    between them it says so, <em>whichever came first today</em>. The bad order does not have to happen. It only has to be
+    possible.
+  </p>
+
+  <p>
+    So I broke the code in five ways, ran the tests twenty times on each, and once under ThreadSanitizer.
+  </p>
+
+@@FIG_BROKEN@@
+
+  <p>
+    Read the first row and then the fifth. They are opposites, and both matter.
+  </p>
+
+  <p>
+    <strong>The first is a real bug that no test on this computer can find.</strong> With the tail stored
+    <code>relaxed</code>, the note may overtake the parcel. On x86-64 the processor never does that, and this compiler
+    happened not to. The tests pass, today, here, for ever. On an ARM machine it is §3.3's 93 in a hundred thousand.
+    ThreadSanitizer reports 37
+    races, because it does not ask what happened, it asks what was promised.
+  </p>
+
+  <p>
+    <strong>The fifth is a real bug that ThreadSanitizer cannot find.</strong> It is the mistake of §9.4: reading
+    <code>mixes</code> when we should add to it. Every access is atomic, so there is no data race. There is only a wrong
+    belief about the order of two different variables. It thinks of atomics as happening one after another, which is just
+    the belief that is wrong, and its watching slows the threads until the store buffers have emptied. The plain tests
+    catch it eight times in twenty.
+  </p>
+
+  <p>
+    So use both, and do not take silence from either for a proof. ThreadSanitizer sees only what runs, so the tests must make
+    it run: CI does the whole unit suite under it now. It found nothing else in this engine.
+  </p>
+
+  <h2 id="pitfalls">11. Common pitfalls &amp; debugging</h2>
+
+  <h3>It works in a debug build and hangs in a release build</h3>
+  <p>
+    <strong>Cause:</strong> §3.2. Without optimisation the flag is read each time round; with it, once. <strong>Fix:</strong>
+    <code>std::atomic&lt;bool&gt;</code>. If adding a <code>printf</code> makes it work, it is the same thing: the compiler
+    cannot know that <code>printf</code> does not change your flag.
+  </p>
+
+  <h3>It is slower with four threads than with one</h3>
+  <p>
+    <strong>Cause:</strong> they are waiting for each other: one lock that everybody wants, or a cache line (§7).
+    <strong>Fix:</strong> give each its own copy, and combine them once at the end.
+  </p>
+
+  <h3>ThreadSanitizer dies with “unexpected memory mapping”</h3>
+  <p>
+    <strong>Cause:</strong> newer kernels place things more randomly than an older runtime expects. <strong>Fix:</strong>
+    <code>sudo sysctl vm.mmap_rnd_bits=28</code>, or a newer Clang.
+  </p>
+
+  <h3>ThreadSanitizer reports a race inside SDL</h3>
+  <p>
+    <strong>Cause:</strong> look twice. The first time it was a false alarm: SDL was compiled without
+    <code>-fsanitize=thread</code>, and it puts some things in order with atomics of its own, which the sanitizer then
+    cannot see. <strong>Fix:</strong> give the C code the same flag, <code>-DCMAKE_C_FLAGS</code>, and let SDL be static.
+    The second time it was right. SDL sets up its log when somebody first uses it, and looks at one field without
+    protection to see whether that has been done. <strong>Fix:</strong> let the main thread log first. The test runner does
+    so before it starts anything.
+  </p>
+
+  <h3>Every thread leaks a few hundred bytes</h3>
+  <p>
+    <strong>Cause:</strong> SDL keeps the text of the last error for each thread. A thread that SDL started gives it back at
+    the end, and a <code>std::thread</code> that called SDL does not. <strong>Fix:</strong> <code>SDL_CleanupTLS()</code> as
+    the last thing such a thread does. AddressSanitizer found this in my tests the first time they ran under it. In a
+    program that starts eight threads once it does not matter, and in one that starts a thread for each file it does.
+  </p>
+
+  <h3>The assertion in <code>mixer::play</code> fires: wrong thread</h3>
+  <p>
+    <strong>Cause:</strong> a sound started from a loader's callback, or, next lesson, from a job. <strong>Fix:</strong> put
+    the request where the main thread will find it. You have a queue for that now.
+  </p>
+
+  <h3>A test of threads fails when the machine is busy</h3>
+  <p>
+    <strong>Cause:</strong> it assumes that the other thread got a turn. Mine said “at least 100 buffers were mixed”, and
+    with eight copies of the program running, there were days when the loop was over before the audio thread had begun.
+    <strong>Fix:</strong> go on <em>until</em> it has happened. And let a waiting thread step aside with
+    <code>std::this_thread::yield()</code>: with two threads spinning at the ends of a small queue those eight copies took
+    82 seconds, and with a yield in each loop 1.3.
+  </p>
+
+  <h3>Two programs race as well</h3>
+  <p>
+    <strong>Cause:</strong> the mutation tool of 9.2 runs four copies of the tests at once, and they all wrote to
+    <code>/tmp/engine_tests/obj</code>. One would delete the file that another was about to read, and a planted bug was
+    reported as caught by a test that had nothing to do with it. <strong>Fix:</strong> <code>test::only_ours</code> puts a
+    different name in every run. No thread was involved, and it is the same bug.
+  </p>
+
+  <h2 id="exercises">12. Exercises</h2>
+
+  <h3>1 — What does your processor do? (guided)</h3>
+  <p>
+    Run <code>races</code>. Then make the parcel experiment fail on purpose, on an x86-64 machine, by editing only the
+    source.
+  </p>
+  <p>
+    <em>Hint:</em> the processor will not reorder two writes for you. Who else might? <em>Solution sketch:</em> make the
+    parcel a plain <code>int</code> and write it twice, before and after the note. The compiler may drop the first write,
+    since nobody can have seen it. You will find notes without parcels, and ThreadSanitizer will find the race.
+  </p>
+
+  <h3>2 — Two producers (guided)</h3>
+  <p>
+    Let two threads <code>push</code> to one <code>spsc_queue</code>, and say from the test's output alone what went wrong.
+    Then make it right in the cheapest way.
+  </p>
+  <p>
+    <em>Hint:</em> which index do they share now? <em>Solution sketch:</em> both read the same tail, both write that slot,
+    and one item is lost while the consumer sees another twice, or torn. The cheap way is a mutex around
+    <code>push</code>: the producers wait for each other and the consumer still waits for nobody. That is often the queue
+    you want.
+  </p>
+
+  <h3>3 — Fade out, then stop (engine challenge)</h3>
+  <p>
+    <code>stop</code> cuts a voice at a buffer boundary, which is a small click. Add <code>fade_out(id, seconds)</code>.
+  </p>
+  <p>
+    <em>Hint:</em> who can know that the fade has finished? <em>Solution sketch:</em> a new kind of command, with a rate. The
+    channel multiplies its target gain down each buffer, and calls <code>end</code> when it is silent. The main thread
+    learns about it through <code>ended</code>, as it does now. Check that a <code>stop_sound</code> in the middle of a fade
+    still keeps its promise, and count again what can be waiting for one slot.
+  </p>
+
+  <h3>4 — Sounds that are not all in memory (open)</h3>
+  <p>
+    Four minutes of music take 44&nbsp;MB. Decode it in pieces instead, on a third thread, and pass the pieces to the audio
+    thread. Who owns a piece at each moment? What does the audio thread do when the next is not ready?
+  </p>
+  <p>
+    <em>Hint:</em> two queues between the same two threads, one in each direction, with the same few buffers going round and
+    round.
+  </p>

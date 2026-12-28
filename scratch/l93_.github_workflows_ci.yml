@@ -1,0 +1,243 @@
+# CI v3 — "cross-platform from day one", measured instead of claimed.
+#
+# Until 2026-09-26 every build and every check in this course had run on one
+# machine: macOS, Apple Clang, Metal. The course promises Windows, Linux and
+# macOS with MSVC, GCC and Clang (master prompt §4), and nothing had ever tested
+# two of the three platforms or two of the three compilers.
+#
+# The first version BUILT on all four toolchains and ran the authoring checks, and
+# nothing ran the programs. The December 2026 review ran them on Linux by hand and
+# found eleven defects no Mac could show, so v2 does what it did:
+#
+#   build      the four toolchains. Shaders are skipped here on purpose: this is
+#              what a student has before installing the shader toolchain.
+#   gpu        every shader through DXC (SPIR-V, DXIL and MSL), then the GPU
+#              programs and harnesses on Vulkan with the validation layer on.
+#   sanitize   every software demo under AddressSanitizer and UBSan.
+#   docs       the authoring checks.
+#
+# v3 is Lesson 9.1. The build job used to COUNT warnings, and reported 0 on Windows for
+# three months while the compiler was warning about engine/src/core/actions.cpp: it reports
+# a template against the file it is written in, which was the standard library's, and the
+# count only looked at lines naming engine/ or demos/. Now a warning is an error, which
+# has nowhere to be miscounted, `ctest` checks that the rules are still switched on, and
+# the lines a change touches are checked against .clang-format.
+#
+# Lesson 9.2 gave `ctest` something to run: the unit tests, on all four toolchains and under
+# the sanitizers, and twelve pictures. The December review's checks are among them now.
+#
+# Lesson 9.3 added ThreadSanitizer, and has each machine say what its processor does to two
+# threads: the ARM one does things the others do not.
+#
+# `gpu` and `sanitize` are shell scripts in .github/scripts/, so anybody with a
+# Linux machine can run exactly what CI runs.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false          # one platform's failure must not hide another's
+      matrix:
+        include:
+          - { name: linux-gcc,   os: ubuntu-24.04, cc: gcc,   cxx: g++ }
+          - { name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++ }
+          - { name: windows-msvc, os: windows-2022 }
+          - { name: macos-clang, os: macos-15 }
+    steps:
+      - uses: actions/checkout@v4
+
+      # SDL3 refuses to configure on Linux without X11 or Wayland development
+      # headers ("SDL could not find X11 or Wayland development libraries").
+      # This is SDL's own documented list, trimmed to what a desktop build needs.
+      - name: Install SDL3 build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev
+
+      - name: Configure
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENGINE_WERROR=ON
+
+      # tee + PIPESTATUS: keep the full log for the upload while still failing the step.
+      - name: Build
+        shell: bash
+        run: |
+          cmake --build build --config RelWithDebInfo --parallel 4 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Tests
+        shell: bash
+        run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
+
+      # Not a check: the goldens were made on one machine, and this says how much room the
+      # others need. `always` because the numbers are most interesting when one is too big.
+      - name: How far each picture is from its golden
+        if: always()
+        shell: bash
+        run: ctest --test-dir build -C RelWithDebInfo -L golden -V | grep -E "Test command.*DEMO|furthest|has changed" | sed -E 's/.*GOLDEN=[^"]*golden.([a-z_]+).ppm.*/\1/' || true
+
+      # Not a check either: what two threads can do to each other on this processor (9.3).
+      - name: Races, on this machine
+        if: always()
+        shell: bash
+        run: build/demos/races --quick || build/demos/RelWithDebInfo/races --quick || true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.name }}
+          path: build.log
+
+  gpu:
+    name: gpu (vulkan, validation)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies, a software Vulkan device and validation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config ninja-build libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev \
+            xvfb mesa-vulkan-drivers vulkan-validationlayers
+
+      # Our SDL first, because shadercross links it; then shadercross; then
+      # configure again, and cmake/Shaders.cmake finds it on PATH.
+      - name: Configure, and build SDL3
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target SDL3-shared
+      - name: Cache shadercross
+        uses: actions/cache@v4
+        with:
+          path: ~/shadercross
+          key: shadercross-${{ runner.os }}-${{ hashFiles('.github/scripts/build-shadercross.sh', 'CMakeLists.txt') }}
+      - name: Build shadercross with DXC
+        run: |
+          sh .github/scripts/build-shadercross.sh "$HOME/shadercross" build/_deps/sdl3-build
+          echo "$HOME/shadercross/bin" >> "$GITHUB_PATH"
+      - name: Build, shaders included
+        run: |
+          cmake -S . -B build
+          cmake --build build --parallel 4
+
+      - name: The GPU programs, on Vulkan
+        run: xvfb-run -a -s "-screen 0 1280x720x24" bash .github/scripts/run-gpu.sh build gpu-out
+      - name: Upload logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-out
+          path: gpu-out
+
+  sanitize:
+    name: sanitize (asan, ubsan, tsan)
+    runs-on: ubuntu-24.04
+    env:
+      # Beyond the defaults: a float division by zero and a float that does not fit
+      # the integer it is cast to are both legal enough to pass silently, and both
+      # have been bugs in this course.
+      SAN: -fsanitize=address,undefined,float-divide-by-zero,float-cast-overflow -fno-omit-frame-pointer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config ninja-build clang libclang-rt-18-dev libasound2-dev libpulse-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libudev-dev
+      - name: Build with AddressSanitizer and UBSan
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=$SAN"
+          cmake --build build-asan --parallel 4
+      - name: Tests, sanitized
+        run: ctest --test-dir build-asan --output-on-failure -L unit
+      - name: Every software demo's deterministic frame
+        run: bash .github/scripts/run-demos.sh build-asan demos-out
+      # A build of its own: ThreadSanitizer and AddressSanitizer both want to be the one that
+      # watches memory. SDL is watched too, which is why the C flags are there: it has atomics
+      # of its own, and to a sanitizer that cannot see those, everything they put in order is a
+      # race. Static, because a sanitized shared library does not link by itself. The sysctl is
+      # for a runtime that is surprised by how randomly newer kernels place things.
+      - name: Tests, under ThreadSanitizer
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          sudo sysctl vm.mmap_rnd_bits=28
+          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" \
+            "-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer" -DSDL_SHARED=OFF -DSDL_STATIC=ON \
+            -DFETCHCONTENT_SOURCE_DIR_SDL3="$PWD/build-asan/_deps/sdl3-src"
+          cmake --build build-tsan --parallel 4 --target engine_tests
+          ctest --test-dir build-tsan --output-on-failure -L unit
+      - name: Upload logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demos-out
+          path: demos-out
+
+  # The course's own consistency checks. Full history is required:
+  # check-continuity.py reads every "Add Lesson" commit.
+  docs:
+    name: authoring checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Format (only the lines this change touched)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format-18
+          sudo ln -sf /usr/bin/clang-format-18 /usr/local/bin/clang-format
+          sudo ln -sf /usr/bin/git-clang-format-18 /usr/local/bin/git-clang-format
+          bash .github/scripts/check-format.sh
+      - name: Checker unit tests
+        run: python3 -m unittest discover docs/_template/tests
+      - name: Curriculum (index, totals, badges, nav, links, STATE)
+        run: python3 docs/_template/check-curriculum.py
+      - name: Search index (matches the pages)
+        run: python3 docs/_template/build-search-index.py --check
+      - name: Builders (every page rebuilds byte-identically from tracked files)
+        run: python3 docs/_template/check-builders.py
+      - name: Continuity (the pages reproduce the engine)
+        run: python3 docs/_template/check-continuity.py

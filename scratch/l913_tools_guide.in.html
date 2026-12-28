@@ -1,0 +1,113 @@
+  <p class="deck">
+    From an empty file to a small game, in six steps. You do not need the course for it: only C++, and somebody who has built the engine once. At the end
+    there is a table with what comes next, and where it is described.
+  </p>
+
+  <figure class="api-shot"><img src="shared/first-game.jpg" width="960" height="540" alt="A glowing cube on a dark floor among golden rings; in the corner it says 1 of 7"></figure>
+
+  <h2 id="build">Before you start</h2>
+
+  <pre><code class="lang-bash">git clone https://github.com/digster/3d-engine-course
+cd 3d-engine-course
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/demos/first_game</code></pre>
+
+  <p>
+    CMake fetches SDL and the other libraries by itself. You also need <code>shadercross</code>, which compiles the shaders (<a href="lessons/04-03-shader-toolchain.html">4.3</a>), and a graphics card with Vulkan, Direct3D 12 or Metal.
+    W, A, S and D move; collect the rings.
+  </p>
+  <p>
+    The whole game is one file, <code>demos/first_game/main.cpp</code>. What you see below is cut out of it when this page is made, so it is what you have just compiled. For a game of your own, copy the directory, and add five lines to
+    <code>demos/CMakeLists.txt</code> as there are for <code>first_game</code>.
+  </p>
+
+  <h2 id="level">1. A level</h2>
+
+  <p>
+    A world consists of <strong>entities</strong>, and an entity is nothing but a number. What it is, its <strong>components</strong> say: with a <code>transform</code> it is somewhere, with a <code>renderable</code> one sees it, with a <code>lamp</code> it shines. A level is a list of them, as text:
+  </p>
+
+@@CODE:The level@@
+
+  <p>
+    One unit is one metre, y is up, and angles are in degrees. Usually this is a file in <code>assets/</code>, and you do not write it but build it with the mouse: start <code>world --edit</code> (<a href="lessons/09-10-editor.html">9.10</a>). Which components there are, and what their fields mean, is in
+    <a href="api/scene-component_types.html"><code>component_types.hpp</code></a>.
+  </p>
+
+  <h2 id="program">2. A program</h2>
+
+  <p>
+    A program is a class made from <a href="api/platform-app.html"><code>engine::app</code></a>. You do not write a loop. The engine has one, and it calls you: once at the start (<code>on_start</code>), sixty times in each second to calculate
+    (<code>on_fixed_step</code>), and once for every picture (<code>on_frame</code>).
+  </p>
+
+@@CODE:The program@@
+
+  <p>
+    Three objects do the work here. The <a href="api/asset-asset_store.html"><code>asset_store</code></a> owns everything that is loaded or calculated, by name: the level says <code>mesh cube</code>, and that is the mesh we have put in under this name.
+    The <a href="api/ecs-registry.html"><code>registry</code></a> is the world. And the <a href="api/gfx-world_renderer.html"><code>world_renderer</code></a> draws it. At the very bottom of the file stands <code>ENGINE_MAIN(first_game)</code>, in place of <code>main</code>.
+  </p>
+
+  <h2 id="moving">3. Moving</h2>
+
+  <p>
+    Do not ask for keys in your game, but for what the player <em>means</em>. Then a second key, or a different one, is a line in one place:
+  </p>
+
+@@CODE:Moving@@
+
+  <p>
+    <code>on_fixed_step</code> always gets the same <code>h</code>, a sixtieth of a second, whether the computer draws 30 pictures or 240. So a jump is as high everywhere (<a href="lessons/01-04-fixed-timestep.html">1.4</a>). Change the world only there.
+    The line with <code>exp</code> lets the speed approach what is wanted, and that feels better than a speed that is there at once.
+  </p>
+
+  <h2 id="todo">4. Something to do</h2>
+
+  <p>
+    A component of your own is any <code>struct</code>, even an empty one: here it only says “this is a ring”. <code>view&lt;transform, ring&gt;</code> goes through everybody who has both.
+  </p>
+
+@@CODE:Something to do@@
+
+  <p>
+    One rule comes with it: while you go through a view, do not remove or add anything in it. Remember what you have found, and do it afterwards.
+  </p>
+
+  <h2 id="picture">5. A picture</h2>
+
+@@CODE:A picture@@
+
+  <p>
+    <code>rebuild_and_resolve</code> has to come between the last change and the picture. A thing's <code>transform</code> says where it is seen from whatever it hangs on. Out of that, this line calculates where everybody is in the world. If something you have made is not to be seen, you have probably not given it what it needs for that:
+    use <a href="api/ecs-hierarchy.html"><code>add_hierarchy_components</code></a>, as above.
+  </p>
+
+  <h2 id="parts">6. What it consists of</h2>
+
+@@CODE:What it consists of@@
+
+  <p>
+    No <code>new</code>, no <code>delete</code>, no <code>shutdown()</code>. Everything here cleans up after itself, from the last to the first.
+  </p>
+
+  <h2 id="next">What next?</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <thead><tr><th>I would like…</th><th>What it is called</th><th>How it works</th></tr></thead>
+    <tbody>
+      <tr><td>…a model from Blender</td><td><code>model { file my.glb }</code> in the level</td><td><a href="lessons/06-06-gltf.html">6.6</a></td></tr>
+      <tr><td>…somebody who walks about</td><td><a href="api/anim-import.html"><code>anim/import</code></a>, <a href="api/anim-clip.html"><code>clip</code></a></td><td><a href="lessons/07-07-sampling-blending.html">7.7</a></td></tr>
+      <tr><td>…a sound</td><td><a href="api/audio-mixer.html"><code>audio::mixer</code></a></td><td><a href="lessons/07-08-audio.html">7.8</a></td></tr>
+      <tr><td>…to know what is in front of me</td><td><a href="api/phys-query.html"><code>phys/query</code></a>, <a href="api/phys-raycast.html"><code>raycast</code></a></td><td><a href="lessons/08-14-scene-queries.html">8.14</a></td></tr>
+      <tr><td>…things that fall and pile up</td><td><a href="api/phys-solver.html"><code>phys/solver</code></a>, <a href="api/phys-rigid_body.html"><code>body_world</code></a></td><td><a href="lessons/08-10-sequential-impulses.html">8.10</a></td></tr>
+      <tr><td>…a player on stairs and slopes</td><td><a href="api/phys-character.html"><code>phys/character</code></a></td><td><a href="lessons/08-13-character-controller.html">8.13</a></td></tr>
+      <tr><td>…sparks</td><td><code>world_renderer::step_sparks</code></td><td><a href="lessons/06-18b-compute-particles.html">6.18b</a></td></tr>
+      <tr><td>…to see what is slow</td><td><code>--timeline out.json</code>, for every program</td><td><a href="lessons/09-06-profiling.html">9.6</a></td></tr>
+      <tr><td>…to edit my level</td><td><a href="api/ui-world_editor.html"><code>world_editor</code></a>, as in <code>demos/world</code></td><td><a href="lessons/09-10-editor.html">9.10</a></td></tr>
+      <tr><td>…to give it to a friend</td><td><code>engine_package(…)</code></td><td><a href="lessons/09-12-packaging.html">9.12</a></td></tr>
+      <tr><td>…to look up a name</td><td><a href="api/index.html">every name of the engine</a></td><td><a href="lessons/09-13-documentation.html">9.13</a></td></tr>
+    </tbody>
+  </table>
+  </div>

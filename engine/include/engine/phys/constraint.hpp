@@ -598,6 +598,7 @@ struct swing_twist
     quat twist{};
 };
 
+/// Split `q` into a swing and a twist about `unit_axis`.
 [[nodiscard]] swing_twist split_swing_twist(quat q, vec3 unit_axis);
 
 /// **The swing angle, radians, in [0, π]**: the angle between the cone's axis

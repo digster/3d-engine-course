@@ -189,7 +189,7 @@ untangled was the one file that had never been given a home: `src/main.cpp`, at 
 │   │                       #   course did not write the bytes of
 │   └── uv_grid.png         # 4.7: a colour per corner, so ORIENTATION is machine-
 │                           #   readable; gridlines, an arrow, a checkerboard
-├── tests/                  # unit tests (math first — it is the most testable layer)
+├── tests/                  # ctest: unit/, golden/, build_rules/; mutate.py tests the tests (9.1, 9.2)
 └── third_party/            # stb, ImGui, cgltf. SDL3 arrives via FetchContent.
 ```
 
@@ -1239,6 +1239,10 @@ chore. What follows is on disk.
 │   │   │                   #   a camera boom needs it as much as a character.
 │   │   │                   #   surface_normal points obstacle -> mover, the
 │   │   │                   #   one named exception to 9e's a -> b.     [8.13]
+│   │   ├── raycast.hpp     # rays against each shape, and a triangle      [8.14]
+│   │   ├── triangle.hpp    # a triangle as a convex shape                 [8.14]
+│   │   ├── mesh_collider.hpp # a static level: weld, neighbours, tree     [8.14]
+│   │   ├── query.hpp       # raycast, shapecast, overlap on the world     [8.14]
 │   │   ├── character.hpp   # THE CHARACTER CONTROLLER: a capsule with a
 │   │   │                   #   position and no mass, moved by move_character
 │   │   │                   #   in five stages — carry (by the ground body's
@@ -1649,6 +1653,8 @@ chore. What follows is on disk.
 │   │                       #   clip drawn as itself — press [F] and the square
 │   │                       #   appears around the disc, and the extra area in
 │   │                       #   its corners IS the 43% of anisotropy.
+│   ├── queries/main.cpp    # A LEVEL MADE OF TRIANGLES, ASKED THINGS       [8.14]
+│   │                       #   loads assets/courtyard.glb, so engine_use_assets
 │   ├── character/main.cpp  # A CAPSULE THAT OBEYS THE DESIGN, NOT NEWTON   [8.13]
 │   │                       #   [1] a course (curb, stairs, a drop, a ramp,
 │   │                       #   crates pushed through a steered proxy, a
@@ -1776,7 +1782,8 @@ chore. What follows is on disk.
 │                           #   for the ECS: 24 entities are invisible because
 │                           #   they LACK a geometry component, and [F] drifts
 │                           #   the sun so everything follows it
-└── tools/                  # editor, asset cooker (Module 9). Not yet.
+└── tools/                  # apidoc.py + cpp_reader.py: docs/api/ and docs/guide.html, from the headers (9.13).
+                            #   The editor lives in the engine (`ui/`), because every program can be one
 ```
 
 **The boundary is the include path, not the style guide.** One property does it:
@@ -1936,7 +1943,7 @@ Strictly one-way. Arrows point at what a layer is allowed to know about:
 
 ```
 demos/ ──► engine public API ──► engine private impl ──► platform (SDL3) ──► OS
-tools/ ──►
+tools/ ┄┄► engine public API                                  (they read it as text, and link nothing)
 
 within the public API, since 5.2:
    demos ──► engine::app ──► engine::platform ──► SDL3
@@ -1946,6 +1953,38 @@ within the public API, since 5.2:
 `math` depends on nothing but the standard library — which is exactly why it is the first thing
 under test. `core` may not include `gfx`. Nothing in `engine/` may include from `demos/`. A
 cycle here is a design error, not an inconvenience to work around.
+
+**Lesson 9.14 is a game, and closes the course.** `demos/lamplighter` is two things: `game.cpp`, a library of rules that knows no window (wishes in, happenings out, one sixtieth of a second at a time), and `main.cpp`, which turns keys into wishes and happenings into light and sound. `tests/game/` links the rules alone and plays them; the level (`assets/lamplighter.scene`) carries its author's marks for a way, and the test walks along them. Two things that every such program needs went into the engine: `scene/physics_scene` reads `solid` and `falling` from a level and runs Module 8's pieces in the right order (contacts, warm start, solver, walkers with proxies, knocks for the ears), and `scene/figure` owns an imported rig, its pose and its skinned meshes. Both sit in `scene/` because they join `ecs/`, `asset/` and one other module, and nothing below knows them.
+
+**Lesson 9.13 makes the headers readable.** `tools/` holds programs that work on this project and are no part of it; they read the public headers as text and link nothing. `cpp_reader.py` finds declarations by counting brackets and knows only our style; `apidoc.py` writes `docs/api/` and `docs/guide.html`, and with `--check` complains about old pages, missing comments, and comments about names that do not exist. The generated pages are committed, because the site must open from the disk without a build step. The guide's code comes from `demos/first_game/main.cpp`, by the titles of its parts.
+
+**Lesson 9.12 sends a program away.** `cmake/Package.cmake` describes with `install` rules what belongs to a program, under one component per program and one for its symbols; the build directory itself is not changed. `packaging/split_symbols.cmake` runs inside the installation. Whether a program stands on its own is decided in one place, `this_build().found()`: `platform::start` then opens a log in `user_directory()`, and `app_runner::quit` shows the first logged error. `tests/package.py` and `tests/shader_linkage.py` need only Python and read executables and shaders as bytes, so they say on any system what another one would. CI compiles all shaders once, on Linux, and three machines pack and try.
+
+**Lesson 9.11 put hands into the picture.** `engine/gfx/lens.hpp` turns pixels into rays and back, and everything that has to do with a mouse goes through it, so none of it needs a window. `engine/ui/pick` tests a ray against every `renderable`, in the mesh's own space. `engine/ui/gizmo` changes a `transform`; it computes in the world and goes back through the parent at the end. `engine/ui/world_hands` joins both with an `edit_session`: a click selects, a finished pull is a `commit`. What is seen of it goes into a `debug_lines`, which `world_renderer` draws in its last pass, under the panels: `gpu_lines` uploads one 32-byte record a line, and `shaders/lines.vert.hlsl` makes six corners of it.
+
+**Lesson 9.10 put an editor on top of all this.** `engine/ui/edit_session` holds everything an editor does and knows no window; its undo is a list of scene texts, so it relies on `scene_file` being lossless. `engine/ui/world_editor` is ImGui only: it draws one widget per `field_kind`, never per component. A program owns both, calls `world_editor::draw` between `debug_ui::begin_frame` and `send`, and supplies `on_new_world` to restore what is not in a level. `debug_ui` has two backends now; with the card its triangles go up in a command buffer of their own, and it records into the renderer's last pass through `world_renderer::draw`'s `on_top`. `demos/world` runs its systems only while `session.playing()`.
+
+**Lesson 9.9 made it possible to change things in use.** `core/file_watcher` polls a few files each frame; `scene/live_reload` maps a changed path to whoever can deal with it. `asset_store::reload` reads into a second, empty store and adopts the result by name, so handles survive and a failure changes nothing. In `world_renderer` everything that depends on shaders sits in `shader_programs`, which is made as a whole and swapped by pointer. The build writes `build_tree.txt` beside its programs: where it exists, `search_path::standard()` prefers the source's `assets/`, and shader sources are compiled by running the build's own target. A shipped program has no such file, and the whole mechanism is inert.
+
+**Lesson 9.8 let a world leave the program.** `engine/scene/` sits above everything else in the engine. `component_types.hpp` holds descriptions of components as data (name, kind and a way to each member), made from pointers to members; `scene_file.cpp` walks them and knows no component by name except `transform`, `parent` and `model_instance`. Below it, `core/text_tree` is a language of lines and braces that knows nothing about scenes. The writer visits every pool of the registry and names each type that is neither described nor skipped, so nothing is lost in silence. What is derived is not saved: `world_transform`, and entities tagged `generated`. `core/save_file` replaces files atomically. The same descriptions will drive the editor's inspector (9.10).
+
+**Lesson 9.7 gave memory a lifetime.** `engine/core/arena.hpp` and `block_pool.hpp` are the engine's two allocators. They are used where they say something: `world_renderer` owns the arena for a frame's scratch and lends it to `batch_instances`, the rig importer opens a scope for each curve it fits, and the job system keeps jobs (with their closures inside) in a `block_pool` under its own lock. Per-frame containers elsewhere remain members that are cleared and not freed, because that asks for nothing either. Both allocators mark unused memory for AddressSanitizer (`core/poison.hpp`), so CI's sanitizer job checks lifetimes that `delete` no longer does.
+
+**Lesson 9.6 made the engine observable.** `engine/core/timeline.hpp` is the third measuring instrument in `core/`: `profile` adds up phases (3.10), `bench` compares variants (3.10), and `timeline` records begin and end of every `ENGINE_ZONE` on every thread, one buffer each, for `--timeline FILE`, which `platform` handles for every program. Zones are in the app loop, the job system, the mixer, both renderers. For the card there is `frame_graph::execute_one_by_one`, because SDL_GPU has no timestamps. The engine also sets the floating-point environment of its threads (`core/denormals.hpp`): the main one in `platform::start`, the workers', and the audio callback's.
+
+**Lesson 9.5 closed the gap between an entity and the card.** `world_renderer` (`engine/include/engine/gfx/world_renderer.hpp`) is a facade over Module 6: it owns the `gpu_device`, every pipeline, the shadow maps, the frame graph and `gpu_assets`, the list of what has been uploaded, by handle index and generation. Its public header names no `gpu_` type but the device, and everything else is behind a pointer to its state, whose first member is the device so that it dies last. `draw` has four steps, and reads top to bottom in the source: `gather` (components to draw items and lamps), `choose` (cull, batch, sort), `fit_shadows` (cameras and casters for every map) and `declare` (the passes, to the frame graph). It reads components and writes none, so nothing in a saved world depends on it. Its tests (`tests/gpu`) draw 64 × 64 pictures with a real device, are skipped without one, and CI's graphics job (`.github/scripts/run-gpu.sh`) refuses to skip.
+
+**Lesson 9.4 added threads that own nothing.** `job_system` is a value somebody makes and passes on, as a last parameter that may be null; the engine has no global one. One lock guards the list of loops and the queue of jobs and is taken when a thread joins or leaves a loop, never for a piece. Loops live on the stack of the thread that called `parallel_for`, which is why it waits until every worker has left and not only until the work is done. Functions are shared out where each iteration writes its own row; the rasterizer is cut by rows of the screen, so triangle order and the depth test need no locks and the picture does not depend on the number of threads.
+
+**Lesson 9.3 gave every changing thing an owner.** The mixer is two halves: `pool<voice>` on the thread that opened it, and `channel`s on the thread that mixes, with a command queue one way and `ended[slot]` the other. Neither waits, except that `stop_sound` may wait for the buffer in progress, because it promises that the samples may be freed. The rest of the engine is single-owner or read-only, and the Conventions page has the table; `thread_owner` checks it. Global state is limited to `thread_local` scratch, atomics, and the log's sink. CI runs the unit tests under ThreadSanitizer in a build of its own, since it cannot share one with AddressSanitizer.
+
+**Lesson 9.2 split measuring from testing.** `scratch/verify_NN` is a lesson's laboratory notebook: it may time things, hash things and be wrong next year. `tests/` must be true on every machine. `tests/unit/` is one program with a ctest per group, linked against the public API like a demo; `tests/golden/` runs real demos with `--shot` and compares 64 x 36 averages; `tests/mutate.py` tests the tests, by compiling one changed file and placing its object before `libengine.a`, so the linker never pulls in the real one. `cmake/BuildRules.cmake` gained `-ffp-contract=off`, which the watertight ray test of 8.14 depends on.
+
+**Lesson 9.1 moved the build's rules out of the style guide.** The order in the root `CMakeLists.txt` is now load-bearing twice: third-party targets, then `engine_system_headers`, then `cmake/BuildRules.cmake`, then `engine/`, `demos/`, `tests/`. `BuildRules` works at DIRECTORY scope, so a new target anywhere below obeys it without calling anything; `engine_set_warnings` stays per target, because the library is `STRICT` and the programs are not. `tests/` is for `ctest`; a file in `tests/build_rules/` is a program that must fail to compile, built by the real build with the real flags. Exceptions are off program-wide because a throw that crosses code without them is not stopped by it.
+
+**Lesson 6.19 made a material a set of pictures.** `gfx/gltf.cpp` still only DESCRIBES: `gltf_scene_data::images` holds each image as a path or as encoded bytes, and a material's five `gltf_texture_ref`s index it. `asset/asset_store.cpp` is where a slot becomes a texture and so where the colour space is decided (`load_model_texture`; an embedded image is resident as `model.glb:imageN`). `material` carries the handles and factors; `bind_surface_maps` resolves them for the rasterizer's `fill_style`, and `gpu_surface_maps` carries them for `gpu_draw_item`, where a null map is replaced by the renderer's white texel, so no shader flag exists to disagree with a pointer. A primitive over 65,536 vertices leaves the parser as several (`cut_into_pieces`), so `mesh_data` and every index buffer stay 16-bit and nothing downstream knows. No program draws a glTF through the GPU renderer yet: that is 9.5's.
+
+**Lesson 8.14 put a world under the character, and a second kind of ground.** From the bottom: `math/ray.hpp` (a segment and the slab test; knows boxes only) ← `phys/raycast.hpp` and `phys/triangle.hpp` (shapes, no world) ← `phys/mesh_collider.hpp` (one static shape made of many, with a tree and each triangle's neighbours) ← `phys/query.hpp` (the only one that sees bodies: `query_world` is a bundle of views, plus an optional `uniform_grid`). `character.cpp`'s `sweep` is now `query.hpp`'s `shapecast` with a filter, so `character.hpp` includes `query.hpp`. Everything a query touches is `const` with no scratch: any number of threads may ask at once, and 9.3 relies on it. A mesh is in the simulation as a `make_fixed` body with `no_shape()`, so the solver and a hit both have an index to name. **The grid is built at the END of a step**, after `integrate_positions`: it is current for gameplay queries, and it is the next step's broadphase, because `integrate_velocities` moves nothing. (Demos before 8.14 build it at the start, and only the solver reads it there.)
 
 **Lesson 8.13 added a layer to `phys/` that sits BESIDE the solver, not above it:** `phys/cast.hpp` depends only on `convex.hpp` and `gjk.hpp`, and `phys/character.hpp` on `cast.hpp`, `rigid_body.hpp` and (in its .cpp) `collide.hpp` for EPA — never on `solver.hpp`. The controller reads bodies and never writes one; the only thing it hands the simulation is a proxy's velocity, set by `steer_proxy`. It runs AFTER the physics step each fixed step (steer the proxy, step the world, move the character), which is the frame order every demo and harness since uses.
 
@@ -3430,11 +3469,17 @@ Since Lesson 5.1 there is a documented procedure, and it is not optional for any
 
 ### Tests
 
-**The engine has no automated test suite yet.** Each lesson verifies itself with a harness
-(`scratch/verify_NN.cpp`, shipped on the page as a listing), but nothing reruns them, and there is
-no `tests/` directory or CTest target. Module 9's testing lesson (planned to move to the front of
-the module) adds one — starting with `math`, which is pure and underpins everything, and promoting harness
-slices into regression tests. The authoring checkers do have tests: `docs/_template/tests/`.
+`ctest --test-dir build --output-on-failure` runs everything there is, in a second and a half (Lesson 9.2):
+
+| label | what | when it is red |
+| --- | --- | --- |
+| `unit` | `engine_tests`, one process per group in `tests/unit/` | run `build/tests/engine_tests group.name --seed N` with the seed it printed |
+| `golden` | twelve demos' pictures against `tests/golden/` | look at `build/tests/<name>.ppm`; if it is right, `cmake --build build --target bless` |
+| (none) | `build_rules.*`, programs that must not compile (9.1) | a flag has gone from `cmake/` |
+
+`python3 tests/mutate.py` plants fifty bugs and lists the ones no test notices; run it after adding a
+subsystem, and add a bug for it. A lesson's harness (`scratch/verify_NN`) measures, and is not run again.
+The authoring checkers do have tests: `docs/_template/tests/`.
 
 ---
 

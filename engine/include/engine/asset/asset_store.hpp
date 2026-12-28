@@ -182,6 +182,7 @@ struct texture_load
 /// `meshes[i]`, which IS a parallel array and is documented as one.
 struct model_load
 {
+    std::string name;                      ///< what `load_model` was asked for (9.8)
     std::vector<mesh_handle> meshes;
     std::vector<mat4> placements;          ///< one per mesh, same index
     std::vector<material_handle> materials;
@@ -197,8 +198,8 @@ struct model_load
     int textures_missing = 0;
 
     /// Materials whose base colour factor is not white AND which also carry a
-    /// base colour texture — see `asset_store::load_model` for why that
-    /// combination is the one conformance gap this importer has.
+    /// base colour texture. **A gap from 6.6 to 6.19, when the factor was dropped; now a
+    /// count of the materials that use both**, multiplied as the format says.
     int factor_texture_conflicts = 0;
 
     /// Materials that got a normal map — Lesson 6.7. Counted rather than
@@ -208,6 +209,11 @@ struct model_load
     /// `textures_missing`.
     int normal_maps_loaded = 0;
 
+    /// The same three counts for the slots Lesson 6.19 reads.
+    int metallic_roughness_maps_loaded = 0;
+    int occlusion_maps_loaded = 0;
+    int emissive_maps_loaded = 0;
+
     [[nodiscard]] bool ok() const { return !meshes.empty(); }
 };
 
@@ -216,7 +222,7 @@ struct model_load
 /// Everything the store has done, so that claims about it can be checked.
 ///
 /// A store with no counters can only be believed. These make "loaded once" a
-/// number rather than an intention, and `leaked()` at shutdown is the whole safety
+/// number rather than an intention, and the counts at shutdown are the whole safety
 /// net that explicit unload is traded against.
 struct asset_counters
 {
@@ -241,6 +247,24 @@ struct asset_counters
 ///
 /// Not copyable — it owns pools, and a copy would issue handles that resolve in two
 /// places and are unloaded from one. Movable, so it can be returned and stored.
+/// A file that something in the store came from: its name here, and where it lies. Lesson 9.9.
+struct asset_file
+{
+    std::string name;
+    std::string path;
+};
+
+/// What `asset_store::reload` has done. Lesson 9.9.
+struct asset_reload
+{
+    bool ok = false;                        ///< false: the file cannot be read, and nothing has changed
+    std::vector<mesh_handle> meshes;        ///< the same handles as before, and new data behind them
+    std::vector<texture_handle> textures;
+    bool model = false;                     ///< it was a model, and may consist of other parts now
+};
+
+/// Everything that comes from files, each thing once: meshes, textures, materials, models and sounds, by name.
+/// It owns them and gives out handles. Names are looked up in `paths()`.
 class asset_store
 {
 public:
@@ -400,6 +424,38 @@ public:
     /// aliasing failure, in a new costume). Two lists, two types, no tag.
     [[nodiscard]] int derived_count(image_handle source) const;
 
+    /// Call `f(name, handle)` for every mesh, or every texture, that has a name. In no particular
+    /// order: sort what you show to people. For a list to choose from (Lesson 9.10).
+    template <typename F>
+    void each_mesh(F&& f) const
+    {
+        for (const auto& [name, h] : mesh_by_key_)
+        {
+            if (meshes_.contains(h)) { f(std::string_view(name), h); }
+        }
+    }
+    template <typename F>
+    void each_texture(F&& f) const
+    {
+        for (const auto& [name, h] : texture_by_key_)
+        {
+            if (const texture* t = textures_.get(h)) { f(name_of(h), h, t->space()); }
+        }
+    }
+
+    // ---- Reading again (Lesson 9.9) ----------------------------------------
+
+    /// Every file that has been read so far.
+    [[nodiscard]] const std::vector<asset_file>& files() const { return files_; }
+
+    /// Read a file again and put what is in it behind the handles that are there already, so that
+    /// nobody who holds one has to be told. Those who hold a COPY of the data do: the graphics
+    /// card (`world_renderer::changed`) and every `renderable` with a material out of a model
+    /// (`refresh_model`).
+    ///
+    /// All or nothing: if the file cannot be read, everything is as it was.
+    [[nodiscard]] asset_reload reload(std::string_view name);
+
     // ---- Unloading ---------------------------------------------------------
 
     /// Release `h` and everything derived from it. Returns how many assets went.
@@ -419,6 +475,13 @@ public:
     /// The pools, for whoever has to turn handles back into data — the renderer,
     /// mostly. Const: only the store may add to or remove from them.
     [[nodiscard]] const mesh_pool& meshes() const { return meshes_; }
+
+    /// The mesh itself, to write to: for one that a program makes anew every frame, such as a
+    /// character skinned on the CPU (7.6). Lesson 9.5. Whoever has a copy must be told, and the
+    /// graphics card has one: `world_renderer::changed`.
+    [[nodiscard]] mesh_data* edit_mesh(mesh_handle h) { return meshes_.get(h); }
+    [[nodiscard]] texture* edit_texture(texture_handle h) { return textures_.get(h); }   // 9.9, and the same rule
+
     [[nodiscard]] const image_pool& images() const { return images_; }
 
     [[nodiscard]] const texture_pool& textures() const { return textures_; }
@@ -438,6 +501,10 @@ public:
     /// line nobody prints per frame.
     [[nodiscard]] std::string_view name_of(mesh_handle h) const;
     [[nodiscard]] std::string_view name_of(image_handle h) const;
+
+    /// The name to ask `load_texture` for. Not the space: whoever has the handle knows what it
+    /// uses the picture for (Lesson 9.8).
+    [[nodiscard]] std::string_view name_of(texture_handle h) const;
 
     // ---- The search path ---------------------------------------------------
 
@@ -460,6 +527,9 @@ private:
     };
 
     /// Free `h` and its dependents without touching the name maps' iterators.
+    void remember_file(std::string_view name, const std::string& path);
+    void adopt(asset_store& fresh, asset_reload& report);
+
     int release_mesh(mesh_handle h);
     int release_texture(texture_handle h);
 
@@ -474,6 +544,9 @@ private:
     /// The cache key for a texture: its name, plus its space when that is not
     /// the default. See `load_texture` — and note the shape is deliberately
     /// `asset_key`'s (5.5), because it is the same rule.
+    [[nodiscard]] texture_load load_model_texture(const std::string& model, const gltf_image_desc& image,
+                                                  int index, texel_space space);
+
     [[nodiscard]] static std::string texture_key(std::string_view name, texel_space space);
 
     search_path paths_;
@@ -489,6 +562,7 @@ private:
     std::unordered_map<std::string, image_handle> image_by_key_;
     std::unordered_map<std::string, texture_handle> texture_by_key_;
     std::unordered_map<std::string, material_handle> material_by_key_;
+    std::unordered_map<std::string, model_load> model_by_key_;   ///< 9.8: what each model consists of
 
     /// Every source -> derived edge. A flat vector rather than a multimap because
     /// it is walked whole on unload and is expected to hold tens of entries; if it
@@ -499,6 +573,7 @@ private:
     /// see `derived_count(image_handle)`.
     std::vector<derivation> texture_derivations_;
 
+    std::vector<asset_file> files_;                              ///< 9.9
     asset_counters counters_;
 };
 

@@ -7,6 +7,7 @@
 #include <engine/core/log.hpp>
 #include <engine/gfx/gpu_debug.hpp>   // Lesson 4.9: named at CREATION, as SDL asks
 
+#include <cstddef>
 #include <cstring>
 #include <utility>
 
@@ -552,95 +553,95 @@ bool gpu_texture::create_cube(const gpu_device& dev, SDL_GPUCommandBuffer* cb,
         return false;
     }
 
-    // ---- ONE STAGING BUFFER, SIZED FOR THE LARGEST FACE ---------------------
+    // ---- ONE STAGING BUFFER FOR ALL OF IT, WRITTEN ONCE ---------------------
     //
-    // Not one per face and not one for the whole chain. Per face would be 6 x
-    // levels allocations for a job that reuses the same bytes; the whole chain at
-    // once would need SDL's per-level alignment rules to be reproduced by hand,
-    // and `SDL_UploadToGPUTexture` is perfectly happy to be called repeatedly
-    // against one buffer inside a single copy pass. The largest face is level 0,
-    // so that is the size.
-    const Uint32 max_bytes = width_ * height_ * 4u * static_cast<Uint32>(channel_bytes);
+    // An upload in a copy pass is RECORDED. The card runs it after the command
+    // buffer has been submitted, and reads the staging buffer then. This function
+    // used to have a buffer the size of one face, and to map it, fill it and record
+    // its upload once per face; so by the time the first upload ran, the buffer held
+    // the last face, and all six sides of every sky were the same one. It said here
+    // that each upload was "ordered after the map that filled it", and that is true,
+    // and it is also ordered after all the others. Nothing had looked at a sky on the
+    // GPU until Lesson 9.5, whose renderer lit things from behind.
+    //
+    // So nothing is written twice: every face of every level has a place of its own.
+    // (Mapping with `cycle = true` would be right as well, and would quietly allocate
+    // a new buffer for each of them.)
+    const Uint32 texel_bytes = 4u * static_cast<Uint32>(channel_bytes);
+    Uint32 total = 0;
+    for (int level = 0; level < levels_; ++level)
+    {
+        const Uint32 n = static_cast<Uint32>(src.size_at(level));
+        total += static_cast<Uint32>(k_cube_faces) * n * n * texel_bytes;
+    }
 
     SDL_GPUTransferBufferCreateInfo tb{};
     tb.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    tb.size = max_bytes;
+    tb.size = total;
 
     SDL_GPUTransferBuffer* staging =
         create_named_transfer_buffer(device_, tb, "staging (cube map upload)");
     if (staging == nullptr)
     {
         ENGINE_LOG_ERROR(engine::log_gpu, "SDL_CreateGPUTransferBuffer(%u) failed: %s",
-                         max_bytes, SDL_GetError());
+                         total, SDL_GetError());
         destroy();
         return false;
     }
 
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cb);
-    Uint32 total = 0;
+    auto* const mapped = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device_, staging, false));
+    if (mapped == nullptr)
+    {
+        ENGINE_LOG_ERROR(engine::log_gpu, "SDL_MapGPUTransferBuffer failed: %s", SDL_GetError());
+        SDL_ReleaseGPUTransferBuffer(device_, staging);
+        destroy();
+        return false;
+    }
 
+    std::byte* out = mapped;
     for (int level = 0; level < levels_; ++level)
     {
         const int n = src.size_at(level);
-        const Uint32 bytes = static_cast<Uint32>(n) * static_cast<Uint32>(n)
-                           * 4u * static_cast<Uint32>(channel_bytes);
-
         for (int f = 0; f < k_cube_faces; ++f)
         {
-            void* mapped = SDL_MapGPUTransferBuffer(device_, staging, false);
-            if (mapped == nullptr)
-            {
-                ENGINE_LOG_ERROR(engine::log_gpu, "SDL_MapGPUTransferBuffer failed: %s",
-                                 SDL_GetError());
-                SDL_EndGPUCopyPass(copy);
-                SDL_ReleaseGPUTransferBuffer(device_, staging);
-                destroy();
-                return false;
-            }
-
             const hdr_buffer& img = src.face(static_cast<cube_face>(f), level);
-            if (channel_bytes == 2)
+            for (int y = 0; y < n; ++y)
             {
-                auto* out = static_cast<Uint16*>(mapped);
-                for (int y = 0; y < n; ++y)
+                const linear_rgb* row = img.row(y);
+                for (int x = 0; x < n; ++x)
                 {
-                    const linear_rgb* row = img.row(y);
-                    for (int x = 0; x < n; ++x)
+                    // ALPHA 1, NOT 0. Nothing reads it — a cube map holds radiance
+                    // and radiance has no coverage — but an uninitialised or zero
+                    // alpha is the kind of thing a later blend state picks up
+                    // silently, and one is the answer that survives being read by
+                    // accident.
+                    const float rgba[4] = {row[x].r, row[x].g, row[x].b, 1.0f};
+                    if (channel_bytes == 4) { std::memcpy(out, rgba, sizeof rgba); }
+                    else
                     {
-                        *out++ = float_to_half(row[x].r);
-                        *out++ = float_to_half(row[x].g);
-                        *out++ = float_to_half(row[x].b);
-                        // ALPHA 1, NOT 0. Nothing reads it — a cube map holds
-                        // radiance and radiance has no coverage — but an
-                        // uninitialised or zero alpha is the kind of thing a
-                        // later blend state picks up silently, and one is the
-                        // answer that survives being read by accident.
-                        *out++ = float_to_half(1.0f);
+                        const Uint16 halves[4] = {float_to_half(rgba[0]), float_to_half(rgba[1]),
+                                                  float_to_half(rgba[2]), float_to_half(rgba[3])};
+                        std::memcpy(out, halves, sizeof halves);
                     }
+                    out += texel_bytes;
                 }
             }
-            else
-            {
-                auto* out = static_cast<float*>(mapped);
-                for (int y = 0; y < n; ++y)
-                {
-                    const linear_rgb* row = img.row(y);
-                    for (int x = 0; x < n; ++x)
-                    {
-                        *out++ = row[x].r;
-                        *out++ = row[x].g;
-                        *out++ = row[x].b;
-                        *out++ = 1.0f;
-                    }
-                }
-            }
-            SDL_UnmapGPUTransferBuffer(device_, staging);
+        }
+    }
+    SDL_UnmapGPUTransferBuffer(device_, staging);
 
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cb);
+    Uint32 offset = 0;
+    for (int level = 0; level < levels_; ++level)
+    {
+        const Uint32 n = static_cast<Uint32>(src.size_at(level));
+        for (int f = 0; f < k_cube_faces; ++f)
+        {
             SDL_GPUTextureTransferInfo source{};
             source.transfer_buffer = staging;
-            source.offset = 0;
-            source.pixels_per_row = static_cast<Uint32>(n);
-            source.rows_per_layer = static_cast<Uint32>(n);
+            source.offset = offset;   // a multiple of the texel's size, which is all SDL asks
+            source.pixels_per_row = n;
+            source.rows_per_layer = n;
 
             SDL_GPUTextureRegion dest{};
             dest.texture = texture_;
@@ -649,17 +650,14 @@ bool gpu_texture::create_cube(const gpu_device& dev, SDL_GPUCommandBuffer* cb,
             // "can be passed in as the layer field", and `engine::cube_face`
             // matches its ordering, so this cast is a rename.
             dest.layer = static_cast<Uint32>(f);
-            dest.w = static_cast<Uint32>(n);
-            dest.h = static_cast<Uint32>(n);
+            dest.w = n;
+            dest.h = n;
             dest.d = 1;
 
             // `cycle = false`: nothing has read this texture yet, so there is no
-            // hazard to break — the same argument `create_sampled` makes, and it
-            // holds even though we are writing the same staging buffer 6 x levels
-            // times, because each upload is ordered after the map that filled it
-            // within one copy pass.
+            // hazard to break — the same argument `create_sampled` makes.
             SDL_UploadToGPUTexture(copy, &source, &dest, false);
-            total += bytes;
+            offset += n * n * texel_bytes;
         }
     }
 

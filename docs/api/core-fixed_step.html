@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core/fixed_step.hpp · Engine API</title>
+<meta name="description" content="the simulation&#x27;s own clock.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="core-file_watcher.html"><span class="dir">← Previous</span><span class="ttl">core/file_watcher.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="core-handle.html"><span class="dir">Next →</span><span class="ttl">core/handle.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · core</div>
+    <h1>core/<wbr>fixed_<wbr>step.hpp</h1>
+  </div>
+<p class="deck">the simulation's own clock.</p>
+<pre class="api-sig"><code>#include &lt;engine/core/fixed_step.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#fixed_step"><code>fixed_step</code></a> An accumulator that converts variable real time into fixed simulation steps.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/01-03-delta-time.html">1.3</a> established that the frame rate must not decide how far the simulation advances. This is the thing that separates them: it takes real elapsed time in, and hands out simulation steps of a fixed, chosen size.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="fixed_step">fixed_step</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> fixed_step</code></pre>
+<p>An accumulator that converts variable real time into fixed simulation steps.</p>
+<p>The whole idea in three lines of usage:</p>
+<pre class="api-as-is"><code>stepper.begin_frame(clk.dt());
+while (stepper.next_step()) { previous = current; simulate(current, stepper.h()); }
+render(lerp(previous, current, stepper.alpha()));</code></pre>
+<p>Real time goes into an accumulator. Whole steps of <code>h</code> seconds are taken out of it for as long as there is a whole step's worth left. Whatever remains is less than one step, is carried into the next frame, and — expressed as a fraction in <code>alpha()</code> — is what the renderer uses to interpolate.</p>
+<p>Why this is a class rather than four lines in the loop: the accumulator has an invariant (after the step loop, <code>0 &lt;= accumulator &lt; h</code>) that is maintained by exactly one subtraction. Written inline, that subtraction is one <code>continue</code> away from being skipped, and the failure mode is an infinite loop inside a frame. Making the type own it means the invariant cannot be violated from outside.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-fixed_step"><span class="api-k">explicit</span> fixed_step(<span class="api-k">float</span> rate_hz = 60.0f, <span class="api-k">int</span> max_steps_per_frame = 8)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>rate_hz</code></dt><dd>Simulation steps per second. 60 is the usual choice; see the lesson for the tradeoff against 30 and 120.</dd><dt><code>max_steps_per_frame</code></dt><dd>The spiral-of-death guard. If one frame ever needs more steps than this, the excess is discarded rather than simulated — the game falls behind real time instead of locking up.</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-begin_frame"><span class="api-k">void</span> begin_frame(<span class="api-k">float</span> dt_seconds)</span></code></pre><div class="api-doc"><p>Add one frame's real elapsed time. Call once per frame, before stepping. Pass the <strong>clamped</strong> dt: an unclamped 40-second frame after a breakpoint would ask for 2400 steps and immediately trip the guard below.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-next_step"><span class="api-k">bool</span> next_step()</span></code></pre><div class="api-doc"><p>Take one step out of the accumulator. Returns false when less than a whole step remains, or when this frame's step cap has been reached.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-h"><span class="api-k">float</span> h() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The fixed step size, in seconds. This is the <code>dt</code> simulation must use — never the frame's real duration.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-rate_hz"><span class="api-k">float</span> rate_hz() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-alpha"><span class="api-k">float</span> alpha() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How far the renderer sits between the previous step and the current one, in [0, 1]. Feed this to a lerp between the two most recent states.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-steps_this_frame"><span class="api-k">int</span> steps_this_frame() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-total_steps">Uint64 total_steps() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Total steps ever taken. Multiply by h() for the simulation's own clock, which is the number to compare against real elapsed time when looking for drift.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-dropped_seconds"><span class="api-k">float</span> dropped_seconds() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Seconds thrown away by the step cap this frame. Non-zero means the machine could not keep up and the simulation has permanently fallen that far behind real time. Worth surfacing: it is silent otherwise.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fixed_step-set_rate"><span class="api-k">void</span> set_rate(<span class="api-k">float</span> rate_hz)</span></code></pre><div class="api-doc"><p>Change the simulation rate. Whatever is already in the accumulator is real time that is still owed, so it carries over and is simply diced differently from here on. Call it before begin_frame(), not in the middle of stepping.</p></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

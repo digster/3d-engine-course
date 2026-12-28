@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phys/mesh_collider.hpp · Engine API</title>
+<meta name="description" content="a level, as something to stand on.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="phys-manifold.html"><span class="dir">← Previous</span><span class="ttl">phys/manifold.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="phys-query.html"><span class="dir">Next →</span><span class="ttl">phys/query.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · phys</div>
+    <h1>phys/<wbr>mesh_<wbr>collider.hpp</h1>
+  </div>
+<p class="deck">a level, as something to stand on.</p>
+<pre class="api-sig"><code>#include &lt;engine/phys/mesh_collider.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#k_no_triangle"><code>k_no_triangle</code></a> No triangle: the hit was on something that is not a mesh.</li><li><a href="#split_rule"><code>split_rule</code></a> How the tree chooses where to cut.</li><li><a href="#mesh_build_config"><code>mesh_build_config</code></a> How to build a <a href="phys-mesh_collider.html#mesh_collider"><code>mesh_collider</code></a>.</li><li><a href="#mesh_report"><code>mesh_report</code></a> What the builder found, and what it had to do.</li><li><a href="#mesh_query_stats"><code>mesh_query_stats</code></a> What one query touched.</li><li><a href="#mesh_hit"><code>mesh_hit</code></a> The nearest triangle a ray or a cast found.</li><li><a href="#mesh_collider"><code>mesh_collider</code></a> <strong>A static triangle mesh, ready to be asked things.</strong></li><li><a href="#mesh_contact"><code>mesh_contact</code></a> One triangle's worth of contact.</li><li><a href="#collide_mesh"><code>collide_mesh</code></a> <strong>Every triangle a body is touching, as manifolds the solver takes as they are.</strong></li><li><a href="#mesh_pair_key"><code>mesh_pair_key</code></a> The cache key of one body against one triangle, for 8.7's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a>.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/08-14-scene-queries.html">8.14</a>. A <a href="phys-mesh_collider.html#mesh_collider"><code>mesh_collider</code></a> is a list of triangles that never moves, and two structures over it: a TREE, so that a question about one place does not read all of them, and the NEIGHBOURS of each triangle, so that the seams between them can be told apart from the edges of the world.</p>
+<p class="api-sub">Static, and why that is a feature</p>
+<p>The vertices are world space and the mesh has no pose. A level does not move, and saying so buys the tree: 8.8 rebuilds its grid every step because every body in it moved, and a tree of twelve thousand triangles takes milliseconds to build, which is fine once and ruinous sixty times a second. A door is a box on a kinematic body (<a href="../lessons/08-13-character-controller.html">8.13</a> §10), not a piece of this.</p>
+<p class="api-sub">A mesh is not a solid</p>
+<p>Every shape before this one was convex and had an inside. A mesh is a SHEET. No function here can say how deep a body is in a wall made of triangles, only how far through ONE triangle it is, and that has two answers: out the front and out the back. This collider is ONE-SIDED: a triangle pushes toward its front, and a body whose centre is behind it is not touching it. So</p>
+<ul><li>a body in front is pushed out, however lopsided the overlap;</li><li>a body that got past the sheet between two steps is on the other side, and nothing pulls it back. <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §6's odds of tunnelling, with a wall of thickness zero. <a href="../lessons/08-14-scene-queries.html">8.14</a> §10 measures them.</li></ul>
+<p class="api-sub">The edge that is not there</p>
+<p>Slide a crate across a floor made of two triangles and it can stop dead at the diagonal. Nothing is there. But the narrow phase is shown one triangle at a time, and to somebody who has only been shown the far one, its near edge is the edge of a plate, and a crate that has settled 5 mm into the floor (<a href="../lessons/08-10-sequential-impulses.html">8.10</a>'s slop) is hitting that plate from the side. The answer it gives is right and the question was wrong. <code>clamp_normal</code> asks the better question, with the neighbours: could a body outside the SURFACE be pushed that way here? See its comment; <a href="../lessons/08-14-scene-queries.html">8.14</a> §9 derives it and counts what it is worth.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="k_no_triangle">k_no_triangle</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_no_triangle = 0xFFFFFFFFu</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>No triangle: the hit was on something that is not a mesh.</p>
+</section>
+<h2 id="part-1">Building one</h2>
+
+<section class="api-i"><h3 id="split_rule">split_rule</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> split_rule : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How the tree chooses where to cut.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="split_rule-surface_area">surface_area</span></code></pre><div class="api-doc"><p>Where the boxes that result are least likely to be entered. The default.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="split_rule-median">median</span></code></pre><div class="api-doc"><p>Half the triangles each side. Simpler, and <a href="../lessons/08-14-scene-queries.html">8.14</a> §7 says by how much worse.</p></div></div>
+</section>
+<section class="api-i"><h3 id="mesh_build_config">mesh_build_config</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_build_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>How to build a <a href="phys-mesh_collider.html#mesh_collider"><code>mesh_collider</code></a>. The defaults are right for a level.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_build_config-weld"><span class="api-k">bool</span> weld = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Merge vertices that are at the same position before looking for neighbours.</p>
+<p><strong>Without this there are no neighbours to find.</strong> A file format stores one normal per vertex, so an exporter splits the vertices along every hard edge and the two triangles either side of it share no index. By index, a cube from Blender is six separate squares. The merge is by exact value: a split vertex is a copy, and copies are equal to the last bit.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_build_config-split"><a href="phys-mesh_collider.html#split_rule">split_rule</a> split = split_rule::surface_area</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_build_config-max_leaf"><span class="api-k">int</span> max_leaf = 4</span></code></pre><div class="api-doc"><p>The tree stops cutting at this many triangles, or before if cutting would cost more than it saves.</p></div></div>
+</section>
+<section class="api-i"><h3 id="mesh_report">mesh_report</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What the builder found, and what it had to do. <strong>Print this for a level you did not make</strong>: a mesh with holes in it, or with no shared edges at all, builds and runs and is wrong in ways that look like physics bugs.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-triangles"><span class="api-k">int</span> triangles = 0</span></code></pre><div class="api-doc"><p>Kept.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-degenerate"><span class="api-k">int</span> degenerate = 0</span></code></pre><div class="api-doc"><p>Dropped: no area, so no normal and nothing to hit.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-vertices"><span class="api-k">int</span> vertices = 0</span></code></pre><div class="api-doc"><p>As given.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-positions"><span class="api-k">int</span> positions = 0</span></code></pre><div class="api-doc"><p>Distinct ones, after the weld.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-shared_edges"><span class="api-k">int</span> shared_edges = 0</span></code></pre><div class="api-doc"><p>Two triangles, wound the same way round. Seams.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-ridges"><span class="api-k">int</span> ridges = 0</span></code></pre><div class="api-doc"><p>...of which these are convex: a body can really hit them.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-open_edges"><span class="api-k">int</span> open_edges = 0</span></code></pre><div class="api-doc"><p>One triangle. The border of the sheet, or a hole in it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-tangled_edges"><span class="api-k">int</span> tangled_edges = 0</span></code></pre><div class="api-doc"><p>Three or more, or two wound opposite ways. Treated as open.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-nodes"><span class="api-k">int</span> nodes = 0</span>
+<span id="mesh_report-depth"><span class="api-k">int</span> depth = 0</span>
+<span id="mesh_report-largest_leaf"><span class="api-k">int</span> largest_leaf = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_report-expected_cost"><span class="api-k">float</span> expected_cost = 0.0f</span></code></pre><div class="api-doc"><p>Expected box tests plus triangle tests for a ray that crosses the mesh's box: the number the surface-area rule minimises (<a href="../lessons/08-14-scene-queries.html">8.14</a> §7).</p></div></div>
+</section>
+<h2 id="part-2">Asking it things</h2>
+
+<section class="api-i"><h3 id="mesh_query_stats">mesh_query_stats</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_query_stats</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>What one query touched.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_query_stats-boxes"><span class="api-k">int</span> boxes = 0</span></code></pre><div class="api-doc"><p>Tree boxes tested.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_query_stats-triangles"><span class="api-k">int</span> triangles = 0</span></code></pre><div class="api-doc"><p>Triangles tested.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_query_stats-gjk_iterations"><span class="api-k">int</span> gjk_iterations = 0</span></code></pre><div class="api-doc"><p>Summed over every cast.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_query_stats-repaired"><span class="api-k">int</span> repaired = 0</span></code></pre><div class="api-doc"><p>Normals <code>clamp_normal</code> changed.</p></div></div>
+</section>
+<section class="api-i"><h3 id="mesh_hit">mesh_hit</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The nearest triangle a ray or a cast found.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_hit-status"><a href="phys-cast.html#cast_status">cast_status</a> status = cast_status::clear</span>
+<span id="mesh_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p><code>started_inside</code> when something was already overlapping and nothing else was hit. A mover that starts in the sheet has the same non-answer as in <a href="phys-cast.html#cast"><code>cast</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_hit-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>Unit, out of the surface.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_hit-point"><a href="math-vec3.html#vec3">vec3</a> point{}</span></code></pre><div class="api-doc"><p>On the mesh.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_hit-triangle">std::uint32_t triangle = <a href="phys-mesh_collider.html#k_no_triangle">k_no_triangle</a></span></code></pre><div class="api-doc"><p>Index into the caller's index buffer, over three.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_hit-hit"><span class="api-k">bool</span> hit() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="mesh_collider">mesh_collider</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> mesh_collider</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>A static triangle mesh, ready to be asked things.</strong></p>
+<pre class="api-as-is"><code>mesh_collider level;
+const mesh_report r = level.build(vertices, indices);
+const mesh_hit h = level.raycast(ray_between(eye, target));</code></pre>
+<p>Every query is <code>const</code> and keeps no scratch, so any number of threads may ask at once. <code>build</code> copies what it needs; the spans may go away afterwards.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-build">mesh_report build(
+    std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; vertices,
+    std::span&lt;<span class="api-k">const</span> std::uint32_t&gt; indices,
+    <span class="api-k">const</span> <a href="phys-mesh_collider.html#mesh_build_config">mesh_build_config</a>&amp; cfg = {})</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-build-2">mesh_report build(
+    std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; vertices,
+    std::span&lt;<span class="api-k">const</span> std::uint16_t&gt; indices,
+    <span class="api-k">const</span> <a href="phys-mesh_collider.html#mesh_build_config">mesh_build_config</a>&amp; cfg = {})</span></code></pre><div class="api-doc"><p>The 16-bit indices a <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> carries.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-clear"><span class="api-k">void</span> clear()</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span>
+<span id="mesh_collider-size">std::size_t size() <span class="api-k">const</span></span>
+<span id="mesh_collider-bounds"><a href="math-bounds.html#aabb">aabb</a> bounds() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-raycast"><a href="phys-mesh_collider.html#mesh_hit">mesh_hit</a> raycast(
+    <span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r,
+    <span class="api-k">float</span> t_max = 1.0f,
+    <span class="api-k">bool</span> backfaces = <span class="api-k">false</span>,
+    <a href="phys-mesh_collider.html#mesh_query_stats">mesh_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The nearest triangle the ray meets before <code>t_max</code>. Triangles seen from behind are passed through unless <code>backfaces</code> is set.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-cast"><a href="phys-mesh_collider.html#mesh_hit">mesh_hit</a> cast(
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; mover,
+    <a href="math-vec3.html#vec3">vec3</a> displacement,
+    <span class="api-k">const</span> <a href="phys-cast.html#cast_config">cast_config</a>&amp; cfg = {},
+    <span class="api-k">float</span> t_max = 1.0f,
+    <a href="phys-mesh_collider.html#mesh_query_stats">mesh_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Sweep a convex shape through the mesh: 8.13's <a href="phys-cast.html#cast"><code>cast</code></a>, against each triangle whose box the sweep crosses, nearest box first. Triangles the motion is leaving are skipped, and the normal is clamped (see below).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-for_each_in"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">void</span> for_each_in(<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box, Visit&amp;&amp; visit) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Call <code>visit(slot)</code> for every triangle whose box overlaps <code>box</code>. A SLOT is a triangle's place in the tree's own order; the functions below take one, and <code>source</code> turns it into the caller's index.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-contact"><a href="phys-collide.html#separation">separation</a> contact(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; body, std::uint32_t slot, <span class="api-k">bool</span>* repaired = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><strong>Is this body touching this triangle, and which way out?</strong> Like <a href="phys-collide.html#collide"><code>collide(convex, convex)</code></a>: the axis points from the body into the triangle and the depth is positive when they overlap. One-sided, and clamped. When <code>repaired</code> is given it is set to whether the clamp changed anything.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-clamp_normal"><a href="math-vec3.html#vec3">vec3</a> clamp_normal(std::uint32_t slot, <a href="math-vec3.html#vec3">vec3</a> n) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>**The nearest direction to <code>n</code> that the surface can really push in here.**</p>
+<p><code>n</code> points out of the triangle. Which feature of the triangle faces that way is a support query (<a href="../lessons/08-05-gjk.html">8.5</a>): three vertices tie and it is the face, two and it is an edge, one and it is a corner. On an edge, everything that is legal lies in the wedge between this triangle's normal and its neighbour's, because outside the wedge one of the two faces is in the way. Fold the neighbour up to a flat floor and the wedge closes to a single direction, straight up — which is how a seam stops being an edge.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-face"><span class="api-k">const</span> <a href="phys-triangle.html#triangle">triangle</a>&amp; face(std::uint32_t slot) <span class="api-k">const</span></span>
+<span id="mesh_collider-normal"><a href="math-vec3.html#vec3">vec3</a> normal(std::uint32_t slot) <span class="api-k">const</span></span>
+<span id="mesh_collider-source">std::uint32_t source(std::uint32_t slot) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_collider-neighbour">std::uint32_t neighbour(std::uint32_t slot, <span class="api-k">int</span> e) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The slot across edge <code>e</code> (from vertex <code>e</code> to <code>e + 1</code>), or <a href="phys-mesh_collider.html#k_no_triangle"><code>k_no_triangle</code></a>.</p></div></div>
+</section>
+<h2 id="part-3">Contacts, for the solver</h2>
+
+<section class="api-i"><h3 id="mesh_contact">mesh_contact</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_contact</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>One triangle's worth of contact.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_contact-manifold"><a href="phys-manifold.html#contact_manifold">contact_manifold</a> manifold{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_contact-triangle">std::uint32_t triangle = 0</span></code></pre><div class="api-doc"><p>The caller's index, for the cache key and the material.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_contact-repaired"><span class="api-k">bool</span> repaired = <span class="api-k">false</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="collide_mesh">collide_mesh</h3>
+<pre class="api-sig"><code><span class="api-k">int</span> collide_mesh(
+    <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; body,
+    <span class="api-k">const</span> <a href="phys-mesh_collider.html#mesh_collider">mesh_collider</a>&amp; <a href="gfx-mesh.html#mesh">mesh</a>,
+    std::vector&lt;<a href="phys-mesh_collider.html#mesh_contact">mesh_contact</a>&gt;&amp; out,
+    <span class="api-k">const</span> <a href="phys-manifold.html#manifold_config">manifold_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p><strong>Every triangle a body is touching, as manifolds the solver takes as they are.</strong></p>
+<p><code>body</code> is the manifold's first shape, so add the pair to the solver as (the body, the mesh's fixed body). <code>out</code> is appended to. Returns how many.</p>
+</section>
+<section class="api-i"><h3 id="mesh_pair_key">mesh_pair_key</h3>
+<pre class="api-sig"><code>std::uint64_t mesh_pair_key(
+    std::uint32_t body,
+    std::uint32_t mesh_body,
+    std::uint32_t <a href="phys-triangle.html#triangle">triangle</a>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<p>The cache key of one body against one triangle, for 8.7's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a>.</p>
+<p><a href="phys-manifold.html#pair_key"><code>pair_key</code></a> names a pair of bodies, and one body on a mesh touches several triangles at once: keyed by the pair alone, they would overwrite one another and none would ever be warm. The top bit keeps these apart from every <a href="phys-manifold.html#pair_key"><code>pair_key</code></a>. Room for a million bodies and eight million triangles.</p>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

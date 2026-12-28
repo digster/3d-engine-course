@@ -67,9 +67,11 @@ constexpr vec3& operator/=(vec3& v, float s) { v.x /= s; v.y /= s; v.z /= s; ret
 
 // ---- Length and direction ---------------------------------------------------
 
+/// The length of the arrow. Squared is enough to compare, and saves the root (1.7).
 [[nodiscard]] constexpr float length_squared(vec3 v) { return dot(v, v); }
 [[nodiscard]] inline float length(vec3 v) { return std::sqrt(length_squared(v)); }
 
+/// How far apart two points are. Squared is enough to compare, and cheaper.
 [[nodiscard]] constexpr float distance_squared(vec3 a, vec3 b) { return length_squared(b - a); }
 [[nodiscard]] inline float distance(vec3 a, vec3 b) { return length(b - a); }
 
@@ -83,6 +85,7 @@ constexpr vec3& operator/=(vec3& v, float s) { v.x /= s; v.y /= s; v.z /= s; ret
     return v / std::sqrt(len_sq);
 }
 
+/// The same, with an answer of your own for a vector that has no direction.
 [[nodiscard]] inline vec3 normalised_or(vec3 v, vec3 fallback)
 {
     const float len_sq = length_squared(v);
@@ -90,6 +93,7 @@ constexpr vec3& operator/=(vec3& v, float s) { v.x /= s; v.y /= s; v.z /= s; ret
     return v / std::sqrt(len_sq);
 }
 
+/// `a` at t = 0, `b` at t = 1, and on the straight line between them otherwise. Beyond 0 and 1 it goes on.
 [[nodiscard]] constexpr vec3 lerp(vec3 a, vec3 b, float t) { return a + (b - a) * t; }
 
 // Note what is NOT here: `perpendicular`. In 2-D there is essentially one arrow

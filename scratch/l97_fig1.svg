@@ -1,0 +1,26 @@
+<svg viewBox="0 0 960 158" role="img" aria-labelledby="m1-t m1-d">
+  <title id="m1-t">What asking for memory costs</title>
+  <desc id="m1-d">Bars. A malloc and its free take 6.7 nanoseconds, 10.7 if a thousand are taken first. The pool takes 2.3 and the arena 2.5. If another thread gives the memory back it takes about 170.</desc>
+  <defs>
+    <marker id="e-i-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<text x="280" y="30" class="xs" text-anchor="end">malloc and free, at once</text>
+<rect x="290" y="16" width="21.941520467836256" height="18" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.3"/>
+<text x="319.94152046783626" y="29" class="xs mono" text-anchor="start">6.7 ns</text>
+<text x="280" y="57" class="xs" text-anchor="end">malloc a thousand, then free them</text>
+<rect x="290" y="43" width="35.04093567251462" height="18" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.3"/>
+<text x="333.0409356725146" y="56" class="xs mono" text-anchor="start">10.7 ns</text>
+<text x="280" y="84" class="xs" text-anchor="end">the pool, the same</text>
+<rect x="290" y="70" width="7.5321637426900585" height="18" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.4"/>
+<text x="305.53216374269005" y="83" class="xs mono" text-anchor="start">2.3 ns</text>
+<text x="280" y="111" class="xs" text-anchor="end">the arena, the same</text>
+<rect x="290" y="97" width="8.187134502923977" height="18" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.4"/>
+<text x="306.187134502924" y="110" class="xs mono" text-anchor="start">2.5 ns</text>
+<text x="280" y="138" class="xs" text-anchor="end">malloc here, free on another thread</text>
+<rect x="290" y="124" width="560.0" height="18" rx="3" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="858.0" y="137" class="xs mono" text-anchor="start">about 170 ns</text>
+</svg>

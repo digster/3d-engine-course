@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/gpu_skybox.hpp · Engine API</title>
+<meta name="description" content="the sky, behind everything.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-gpu_shadow.html"><span class="dir">← Previous</span><span class="ttl">gfx/gpu_shadow.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-gpu_texture.html"><span class="dir">Next →</span><span class="ttl">gfx/gpu_texture.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>gpu_<wbr>skybox.hpp</h1>
+  </div>
+<p class="deck">the sky, behind everything.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/gpu_skybox.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#gpu_skybox"><code>gpu_skybox</code></a> Draws the sky behind everything else: one triangle over the whole picture, and only where nothing stands.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>. The shaders are 6.15's and have had no class until now: a triangle that covers the screen, at the far plane, asking a cube map what is in the direction of each pixel. Draw it AFTER the opaque surfaces, so that it is shaded only where nothing was drawn, and before the transparent ones, which blend over it.</p></div>
+<h2 id="contents">What is in it</h2>
+<section class="api-i"><h3 id="gpu_skybox">gpu_skybox</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_skybox</code></pre>
+<p>Draws the sky behind everything else: one triangle over the whole picture, and only where nothing stands.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_skybox-create"><span class="api-k">bool</span> create(
+    <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
+    SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>,
+    SDL_GPUShader* fragment,
+    SDL_GPUTextureFormat colour_format,
+    SDL_GPUTextureFormat <a href="gfx-depth_buffer.html#depth_format">depth_format</a>,
+    SDL_GPUSampleCount samples)</span>
+<span id="gpu_skybox-destroy"><span class="api-k">void</span> destroy()</span>
+<span id="gpu_skybox-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_skybox-record"><span class="api-k">void</span> record(
+    SDL_GPUCommandBuffer* cb,
+    SDL_GPURenderPass* pass,
+    <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_camera,
+    <span class="api-k">float</span> fovy,
+    <span class="api-k">float</span> aspect,
+    SDL_GPUTexture* sky,
+    SDL_GPUSampler* <a href="gfx-texture.html#sampler">sampler</a>,
+    <span class="api-k">float</span> intensity) <span class="api-k">const</span></span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>world_from_camera</code></dt><dd>a rigid placement; the camera looks along its -z</dd><dt><code>sky</code></dt><dd>a cube map of linear radiance</dd></dl></div></div>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

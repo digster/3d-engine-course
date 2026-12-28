@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gfx/cubemap.hpp · Engine API</title>
+<meta name="description" content="the sky, and the two integrals it feeds.">
+<!-- SHARED-CSS:BEGIN -->
+<!-- The shared course stylesheet, linked rather than inlined. Single source of
+     truth: docs/shared/course.css. Edit that file; this page carries no copy.
+     Still no build step - the link resolves straight off the filesystem, so this
+     page opens by double-clicking, offline. -->
+<link rel="stylesheet" href="../shared/course.css">
+<!-- SHARED-CSS:END -->
+<link rel="stylesheet" href="../shared/api.css">
+</head>
+<body>
+<!-- Written by tools/apidoc.py from the headers. Do not edit: change the comment in the header. -->
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="course" href="../index.html">Build a Professional 3D Game Engine</a>
+    <span class="spacer"></span>
+    <a href="../index.html">Contents</a>
+    <a href="index.html">API</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle colour theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="lesson-nav" aria-label="Page navigation">
+    <a class="prev-l" href="gfx-colour.html"><span class="dir">← Previous</span><span class="ttl">gfx/colour.hpp</span></a>
+    <a class="idx-l" href="index.html"><span class="dir">Index</span><span class="ttl">Every name</span></a>
+    <a class="next-l" href="gfx-cull.html"><span class="dir">Next →</span><span class="ttl">gfx/cull.hpp</span></a>
+  </nav>
+  <div class="lesson-head">
+    <div class="eyebrow">API · gfx</div>
+    <h1>gfx/<wbr>cubemap.hpp</h1>
+  </div>
+<p class="deck">the sky, and the two integrals it feeds.</p>
+<pre class="api-sig"><code>#include &lt;engine/gfx/cubemap.hpp&gt;</code></pre>
+<details class="toc" open><summary>On this page</summary><ul class="api-toc"><li><a href="#cube_face"><code>cube_face</code></a> The six faces, <strong>in SDL's order</strong> — which is also D3D's, Vulkan's and Metal's.</li><li><a href="#k_cube_faces"><code>k_cube_faces</code></a> How many faces there are, for loops and arrays.</li><li><a href="#name_of"><code>name_of</code></a> </li><li><a href="#cube_texel"><code>cube_texel</code></a> Where a direction lands: which face, and where on it.</li><li><a href="#direction_to_cube"><code>direction_to_cube</code></a> Direction -&gt; face and uv.</li><li><a href="#cube_to_direction"><code>cube_to_direction</code></a> Face and uv -&gt; direction.</li><li><a href="#cube_axes"><code>cube_axes</code></a> <strong>The face table, as three world-space vectors</strong> — Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</li><li><a href="#cube_face_axes"><code>cube_face_axes</code></a> The three axes of one face, as the hardware has them.</li><li><a href="#cube_texel_solid_angle"><code>cube_texel_solid_angle</code></a> The solid angle, in steradians, of texel <code>(i, j)</code> on a <code>size x size</code> face.</li><li><a href="#hammersley"><code>hammersley</code></a> The <strong>Hammersley</strong> point set — a low-discrepancy sequence in the unit square.</li><li><a href="#cube_map"><code>cube_map</code></a> Six square faces of <strong>linear radiance</strong>, optionally with a mip chain.</li><li><a href="#make_uniform_environment"><code>make_uniform_environment</code></a> A constant radiance in every direction — <strong>the environment Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> was already assuming</strong>.</li><li><a href="#sky_settings"><code>sky_settings</code></a> The parameters of <a href="gfx-cubemap.html#make_sky_environment"><code>make_sky_environment</code></a>.</li><li><a href="#sky_radiance"><code>sky_radiance</code></a> Evaluate the sky analytically, in a given direction.</li><li><a href="#make_sky_environment"><code>make_sky_environment</code></a> Bake <a href="gfx-cubemap.html#sky_radiance"><code>sky_radiance</code></a> into a cube map by evaluating it at every texel centre.</li><li><a href="#irradiance_map"><code>irradiance_map</code></a> Convolve <code>env</code> with the cosine lobe</li><li><a href="#roughness_for_level"><code>roughness_for_level</code></a> The roughness level <code>k</code> of a prefiltered chain stands for.</li><li><a href="#prefilter_level_for"><code>prefilter_level_for</code></a> The mip level a given roughness should read — <strong>derived, not chosen</strong>.</li><li><a href="#prefilter_environment"><code>prefilter_environment</code></a> Blur <code>env</code> by the GGX lobe, once per level, into a chain indexed by roughness.</li><li><a href="#brdf_terms"><code>brdf_terms</code></a> The second bracket of the split sum: a <strong>scale and bias on F0</strong>.</li><li><a href="#integrate_brdf"><code>integrate_brdf</code></a> One entry of the table that <a href="gfx-cubemap.html#brdf_terms"><code>brdf_terms</code></a> describes: scale and bias for this angle and roughness.</li><li><a href="#make_brdf_lut"><code>make_brdf_lut</code></a> Tabulate <a href="gfx-cubemap.html#integrate_brdf"><code>integrate_brdf</code></a> into a <code>size x size</code> image, u = n.v, v = roughness.</li><li><a href="#environment"><code>environment</code></a> Everything a shading point needs from the environment, precomputed.</li><li><a href="#bake_environment"><code>bake_environment</code></a> Bake all three from one environment, with the sizes this lesson argues for.</li><li><a href="#image_based_light"><code>image_based_light</code></a> The image-based ambient term: what <code>base * ambient</code> becomes.</li></ul></details>
+<div class="api-about"><p>Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>. Every light in this engine so far has been a DIRECTION and a COLOUR, and <a href="gfx-light.html#lighting"><code>lighting::ambient</code></a> has been the apology for everything else: one constant radiance arriving equally from every direction, standing in for the sky, the floor, the walls and the bounce off all of them. Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> promoted it from fudge to model by showing the pi cancels exactly — <code>albedo * ambient</code> IS the right answer for a uniform environment — and then named what stays wrong with it, which is not the arithmetic but the assumption. Real bounced light is not uniform. It comes mostly from above.</p>
+<p>AND IT HAS NO SPECULAR HALF AT ALL. That is the more serious of the two gaps and the easier to see: <code>scene.frag.hlsl</code> has been carrying the sentence "a mirror in a bright uniform room renders black except where the key light reaches it" since Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>, because <code>base * ambient</code> goes through no BRDF and a metal has no <code>base</code> to multiply. Chrome in this engine is currently lit by one lamp and nothing else.</p>
+<p>AN ENVIRONMENT MAP FIXES BOTH BY STORING RADIANCE AS A FUNCTION OF DIRECTION. <code>L_i(d)</code> — how much light arrives from this way — sampled on the six faces of a cube. It is the same data twice over, which is the honest part of the technique: the sky you SEE behind the objects and the sky that LIGHTS them are one texture, so a reflection cannot disagree with its surroundings.</p>
+<p>THE TWO INTEGRALS, AND ONLY ONE OF THEM IS EXACT ---------------------------------------------------------------------------</p>
+<p>What we want, per shaded point, is the reflected radiance</p>
+<pre class="api-as-is"><code>L_o(v) = integral over the hemisphere of  f_r(l, v) * L_i(l) * (n.l) dw</code></pre>
+<p>evaluated at every pixel, over an environment with thousands of texels in it. That is not a per-frame budget; it is a per-frame <em>impossibility</em>. The whole technique is two ways of moving the integral offline.</p>
+<p>THE DIFFUSE HALF FACTORS, EXACTLY. Lambert's BRDF is <code>albedo/pi</code>, a CONSTANT — it does not depend on <code>l</code> at all — so it comes straight out of the integral:</p>
+<pre class="api-as-is"><code>  L_o = (albedo/pi) * integral L_i(l) (n.l) dw  =  (albedo/pi) * E(n)</code></pre>
+<p>and <code>E(n)</code>, the irradiance, depends only on the NORMAL. Precompute it into a small cube map (<a href="gfx-cubemap.html#irradiance_map"><code>irradiance_map</code></a>) and the run-time cost is one texture fetch. There is no approximation anywhere in that sentence: the only error is the discretisation, which <code>verify_615</code> §C measures converging as 1/n^2 and which reaches 1.1e-5 relative at 64x64 faces. **Set the environment to a uniform L and this reproduces Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a>'s <code>albedo * ambient</code> to six decimals** — the old term is a special case of the new one, not a casualty of it.</p>
+<p>THE SPECULAR HALF DOES NOT FACTOR, AND WE PRETEND IT DOES. <code>f_r</code> depends on <code>l</code> and <code>v</code> together, so nothing comes out of the integral. The SPLIT-SUM APPROXIMATION (Karis 2013) splits it anyway:</p>
+<pre class="api-as-is"><code>  integral f_r L_i (n.l) dw  ~=  [ prefiltered L_i ] * [ integral f_r (n.l) dw ]</code></pre>
+<p>The left bracket is the environment blurred by the lobe's width and stored as a mip chain (<a href="gfx-cubemap.html#prefilter_environment"><code>prefilter_environment</code></a>); the right is a 2-D function of <code>(n.v, roughness)</code> alone, tabulated once for all materials and all environments (<a href="gfx-cubemap.html#integrate_brdf"><code>integrate_brdf</code></a>). Two lookups, one multiply.</p>
+<p><strong>The price is measured rather than waved at, and it has a SHAPE.</strong> <code>verify_615</code> §E runs the true integral by brute force at a million samples and compares against the same cube the engine reads. On a smooth sky the split sum is within 0.08% at roughness 0.10, never worse than 5.8% at near-normal incidence, and reaches 29.0% dark at roughness 1 seen edge-on. With a sun disc in the sky it reaches 73.0%.</p>
+<p>THAT ASYMMETRY IS NOT NOISE, IT IS THE SECOND APPROXIMATION. Prefiltering has to assume <code>n = v = r</code>, because a prefiltered value is indexed by ONE direction while the true integral depends on two. At a grazing view the reflection direction points across the horizon, so the prefilter's lobe averages in ground the real surface never sees — and what it discards is the stretched, comet-shaped highlight a rough surface shows a grazing light. The sun case adds a third cause: the prefilter weights radiance by <code>n.l</code> alone where the true integral weights it by the whole BRDF, and those diverge most where the environment is nearly a delta function. <strong>The error of this technique depends on the environment, not only on the material.</strong></p>
+<p>WHY A CUBE AND NOT A LATITUDE-LONGITUDE IMAGE ---------------------------------------------------------------------------</p>
+<p>A lat-long (equirectangular) map is one rectangle and is much easier to author and to look at. It is also spectacularly non-uniform: every texel in its top row covers the same pole, so a 2:1 image spends a whole scanline on a single point and a quarter of its texels on the two polar caps. A cube's worst non-uniformity is the corner texel, which subtends 1/(3*sqrt(3)) = 0.1925 of the centre one — a factor of <strong>5.196</strong>, against a lat-long's unbounded one — and hardware samples a cube map natively, with seamless filtering across face edges, which is not something a lat-long lookup gets for free.</p>
+<p><strong>That 5.196 is not trivia; it is the correctness bug this file exists to avoid.</strong> Averaging cube-map texels with equal weights treats the corners as if they were as big as the centres, and <code>verify_615</code> §B measures the standing error at 1.01% — standing, because refining the cube does not reduce it. Every integral in this file weights by <a href="gfx-cubemap.html#cube_texel_solid_angle"><code>cube_texel_solid_angle</code></a>.</p></div>
+<h2 id="part-1">Faces</h2>
+
+<section class="api-i"><h3 id="cube_face">cube_face</h3>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> cube_face : <span class="api-k">int</span></code></pre>
+<p>The six faces, <strong>in SDL's order</strong> — which is also D3D's, Vulkan's and Metal's.</p>
+<p>The numbering is not ours to choose: <code>SDL_GPUCubeMapFace</code> is <code>POSITIVEX, NEGATIVEX, POSITIVEY, NEGATIVEY, POSITIVEZ, NEGATIVEZ</code>, and the enum below is <code>static_cast</code>-compatible with it so that a face index computed on the CPU can be handed straight to <code>SDL_GPUTextureRegion::layer</code>. That is the same deliberate correspondence Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s <a href="gfx-texture.html#filter"><code>filter</code></a> and <a href="gfx-texture.html#address_mode"><code>address_mode</code></a> have with <code>SDL_GPUFilter</code> and <code>SDL_GPUSamplerAddressMode</code>, and <code>verify_615</code> asserts it the same way — so if SDL ever reorders, a test fails instead of six faces quietly swapping places.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_face-pos_x">pos_x = 0</span>
+<span id="cube_face-neg_x">neg_x = 1</span>
+<span id="cube_face-pos_y">pos_y = 2</span>
+<span id="cube_face-neg_y">neg_y = 3</span>
+<span id="cube_face-pos_z">pos_z = 4</span>
+<span id="cube_face-neg_z">neg_z = 5</span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="k_cube_faces">k_cube_faces</h3>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_cube_faces = 6</code></pre>
+<p>How many faces there are, for loops and arrays.</p>
+</section>
+<section class="api-i"><h3 id="name_of">name_of</h3>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-cubemap.html#cube_face">cube_face</a> f)</code></pre>
+<p>The name of a value, for logs.</p>
+</section>
+<section class="api-i"><h3 id="cube_texel">cube_texel</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> cube_texel</code></pre>
+<p>Where a direction lands: which face, and where on it.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_texel-face"><a href="gfx-cubemap.html#cube_face">cube_face</a> face = cube_face::pos_x</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_texel-u"><span class="api-k">float</span> u = 0.0f</span></code></pre><div class="api-doc"><p>[0,1] across the face, left to right</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_texel-v"><span class="api-k">float</span> v = 0.0f</span></code></pre><div class="api-doc"><p>[0,1] down the face — <strong>v grows downward</strong>, see below</p></div></div>
+</section>
+<section class="api-i"><h3 id="direction_to_cube">direction_to_cube</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_texel">cube_texel</a> direction_to_cube(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<p>Direction -&gt; face and uv. The lookup a cube map <em>is</em>.</p>
+<p><strong>The algorithm in one sentence</strong>: the largest component of <code>d</code> picks the face, and dividing the other two by its magnitude projects the direction onto that face's plane at distance 1. Everything else is a sign convention.</p>
+<p>And the sign convention is the part that costs people a day, so here it is in full, exactly as the D3D and OpenGL specifications give it (<code>sc</code> runs along the face's u axis, <code>tc</code> along its v axis, <code>ma</code> is the major axis):</p>
+<pre class="api-as-is"><code>face   sc    tc    ma
++X     -z    -y     x
+-X     +z    -y     x
++Y     +x    +z     y
+-Y     +x    -z     y
++Z     +x    -y     z
+-Z     -x    -y     z</code></pre>
+<p>then <code>u = 0.5*(sc/|ma| + 1)</code> and <code>v = 0.5*(tc/|ma| + 1)</code>.</p>
+<p>**<code>tc = -y</code> on four of the six faces is where <code>v</code> grows DOWNWARD comes from**, and it is the same top-left texel origin every other image in this engine has used since Lesson <a href="../lessons/03-09-textures.html">3.9</a> (<a href="gfx-texture.html#texel_origin"><code>texel_origin::top_left</code></a>). It is not an accident that they agree; it is the same inherited convention.</p>
+<p><strong>THE HANDEDNESS WARNING, WHICH IS THE REAL ONE.</strong> This table was written for a LEFT-handed coordinate system, and conventions §2 pins this engine's world as RIGHT-handed, Y-up, -Z forward. Look along +X in a right-handed Y-up world and your right hand points toward +Z; the table puts the +X face's <code>u</code> axis along -Z. So <strong>a cube map assembled by a right-handed camera and sampled by this table comes out mirrored</strong> — left-right flipped, which on a sky is almost invisible and on anything with text in it is unmistakable. The fix is not to "correct" the table, which the hardware implements and we cannot change; it is to generate each face with the axes this table names. <a href="gfx-cubemap.html#make_sky_environment"><code>make_sky_environment</code></a> does exactly that, by construction, because it evaluates a function of the direction <a href="gfx-cubemap.html#cube_to_direction"><code>cube_to_direction</code></a> hands it.</p>
+</section>
+<section class="api-i"><h3 id="cube_to_direction">cube_to_direction</h3>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> cube_to_direction(<a href="gfx-cubemap.html#cube_face">cube_face</a> f, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</code></pre>
+<p>Face and uv -&gt; direction. The exact inverse of <a href="gfx-cubemap.html#direction_to_cube"><code>direction_to_cube</code></a>, to within float rounding (<code>verify_615</code> §A measures the round trip at 8.6e-8 worst case over 1,734 directions).</p>
+<p>The result is <strong>normalised</strong>, which is worth being deliberate about: the un-normalised face point <code>(sc, tc, +-1)</code> is what the projection produces, and it is what you want for the <em>ray</em>, but every integral in this file weights by <code>cos(theta) = dot(n, d)</code> and a non-unit <code>d</code> silently scales that cosine by up to sqrt(3).</p>
+</section>
+<section class="api-i"><h3 id="cube_axes">cube_axes</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> cube_axes</code></pre>
+<p><strong>The face table, as three world-space vectors</strong> — Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</p>
+<p><code>u</code> is the world direction in which the face's <code>u</code> grows, <code>v</code> the one in which its <code>v</code> grows (DOWNWARD on the image, see above), and <code>major</code> the outward axis the face is named after. They are the table's <code>sc</code>, <code>tc</code> and <code>ma</code> columns read as directions instead of as recipes, and they are what anything that RENDERS INTO a cube face needs: a camera whose image lands on the face exactly where <a href="gfx-cubemap.html#direction_to_cube"><code>direction_to_cube</code></a> will later look for it.</p>
+<p>**Why a renderer cannot just use <a href="math-mat4.html#look_at"><code>look_at</code></a>.** For every one of the six faces <code>(u, -v, major)</code> is a proper rotation — determinant +1 — so the right-handed camera <a href="math-mat4.html#look_at"><code>look_at</code></a> builds has <code>u</code>'s OPPOSITE as its right-hand side, and a face rendered that way is the mirror image of the face the hardware samples. That is the handedness warning above, arriving for the first time as a bug rather than as a note: 6.15 generated its faces by evaluating a function of the direction, which never has to agree with a camera, and 6.17b's point light shadows are the first cube map this engine has had to RENDER. <a href="gfx-shadow.html#fit_cube_face"><code>fit_cube_face</code></a> in shadow.hpp builds its camera from these three vectors, and <code>verify_617b</code> §E measures both versions against <a href="gfx-cubemap.html#direction_to_cube"><code>direction_to_cube</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_axes-u"><a href="math-vec3.html#vec3">vec3</a> u</span></code></pre><div class="api-doc"><p>world direction of increasing u (the table's sc)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_axes-v"><a href="math-vec3.html#vec3">vec3</a> v</span></code></pre><div class="api-doc"><p>world direction of increasing v (the table's tc) — image-down</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_axes-major"><a href="math-vec3.html#vec3">vec3</a> major</span></code></pre><div class="api-doc"><p>the face's outward axis (the table's ma)</p></div></div>
+</section>
+<section class="api-i"><h3 id="cube_face_axes">cube_face_axes</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_axes">cube_axes</a> cube_face_axes(<a href="gfx-cubemap.html#cube_face">cube_face</a> f)</code></pre>
+<p>The three axes of one face, as the hardware has them.</p>
+</section>
+<section class="api-i"><h3 id="cube_texel_solid_angle">cube_texel_solid_angle</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> cube_texel_solid_angle(<span class="api-k">int</span> size, <span class="api-k">int</span> i, <span class="api-k">int</span> j)</code></pre>
+<p>The solid angle, in steradians, of texel <code>(i, j)</code> on a <code>size x size</code> face.</p>
+<p><strong>This is the weight every integral in this file needs, and the reason is geometric rather than numerical.</strong> A cube face is a FLAT square wrapped onto a sphere, so its texels do not subtend equal solid angles. A texel at face coordinates <code>(x, y)</code> (both in [-1,1]) sits at distance <code>r = sqrt(1+x^2+y^2)</code> from the centre, and its own plane is tilted away from the line of sight by <code>cos(theta) = 1/r</code>, so</p>
+<pre class="api-as-is"><code>dw = dA * cos(theta) / r^2 = dA / r^3</code></pre>
+<p>At the centre <code>r = 1</code>; at a corner <code>r = sqrt(3)</code> and <code>r^3 = 3*sqrt(3) = 5.196</code>. <strong>The centre texel is worth 5.196 corner texels</strong> and an unweighted average is therefore biased, by a measured 1.01% on the cosine integral — a bias that does NOT shrink as the cube is refined, which is what makes it a bug rather than an error.</p>
+<p>The implementation uses the exact closed form rather than <code>dA/r^3</code>, because a texel is a finite patch and the approximation is only good in its middle: Lambert's formula for the solid angle of an axis-aligned rectangle,</p>
+<pre class="api-as-is"><code>f(x, y) = atan2(x*y, sqrt(x^2 + y^2 + 1))
+w = f(x1,y1) - f(x0,y1) - f(x1,y0) + f(x0,y0)</code></pre>
+<p>which is a difference of corner terms in exactly the way a 2-D integral's antiderivative is. The check that it is right is that six faces' worth sums to <code>4*pi</code> — <code>verify_615</code> §B measures the residual at 7e-16 relative, which is double-precision round-off and not error.</p>
+</section>
+<section class="api-i"><h3 id="hammersley">hammersley</h3>
+<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> hammersley(<span class="api-k">int</span> i, <span class="api-k">int</span> n)</code></pre>
+<p>The <strong>Hammersley</strong> point set — a low-discrepancy sequence in the unit square.</p>
+<p>Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>'s sampler, and the reason it is not <code>rand()</code> is a convergence rate. Monte Carlo with independent random samples converges as <code>1/sqrt(N)</code>; a low-discrepancy sequence, which fills the square evenly rather than randomly, converges close to <code>1/N</code> on the smooth integrands here. That is the difference between 64 samples and 4,096 for the same prefilter quality, and prefiltering is <code>6 * size^2 * levels</code> integrals.</p>
+<p><code>x</code> is just <code>(i + 0.5)/n</code>. <code>y</code> is the <strong>radical inverse in base 2</strong>: write <code>i</code> in binary and reflect it about the binary point, so 1 -&gt; 0.1b = 0.5, 2 -&gt; 0.01b = 0.25, 3 -&gt; 0.11b = 0.75. Consecutive points therefore keep landing in the largest remaining gap, which is the whole idea. The implementation does the reflection with five shift-and-mask steps rather than a loop — the standard bit-twiddle, spelled out and explained in the .cpp.</p>
+</section>
+<h2 id="part-2">The map</h2>
+
+<section class="api-i"><h3 id="cube_map">cube_map</h3>
+<pre class="api-sig"><code><span class="api-k">class</span> cube_map</code></pre>
+<p>Six square faces of <strong>linear radiance</strong>, optionally with a mip chain.</p>
+<p>**The faces are <a href="gfx-hdr.html#hdr_buffer"><code>hdr_buffer</code></a>s and that is not a detail.** An environment holds radiance, and radiance has no upper bound: the sky is around 1, and a sun disc in the same image is five thousand times brighter. Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a> built <a href="gfx-hdr.html#hdr_buffer"><code>hdr_buffer</code></a> for exactly this reason on the framebuffer side, and an environment map is the other place in the engine where a [0,1] container would destroy the data before any of the arithmetic ran. Storing a sky in <a href="gfx-texture.html#texture"><code>engine::texture</code></a> would clip the sun to white and the prefilter would then be integrating a lie.</p>
+<p><strong>The mip chain is indexed by ROUGHNESS, not by footprint.</strong> That is the one sentence separating this class from Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>'s <a href="gfx-mipmap.html#mip_chain"><code>mip_chain</code></a>, and it is the reason both exist. 6.10's levels answer "how much of this texture does one pixel cover"; these answer "how wide is the lobe reflecting it". The mechanism — a pyramid of progressively blurrier copies, filtered between — is identical, which is the third time in this module that the answer to an undersampling problem has been <em>prefilter the thing being undersampled</em> (<a href="../lessons/06-10-mipmaps.html">6.10</a>'s mips, 6.14's NDF, now this).</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-cube_map">cube_map()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-cube_map-2">cube_map(<span class="api-k">int</span> size, <span class="api-k">int</span> levels)</span></code></pre><div class="api-doc"><p><code>size x size</code> texels per face, <code>levels</code> mip levels, all black.</p>
+<p>Level <code>k</code> has <code>max(1, size &gt;&gt; k)</code> texels per side, exactly as Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>'s chain does — the same halving, stopping at 1x1.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
+<span id="cube_map-size"><span class="api-k">int</span> size() <span class="api-k">const</span></span>
+<span id="cube_map-levels"><span class="api-k">int</span> levels() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-size_at"><span class="api-k">int</span> size_at(<span class="api-k">int</span> level) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Texels per side at <code>level</code> — <code>max(1, size &gt;&gt; level)</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-face"><a href="gfx-hdr.html#hdr_buffer">hdr_buffer</a>&amp; face(<a href="gfx-cubemap.html#cube_face">cube_face</a> f, <span class="api-k">int</span> level = 0)</span>
+<span id="cube_map-face-2"><span class="api-k">const</span> <a href="gfx-hdr.html#hdr_buffer">hdr_buffer</a>&amp; face(<a href="gfx-cubemap.html#cube_face">cube_face</a> f, <span class="api-k">int</span> level = 0) <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-sample"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample(<a href="math-vec3.html#vec3">vec3</a> d, <span class="api-k">int</span> level = 0) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bilinear lookup <strong>within one face</strong>, at one level.</p>
+<p><strong>It does not filter across face edges</strong>, and that is a deliberate, documented limit rather than an oversight. Hardware cube samplers do filter across edges (the feature is called seamless cube filtering and has been mandatory since D3D10); doing it in software means finding the neighbouring face, rotating its uv into this face's frame, and handling the three-way ambiguity at a corner where only three texels exist for a 2x2 fetch. The visible cost of not doing it is a hairline seam on the blurriest mip levels, where one texel is a large angle — <code>verify_615</code> §C measures the worst seam discontinuity so the number is known rather than guessed. The GPU path has no such limit, because it is the GPU's sampler.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-sample_level"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_level(<a href="math-vec3.html#vec3">vec3</a> d, <span class="api-k">float</span> level) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Trilinear: bilinear within the two bracketing levels, then lerp.</p>
+<p><code>level</code> is a CONTINUOUS mip level, the same quantity <a href="gfx-mipmap.html#mip_level_for"><code>mip_level_for</code></a> returns in Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a> and the same one <a href="gfx-cubemap.html#prefilter_level_for"><code>prefilter_level_for</code></a> returns here. Values outside <code>[0, levels-1]</code> are clamped, which is the behaviour <a href="gfx-texture.html#sampler"><code>sampler::mip</code></a> documents for the 2-D case.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cube_map-texel_count">std::size_t texel_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Total texels across all six faces and all levels — for reporting a memory figure that is a measurement rather than an estimate.</p></div></div>
+</section>
+<h2 id="part-3">Environments to integrate</h2>
+
+<section class="api-i"><h3 id="make_uniform_environment">make_uniform_environment</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_map">cube_map</a> make_uniform_environment(<span class="api-k">int</span> size, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> radiance)</code></pre>
+<p>A constant radiance in every direction — <strong>the environment Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> was already assuming</strong>.</p>
+<p>This exists to be a test, not a scene. Feed it to <a href="gfx-cubemap.html#irradiance_map"><code>irradiance_map</code></a> and every texel of the result must come back at <code>pi * radiance</code>, because the integral of <code>cos</code> over the hemisphere is exactly <code>pi</code>; shade with it and the answer must equal <code>albedo * radiance</code>, which is the expression <code>light.hpp</code> has used since Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>. A new subsystem that reproduces the old one on the old one's own input is a subsystem you can trust with a new input.</p>
+</section>
+<section class="api-i"><h3 id="sky_settings">sky_settings</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> sky_settings</code></pre>
+<p>The parameters of <a href="gfx-cubemap.html#make_sky_environment"><code>make_sky_environment</code></a>.</p>
+<p>A procedural sky rather than a loaded <code>.hdr</code> file, for three reasons worth stating: it is reproducible bit-for-bit on every machine, so a measurement in this lesson is a measurement in yours; it can be evaluated analytically at any direction, so a cube map of it can be checked against the function it came from; and it ships as nine floats instead of a twelve-megabyte asset.</p>
+<p>It is <strong>not</strong> a physically-based sky model — Preetham and Hosek-Wilkie are, and §11 points at both. This is a horizon gradient, a ground, and a disc, chosen so that the numbers a real sky produces (a sun four orders of magnitude above the sky around it) are present to be integrated.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-zenith"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> zenith{0.35f, 0.45f, 0.90f}</span></code></pre><div class="api-doc"><p>straight up</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-horizon"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> horizon{0.60f, 0.70f, 0.90f}</span></code></pre><div class="api-doc"><p>at the horizon, fading to zenith</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-ground"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> ground{0.05f, 0.045f, 0.04f}</span></code></pre><div class="api-doc"><p>straight down</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-ground_horizon"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> ground_horizon{0.16f, 0.14f, 0.12f}</span></code></pre><div class="api-doc"><p>The ground AT the horizon, faded to over the lower hemisphere.</p>
+<p><strong>Not decoration: a constant lower hemisphere is the one part of a naive sky model that is obviously wrong</strong>, and it is wrong in a way that matters here rather than merely looking flat. Real ground is lit by the sky above it, so it is brightest where it faces the most sky — near the horizon — and darkest straight down. A constant makes every downward normal in the scene receive identical fill, which is precisely the defect <a href="gfx-light.html#lighting"><code>lighting::ambient</code></a> had and which this whole lesson exists to remove.</p>
+<p>It also decides whether the demo shows anything. The orbit camera sits 26 degrees above the scene with a 50-degree field of view, so the horizon falls about one degree above the top of the frame and the ENTIRE background is this hemisphere. With a constant it is a flat rectangle; with the fade it is a gradient the reflections can be checked against.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-sun_direction"><a href="math-vec3.html#vec3">vec3</a> sun_direction{0.3f, 0.6f, -0.5f}</span></code></pre><div class="api-doc"><p>normalised on use</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-sun_radiance"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sun_radiance{6000.0f, 5600.0f, 5000.0f}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="sky_settings-sun_angular_radius_deg"><span class="api-k">float</span> sun_angular_radius_deg = 1.0f</span></code></pre><div class="api-doc"><p>Angular radius of the disc, in degrees. The real sun's is <strong>0.266</strong>, and the default here is deliberately a little larger so a 128x128 face has more than one texel of it to hold — see <code>verify_615</code> §D, which measures what a sun smaller than a texel does to the prefilter.</p></div></div>
+</section>
+<section class="api-i"><h3 id="sky_radiance">sky_radiance</h3>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sky_radiance(<span class="api-k">const</span> <a href="gfx-cubemap.html#sky_settings">sky_settings</a>&amp; s, <a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<p>Evaluate the sky analytically, in a given direction. No texture involved.</p>
+</section>
+<section class="api-i"><h3 id="make_sky_environment">make_sky_environment</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_map">cube_map</a> make_sky_environment(<span class="api-k">int</span> size, <span class="api-k">const</span> <a href="gfx-cubemap.html#sky_settings">sky_settings</a>&amp; s)</code></pre>
+<p>Bake <a href="gfx-cubemap.html#sky_radiance"><code>sky_radiance</code></a> into a cube map by evaluating it at every texel centre.</p>
+</section>
+<h2 id="part-4">Integral 1 — irradiance (the exact one)</h2>
+
+<section class="api-i"><h3 id="irradiance_map">irradiance_map</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_map">cube_map</a> irradiance_map(<span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; env, <span class="api-k">int</span> out_size, <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</code></pre>
+<p>Convolve <code>env</code> with the cosine lobe: <code>E(n) = integral L_i(l) (n.l) dw</code>.</p>
+<p>The result is a cube map indexed by the <strong>surface normal</strong>, holding irradiance. Divide by pi and multiply by albedo to get outgoing radiance — which is to say, <a href="gfx-light.html#lambert_brdf"><code>lambert_brdf(albedo) * irradiance</code></a>, the function <code>light.hpp</code> has had since Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> and which has been fed a constant until now.</p>
+<p><strong>Small is correct here, not merely cheap.</strong> Irradiance is the environment convolved with a cosine, and a cosine is about as low-pass as a filter gets: the result has no detail finer than roughly 60 degrees, so 32x32 faces (or even 16x16) are not a compromise — they are the Nyquist rate for what is left after the convolution. Storing it at the source resolution would be storing sixty-four times the texels to represent the same function.</p>
+<p><strong>The cost is quadratic in the wrong way, and that is why this is offline.</strong> Every output texel integrates over every input texel, so this is <code>6*out^2 * 6*in^2</code> samples: at out=32 and in=128 that is 6.0e8 cosine evaluations. <code>verify_615</code> §E times it. Real engines do this on the GPU, or in spherical harmonics, and §11 points at both — nine SH coefficients reproduce an irradiance map to within a couple of percent and are a genuinely better representation, which is the exercise at the end of the lesson.</p>
+<dl class="api-params"><dt><code>out_size</code></dt><dd>faces of the RESULT. 32 is plenty; see above.</dd></dl>
+</section>
+<h2 id="part-5">Integral 2 — the split sum (the approximate one)</h2>
+
+<section class="api-i"><h3 id="roughness_for_level">roughness_for_level</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> roughness_for_level(<span class="api-k">int</span> level, <span class="api-k">int</span> levels)</code></pre>
+<p>The roughness level <code>k</code> of a prefiltered chain stands for.</p>
+<p>Linear in roughness across the chain: level 0 is a mirror, the last level is <code>roughness = 1</code>. <strong>This is a convention the prefilter and the lookup have to agree on</strong>, so it lives in one function that both call rather than as the expression <code>k / (levels - 1)</code> written twice.</p>
+</section>
+<section class="api-i"><h3 id="prefilter_level_for">prefilter_level_for</h3>
+<pre class="api-sig"><code><span class="api-k">float</span> prefilter_level_for(<span class="api-k">float</span> roughness, <span class="api-k">int</span> base_size, <span class="api-k">int</span> levels)</code></pre>
+<p>The mip level a given roughness should read — <strong>derived, not chosen</strong>.</p>
+<p>Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>'s small piece of new mathematics, and it is 6.14's <a href="gfx-microfacet.html#ggx_lobe_half_angle"><code>ggx_lobe_half_angle</code></a> cashing a cheque. The question "which level" is really "which level's texels are about as wide as this lobe", and both sides of that can be measured in steradians:</p>
+<pre class="api-as-is"><code>lobe:            ggx_lobe_solid_angle(alpha)
+texel at level k: w0 * 4^k       (each level halves the side, so
+                                  quadruples the solid angle)</code></pre>
+<p>Set them equal and take logs:</p>
+<pre class="api-as-is"><code>k = 0.5 * log2( ggx_lobe_solid_angle(alpha) / w0 )</code></pre>
+<p>with <code>w0</code> the centre texel's solid angle at level 0.</p>
+<p><strong>AND HERE IS THE HONEST PART, WHICH IS 6.14'S DISCIPLINE APPLIED TO THIS LESSON.</strong> The chain is built with roughness spread LINEARLY across the levels (<a href="gfx-cubemap.html#roughness_for_level"><code>roughness_for_level</code></a>), because that is what everybody ships and what the GPU's <code>sample_level</code> interpolates between. The formula above says what the lobe actually wants. They are different functions, and <code>verify_615</code> §G measures the gap: <strong>at worst 0.77 of a level, at roughness 0.45</strong>, with the linear mapping over-blurring a near-mirror (0.70 levels of blur at roughness 0.10, where the lobe wants none) and under-blurring everything from 0.3 to 0.9. The folklore is not arbitrary — it is a good fit to the derived answer, and now we know by how much and in which direction. For comparison, <code>sqrt(roughness)</code> — also seen in the wild — is off by 2.21 levels.</p>
+<p>So this function is offered as the DERIVED answer and the engine ships the FITTED one, with the boundary marked, exactly as 6.14 marked the boundary between its closed-form lobe width and Tokuyoshi &amp; Kaplanyan's fitted constants. Use it to decide whether your chain is deep enough: if the derived level for your roughest material exceeds <code>levels - 1</code>, it is not.</p>
+<dl class="api-params"><dt><code>base_size</code></dt><dd>texels per side at level 0.</dd></dl>
+</section>
+<section class="api-i"><h3 id="prefilter_environment">prefilter_environment</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#cube_map">cube_map</a> prefilter_environment(
+    <span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; env,
+    <span class="api-k">int</span> levels,
+    <span class="api-k">int</span> samples = 64,
+    <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</code></pre>
+<p>Blur <code>env</code> by the GGX lobe, once per level, into a chain indexed by roughness.</p>
+<p><strong>Level 0 is a copy, not a blur</strong>, because roughness 0 is a mirror and a mirror reflects the environment unchanged. Every level after it importance- samples the GGX distribution around the reflection direction and averages the radiance it finds, weighted by <code>n.l</code>.</p>
+<p><strong>THE ASSUMPTION THAT MAKES THIS POSSIBLE, AND WHAT IT COSTS.</strong> A prefiltered value is indexed by ONE direction, but the true integral depends on both the normal and the view. The only way out is to assume they coincide:</p>
+<pre class="api-as-is"><code>n = v = r</code></pre>
+<p>which is exactly true when you look straight down at a surface and increasingly wrong as you look along it. What it discards is the <em>stretched</em> highlight — the comet-shaped smear a rough surface shows a grazing light — leaving a round one. It is the approximation you can see, where the split sum itself is the one you can measure. Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a> §5.3 shows both.</p>
+<dl class="api-params"><dt><code>levels</code></dt><dd>how deep. 6 levels off a 128 base bottoms out at 4x4, which is enough for roughness 1 — see <a href="gfx-cubemap.html#prefilter_level_for"><code>prefilter_level_for</code></a>.</dd><dt><code>samples</code></dt><dd>per output texel. 64 with <a href="gfx-cubemap.html#hammersley"><code>hammersley</code></a> is the usual figure and is what <code>verify_615</code> §H shows converged; random sampling needs roughly 16x more for the same error.</dd></dl>
+</section>
+<section class="api-i"><h3 id="brdf_terms">brdf_terms</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> brdf_terms</code></pre>
+<p>The second bracket of the split sum: a <strong>scale and bias on F0</strong>.</p>
+<p>The trick that makes this a 2-D table rather than a 3-D one is Schlick's Fresnel being LINEAR in F0:</p>
+<pre class="api-as-is"><code>F = F0 + (1 - F0) * (1 - v.h)^5</code></pre>
+<p>so the integral <code>integral f_r (n.l) dw</code> splits into a part multiplying F0 and a part that does not, and NEITHER depends on F0. One table serves every material in the scene — gold, chrome, plastic, the lot — and the shader does</p>
+<pre class="api-as-is"><code>specular = prefiltered * (F0 * scale + bias)</code></pre>
+<p>with <a href="math-mat2.html#scale"><code>scale</code></a> and <code>bias</code> read from <code>(n.v, roughness)</code>.</p>
+<dl class="api-params"><dt><code>samples</code></dt><dd>importance samples. 1,024 is converged to better than 1e-4; <code>verify_615</code> §H shows the convergence.</dd><dt>returns</dt><dd><code>{scale, bias}</code>, both in [0,1] and both dimensionless.</dd></dl>
+<div class="api-m"><pre class="api-sig"><code><span id="brdf_terms-scale"><span class="api-k">float</span> scale = 0.0f</span></code></pre><div class="api-doc"><p>multiplies F0</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="brdf_terms-bias"><span class="api-k">float</span> bias = 0.0f</span></code></pre><div class="api-doc"><p>added to it</p></div></div>
+</section>
+<section class="api-i"><h3 id="integrate_brdf">integrate_brdf</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#brdf_terms">brdf_terms</a> integrate_brdf(<span class="api-k">float</span> n_dot_v, <span class="api-k">float</span> roughness, <span class="api-k">int</span> samples = 1024)</code></pre>
+<p>One entry of the table that <a href="gfx-cubemap.html#brdf_terms"><code>brdf_terms</code></a> describes: scale and bias for this angle and roughness.</p>
+</section>
+<section class="api-i"><h3 id="make_brdf_lut">make_brdf_lut</h3>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> make_brdf_lut(<span class="api-k">int</span> size, <span class="api-k">int</span> samples = 1024, <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</code></pre>
+<p>Tabulate <a href="gfx-cubemap.html#integrate_brdf"><code>integrate_brdf</code></a> into a <code>size x size</code> image, u = n.v, v = roughness.</p>
+<p>**<a href="gfx-texture.html#texel_space"><code>texel_space::linear</code></a>, and the reason is the same one Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> gave for normal maps**: these are not colours, they are the coefficients of an integral, and putting them through an sRGB transfer function would be a category error that happens to look plausible. 6.7 added <a href="gfx-texture.html#texel_space"><code>texel_space</code></a> to this engine for precisely this class of texture and this is its third user.</p>
+<p><strong>The v axis runs bottom-up in ROUGHNESS but the texture's v runs top-down</strong> (<a href="gfx-texture.html#texel_origin"><code>texel_origin::top_left</code></a>, Lesson <a href="../lessons/03-09-textures.html">3.9</a>), so row 0 is roughness 0. Say it once, here, rather than discovering it as a table that is upside down — which is an error that produces a picture that is wrong everywhere and obviously wrong nowhere.</p>
+</section>
+<h2 id="part-6">Putting it together, on the CPU</h2>
+
+<section class="api-i"><h3 id="environment">environment</h3>
+<pre class="api-sig"><code><span class="api-k">struct</span> environment</code></pre>
+<p>Everything a shading point needs from the environment, precomputed.</p>
+<p>Held together in one struct because they are only ever correct TOGETHER: the prefiltered chain and the LUT are two halves of one approximation, and the irradiance map has to have been baked from the same environment or the diffuse and specular halves will disagree about which way the sun is.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="environment-radiance"><a href="gfx-cubemap.html#cube_map">cube_map</a> radiance</span></code></pre><div class="api-doc"><p>the sky itself — what the skybox draws</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="environment-irradiance"><a href="gfx-cubemap.html#cube_map">cube_map</a> irradiance</span></code></pre><div class="api-doc"><p>integral 1, indexed by normal</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="environment-prefiltered"><a href="gfx-cubemap.html#cube_map">cube_map</a> prefiltered</span></code></pre><div class="api-doc"><p>integral 2's first bracket, indexed by roughness</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="environment-brdf_lut"><a href="gfx-texture.html#texture">texture</a> brdf_lut</span></code></pre><div class="api-doc"><p>integral 2's second bracket</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="environment-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
+</section>
+<section class="api-i"><h3 id="bake_environment">bake_environment</h3>
+<pre class="api-sig"><code><a href="gfx-cubemap.html#environment">environment</a> bake_environment(
+    <span class="api-k">const</span> <a href="gfx-cubemap.html#cube_map">cube_map</a>&amp; radiance,
+    <span class="api-k">int</span> irradiance_size = 32,
+    <span class="api-k">int</span> prefilter_levels = 6,
+    <span class="api-k">int</span> lut_size = 64,
+    <a href="core-jobs.html#job_system">job_system</a>* jobs = <span class="api-k">nullptr</span>)</code></pre>
+<p>Bake all three from one environment, with the sizes this lesson argues for.</p>
+<p>Every texel is a sum of its own over an image that does not change, so with a <a href="core-jobs.html#job_system"><code>job_system</code></a> (Lesson <a href="../lessons/09-04-job-system.html">9.4</a>) the rows are shared out among its threads. The result is the same to the bit.</p>
+</section>
+<section class="api-i"><h3 id="image_based_light">image_based_light</h3>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> image_based_light(
+    <span class="api-k">const</span> <a href="gfx-cubemap.html#environment">environment</a>&amp; env,
+    <a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>,
+    <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo,
+    <a href="math-vec3.html#vec3">vec3</a> n,
+    <a href="math-vec3.html#vec3">vec3</a> v)</code></pre>
+<p>The image-based ambient term: what <code>base * ambient</code> becomes.</p>
+<p>**This is the function that closes the sentence <code>scene.frag.hlsl</code> has carried since Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>** — "a mirror in a bright uniform room renders black except where the key light reaches it" — and it closes it by giving the ambient half a specular lobe for the first time in the course.</p>
+<p>Both halves are here because both are ambient: the diffuse half is the irradiance map through Lambert's BRDF, the specular half is the split sum. They are added, not blended, and the metallic workflow divides the albedo between them exactly as <a href="gfx-microfacet.html#f0_of"><code>f0_of</code></a> and <a href="gfx-microfacet.html#diffuse_albedo_of"><code>diffuse_albedo_of</code></a> already do for the direct light — which is the check that this is the same shading model and not a second one bolted on.</p>
+<dl class="api-params"><dt><code>n</code></dt><dd>the (unit) surface normal, world space.</dd><dt><code>v</code></dt><dd>the (unit) direction toward the eye, world space.</dd></dl>
+</section>
+</div>
+<!-- SHARED-SCRIPT:BEGIN -->
+<!-- The shared page script (theme toggle, TOC scrollspy, syntax highlighter),
+     linked rather than inlined. Single source of truth: docs/shared/course.js.
+     A plain classic script at end of body, so it runs exactly where the inline
+     copy used to: after the DOM is parsed, before KaTeX's deferred render. -->
+<script src="../shared/course.js"></script>
+<!-- SHARED-SCRIPT:END -->
+</body>
+</html>

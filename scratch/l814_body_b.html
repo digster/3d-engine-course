@@ -1,0 +1,262 @@
+  <h2 id="walk">5. A ray through the grid</h2>
+
+  <p>
+    A formula per body is cheap, and two thousand of them are not: 31&nbsp;µs for one ray, in a scene that is not
+    large. 8.8's grid already files every body under the cells its box covers. A line through a grid passes
+    through a short list of cells, and anything the line hits is filed in one of them. So walk the cells, in the
+    order the ray meets them, and test what is in each.
+  </p>
+
+  <p>
+    Finding the next cell takes three numbers, one per axis: the <code>t</code> at which the ray crosses out of the
+    current cell on that axis. The smallest of the three is the wall it reaches first. Step across that one. This
+    is Amanatides and Woo's algorithm, and it is Lesson 2.1's DDA line, drawn with cells instead of pixels and
+    refusing to skip corners.
+  </p>
+
+  <p class="worked">
+    <strong>With numbers.</strong> One-metre cells, a ray from (0.4,&nbsp;0.55) with
+    <code>d&nbsp;=&nbsp;(9.2,&nbsp;3.3)</code>. It starts in cell (0,&nbsp;0). It reaches <code>x&nbsp;=&nbsp;1</code>
+    at <code>0.6/9.2&nbsp;=&nbsp;0.065</code> and <code>y&nbsp;=&nbsp;1</code> at
+    <code>0.45/3.3&nbsp;=&nbsp;0.136</code>: across, into (1,&nbsp;0). The next <code>x</code> wall is at
+    <code>1.6/9.2&nbsp;=&nbsp;0.174</code>, and the <code>y</code> wall is still at 0.136: up, into
+    (1,&nbsp;1). Figure&nbsp;4 is this ray, and those are its first three cells.
+  </p>
+
+  <p>
+    One detail of the arithmetic. It is tempting to compute the first crossing on each axis and then keep adding a
+    cell's worth of <code>t</code>. A rounded step added a thousand times drifts. The listing works each crossing
+    out again from the cell's number, for the price of a multiplication.
+  </p>
+
+  @@FIG_WALK@@
+
+  <h3>When may it stop?</h3>
+
+  <p>
+    The walk is in order, so it seems obvious that the first cell with a hit in it has the nearest hit. It is
+    false, and Figure&nbsp;4 shows why. The beam is filed in every cell its <em>box</em> covers. The ray meets one
+    of those cells third, tests the beam, and learns that it hits it, at the far end of the picture. Meanwhile the
+    ball in cell 6 has not been looked at.
+  </p>
+
+  <p>
+    The rule that is right: stop when the best hit so far is <strong>nearer than the wall about to be
+    crossed</strong>. Everything not yet met lives beyond that wall. The harness measures the wrong rule on a scene
+    of beams and balls: 14 of 3,000 hits are not the nearest thing, by up to 2.65&nbsp;m. One in two hundred is an
+    interesting rate. It is too low to notice in a playtest and high enough to be certain in a shipped game.
+  </p>
+
+  <h3>Each body once, and nothing remembered</h3>
+
+  <p>
+    That beam is filed in a dozen of the cells the ray crosses, and testing it a dozen times would be waste. The
+    usual cure is a <em>mailbox</em>: stamp each body with the number of the current query, and skip it if the stamp
+    is already there. That works, and it means asking a question <em>writes</em> to the world. In Module 9 several
+    threads will be asking at once.
+  </p>
+
+  <p>
+    8.8 found a pair's owner cell without remembering anything, and the same kind of argument works here. A body's
+    cells form a box. A straight line that leaves a box never comes back into it. So if this body was already met,
+    it was met in the cell <em>just before this one</em>: if the previous cell is one of the body's, skip it, and
+    if it is not, this is the first time. Six integer comparisons and no stamp. Over 24,000 rays the harness counts
+    <strong>zero repeats</strong>.
+  </p>
+
+  <p>
+    Measured against testing all 2,000 bodies, the walk gives the same answer 24,000 times out of 24,000, at every
+    cell size from half a metre to eight, for <strong>36 times less</strong>. And the best cell size is the one
+    8.8's <code>auto_cell_size</code> already picked for a different job.
+  </p>
+
+  <h2 id="sweep">6. A shape through the grid, and a stale one</h2>
+
+  <p>
+    A swept shape has width, so it covers several cells at a time. A box sliding past a box is easier than it looks:
+    grow the obstacle by the mover's half extents, and shrink the mover to its centre. It is a ray again. That is
+    8.4's Minkowski sum, and it means the slab test of §3 is the only box test in this lesson.
+  </p>
+
+  <p>
+    For the cells, the simplest thing is to take the box around the whole trip and look in every cell of it. For a
+    character that moves five centimetres that is eleven cells, and nothing better exists. For a forty-metre shot
+    along a diagonal it is <strong>7,784</strong>, nearly all of them air, because the box of a diagonal grows as
+    the cube of its length. So cut the trip into pieces a cell long, and look in each piece's box in turn. The
+    cells now follow the path: 135. The once-only argument survives, one level up. Along each axis the pieces only
+    ever move one way, so the pieces that can see a given body are consecutive, and the previous piece is the only
+    one to ask.
+  </p>
+
+  <h3>The character's bill, paid</h3>
+
+  <p>
+    With <code>shapecast</code> in place, 8.13's <code>sweep</code> becomes a call to it, with a filter that leaves
+    out the character's proxy and the crates it can push. 8.13's own harness prints the same numbers before and
+    after, digit for digit, apart from its timings and one body whose box touches the sweep's to within rounding. Then hand the character
+    the grid, and ask 8.13 §12's question again:
+  </p>
+
+  @@FIG_BILL@@
+
+  <p>
+    <strong>3.6&nbsp;µs, whether there are ten boxes or ten thousand</strong>, and the character ends in the same
+    place to the last bit. The line is flat because the question got smaller: not "which of these is near me" but
+    "what is near me".
+  </p>
+
+  <h3>A grid is a photograph</h3>
+
+  <p>
+    There is a way to get this badly wrong that no assert will catch. The grid holds the bodies where they were when
+    it was built. The demos since 8.10 build it at the <em>start</em> of the step, for the solver's pairs. Then the
+    step moves everything. A query after the step, which is when gameplay runs, is looking at a photograph of the
+    past.
+  </p>
+
+  <p>
+    The harness flies 400 balls around and aims a ray directly at each. At 1&nbsp;m/s nothing is missed. At
+    10&nbsp;m/s, <strong>1,091 rays of 6,959 miss a ball they are pointing straight at</strong>, because it has
+    crossed into another cell. At 60&nbsp;m/s, 99% do. Nothing reports an error. The ball is simply not there.
+  </p>
+
+  <p>
+    One cure is to say how old the photograph is. <code>grid_slack</code> widens every question by the distance
+    anything may have moved, which 8.2's <code>step_report::max_travel</code> already reports, and the misses go to
+    zero. The other cure is better, and it is free. Look at the order of a step: integrate the velocities, find the
+    pairs, solve, integrate the positions. The first of those does not move anything. So the positions at the
+    <em>end</em> of this step are the positions at which the <em>next</em> step looks for its pairs. Build the grid
+    once, at the end. Every query until the next step sees the world as it is, and the next step finds its broadphase
+    already built.
+  </p>
+
+  <h2 id="tree">7. The tree</h2>
+
+  <p>
+    Now the level. A mesh is a list of triangles, a triangle has a bounding box, and we have just built a structure
+    that finds boxes. Could a level simply go in the grid?
+  </p>
+
+  <p>
+    8.8 §9 named the difficulty: a teapot in a stadium. A level's floor is two triangles of a hundred square metres
+    and its fountain is fifteen hundred triangles of a few square centimetres, and no one cell size suits both. The
+    other structure adapts. Put a box around everything. Cut the triangles into two groups, and put a box around
+    each. Cut those. After a dozen cuts each group is a triangle or two, and a ray that misses a box can ignore
+    everything in it. This is a <strong>bounding volume hierarchy</strong>, and it is what 8.8 meant when it said
+    that a static world uses a tree.
+  </p>
+
+  <h3>Where to cut</h3>
+
+  <p>
+    The whole quality of a tree is in the cuts. Half of the triangles on each side is the obvious choice. Here is a
+    better question: what will a cut <em>cost</em> the rays that arrive? A ray that enters the parent box will
+    enter some of the time one child, sometimes the other, sometimes both. For a box inside a box there is an exact
+    answer to how often: the fraction of random lines through the outer box that also pass through the inner one is
+    the <strong>ratio of their surface areas</strong>. Surface and not volume, because a line has to get in through
+    the outside. So:
+  </p>
+
+  <div class="eq">
+    <span class="katex-src">\[ \text{cost of a cut} \;=\; 1 \;+\; \frac{A_L\,N_L + A_R\,N_R}{A} \qquad\text{against}\qquad \text{cost of stopping} \;=\; N \]</span>
+    <span class="eq-plain">one box test for the node, plus each side's triangle count times the chance of entering that side; against testing all N triangles here</span>
+  </div>
+
+  <p class="worked">
+    <strong>With numbers.</strong> Eight triangles in a box 10&nbsp;×&nbsp;1&nbsp;×&nbsp;1, six of them in the first
+    metre and two in the last. Half the box's surface is 10&nbsp;+&nbsp;1&nbsp;+&nbsp;10&nbsp;=&nbsp;21. Cut through
+    the gap: two unit cubes, half surface 3 each, so
+    <code>1&nbsp;+&nbsp;(3·6&nbsp;+&nbsp;3·2)/21&nbsp;=&nbsp;2.14</code>. Cut at the median, four and four: the
+    right-hand box has to stretch from 0.6 to 10 to take in two triangles from the first cluster, its half surface is
+    19.8, and the cost is <code>1&nbsp;+&nbsp;(2.4·4&nbsp;+&nbsp;19.8·4)/21&nbsp;=&nbsp;5.23</code>. Not cutting
+    costs 8. The good cut goes where the triangles are not. Figure&nbsp;6, left.
+  </p>
+
+  <p>
+    The builder tries sixteen cuts on each axis and keeps the cheapest, which needs one pass over the triangles and
+    one sweep each way over the sixteen bins. The nodes are 32 bytes and a node's two children sit side by side, so
+    testing both is one cache line. Triangles are then sorted into the order of the leaves.
+  </p>
+
+  @@FIG_TREE@@
+
+  <h3>Is it worth it? Measure</h3>
+
+  <p>
+    The answer everybody knows is that a grid is hopeless for a level and a tree is the only choice. This lesson set
+    out to print that, and the measurements would not have it. Figure&nbsp;6, right, is a ray of thirty metres against
+    four meshes:
+  </p>
+
+  <ul>
+    <li>On <strong>even hills</strong> and on the <strong>courtyard</strong>, the tree wins by about one and a
+        half times. The grid was never written with triangles in mind, and builds nearly twenty times faster.</li>
+    <li>On <strong>one teapot in a stadium</strong>, 8.8's own nightmare, the <em>grid wins</em>. Its two guards do
+        it. The floor is oversized, so it goes on the short list that is tested directly. What is left is the
+        teapot, whose cells cover half a metre, and most rays miss that box and stop at once.</li>
+    <li>On <strong>twelve teapots</strong> spread over 120 metres, the grid is <strong>33 times slower</strong>. The
+        cells are sized for a teapot, the box around everything is a street, and each ray walks 273 cells of
+        nothing.</li>
+  </ul>
+
+  <p>
+    So "no one cell size is right" is true, and it bites when there is detail in <em>several</em> places and rays
+    between them. Which is a level. The tree is never far from the best answer on any mesh here, and that is
+    what we are buying: not the fastest structure but the absence of a disaster. If your world really is an even
+    height field, keep the grid. The tree costs ten milliseconds to build, which is nothing once and more than half
+    a frame every frame, and so <code>mesh_collider</code> is static.
+  </p>
+
+  <h3>A nudge on the last bit</h3>
+
+  <p>
+    §4 made the triangle test watertight, and the tree can still leak. Its boxes are a filter in front of the
+    triangles, and a filter that says "no" wrongly loses the hit before the triangle is asked. A ray through the
+    very rim of a triangle passes through the very edge of its box, where the latest entry and the earliest exit are
+    equal, and each was rounded separately. The harness takes 273,616 rays that hit a triangle at its rim and tests
+    the triangle's own box. <strong>18,277 times the box says the ray missed.</strong> Multiply the exit by
+    1.0000005 and it is zero. Every rounding error now falls on the side that costs one wasted test. It is 8.8's
+    contract again: a filter may be wrong in one direction only.
+  </p>
+
+  <h2 id="mesh">8. A shape against a mesh</h2>
+
+  <p>
+    A triangle is convex. That is the reason this is one lesson and not five. Since 8.5, everything in this module
+    asks a shape for its support point and nothing else, and a triangle's support point is the best of three
+    vertices. Six lines of code, and GJK, EPA, the manifold builder and 8.13's cast all work on levels.
+  </p>
+
+  <p>
+    So a shapecast against a mesh is a walk down the tree, with the boxes grown by the mover as in §6, and a
+    <code>cast</code> at each triangle that survives. The walk visits the nearer child first, so that an early hit
+    rules out the farther one unseen. And there is a test worth doing before the cast. A triangle lies in its plane,
+    and the mover cannot reach the triangle before it reaches the plane. How soon it reaches the plane costs one
+    support point and one division; it is the cast's own first Newton step. If that is already later than the best
+    hit so far, skip the triangle. It removes a third of a walking character's casts, 16.7 a move down to 11.5.
+  </p>
+
+  <p>
+    A capsule swept a metre through the courtyard opens 36 boxes and casts at 2.4 of the 12,405 triangles, in
+    6&nbsp;µs. Casting at all of them takes 503. The answers agree to within 0.7&nbsp;mm, and not exactly, and it is
+    worth knowing who is right. In 15 sweeps of 750 the exhaustive search stopped <em>early</em>: GJK's loose lower
+    bound (8.13 §6) made it halt for a triangle that was still clear of the skin. Every time, the tree's box had
+    already ruled that triangle out. The shortcut is also the correction.
+  </p>
+
+  <h3>Which way is out?</h3>
+
+  <p>
+    Resting contact is where a mesh stops behaving like the other shapes. EPA finds the shortest way to separate two
+    overlapping shapes, and for a crate in a solid floor that is up. For a crate in a <em>triangle</em> there are two
+    ways out, because a triangle is flat: up, and down. While the crate's centre is above the plane, up is shorter.
+    The moment it is below, down is, and the solver, handed that normal, helps the crate the rest of the way
+    through the floor. The left of Figure&nbsp;9 shows the answer turning over.
+  </p>
+
+  <p>
+    The level's author had one side in mind. glTF, like the rasterizer since 3.4, says which side is the front: the
+    one from which the vertices run counter-clockwise. So the collider is <strong>one-sided</strong>. A triangle
+    pushes toward its front, and a body whose centre is behind it is not touching it. Rays pass through from behind
+    for the same reason, which is what lets a camera inside a wall see out of it.
+  </p>

@@ -7,9 +7,8 @@ the sole resume key and lesson pages end at Further Reading (CLAUDE.md §9).
 Prose from scratch/l813_body_{a..f}.html, figures from scratch/figs_813.py, and
 every code listing PINNED at writing time — see LISTING_SOURCE. §13's snippets
 were cut from the sources by scratch/gen_l813_body_e.py, once, into the static
-fragment l813_body_e.html, and §18's project tree by scratch/gen_l813_tree.py
-into l813_tree.html, which l813_body_f.html already contains; this builder reads
-the fragments, never the scripts.
+fragment l813_body_e.html; this builder reads the fragments, never the script.
+Module 8's project tree was here until 8.14 landed and moved to its page.
 
 WHY THE PINS MATTER HERE. Eleven listings, four of them new files that Module
 9 will certainly edit (a region query in `sweep` is this lesson's exercise 5,
@@ -218,7 +217,7 @@ DESCRIPTION = (
     "kinematic proxy, steered and never teleported, lets the character push a crate at its own speed; "
     "teleported, it sinks 138 mm into the crate, or walks through it once it is asleep. The controller "
     "tunnels through nothing up to 10,000 m/s. Ships phys/cast.hpp and phys/character.hpp, a three-scene "
-    "demo, and eleven measured sections with 90 checks. Module 8 is complete.")
+    "demo, and eleven measured sections with 90 checks.")
 
 HEAD = """<!DOCTYPE html>
 <html lang="en">
@@ -270,9 +269,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="08-14-scene-queries.html">
       <span class="dir">Next →</span>
-      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider (not yet written)</span>
+      <span class="ttl">8.14 — Scene Queries and a Static Mesh Collider</span>
     </a>
   </nav>
 

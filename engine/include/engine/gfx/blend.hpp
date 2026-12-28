@@ -138,7 +138,7 @@ inline constexpr float k_default_alpha_cutoff = 0.5f;
 ///
 /// The difference only becomes visible when a texel is **averaged with its
 /// neighbours** — by a bilinear filter, or by a mip chain's downsample — and
-/// then it is glaring. See `blend_over_premultiplied` for the arithmetic and the
+/// then it is glaring. See `over_premultiplied` for the arithmetic and the
 /// lesson's §5 for the picture.
 enum class alpha_storage
 {
@@ -183,7 +183,7 @@ struct texel_sample
     /// `alpha_storage`** — the sampler does not un-premultiply, because the
     /// division is lossy at low alpha (at `a = 1/255` it multiplies every
     /// rounding error by 255) and because the compositing arithmetic below wants
-    /// the premultiplied form anyway. See `blend_over_premultiplied`.
+    /// the premultiplied form anyway. See `over_premultiplied`.
     linear_rgb colour{};
 
     /// Coverage, in [0, 1]. **Not** put through any transfer function on its way

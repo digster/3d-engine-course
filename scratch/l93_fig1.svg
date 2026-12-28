@@ -1,0 +1,62 @@
+<svg viewBox="0 0 980 234" role="img" aria-labelledby="p1-t p1-d">
+  <title id="p1-t">Adding one is three steps</title>
+  <desc id="p1-d">Two timelines. On the left thread one reads 7, adds one and writes 8, and then thread two reads 8 and writes 9. On the right both read 7 before either writes, both write 8, and one addition is lost.</desc>
+  <defs>
+    <marker id="e-i-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-grey-p1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="26" y="26" class="sm" text-anchor="start">one after the other: right</text>
+<text x="86" y="50" class="xs muted" text-anchor="middle">thread one</text>
+<text x="246" y="50" class="xs muted" text-anchor="middle">thread two</text>
+<text x="392" y="50" class="xs muted" text-anchor="middle">the number</text>
+<rect x="26" y="60" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="86.0" y="75" class="xs mono" text-anchor="middle">read 7</text>
+<text x="392" y="75" class="xs mono" text-anchor="middle">7</text>
+<rect x="26" y="87" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="86.0" y="102" class="xs mono" text-anchor="middle">add 1</text>
+<text x="392" y="102" class="xs mono" text-anchor="middle">7</text>
+<rect x="26" y="114" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="86.0" y="129" class="xs mono" text-anchor="middle">write 8</text>
+<line x1="148.00" y1="125.00" x2="364.00" y2="125.00" stroke="#8f918a" stroke-width="1.1" marker-end="url(#e-grey-p1)"/>
+<text x="392" y="129" class="xs mono" text-anchor="middle">8</text>
+<rect x="186" y="141" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="246.0" y="156" class="xs mono" text-anchor="middle">read 8</text>
+<text x="392" y="156" class="xs mono" text-anchor="middle">8</text>
+<rect x="186" y="168" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="246.0" y="183" class="xs mono" text-anchor="middle">add 1</text>
+<text x="392" y="183" class="xs mono" text-anchor="middle">8</text>
+<rect x="186" y="195" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="246.0" y="210" class="xs mono" text-anchor="middle">write 9</text>
+<line x1="308.00" y1="206.00" x2="364.00" y2="206.00" stroke="#8f918a" stroke-width="1.1" marker-end="url(#e-grey-p1)"/>
+<rect x="370" y="195" width="44" height="22" rx="3" fill="#5ac878" stroke="#5ac878" stroke-width="1.2" fill-opacity="0.25"/>
+<text x="392" y="210" class="xs mono" text-anchor="middle">9</text>
+<text x="514" y="26" class="sm" text-anchor="start">a little closer together: one is lost</text>
+<text x="574" y="50" class="xs muted" text-anchor="middle">thread one</text>
+<text x="734" y="50" class="xs muted" text-anchor="middle">thread two</text>
+<text x="880" y="50" class="xs muted" text-anchor="middle">the number</text>
+<rect x="514" y="60" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="574.0" y="75" class="xs mono" text-anchor="middle">read 7</text>
+<text x="880" y="75" class="xs mono" text-anchor="middle">7</text>
+<rect x="674" y="87" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="734.0" y="102" class="xs mono" text-anchor="middle">read 7</text>
+<text x="880" y="102" class="xs mono" text-anchor="middle">7</text>
+<rect x="514" y="114" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="574.0" y="129" class="xs mono" text-anchor="middle">add 1</text>
+<text x="880" y="129" class="xs mono" text-anchor="middle">7</text>
+<rect x="674" y="141" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="734.0" y="156" class="xs mono" text-anchor="middle">add 1</text>
+<text x="880" y="156" class="xs mono" text-anchor="middle">7</text>
+<rect x="514" y="168" width="120" height="22" rx="3" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="574.0" y="183" class="xs mono" text-anchor="middle">write 8</text>
+<line x1="636.00" y1="179.00" x2="852.00" y2="179.00" stroke="#8f918a" stroke-width="1.1" marker-end="url(#e-grey-p1)"/>
+<text x="880" y="183" class="xs mono" text-anchor="middle">8</text>
+<rect x="674" y="195" width="120" height="22" rx="3" fill="#f0961e" stroke="#f0961e" stroke-width="1.2" fill-opacity="0.22"/>
+<text x="734.0" y="210" class="xs mono" text-anchor="middle">write 8</text>
+<line x1="796.00" y1="206.00" x2="852.00" y2="206.00" stroke="#8f918a" stroke-width="1.1" marker-end="url(#e-grey-p1)"/>
+<rect x="858" y="195" width="44" height="22" rx="3" fill="#e05c5c" stroke="#e05c5c" stroke-width="1.2" fill-opacity="0.25"/>
+<text x="880" y="210" class="xs mono" text-anchor="middle">8</text>
+</svg>
