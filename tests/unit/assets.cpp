@@ -5,10 +5,14 @@
 #include "check.hpp"
 
 #include <engine/asset/asset_store.hpp>
+#include <engine/ecs/hierarchy.hpp>
+#include <engine/ecs/registry.hpp>
 #include <engine/gfx/gltf.hpp>
 #include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/mesh.hpp>
 #include <engine/gfx/obj.hpp>
+#include <engine/gfx/renderable.hpp>
+#include <engine/math/quat.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -316,4 +320,39 @@ TEST(assets, only_the_shader_formats_on_disk_are_offered)
     (void)dir.write("a.vert.dxil", "x");
     CHECK((shader_formats_in(where.c_str()) & SDL_GPU_SHADERFORMAT_DXIL) != 0u);
     CHECK(shader_formats_in((where + "/not_here").c_str()) == SDL_GPU_SHADERFORMAT_INVALID);
+}
+
+TEST(assets, a_model_put_into_a_world_goes_where_it_is_put)
+{
+    asset_store store{search_path{}};
+    store.paths().add_root("assets");
+    const model_load model = store.load_model("shapes.glb");
+    CHECK(model.ok() && model.meshes.size() > 1);
+    ecs::registry world;
+    const transform at{.position = {3.0f, 0.0f, -2.0f}, .rotation = quat_from_axis_angle({0.0f, 1.0f, 0.0f}, 0.7f), .scale = {2.0f, 2.0f, 2.0f}};
+    const ecs::entity whole = spawn_model(world, store, model, at);
+    const ecs::entity again = spawn_model(world, store, model);
+    ecs::hierarchy tree;
+    (void)tree.rebuild_and_resolve(world);
+
+    std::size_t parts = 0;
+    world.view<ecs::world_transform, renderable, ecs::parent>().each([&](const ecs::world_transform& w, const renderable& r, const ecs::parent& p) {
+        if (p.value != whole) { return; }
+        ++parts;
+        const auto it = std::find(model.meshes.begin(), model.meshes.end(), r.mesh);
+        CHECK(it != model.meshes.end());
+        const mat4 want = parent_from_local(at) * model.placements[static_cast<std::size_t>(it - model.meshes.begin())];
+        for (const vec3 corner : {vec3{0.0f, 0.0f, 0.0f}, vec3{1.0f, 0.0f, 0.0f}, vec3{0.0f, 1.0f, 0.0f}, vec3{0.0f, 0.0f, 1.0f}})
+        {
+            CHECK_NEAR(xyz(w.matrix * point(corner)), xyz(want * point(corner)), 1e-4);
+        }
+    });
+    CHECK_EQ(parts, model.meshes.size());
+
+    // Remove one, and the other is still whole, with the same meshes.
+    CHECK_EQ(ecs::destroy_subtree(world, whole), parts + 1);
+    CHECK(world.alive(again));
+    std::size_t left = 0;
+    world.view<renderable>().each([&](const renderable&) { ++left; });
+    CHECK_EQ(left, parts);
 }

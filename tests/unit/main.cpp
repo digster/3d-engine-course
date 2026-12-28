@@ -120,6 +120,11 @@ int main(int argc, char** argv)
     // SDL sets its log up when somebody first uses it, and two threads doing that at once is a
     // race inside SDL (9.3). So be first, while there is one thread.
     (void)SDL_GetLogPriority(SDL_LOG_CATEGORY_APPLICATION);
+    if (const char* const reason = test::why_not != nullptr ? test::why_not() : nullptr)
+    {
+        std::printf("SKIPPED: %s\n", reason);
+        return 77;
+    }
     int ran = 0;
     int failed = 0;
     const auto start = std::chrono::steady_clock::now();

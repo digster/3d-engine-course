@@ -4,6 +4,7 @@
     python3 tests/mutate.py                      # every mutant, in build/
     python3 tests/mutate.py --only raster        # those whose file has "raster" in it
     python3 tests/mutate.py --groups math phys   # with only some of the tests
+    python3 tests/mutate.py --gpu                # the renderer's, which need a graphics card (9.5)
 
 Lesson 9.2. Coverage says which lines the tests RAN. This says which lines they would
 MISS: each mutant below is one small change of the kind a person makes, the tests are
@@ -97,6 +98,29 @@ MUTANTS = [
     (SRC + "gfx/frame_graph.cpp", "a.store_op = consumed ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;", "a.store_op = SDL_GPU_STOREOP_DONT_CARE;", "a pass's result is thrown away before it is read", ""),
     (SRC + "core/actions.cpp", "return in_range(id) && held_[id.index] != 0u && held_prev_[id.index] == 0u;", "return in_range(id) && held_[id.index] != 0u;", "a press that lasts as long as the key is down", ""),
     (SRC + "phys/character.cpp", "c.velocity = (c.position - start) * (1.0f / h);", "c.velocity = displacement * (1.0f / h);", "a character against a wall reports the speed it asked for", ""),
+    # ---- into the renderer (9.5)
+    (SRC + "gfx/cascade.cpp", "slice_corners(cam, near_d, far_d), casters", "slice_corners(cam, near_d, 0.5f * far_d), casters", "a cascade ends before the next begins", ""),
+    (SRC + "gfx/renderable.cpp", "        (void)ecs::set_parent(world, part, whole);\n", "", "a model's parts stay behind when it is moved", ""),
+]
+
+# These want a graphics card: `--gpu` (Lesson 9.5). The first seven were in the engine on the
+# day the renderer was written, and one of them for twenty lessons.
+WR = SRC + "gfx/world_renderer.cpp"
+GPU_MUTANTS = [
+    (INC + "gfx/gpu_assets.hpp", "std::deque<mesh_slot> meshes_;", "std::vector<mesh_slot> meshes_;", "uploaded meshes move while others are being uploaded", ""),
+    (SRC + "gfx/gpu_skybox.cpp", "raw.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;", "", "the sky faces away from us, and is culled", ""),
+    (WR, "    no_sun.sun_radiance = {0.0f, 0.0f, 0.0f};\n", "", "the sun shines twice, once as a light and once as sky", ""),
+    (SRC + "gfx/shadow.cpp", "int resolution,\n                           float near_plane)\n{\n    near_plane = std::max(near_plane, light.clear);", "int resolution,\n                           float near_plane)\n{", "a lamp cannot shine out of its lantern", ""),
+    (WR, "r.closed && !mirrors(w.matrix)", "r.closed", "a mirrored thing is inside out", ""),
+    (WR, "return a.first > b.first;", "return a.first < b.first;", "glass drawn from the front", ""),
+    (SRC + "gfx/gpu_assets.cpp", "if (s.generation == h.generation() && !s.stale) { return s.mesh", "if (s.generation != 0 && !s.stale) { return s.mesh", "a new mesh in an old slot is drawn as the old one", ""),
+    (SRC + "gfx/gpu_texture.cpp", "source.offset = offset;", "source.offset = 0;", "every side of a sky is the same one", ""),
+    (SRC + "gfx/gpu_assets.cpp", "source->space() == texel_space::srgb", "false", "a colour map uploaded as data", ""),
+    (SRC + "gfx/gpu_skybox.cpp", "SDL_GPU_COMPAREOP_LESS_OR_EQUAL", "SDL_GPU_COMPAREOP_LESS", "the sky is at the far plane, and only nearer things pass", ""),
+    (WR, "frustum_of(cam.clip_from_world)", "frustum_of(camera.clip_from_world)", "only what the camera sees casts a shadow", ""),
+    (WR, "transformed(assets.bounds(r.mesh), w.matrix)", "assets.bounds(r.mesh)", "culled by where it was modelled and not where it is", ""),
+    (WR, "normalised_or(linear_of(w.matrix) * l.direction, l.direction)", "l.direction", "a lamp moves with its entity and does not turn with it", ""),
+    (WR, "if (instances_buffer.size() < bytes)", "if (!instances_buffer.valid())", "the first frame decides how much may ever be drawn at once", ""),
 ]
 
 
@@ -118,17 +142,23 @@ def main():
     ap.add_argument("--only", default="", help="only mutants whose file or description contains this")
     ap.add_argument("--groups", nargs="*", default=[], help="run only these test groups against each mutant")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--gpu", action="store_true", help="the renderer's mutants, against gpu_tests")
     ap.add_argument("--quiet", action="store_true", help="print survivors only")
     args = ap.parse_args()
     build = os.path.abspath(args.build)
 
-    with open(os.path.join(build, "tests", "link.txt"), encoding="utf-8") as fh:
+    with open(os.path.join(build, "tests", "link_gpu.txt" if args.gpu else "link.txt"), encoding="utf-8") as fh:
         parts = fh.read().split("\n")
     objects, libraries = parts[0].split(";"), [p for p in parts[1].split(";") if p]
     unit_flags, unit_dir = flags_of(build, "tests/unit/main.cpp")
-    units = sorted(os.path.join(ROOT, "tests/unit", f) for f in os.listdir(os.path.join(ROOT, "tests/unit")) if f.endswith(".cpp"))
+    folder = os.path.join(ROOT, "tests/gpu" if args.gpu else "tests/unit")
+    units = sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".cpp"))
+    if args.gpu:
+        units.append(os.path.join(ROOT, "tests/unit/main.cpp"))
+        if sys.platform == "linux":
+            os.environ.setdefault("SDL_VIDEODRIVER", "offscreen")
     tmp = tempfile.mkdtemp(prefix="mutate_")
-    wanted = [m for m in MUTANTS if args.only.lower() in (m[0] + " " + m[3]).lower()]
+    wanted = [m for m in (GPU_MUTANTS if args.gpu else MUTANTS) if args.only.lower() in (m[0] + " " + m[3]).lower()]
 
     def run(cmd, cwd, timeout=120):
         try:
@@ -197,7 +227,16 @@ def main():
         code, out = run([unit_flags[0], *link, *libraries, "-o", exe], unit_dir)
         if code != 0:
             return what, known, "does not link", out[:400]
-        code, out = run([exe, *args.groups], ROOT, 60)
+        if args.gpu:   # the program looks for them where it is
+            os.symlink(os.path.join(build, "tests", "shaders"), os.path.join(here, "shaders"))
+        # Three times before it counts as a survivor: a bug that is a race can miss its moment,
+        # on a machine that is busy with the other mutants.
+        for _ in range(3):
+            code, out = run([exe, *args.groups], ROOT, 60)
+            if code != 0:
+                break
+        if code == 77:
+            return what, known, "not run", out.strip()
         if code == 0:
             return what, known, "SURVIVED", ""
         killers = re.findall(r"^FAILED (\S+)", out, re.M)

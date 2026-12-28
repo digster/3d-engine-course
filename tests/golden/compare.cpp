@@ -2,6 +2,7 @@
 //
 //     golden_compare shot.ppm golden.ppm            exit 0 if near enough
 //     golden_compare shot.ppm golden.ppm --write    bless: make the shot the new golden
+//     golden_compare shot.ppm golden.ppm --allow 3  as near as this, for a graphics card (9.5)
 //
 // Lesson 9.2. A golden image is a picture somebody once looked at and said yes to. What it
 // REMEMBERS is a choice. Remember every byte, or a hash of them, and the test fails on the
@@ -18,6 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -83,7 +85,7 @@ int main(int argc, char** argv)
 {
     if (argc < 3)
     {
-        std::puts("usage: golden_compare shot.ppm golden.ppm [--write]");
+        std::puts("usage: golden_compare shot.ppm golden.ppm [--write | --allow STEPS]");
         return 2;
     }
     image shot;
@@ -107,6 +109,7 @@ int main(int argc, char** argv)
         return out.good() ? 0 : 2;
     }
 
+    const double allowed = argc > 4 && std::strcmp(argv[3], "--allow") == 0 ? std::atof(argv[4]) : k_allowed;
     image golden;
     if (!read(argv[2], golden) || golden.width != k_across || golden.height != k_down)
     {
@@ -120,7 +123,7 @@ int main(int argc, char** argv)
     {
         double off = 0.0;
         for (std::size_t c = 0; c < 3; ++c) { off = std::max(off, std::fabs(now[i][c] - static_cast<double>(golden.rgb[i * 3 + c]))); }
-        out_of_line += off > k_allowed ? 1 : 0;
+        out_of_line += off > allowed ? 1 : 0;
         if (off > worst)
         {
             worst = off;
@@ -129,7 +132,7 @@ int main(int argc, char** argv)
     }
     const int bx = static_cast<int>(where) % k_across;
     const int by = static_cast<int>(where) / k_across;
-    std::printf("furthest average: %.3f of a step (%.2f allowed), %d of %d blocks over, worst around pixel (%d, %d)\n", worst, k_allowed,
+    std::printf("furthest average: %.3f of a step (%.2f allowed), %d of %d blocks over, worst around pixel (%d, %d)\n", worst, allowed,
                 out_of_line, k_across * k_down, (2 * bx + 1) * shot.width / (2 * k_across), (2 * by + 1) * shot.height / (2 * k_down));
     if (out_of_line == 0) { return 0; }
     std::printf("    it was (%d %d %d) and is (%.1f %.1f %.1f)\n    %s is the picture as it is now\n", golden.rgb[where * 3],

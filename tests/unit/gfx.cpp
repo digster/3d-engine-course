@@ -6,6 +6,7 @@
 
 #include <engine/gfx/blend.hpp>
 #include <engine/gfx/bloom.hpp>
+#include <engine/gfx/cascade.hpp>
 #include <engine/gfx/cubemap.hpp>
 #include <engine/gfx/draw_order.hpp>
 #include <engine/gfx/frame_graph.hpp>
@@ -13,9 +14,11 @@
 #include <engine/gfx/gpu_device.hpp>
 #include <engine/gfx/hdr.hpp>
 #include <engine/gfx/instancing.hpp>
+#include <engine/gfx/shadow.hpp>
 #include <engine/math/transform.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace engine;
 using test::for_random;
@@ -245,4 +248,41 @@ TEST(gfx, batching_draws_everything_once)
         batch_instances(items, instances, batches);
         CHECK_EQ(instances.size(), items.size());   // asking for all of them is another question
     });
+}
+
+// ---- Shadows, before anything is drawn (Lesson 9.5) ---------------------------------------------
+
+TEST(gfx, the_cascades_cover_what_the_camera_sees)
+{
+    for_random(200, [](rng& r) {
+        const cascade_settings set{.count = 1 + static_cast<int>(r.bits() % 4u), .lambda = r.range(0.0f, 1.0f), .near_d = 0.1f, .far_d = 30.0f};
+        const camera_frustum cam{.world_from_view = parent_from_local({.position = r.vector(20.0f), .rotation = r.rotation()}), .fovy_radians = r.range(0.4f, 1.6f), .aspect = 1.7f};
+        directional_light sun;
+        sun.direction = r.direction();
+        const aabb casters{.min = {-30.0f, -5.0f, -30.0f}, .max = {30.0f, 8.0f, 30.0f}};
+        const cascade_fit fit = fit_cascades(set, sun, cam, casters, 1024);
+        CHECK_EQ(fit.count, set.count);
+        CHECK_NEAR(fit.splits[fit.count - 1], 30.0f, 1e-3);   // they end where the camera's interest does
+
+        // A point the camera sees, and the cascade that is chosen for it by its distance.
+        const float depth = r.range(0.2f, 29.9f);
+        const float high = depth * std::tan(0.5f * cam.fovy_radians);
+        const vec3 seen{r.range(-1.0f, 1.0f) * high * cam.aspect, r.range(-1.0f, 1.0f) * high, -depth};
+        const vec3 at = xyz(cam.world_from_view * point(seen));
+        int i = 0;
+        while (depth > fit.splits[i]) { ++i; }
+        const vec4 clip = fit.cams[i].clip_from_world * point(at);
+        CHECK(std::fabs(clip.x) <= 1.001f && std::fabs(clip.y) <= 1.001f);
+    });
+}
+
+TEST(gfx, nothing_within_a_lamps_clear_radius_is_in_its_shadow_map)
+{
+    local_light lamp{.position = {1.0f, 2.0f, 3.0f}, .range = 10.0f, .casts_shadow = true, .clear = 0.5f};
+    const light_camera cam = fit_cube_face(lamp, cube_face::neg_z, 512);
+    CHECK_EQ(cam.near_plane, 0.5f);
+    CHECK((cam.clip_from_world * point({1.0f, 2.0f, 2.6f})).z < 0.0f);   // 0.4 away: clipped
+    CHECK((cam.clip_from_world * point({1.0f, 2.0f, 2.4f})).z > 0.0f);
+    lamp.kind = local_light_kind::spot;
+    CHECK_EQ(fit_spot(lamp, 512).near_plane, 0.5f);
 }

@@ -116,6 +116,10 @@ std::uint32_t& current_seed();
 /// `--seed N` on the command line, or 0.
 std::uint32_t only_seed();
 
+/// For tests that need something this machine may not have: set it to a function that returns
+/// why they cannot run, or nullptr. Then nothing runs and the program exits with 77, "skipped".
+inline const char* (*why_not)() = nullptr;
+
 /// Run `body(rng&)` with `count` different seeds, stopping at the first that fails.
 template <std::invocable<rng&> Body>
 void for_random(int count, Body&& body)

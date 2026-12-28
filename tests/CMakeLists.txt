@@ -76,19 +76,42 @@ endforeach()
 add_test(NAME unit.every_group_is_listed COMMAND engine_tests --groups ${engine_test_groups})
 set_tests_properties(unit.every_group_is_listed PROPERTIES LABELS unit)
 
-# For tests/mutate.py: how this program was linked, so that it can be linked again with one
-# object swapped. Makefiles and Ninja only, like compile_commands.json, which it also needs.
-if(NOT CMAKE_CONFIGURATION_TYPES)
-    set(link_line "$<TARGET_LINKER_FILE:engine>;$<TARGET_LINKER_FILE:imgui>;$<TARGET_LINKER_FILE:SDL3::SDL3>;-Wl,-rpath,$<TARGET_FILE_DIR:SDL3::SDL3>;-pthread")
-    file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link.txt
-         CONTENT "$<TARGET_OBJECTS:engine_tests>\n${link_line}\n" TARGET engine_tests)
-endif()
-
 # How a program ends, which is a test no test program can make of itself (Lesson 9.4).
 add_executable(teardown teardown.cpp)
 target_link_libraries(teardown PRIVATE engine::engine)
 engine_set_warnings(teardown STRICT)
 add_test(NAME teardown COMMAND teardown)
+
+# ---- The renderer's own (Lesson 9.5) ---------------------------------------------
+#
+#     ctest --test-dir build -L gpu
+#
+# These need a graphics card and the compiled shaders. Without either they exit with 77 and
+# ctest says "Skipped", which is not "Passed": read the word. SDL's `offscreen` driver needs no
+# display, so they run on a machine that has a card and no screen.
+file(GLOB gpu_test_sources CONFIGURE_DEPENDS gpu/*.cpp)
+add_executable(gpu_tests unit/main.cpp ${gpu_test_sources})
+target_link_libraries(gpu_tests PRIVATE engine::engine)
+engine_set_warnings(gpu_tests STRICT)
+engine_use_shaders(gpu_tests)
+add_test(NAME gpu.renderer COMMAND gpu_tests)
+set_tests_properties(gpu.renderer PROPERTIES LABELS gpu SKIP_RETURN_CODE 77)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_tests_properties(gpu.renderer PROPERTIES ENVIRONMENT SDL_VIDEODRIVER=offscreen)
+endif()
+
+# For tests/mutate.py: how the two programs were linked, so that they can be linked again with
+# one object swapped. Makefiles and Ninja only, like compile_commands.json, which it also needs.
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    set(link_line "$<TARGET_LINKER_FILE:engine>;$<TARGET_LINKER_FILE:imgui>;$<TARGET_LINKER_FILE:SDL3::SDL3>;-Wl,-rpath,$<TARGET_FILE_DIR:SDL3::SDL3>;-pthread")
+    foreach(pair IN ITEMS "engine_tests link.txt" "gpu_tests link_gpu.txt")
+        separate_arguments(pair)
+        list(GET pair 0 program)
+        list(GET pair 1 file)
+        file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${file}
+             CONTENT "$<TARGET_OBJECTS:${program}>\n${link_line}\n" TARGET ${program})
+    endforeach()
+endif()
 
 # ---- Pictures (Lesson 9.2) ---------------------------------------------------------
 #
@@ -108,8 +131,8 @@ add_executable(golden_compare golden/compare.cpp)
 engine_set_warnings(golden_compare STRICT)
 add_custom_target(bless)
 
-function(engine_golden name demo args)
-    set(run ${CMAKE_COMMAND} -DDEMO=$<TARGET_FILE:${demo}> "-DARGS=${args}" -DCOMPARE=$<TARGET_FILE:golden_compare>
+function(engine_golden name demo args)   # and then any -DVIDEO= or -DALLOW= for run.cmake
+    set(run ${CMAKE_COMMAND} -DDEMO=$<TARGET_FILE:${demo}> "-DARGS=${args}" -DCOMPARE=$<TARGET_FILE:golden_compare> ${ARGN}
             -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/golden/${name}.ppm -DSHOT=${CMAKE_CURRENT_BINARY_DIR}/${name}.ppm)
     add_test(NAME golden.${name} COMMAND ${run} -P ${CMAKE_CURRENT_SOURCE_DIR}/golden/run.cmake)
     set_tests_properties(golden.${name} PROPERTIES LABELS golden)
@@ -130,5 +153,16 @@ engine_golden(bodies     bodies     "--t 2")                                    
 engine_golden(ragdoll    ragdoll    "--t 1")                                         # 8.10 to 8.12
 engine_golden(character  character  "--auto --t 6")                                  # 8.13
 engine_golden(courtyard  queries    "--auto --t 5")                                  # 8.14
+
+# One that a graphics card draws (Lesson 9.5). Cards may round as they like, and put the samples
+# of a pixel where they like, so this one may be out by three whole steps, and by those rules
+# only: remove any one thing from the frame and it is out by twenty at least.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(video -DVIDEO=offscreen)
+else()
+    set(video -DVIDEO=)   # whatever the system has: there is a screen, or there is no card either
+endif()
+engine_golden(world world "" ${video} -DALLOW=3)
+set_tests_properties(golden.world PROPERTIES LABELS gpu SKIP_REGULAR_EXPRESSION "SKIPPED")
 
 engine_copy_dlls()   # last: it looks at every program made above
