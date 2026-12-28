@@ -74,7 +74,7 @@ COMMENT_CMAKE = re.compile(r"^\s*#")
 
 # A lesson whose code landed in commits of its own BEFORE the "Add Lesson" one (Module 9
 # does this, one commit per logical change): the commit to measure its code from.
-CODE_SINCE = {"9.1": "cb4a009"}
+CODE_SINCE = {"9.1": "cb4a009", "9.2": "b14a33b"}
 
 SECTION_RE = re.compile(r"(?=<h2\b)")
 DROP_BLOCKS = re.compile(

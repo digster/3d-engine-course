@@ -476,7 +476,8 @@
     "8.12": "08-12-ragdolls.html",
     "8.13": "08-13-character-controller.html",
     "8.14": "08-14-scene-queries.html",
-    "9.1": "09-01-hardening-the-build.html"
+    "9.1": "09-01-hardening-the-build.html",
+    "9.2": "09-02-testing-strategy.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

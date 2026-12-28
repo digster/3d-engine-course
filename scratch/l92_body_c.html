@@ -1,0 +1,114 @@
+  <h2 id="listings">12. Complete code listings</h2>
+
+  <div class="tbl-scroll">
+  <table>
+    <caption class="visually-hidden">File manifest for Lesson 9.2</caption>
+    <thead><tr><th>path</th><th></th><th>purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>tests/unit/check.hpp</code>, <code>main.cpp</code></td><td>new</td><td>the framework, and the runner</td></tr>
+      <tr><td><code>tests/unit/math.cpp</code>, <code>raster.cpp</code>, <code>gfx.cpp</code>, <code>anim.cpp</code></td><td>new</td><td>mathematics, the rasterizer, everything after it, and poses</td></tr>
+      <tr><td><code>tests/unit/phys.cpp</code>, <code>core.cpp</code>, <code>assets.cpp</code>, <code>audio.cpp</code></td><td>new</td><td>physics, the ECS and input, the loaders, the mixer</td></tr>
+      <tr><td><code>tests/golden/compare.cpp</code>, <code>run.cmake</code></td><td>new</td><td>draws a demo's picture and compares it</td></tr>
+      <tr><td><code>tests/golden/*.ppm</code></td><td>new</td><td>twelve pictures of 64&nbsp;×&nbsp;36; made by <code>--target bless</code></td></tr>
+      <tr><td><code>tests/mutate.py</code></td><td>new</td><td>fifty bugs</td></tr>
+      <tr><td><code>tests/CMakeLists.txt</code></td><td>modified</td><td>nine unit tests and twelve pictures for <code>ctest</code></td></tr>
+      <tr><td><code>CMakeLists.txt</code></td><td>modified</td><td><code>compile_commands.json</code></td></tr>
+      <tr><td><code>cmake/BuildRules.cmake</code></td><td>modified</td><td><code>-ffp-contract=off</code></td></tr>
+      <tr><td><code>cmake/EngineHelpers.cmake</code>, <code>demos/CMakeLists.txt</code></td><td>modified</td><td><code>SDL3.dll</code> next to every program on Windows</td></tr>
+      <tr><td><code>engine/include/engine/gfx/instancing.hpp</code>, <code>engine/src/gfx/instancing.cpp</code></td><td>modified</td><td>an empty list means none</td></tr>
+      <tr><td><code>engine/src/phys/character.cpp</code></td><td>modified</td><td>without the line that did nothing</td></tr>
+      <tr><td><code>.gitattributes</code></td><td>new</td><td>pictures are not text</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td>modified</td><td>the tests, also under the sanitizers</td></tr>
+      <tr><td><code>scratch/verify_92.py</code></td><td>new</td><td>the harness: @@CHECKS@@ checks in eight parts</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    The goldens are the one thing here you cannot type. Build, then run <code>cmake --build build --target bless</code>, and
+    look at the twelve pictures in <code>build/tests/</code> before you believe the ones in <code>tests/golden/</code>.
+  </p>
+
+@@LISTINGS@@
+
+  <h2 id="build">13. Build &amp; run</h2>
+
+  <p>Linux and macOS:</p>
+
+  <pre><code class="lang-bash">cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+ctest --test-dir build --output-on-failure
+python3 tests/mutate.py</code></pre>
+
+  <p>Windows, from a Developer PowerShell:</p>
+
+  <pre><code class="lang-powershell">cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
+
+  <p>
+    <code>mutate.py</code> needs Makefiles or Ninja, which Visual Studio's generator is not. On Windows, use
+    <code>-G Ninja</code> with a compiler that takes GCC's options, or leave it to CI's Linux machines.
+  </p>
+
+  <h3>Expected result</h3>
+
+  <pre><code class="lang-text">13/27 Test #13: unit.phys ..........................   Passed    0.04 sec
+...
+27/27 Test #19: golden.lantern .....................   Passed    1.17 sec
+
+100% tests passed, 0 tests failed out of 27
+
+Total Test time (real) =   1.29 sec</code></pre>
+
+  <p>
+    And <code>mutate.py</code>, after three quarters of a minute on four cores, prints fifty lines and
+    <code>49 of 50 caught; 1 survived</code>, with the reason. Now break something yourself. Change a sign anywhere in
+    <code>engine/src</code>, build, and see who notices. If nobody does, you have found the next test.
+  </p>
+
+  <p>
+    The harness takes a part at a time, <code>python3 scratch/verify_92.py --suite --golden</code> for one, and all eight
+    parts together are @@CHECKS@@ checks.
+  </p>
+
+  <h2 id="recap">14. Recap &amp; next</h2>
+
+  <p>
+    The engine has a test suite that is green when nothing is wrong. Its answers come from laws, from slower programs, from
+    paper, and from twelve pictures somebody looked at. Its inputs are random, repeatable, and rounded to whole numbers
+    where people round. It has been tested in its turn: fifty planted bugs, of which the first version missed
+    twenty-three, most of them in code it was running. Going down that list was worth more than the score. It found a line
+    that did nothing and a function that could not tell “none” from “all”. And on its first morning on another kind of
+    processor, it found rays falling through the floor, and on Windows it found that nothing had ever started.
+  </p>
+
+  <p>
+    There is one thing in this engine that none of it can hold: the mixer runs on a thread of its own. The test that a
+    voice never starts at full gain works by running that thread as fast as it will go and hoping. A test that hopes is
+    not yet a test.
+  </p>
+
+  <p>
+    <strong>Next: 9.3 — Multithreading: Data Hazards and Safety Rules.</strong> What two threads may do to the same memory,
+    what the compiler and the processor may do to <em>you</em>, and the tool that finds a race that did not happen.
+  </p>
+
+  <h2 id="reading">15. Further reading</h2>
+
+  <ul class="reading">
+    <li>Koen Claessen and John Hughes, <em>QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs</em>, ICFP
+        2000: where testing laws on random input comes from, and still the best introduction.</li>
+    <li>R. DeMillo, R. Lipton and F. Sayward, <em>Hints on Test Data Selection: Help for the Practicing Programmer</em>,
+        IEEE Computer, 1978: mutation testing, and the argument for why small bugs stand for large ones.</li>
+    <li>Bruce Dawson, <a href="https://randomascii.wordpress.com/2013/07/16/floating-point-determinism/">Floating-Point
+        Determinism</a>: fused multiply-add and the other reasons two machines differ, by somebody who shipped games with
+        them.</li>
+    <li>Sven Woop, Carsten Benthin and Ingo Wald, <a href="https://jcgt.org/published/0002/01/05/">Watertight Ray/Triangle
+        Intersection</a>, JCGT 2013: the ray test of 8.14, whose argument §5.4 broke.</li>
+    <li>Microsoft, <a href="https://devblogs.microsoft.com/cppblog/the-fpcontract-flag-and-changes-to-fp-modes-in-vs2022/">The
+        /fp:contract flag and changes to FP modes in VS2022</a>; GCC,
+        <a href="https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html">Optimize Options</a>, for
+        <code>-ffp-contract</code>.</li>
+    <li>LLVM, <a href="https://llvm.org/docs/LibFuzzer.html">libFuzzer</a>, for exercise 3.</li>
+  </ul>

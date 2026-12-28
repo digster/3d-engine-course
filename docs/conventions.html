@@ -4469,6 +4469,13 @@
         <tr><td>Every rule has a program that breaks it</td><td><code>tests/build_rules/</code></td>
             <td>A flag can be deleted and nothing breaks. The test looks for the compiler&rsquo;s words, never a flag&rsquo;s
                 name.</td></tr>
+        <tr><td><strong>The arithmetic is the arithmetic that was written</strong></td><td><code>cmake/BuildRules.cmake</code></td>
+            <td><code>-ffp-contract=off</code> (9.2). Fusing leaves one of two products unrounded, and then
+                <code>a*b - c*d</code> is not exactly <code>-(c*d - a*b)</code>, on which 8.14&rsquo;s ray test depends.</td></tr>
+        <tr><td><strong>A test is true on every machine</strong> unless something is broken</td><td><code>tests/unit/</code></td>
+            <td>9.2. Timings, struct sizes and hashes of pictures belong in a lesson&rsquo;s harness.</td></tr>
+        <tr><td>A golden picture is 64&times;36 averages, and somebody looked at it</td><td><code>tests/golden/</code></td>
+            <td>A hash passes on one computer. <code>--target bless</code>, and read the diff.</td></tr>
         <tr><td><code>git clang-format</code>, on changed lines only</td><td><code>.clang-format</code></td>
             <td>The settings describe the code there is.</td></tr>
       </tbody>

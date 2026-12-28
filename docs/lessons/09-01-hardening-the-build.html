@@ -45,9 +45,9 @@
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-02-testing-strategy.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.2 — A Testing Strategy for Engine Code (not yet written)</span>
+      <span class="ttl">9.2 — A Testing Strategy for Engine Code</span>
     </a>
   </nav>
 
@@ -1049,6 +1049,13 @@ engine_build_rule(loses_digits &quot;Werror=conversion|Werror,-W[a-z-]*conversio
   <p>
     <strong>Cause:</strong> an index out of range, and the library's checks did their job. <strong>Fix:</strong> run it in
     a debugger and go up the stack to the first function of ours.
+  </p>
+
+  <h3>“undefined reference to typeinfo for engine::app”</h3>
+  <p>
+    <strong>Cause:</strong> your program was compiled with RTTI and the engine without, and your class derives from one of
+    the engine's. <strong>Fix:</strong> <code>-fno-rtti</code> for your program too. Inside this repository
+    <code>cmake/BuildRules.cmake</code> does it. Lesson 9.12 has to say so to everybody outside it.
   </p>
 
   <h3>CI is red and your machine is green</h3>
@@ -11406,9 +11413,9 @@ ctest --test-dir build -C RelWithDebInfo --output-on-failure</code></pre>
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-02-testing-strategy.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.2 — A Testing Strategy for Engine Code (not yet written)</span>
+      <span class="ttl">9.2 — A Testing Strategy for Engine Code</span>
     </a>
   </nav>
 

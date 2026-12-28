@@ -466,6 +466,7 @@ sub-headings, which are not repeated here.
 - Lesson 7.7b's tooling notes (2026-09-30)
 - What a second platform finds (December 2026 review)
 
-### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (1)
+### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (2)
 
 - Lesson 9.1: what a flag does not say
+- Lesson 9.2: what a test is worth

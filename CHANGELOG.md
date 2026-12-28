@@ -127,6 +127,14 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.2 (written 2026-12-28).** The engine has tests.
+[9.2](docs/lessons/09-02-testing-strategy.html) adds 76 unit tests and twelve golden pictures to `ctest`, and
+`tests/mutate.py`, which plants fifty bugs to see whether the tests notice. They found four things to fix. On Windows no program
+started unless `SDL3.dll` was copied by hand; the build does it now. On ARM
+machines, Macs included, one ray in twenty-four aimed at the edge between two triangles passed between them; the whole
+program is now built with `-ffp-contract=off`. `batch_instances` drew everything when nothing was visible: an empty list
+now means none, and calling it without a list means all. And the character controller lost a line that did nothing.
+
 **9.1 (written 2026-12-28).** The build keeps the rules the documents only stated.
 [9.1](docs/lessons/09-01-hardening-the-build.html) switches exceptions and RTTI off in everything of ours, turns on
 ten more warnings and makes them errors in CI (`-DENGINE_WERROR=ON`), has the standard library check every index

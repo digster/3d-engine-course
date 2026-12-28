@@ -5,6 +5,33 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  empty_is_none: AN EMPTY LIST MEANS NONE. "ALL OF THEM" IS ANOTHER FUNCTION.
+        (9.2.) batch_instances(items, {}, ...) drew everything when everything was culled, from 6.16 to 9.2.
+  dlls: WINDOWS NEEDS SDL3.dll BESIDE EVERY PROGRAM: engine_copy_dlls() ENDS EACH CMakeLists THAT MAKES ONE.
+        (9.2.) cmake/EngineHelpers.cmake. A new directory with executables calls it last. Until 9.2 nothing did
+        it and CI, which only compiled there, was green. Exit code 0xc0000135 is "DLL not found".
+  fp_contract: -ffp-contract=off IN THE WHOLE PROGRAM: a*b - c*d IS EXACTLY -(c*d - a*b).
+        (9.2.) cmake/BuildRules.cmake. ARM always has fused multiply-add and GCC and Clang use it unasked; with
+        one product unrounded, 8.14's two neighbours can both refuse a ray on their edge (4.2 % of rays aimed at
+        an edge, on every Mac, since 8.14). VS2022 does not contract unless told. 9 % of the software render, 5 %
+        of physics where there is an fma instruction. Also what made ragdoll, character and courtyard differ
+        between machines. Test: math.swapping_the_two_sides_only_changes_the_sign, which can only fail where
+        there is something to fuse.
+  goldens: A GOLDEN IS 64 x 36 BLOCK AVERAGES, 0.75 OF A STEP, AND SOMEBODY LOOKED AT IT.
+        (9.2.) tests/golden/*.ppm, `cmake --build build --target bless`, look at the diff. One rounding of a
+        whole step costs 0.5, scattered last bits under 0.02, one wrong pixel about 4. No demo that prints a time. A picture must survive
+        `verify_92.py --elsewhere` (another platform's sinf): physics does until things land. *.ppm is `binary` in
+        .gitattributes, or Windows rewrites the ones without a zero byte.
+  mutation: A NEW TEST IS WORTH WHAT IT CATCHES: tests/mutate.py PLANTS BUGS AND NAMES THE SURVIVORS.
+        (9.2.) Fifty entries (file, old, new, what, reason if known to be harmless); swaps one object before
+        libengine.a; 45 s on four cores; needs Makefiles or Ninja (compile_commands.json, tests/link.txt). Add an
+        entry with each subsystem. "stale" means the line has been rewritten: re-plant it. Not in CI.
+  tests: A TEST IS TRUE ON EVERY MACHINE UNLESS SOMETHING IS BROKEN. MEASUREMENTS STAY IN THE HARNESS.
+        (9.2.) tests/unit/<group>.cpp, one ctest per group, `engine_tests group.name --seed N`. No timings, no
+        struct sizes, no hashes of pictures. Prefer a law or a slower twin on random input (for_random) to an
+        example; take expected numbers from outside the program. Tolerances are worked out and written down.
+        Every bug that got out comes back as a test, written first. A lesson from 9.2 on adds its regression-worthy
+        checks to tests/unit and its numbers to scratch/verify_NN.
   checked_stl: THE STANDARD LIBRARY CHECKS EVERY INDEX EXCEPT IN Release.
         (9.1.) _GLIBCXX_ASSERTIONS, _LIBCPP_HARDENING_MODE_FAST, _MSVC_STL_HARDENING. No ABI change, 1-4 % of
         time, 75 KB of messages. Never _GLIBCXX_DEBUG or _ITERATOR_DEBUG_LEVEL by halves: those change layouts.

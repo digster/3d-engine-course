@@ -3085,3 +3085,5 @@ Produced Lesson 8.14 — Scene Queries and a Static Mesh Collider (Module 8, com
 Produced Lesson 6.19 — The Rest of a Material (Module 6, complete again; Modules 0 to 8 are done).
 
 Produced Lesson 9.1 — Hardening the Build.
+
+Produced Lesson 9.2 — A Testing Strategy for Engine Code.

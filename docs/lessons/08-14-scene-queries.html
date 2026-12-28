@@ -615,7 +615,9 @@
     walks the edge from p to q and the other from q to p. The two results are the same two products subtracted the
     other way round, so they are exact negatives, down to the last bit. If one says the ray is outside, the other
     says inside. This is Woop, Benthin and Wald's <em>watertight</em> test, and in 90,000 shots the ball let nothing
-    out. 2.2 needed a tie-break, the top-left rule, because a pixel on an edge must be painted once. A query does
+    out. (On x86-64, that is. On a Mac it leaked until <a href="09-02-testing-strategy.html#break">Lesson 9.2</a>, because
+    the compiler there quietly leaves one of the two products unrounded, and then they are not exact negatives. The cure
+    is one build flag, <code>-ffp-contract=off</code>. If you are on ARM, set it now.) 2.2 needed a tie-break, the top-left rule, because a pixel on an edge must be painted once. A query does
     not. It wants the nearest hit, and finding it twice is finding it.
   </p>
 

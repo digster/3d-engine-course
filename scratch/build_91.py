@@ -227,9 +227,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-02-testing-strategy.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.2 — A Testing Strategy for Engine Code (not yet written)</span>
+      <span class="ttl">9.2 — A Testing Strategy for Engine Code</span>
     </a>
   </nav>
 

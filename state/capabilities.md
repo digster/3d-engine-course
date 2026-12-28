@@ -5,6 +5,16 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
+    tests/unit/ (check.hpp: TEST, CHECK, CHECK_EQ, CHECK_NEAR, rng, for_random; main.cpp: groups, names, --seed,
+    --shuffle, --list; eight groups); tests/golden/ (compare.cpp, run.cmake, twelve .ppm, `bless`);
+    tests/mutate.py. ctest: 27 tests in 1.3 s; unit tests on four toolchains and under ASan and UBSan.
+    50 mutants: 27 caught by the first 45 tests, 49 now, one known to be harmless. Coverage 31 % of engine/src,
+    39 % without GPU, window and UI.
+    ENGINE CHANGES: batch_instances' empty list means none, and an overload means all; character.cpp loses
+    `stepped`, which did nothing; -ffp-contract=off; compile_commands.json on; engine_copy_dlls.
+    scratch/verify_92.py: eight parts (--suite --census --mutants --coverage --golden --pictures --fused --elsewhere).
+
   - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
     cmake/BuildRules.cmake (new); engine_set_warnings STRICT, engine_system_headers; ENGINE_WERROR;
     tests/ (new) with six build-rule tests, `ctest --test-dir build`; .clang-format fitted to the code (2.2 % of

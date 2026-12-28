@@ -4,6 +4,14 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.2 A Testing Strategy for Engine Code. )
+         FOUND BY THE TESTS: rays falling between two triangles on every ARM machine (fused multiply-add); an empty
+         visible list drew everything; a dead line in the character controller; SDL3.dll beside no program on Windows,
+         since Lesson 0.4 (0.4 and 5.1 have a note now). REFUTED: "34 harnesses exist only on
+         the author's machine" (53 pins are tracked; 40 build); "2 of verify_813's checks fail here" is chaos, not a
+         bug; my own first suite was good (27 of 50). scratch/verify_review.cpp is superseded: its checks are in
+         tests/unit/{assets,audio}.cpp, and CI no longer runs it.
+
 updated: 2026-12-28 (9.1 Hardening the Build. )
          REFUTED BY MEASUREMENT: -fno-exceptions stops a passing exception (it does not, and disables noexcept);
          exceptions are slow (level or faster when nothing fails, ~1 us when something does); RTTI costs

@@ -189,7 +189,7 @@ untangled was the one file that had never been given a home: `src/main.cpp`, at 
 │   │                       #   course did not write the bytes of
 │   └── uv_grid.png         # 4.7: a colour per corner, so ORIENTATION is machine-
 │                           #   readable; gridlines, an arrow, a checkerboard
-├── tests/                  # unit tests (math first — it is the most testable layer)
+├── tests/                  # ctest: unit/, golden/, build_rules/; mutate.py tests the tests (9.1, 9.2)
 └── third_party/            # stb, ImGui, cgltf. SDL3 arrives via FetchContent.
 ```
 
@@ -1953,6 +1953,8 @@ within the public API, since 5.2:
 under test. `core` may not include `gfx`. Nothing in `engine/` may include from `demos/`. A
 cycle here is a design error, not an inconvenience to work around.
 
+**Lesson 9.2 split measuring from testing.** `scratch/verify_NN` is a lesson's laboratory notebook: it may time things, hash things and be wrong next year. `tests/` must be true on every machine. `tests/unit/` is one program with a ctest per group, linked against the public API like a demo; `tests/golden/` runs real demos with `--shot` and compares 64 x 36 averages; `tests/mutate.py` tests the tests, by compiling one changed file and placing its object before `libengine.a`, so the linker never pulls in the real one. `cmake/BuildRules.cmake` gained `-ffp-contract=off`, which the watertight ray test of 8.14 depends on.
+
 **Lesson 9.1 moved the build's rules out of the style guide.** The order in the root `CMakeLists.txt` is now load-bearing twice: third-party targets, then `engine_system_headers`, then `cmake/BuildRules.cmake`, then `engine/`, `demos/`, `tests/`. `BuildRules` works at DIRECTORY scope, so a new target anywhere below obeys it without calling anything; `engine_set_warnings` stays per target, because the library is `STRICT` and the programs are not. `tests/` is for `ctest`; a file in `tests/build_rules/` is a program that must fail to compile, built by the real build with the real flags. Exceptions are off program-wide because a throw that crosses code without them is not stopped by it.
 
 **Lesson 6.19 made a material a set of pictures.** `gfx/gltf.cpp` still only DESCRIBES: `gltf_scene_data::images` holds each image as a path or as encoded bytes, and a material's five `gltf_texture_ref`s index it. `asset/asset_store.cpp` is where a slot becomes a texture and so where the colour space is decided (`load_model_texture`; an embedded image is resident as `model.glb:imageN`). `material` carries the handles and factors; `bind_surface_maps` resolves them for the rasterizer's `fill_style`, and `gpu_surface_maps` carries them for `gpu_draw_item`, where a null map is replaced by the renderer's white texel, so no shader flag exists to disagree with a pointer. A primitive over 65,536 vertices leaves the parser as several (`cut_into_pieces`), so `mesh_data` and every index buffer stay 16-bit and nothing downstream knows. No program draws a glTF through the GPU renderer yet: that is 9.5's.
@@ -3442,11 +3444,17 @@ Since Lesson 5.1 there is a documented procedure, and it is not optional for any
 
 ### Tests
 
-**The engine has no automated test suite yet.** Each lesson verifies itself with a harness
-(`scratch/verify_NN.cpp`, shipped on the page as a listing), but nothing reruns them, and there is
-no `tests/` directory or CTest target. Module 9's testing lesson (planned to move to the front of
-the module) adds one — starting with `math`, which is pure and underpins everything, and promoting harness
-slices into regression tests. The authoring checkers do have tests: `docs/_template/tests/`.
+`ctest --test-dir build --output-on-failure` runs everything there is, in a second and a half (Lesson 9.2):
+
+| label | what | when it is red |
+| --- | --- | --- |
+| `unit` | `engine_tests`, one process per group in `tests/unit/` | run `build/tests/engine_tests group.name --seed N` with the seed it printed |
+| `golden` | twelve demos' pictures against `tests/golden/` | look at `build/tests/<name>.ppm`; if it is right, `cmake --build build --target bless` |
+| (none) | `build_rules.*`, programs that must not compile (9.1) | a flag has gone from `cmake/` |
+
+`python3 tests/mutate.py` plants fifty bugs and lists the ones no test notices; run it after adding a
+subsystem, and add a bug for it. A lesson's harness (`scratch/verify_NN`) measures, and is not run again.
+The authoring checkers do have tests: `docs/_template/tests/`.
 
 ---
 

@@ -1,0 +1,202 @@
+§3  THE SUITE
+------------------------------------------------------------------------------
+    anim       5 tests   122 lines     2,735 checks       4 ms
+  [PASS] A: anim passes
+    assets    10 tests   318 lines       190 checks      80 ms
+  [PASS] A: assets passes
+    audio      7 tests   154 lines   193,383 checks      37 ms
+  [PASS] A: audio passes
+    core       7 tests   251 lines   203,072 checks      11 ms
+  [PASS] A: core passes
+    gfx       10 tests   248 lines    79,370 checks       9 ms
+  [PASS] A: gfx passes
+    math      11 tests   163 lines    12,988 checks       9 ms
+  [PASS] A: math passes
+    phys      14 tests   399 lines     9,872 checks      45 ms
+  [PASS] A: phys passes
+    raster    12 tests   344 lines    62,980 checks      56 ms
+  [PASS] A: raster passes
+  [PASS] A: in twelve other orders as well: no test needs another to have run
+  [PASS] A: --seed runs one repetition of a random test
+    the framework is 231 lines that are not comments; the tests are 1999 in all
+    everything, by ctest: 0 tests failed out of 27, 1.2 s
+  [PASS] A: and ctest agrees
+§6  WHAT A GOLDEN FORGIVES
+------------------------------------------------------------------------------
+    nothing                                               0 bytes differ   furthest average  0.500   same picture
+  [PASS] E: nothing: forgiven
+    one byte in a hundred, up or down by a step       3,834 bytes differ   furthest average  0.536   same picture
+  [PASS] E: one byte in a hundred, up or down by a step: forgiven
+    all of it one step brighter                     370,624 bytes differ   furthest average  1.490   CHANGED
+  [PASS] E: all of it one step brighter: noticed
+    all of it one pixel to the right                 33,866 bytes differ   furthest average 24.946   CHANGED
+  [PASS] E: all of it one pixel to the right: noticed
+    one pixel missing its red                             1 bytes differ   furthest average  3.984   CHANGED
+  [PASS] E: one pixel missing its red: noticed
+    twelve goldens are 83,100 bytes in the repository
+§1  THE HARNESSES THE PAGES HAVE PRINTED
+------------------------------------------------------------------------------
+    5.4    does not build  ‘specular’ in namespace ‘engine’ does not name a type; did you mean ‘specular_te
+    5.6    does not build  scene_layouts.hpp: No such file or directory
+    5.7    does not build  ecs_probe.hpp: No such file or directory
+    5.9    does not build  hier_probe.hpp: No such file or directory
+    5.11   does not build  cannot convert ‘engine::mat3’ to ‘float’ in initialization
+    5.12   does not build  cannot convert ‘engine::mat3’ to ‘float’ in initialization
+    6.1    does not build  ‘struct engine::material_uniforms’ has no member named ‘specular’; did you mean 
+    6.2    does not build  ‘specular’ in namespace ‘engine’ does not name a type; did you mean ‘specular_te
+    6.8    does not build  engine/gfx/bounds.hpp: No such file or directory
+    6.9    does not build  engine/gfx/bounds.hpp: No such file or directory
+    6.16   does not build  engine/gfx/bounds.hpp: No such file or directory
+    8.5    does not build  cannot convert ‘const engine::phys::obb*’ to ‘engine::phys::convex::face_fn’ {ak
+    8.6    does not build  cannot convert ‘const engine::phys::obb*’ to ‘engine::phys::convex::face_fn’ {ak
+    5.5    fails           a picture hashed on another machine   0.0 s
+    5.8    fails           a picture hashed on another machine   0.0 s
+    5.10   fails           a picture hashed on another machine   0.0 s
+    6.3    fails           a picture hashed on another machine   0.6 s
+    6.4    fails           a picture hashed on another machine   3.3 s
+    6.5    fails           a struct that has grown since, and that picture   0.0 s
+    6.6    fails           a picture hashed on another machine   0.0 s
+    6.7    fails           a struct that has grown since, and that picture   0.0 s
+    6.10   fails           a picture hashed on another machine   0.0 s
+    6.11   fails           a picture hashed on another machine   1.0 s
+    6.12   fails           a picture hashed on another machine   0.3 s
+    6.13   fails           a picture hashed on another machine   0.3 s
+    6.14   fails           a picture hashed on another machine   0.4 s
+    6.15   fails           a picture hashed on another machine   7.0 s
+    6.18b  fails           the order of the list changes the last bits of the picture   5.4 s
+    7.2    fails           because the shared trig is most of the cheaper spelling's time   0.9 s
+    7.3    fails           D.3  both drift, and the matrix drifts further; G.1  the recurrence is faster than two transcendentals   0.7 s
+    7.7    fails           I.6  a clock that grows makes the wrap grow with it   0.8 s
+    8.8    fails           D: deduplicating costs a fifth of the broadphase or more; F: a three-multiply function is mostly call overhead   18.0 s
+    8.10   fails           warm starting needs fewer iterations than cold; a guess that is wrong by 2x costs more iterations than one that is rig   21.5 s
+    8.13   fails           B3: every graze counted as a hit is within the tolerance; B3: ...and none stops more than 2 mm early   5.5 s
+    53 harnesses: 19 pass, 21 fail, 13 no longer build; about 1,874 checks among those that run
+  [PASS] B: a program nobody runs stops being true
+§5  FIFTY PLANTED BUGS
+------------------------------------------------------------------------------
+    quat.hpp           caught    quaternions multiplied in the wrong order   [math.turning_twice_is_the_product]
+                       caught    two terms swapped in the rarest branch of matrix to quaternion   [assets.a_mesh_survives_an_obj_file, math.a_quaternion_and_its_matrix_agree and 1 more]
+                       caught    slerp goes the long way round   [assets.a_mesh_survives_an_obj_file, math.slerp_turns_at_a_steady_rate]
+    mat4.hpp           caught    a normal transformed like a point   [math.normals_stay_perpendicular_under_uneven_scale]
+                       caught    the camera looks away from its target   [math.look_at_puts_the_target_straight_ahead]
+                       caught    OpenGL's depth range   [gfx.a_box_well_inside_is_inside, math.perspective_maps_near_to_0_and_far_to_1]
+    transform.hpp      caught    a height scaled by the width   [math.a_transform_scales_then_turns_then_moves]
+    raster.hpp         caught    the bottom edge counts as a top edge   [raster.neighbours_share_every_pixel_once, raster.a_square_owns_its_top_left_and_not_its_bottom_right]
+                       caught    the top edge counts as a bottom edge   [raster.a_square_owns_its_top_left_and_not_its_bottom_right]
+    raster.cpp         caught    one edge of three forgets the fill rule   [raster.neighbours_share_every_pixel_once, raster.both_windings_light_the_same_pixels]
+                       caught    the last column is never drawn   [raster.a_triangle_over_the_whole_screen_lights_all_of_it]
+                       caught    depth is tested and not written   [assets.a_mesh_survives_an_obj_file, raster.the_depth_buffer_makes_order_irrelevant]
+                       caught    one texture coordinate without perspective   [exit code -6]
+    clip.hpp           caught    the crossing measured from the wrong end   [raster.clipping_leaves_nothing_behind_the_eye]
+    clip.cpp           caught    a corner exactly on the near plane is dropped   [raster.clipping_leaves_nothing_behind_the_eye]
+    colour.cpp         caught    the straight part of the sRGB curve is ten times too long   [gfx.half_white_glass_over_black_is_half_the_light, raster.a_texture_lands_where_a_ray_would_find_it and 1 more]
+    mipmap.cpp         caught    mipmap alpha twice what it should be   [raster.a_half_covered_texture_stays_half_covered]
+    pool.hpp           caught    a stale handle finds the slot's new owner   [core.a_pool_behaves_like_a_map]
+                       caught    the item moved into the hole is lost   [exit code -6]
+    fixed_step.cpp     caught    the time left over after a step is thrown away   [core.the_fixed_step_loses_no_time, core.a_long_stall_is_dropped_and_counted]
+                       caught    dropped time is not reported   [core.a_long_stall_is_dropped_and_counted]
+    registry.hpp       caught    destroying an entity leaves its components behind   [core.a_registry_behaves_like_a_table]
+    hierarchy.hpp      caught    an entity may be its own parent   [core.nobody_is_their_own_ancestor]
+    broadphase.hpp     survived  cells round toward zero, so two meet at the origin   (known: the answer is the same: two cells become one, which is slower and never wrong)
+    broadphase.cpp     caught    a pair is reported once per row it spans   [phys.the_grid_reports_every_pair_and_no_others]
+    collide.cpp        caught    a separation on the negative side is missed   [phys.epa_finds_the_shortest_way_out]
+                       caught    three of the nine edge pairs are never tried   [phys.epa_finds_the_shortest_way_out]
+    raycast.cpp        caught    a ray through an edge is not asked again in double   [phys.no_ray_slips_between_two_triangles]
+    solver.cpp         caught    the increment is clamped, not the sum   [phys.a_bounce_conserves_momentum, phys.five_crates_stand and 1 more]
+                       caught    contacts are pushed apart by the slop   [phys.five_crates_stand, phys.a_bouncy_crate_comes_to_rest]
+                       caught    nothing has any friction   [phys.five_crates_stand]
+                       caught    a resting crate keeps bouncing   [phys.a_bouncy_crate_comes_to_rest]
+    rigid_body.cpp     caught    a push off centre turns the body the wrong way   [phys.a_push_off_centre_turns_a_body_the_right_way]
+    gltf.cpp           caught    6.19's silent bug: the ceiling checked before the vertices multiply   [assets.a_mesh_past_sixteen_bits_keeps_its_triangles]
+                       caught    a file we cannot read is read   [assets.a_file_we_cannot_read_is_refused]
+                       caught    the emissive strength misses a channel   [assets.a_material_reads_every_slot]
+                       caught    %20 stays %20   [assets.a_material_reads_every_slot]
+    spatial.cpp        caught    left and right exchanged   [audio.a_pan_keeps_the_loudness, audio.what_is_on_the_right_is_heard_on_the_right]
+                       caught    a sound at arm's length is quieter than it should be   [audio.a_sound_is_whole_up_close_and_gone_far_off]
+    mixer.cpp          caught    a spatial voice ignores the gain it was given   [audio.a_gain_is_a_gain_wherever_the_sound_is]
+    frustum.cpp        caught    a box half off the screen is culled   [gfx.nothing_you_can_see_is_culled]
+                       caught    OpenGL's near plane   [gfx.a_box_well_inside_is_inside]
+    hdr.cpp            caught    a tone curve with a hole in it   [gfx.every_tone_curve_climbs_and_stops]
+    draw_order.cpp     caught    glass drawn front to back   [gfx.glass_is_drawn_from_the_back]
+    skeleton.cpp       caught    a hand turned before the arm it hangs from   [anim.a_hand_is_where_the_arm_puts_it, anim.a_skin_at_rest_does_not_move]
+    skin.cpp           caught    every weight goes to the first joint   [anim.a_vertex_follows_the_joints_it_names]
+    bloom.cpp          caught    a jump where the bright pass begins   [gfx.the_bright_pass_has_no_step_in_it]
+    frame_graph.cpp    caught    a pass's result is thrown away before it is read   [gfx.a_frame_graph_keeps_what_is_read_and_drops_what_is_not]
+    actions.cpp        caught    a press that lasts as long as the key is down   [core.a_press_is_one_frame_long]
+    character.cpp      caught    a character against a wall reports the speed it asked for   [phys.a_character_at_a_wall_is_standing_still]
+    
+    49 of 50 caught; 1 survived
+  [PASS] C: nothing survives that is not explained
+§5  THE LINES THE UNIT TESTS RUN
+------------------------------------------------------------------------------
+    all of engine/src                 3,892 of 12,676 lines   30.7 %
+    without GPU, window and UI        3,848 of  9,898 lines   38.9 %
+      gfx/draw_order.cpp               100 %
+      core/fixed_step.cpp               89 %
+      phys/gjk.cpp                      83 %
+      phys/solver.cpp                   77 %
+      gfx/raster.cpp                    47 %
+      gfx/clip.cpp                      40 %
+      gfx/font.cpp                       0 %
+      anim/import.cpp                    0 %
+      gfx/shadow.cpp                     0 %
+  [PASS] D: most lines are not run by any unit test
+§6  WHICH PLANTED BUGS A PICTURE SHOWS
+------------------------------------------------------------------------------
+    one edge of three forgets the fill rule                      collector, lantern, glass, lamps and 5 more
+    the last column is never drawn                               collector, lamps, courtyard, sandbox
+    depth is tested and not written                              collector, lantern, glass, lamps and 4 more
+    one texture coordinate without perspective                   lantern, glass
+    a corner exactly on the near plane is dropped                -
+    the straight part of the sRGB curve is ten times too long    collector, lantern, glass, lamps and 5 more
+    mipmap alpha twice what it should be                         -
+    the time left over after a step is thrown away               bodies
+    dropped time is not reported                                 -
+    a pair is reported once per row it spans                     character
+    a separation on the negative side is missed                  -
+    three of the nine edge pairs are never tried                 -
+    a ray through an edge is not asked again in double           -
+    the increment is clamped, not the sum                        character, courtyard, ragdoll
+    contacts are pushed apart by the slop                        character, ragdoll
+    nothing has any friction                                     character, ragdoll
+    a resting crate keeps bouncing                               -
+    a push off centre turns the body the wrong way               -
+    6.19's silent bug: the ceiling checked before the vertices m -
+    a file we cannot read is read                                -
+    the emissive strength misses a channel                       lantern
+    %20 stays %20                                                -
+    a box half off the screen is culled                          -
+    OpenGL's near plane                                          -
+    a tone curve with a hole in it                               -
+    glass drawn front to back                                    glass
+    a hand turned before the arm it hangs from                   mannequin, ragdoll
+    every weight goes to the first joint                         mannequin
+    a jump where the bright pass begins                          lantern
+    a pass's result is thrown away before it is read             -
+    a press that lasts as long as the key is down                -
+    a character against a wall reports the speed it asked for    -
+    15 of 32 show in one of the twelve pictures
+  [PASS] F: pictures catch some of them, and not most
+§5  ONE ROUNDING OR TWO
+------------------------------------------------------------------------------
+    fused       2,000,000 rays at a shared edge: 83,883 hit neither triangle, 83,678 hit both;   xy - yx = 8.22067e-08, yx - xy = 8.22067e-08
+    as written  2,000,000 rays at a shared edge:      0 hit neither triangle,    0 hit both;   xy - yx = 0, yx - xy = 0
+  [PASS] G: with one product fused, rays fall between two triangles
+  [PASS] G: computed as written, none does
+§6  THE SAME PICTURES, WITH ANOTHER PLATFORM'S SINE
+------------------------------------------------------------------------------
+    sandbox            furthest average   0.505   same picture
+    hello_cube         furthest average   0.480   same picture
+    collector          furthest average   0.500   same picture
+    lantern            furthest average   0.500   same picture
+    glass              furthest average   0.500   same picture
+    lamps              furthest average   0.500   same picture
+    bumps              furthest average   0.500   same picture
+    mannequin          furthest average   0.498   same picture
+    bodies             furthest average   0.498   same picture
+    ragdoll            furthest average   0.498   same picture
+    character          furthest average   0.498   same picture
+    courtyard          furthest average   0.498   same picture
+    (ragdoll, --t 2)   furthest average  25.916   CHANGED
+  [PASS] H: every golden holds still when sinf, cosf and four others are out by one
+  [PASS] H: and the ragdoll a second later does not

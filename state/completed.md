@@ -519,4 +519,7 @@ completed:
   - 9.1 Hardening the Build
         (2026-12-28. The first appended lesson of Module 9. The engine changes landed in their own commits
         before the page. check-continuity.py owns tests/ from here on.)
+  - 9.2 A Testing Strategy for Engine Code
+        (2026-12-28. The code landed in commits before the page. The page's harness census is the answer to
+        9.1's roadmap note "harnesses only on the author's machine": their pins were in scratch/ all along.)
 ```

@@ -303,6 +303,13 @@ _MSVC_STL_HARDENING=1                                   Microsoft's</code></pre>
     a debugger and go up the stack to the first function of ours.
   </p>
 
+  <h3>“undefined reference to typeinfo for engine::app”</h3>
+  <p>
+    <strong>Cause:</strong> your program was compiled with RTTI and the engine without, and your class derives from one of
+    the engine's. <strong>Fix:</strong> <code>-fno-rtti</code> for your program too. Inside this repository
+    <code>cmake/BuildRules.cmake</code> does it. Lesson 9.12 has to say so to everybody outside it.
+  </p>
+
   <h3>CI is red and your machine is green</h3>
   <p>
     <strong>Cause:</strong> CI's warnings are errors. <strong>Fix:</strong> configure once with

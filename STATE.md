@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.1 Hardening the Build;
-         MODULES 0-8 COMPLETE, MODULE 9 STARTED —
-         102 of 115 lessons published, ~811 h). History: state/updated.md.)
+updated: 2026-12-28 (9.2 A Testing Strategy for Engine Code;
+         MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
+         103 of 115 lessons published, ~820 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -21,6 +21,12 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   compile_fail: A RULE HAS A PROGRAM THAT BREAKS IT, AND THE TEST LOOKS FOR THE COMPILER'S WORDS, NEVER A FLAG'S NAME.
   format: .clang-format DESCRIBES THE CODE THERE IS, AND CHECKS ONLY THE LINES A CHANGE TOUCHES.
   checked_stl: THE STANDARD LIBRARY CHECKS EVERY INDEX EXCEPT IN Release.
+  tests: A TEST IS TRUE ON EVERY MACHINE UNLESS SOMETHING IS BROKEN. MEASUREMENTS STAY IN THE HARNESS.
+  mutation: A NEW TEST IS WORTH WHAT IT CATCHES: tests/mutate.py PLANTS BUGS AND NAMES THE SURVIVORS.
+  goldens: A GOLDEN IS 64 x 36 BLOCK AVERAGES, 0.75 OF A STEP, AND SOMEBODY LOOKED AT IT.
+  fp_contract: -ffp-contract=off IN THE WHOLE PROGRAM: a*b - c*d IS EXACTLY -(c*d - a*b).
+  dlls: WINDOWS NEEDS SDL3.dll BESIDE EVERY PROGRAM: engine_copy_dlls() ENDS EACH CMakeLists THAT MAKES ONE.
+  empty_is_none: AN EMPTY LIST MEANS NONE. "ALL OF THEM" IS ANOTHER FUNCTION.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -129,12 +135,13 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~811 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~820 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
 
 completed:
+  - 9.2 A TEST SUITE THAT IS GREEN WHEN NOTHING IS WRONG: 76 TESTS, 12 PICTURES, 50 PLANTED BUGS.
   - 9.1 THE BUILD KEEPS THE RULES THE DOCUMENTS ONLY STATED, ON FOUR TOOLCHAINS.
   - 0.1  What a Game Engine Actually Is
   - 0.2  How This Course Works
@@ -246,6 +253,7 @@ completed:
   - 8.13 A Character Controller
   - 8.14 Scene Queries and a Static Mesh Collider   (written 2026-12-28, after 7.7b)
   - 9.1 Hardening the Build
+  - 9.2 A Testing Strategy for Engine Code
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -345,8 +353,8 @@ decisions:   (headlines; full: state/decisions.md)
   builder-byte-count: 46 OF 47 BUILDERS PRINT A CHARACTER COUNT AND CALL IT BYTES.
 
 files:   (paths only, from `git ls-files`; commentary: state/files.md)
-  /: .clang-format, .gitignore, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md, CMakeLists.txt,
-     LEARNINGS.md, LICENSE, PROMPT.md, README.md, STATE.md
+  /: .clang-format, .gitattributes, .gitignore, ARCHITECTURE.md, CHANGELOG.md, CLAUDE.md,
+     CMakeLists.txt, LEARNINGS.md, LICENSE, PROMPT.md, README.md, STATE.md
   .github/scripts/: build-shadercross.sh, check-format.sh, run-demos.sh, run-gpu.sh
   .github/workflows/: ci.yml
   assets/: courtyard.glb, cube.bin, cube.gltf, cube.obj, lantern.glb, mannequin.glb, quirks.obj,
@@ -396,7 +404,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-04-collision-primitives.html, 08-05-gjk.html, 08-06-epa.html,
      08-07-contact-manifolds.html, 08-08-broadphase.html, 08-09-impulse-response.html,
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
-     08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html
+     08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
+     09-02-testing-strategy.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
@@ -451,25 +460,38 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      skybox.vert.hlsl, texture_probe.frag.hlsl, textured.frag.hlsl, textured.vert.hlsl,
      tonemap.frag.hlsl, triangle.frag.hlsl, triangle.vert.hlsl, uniform_probe.frag.hlsl,
      uniform_probe.vert.hlsl
-  tests/: CMakeLists.txt
+  tests/: CMakeLists.txt, mutate.py
   tests/build_rules/: casts_down.cpp, control.cpp, indexes_past_the_end.cpp, loses_digits.cpp,
      shadows.cpp, throws.cpp
+  tests/golden/: bodies.ppm, bumps.ppm, character.ppm, collector.ppm, compare.cpp, courtyard.ppm,
+     glass.ppm, hello_cube.ppm, lamps.ppm, lantern.ppm, mannequin.ppm, ragdoll.ppm, run.cmake,
+     sandbox.ppm
+  tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
+     phys.cpp, raster.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 1893 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 1934 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.2 — A Testing Strategy for Engine Code
+next: 9.3 — Multithreading: Data Hazards and Safety Rules
 
-      Appended: no insertion protocol, no carry; a lesson's pins are the working tree's files
-      (scratch/pin.py N). tests/ exists since 9.1, with build_rules/ and ctest on all four toolchains; 9.2
-      fills it. It inherits scratch/verify_review.cpp, .github/scripts/, the golden-image measurement and the
-      list of harnesses that are only on the author's machine: state/roadmap.md, "PLANNED 2026-12-28". 9.1 §6
-      promises that 9.2 names "break it on purpose" (mutation testing), and §2 that it starts from 6.19's
-      sixteen-bit bug, which only a test catches.
+      Appended, like 9.1 and 9.2: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Start
+      from the mixer, which has had a second thread since 7.8, and from December's play_spatial race (a voice at
+      full gain for one buffer): tests/unit/audio.cpp has a test for it that runs the audio thread flat out and
+      hopes. 9.1 exercise 2 promises ThreadSanitizer as a sixth net; 9.2's recap promises "a race that did not
+      happen". query_world and mesh_collider are const with no scratch, so they may be shared by readers;
+      instancing.cpp, and others, hold `static thread_local` scratch. New tests go in tests/unit, as a group
+      `threads`, and CI gets a TSan job.
+
+      LEFT BY 9.2 (state/capabilities.md has the detail):
+        - 61 % of the lines no GPU touches are run by no unit test: font, clip import, shadow, cubemap, cascade, particles. The goldens see most of them.
+        - mutate.py is not in CI (45 s, and red would mean "write a test", not "you broke it").
+        - The goldens are all software renders. 9.5 needs one of the assembled GPU frame, with a tolerance between two GPUs: exercise 4.
+        - No fuzzing of the loaders: exercise 3.
+        - phys.five_crates_stand pins 8.10's promise; 9.6's sub-stepping should raise the number.
 
       LEFT BY 9.1 (state/capabilities.md has the detail):
         - Demos are not STRICT: 28 conversions, nearly all inside printed messages.
