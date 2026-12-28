@@ -217,9 +217,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-07-allocators.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.7 — Custom Allocators (not yet written)</span>
+      <span class="ttl">9.7 — Custom Allocators: Arena and Pool</span>
     </a>
   </nav>
 

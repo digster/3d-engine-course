@@ -4,6 +4,11 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.7 Custom Allocators: Arena and Pool. )
+         REFUTED: that our frames would profit from a frame allocator (they allocate nothing); that the OBJ loader's hash
+         map, the ideal customer, would (4 %, taken out again); that `mallinfo` says what a process holds (it says address
+         space; resident pages are what was meant).
+
 updated: 2026-12-28 (9.6 CPU and GPU Profiling: Case Studies. )
          SOLVED: 9.4's thread with two speeds. The stack's place in a cache line HAD been the clue; 9.4 ruled it out
          wrongly. REFUTED: that the courtyard's 219 shadow draws matter (2 ms of 80); that sub-stepping raises

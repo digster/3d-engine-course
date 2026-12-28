@@ -127,6 +127,12 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.7 (written 2026-12-28).** Memory of our own.
+[9.7](docs/lessons/09-07-allocators.html) adds `engine/core/arena.hpp` (memory that is given back all at once, with scopes and
+an allocator for the standard containers) and `block_pool.hpp` (many things of one kind). `job_system::submit` takes any lambda
+that captures up to 64 bytes and asks the heap for nothing; a larger one does not compile. `batch_instances` can be lent
+scratch memory. In a build with AddressSanitizer using memory that an arena has taken back stops the program.
+
 **9.6 (written 2026-12-28).** Looking inside a frame.
 [9.6](docs/lessons/09-06-profiling.html) adds `--timeline FILE` to every program: open the file at https://ui.perfetto.dev and see
 what each thread did when. `ENGINE_ZONE("name")` puts your own code into it. `world --passes` says what each pass costs the

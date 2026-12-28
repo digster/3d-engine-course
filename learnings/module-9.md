@@ -78,3 +78,14 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **Look at the build's last line before you measure.** I timed the old program and wondered.
 - **Prove a cause by arranging it.** Fill the stack with pointers, and every thread is slow.
 - **`engine::trace` was taken** (a matrix has one). Grep a name before you give it.
+
+## Lesson 9.7: memory of our own
+
+- **Count before you build.** Nine modules of `clear()` had left nothing for an allocator to win in a frame.
+- **`malloc` is fast on one thread and slow between two.** Look for things made here and thrown away there.
+- **`std::function` with more than two pointers captured allocates.** So does `std::stable_sort`, every time.
+- **One survivor in a hundred keeps a whole level in the process.** Lifetime is the reason for an arena, not speed.
+- **An allocator without poison hides bugs.** Teach it to the sanitizer on the day you write it.
+- **A measurement can be optimised away** (0.2 ns for a pool). If a number is too good, look at what was timed.
+- **"Best of" hides what usually happens** when two threads meet. Take the middle there.
+- **Taking an optimisation out again is a result.** Write down why.

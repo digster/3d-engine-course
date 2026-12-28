@@ -1,0 +1,40 @@
+<svg viewBox="0 0 960 304" role="img" aria-labelledby="m2-t m2-d">
+  <title id="m2-t">An arena is a block and a number</title>
+  <desc id="m2-d">Three snapshots of a block of 64 bytes. First 13 bytes, a gap of three and a double, with the mark at 24. Then three vectors more, with the mark at 60. Then the reset: the mark is at zero and the block is as good as new.</desc>
+  <defs>
+    <marker id="e-i-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-red-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<defs><marker id="e-grey-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<text x="60" y="20" class="xs" text-anchor="start">13 bytes, and then a double, which must begin at a multiple of 8</text>
+<rect x="60" y="30" width="864.0" height="30" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<rect x="60.0" y="30" width="175.5" height="30" rx="0" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="147.75" y="49" class="xs mono" text-anchor="middle">13 bytes</text>
+<rect x="235.5" y="30" width="40.5" height="30" rx="0" fill="#8f918a" stroke="#8f918a" stroke-width="1.2" fill-opacity="0.25"/>
+<text x="255.75" y="49" class="xs mono" text-anchor="middle">gap</text>
+<rect x="276.0" y="30" width="108.0" height="30" rx="0" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="330.0" y="49" class="xs mono" text-anchor="middle">double</text>
+<line x1="384.00" y1="80.00" x2="384.00" y2="63.00" stroke="#5082e6" stroke-width="1.6" marker-end="url(#e-blue-m2)"/>
+<text x="384.0" y="93" class="xs mono" text-anchor="middle">used = 24</text>
+<text x="60" y="122" class="xs" text-anchor="start">and three vec3, which need 4</text>
+<rect x="60" y="132" width="864.0" height="30" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<rect x="60.0" y="132" width="175.5" height="30" rx="0" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="147.75" y="151" class="xs mono" text-anchor="middle">13 bytes</text>
+<rect x="235.5" y="132" width="40.5" height="30" rx="0" fill="#8f918a" stroke="#8f918a" stroke-width="1.2" fill-opacity="0.25"/>
+<text x="255.75" y="151" class="xs mono" text-anchor="middle">gap</text>
+<rect x="276.0" y="132" width="108.0" height="30" rx="0" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="330.0" y="151" class="xs mono" text-anchor="middle">double</text>
+<rect x="384.0" y="132" width="486.0" height="30" rx="0" fill="#5082e6" stroke="#5082e6" stroke-width="1.2" fill-opacity="0.35"/>
+<text x="627.0" y="151" class="xs mono" text-anchor="middle">vec3 × 3</text>
+<line x1="870.00" y1="182.00" x2="870.00" y2="165.00" stroke="#5082e6" stroke-width="1.6" marker-end="url(#e-blue-m2)"/>
+<text x="870.0" y="195" class="xs mono" text-anchor="middle">used = 60</text>
+<text x="60" y="224" class="xs" text-anchor="start">reset: one number, whatever was in it</text>
+<rect x="60" y="234" width="864.0" height="30" rx="3" fill="none" stroke="#8f918a" stroke-width="1.3"/>
+<line x1="60.00" y1="284.00" x2="60.00" y2="267.00" stroke="#5082e6" stroke-width="1.6" marker-end="url(#e-blue-m2)"/>
+<text x="60.0" y="297" class="xs mono" text-anchor="middle">used = 0</text>
+</svg>

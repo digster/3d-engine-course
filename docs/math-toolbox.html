@@ -117,6 +117,7 @@
       <li><a href="#rays">Rays, trees, and the wedge at an edge</a></li>
       <li><a href="#amdahl">What another processor is worth</a></li>
       <li><a href="#sampling">How far to trust a sample</a></li>
+      <li><a href="#alignment">The next multiple of a power of two</a></li>
       <li><a href="#coming">Coming as the course proceeds</a></li>
     </ol>
   </details>
@@ -4838,6 +4839,20 @@ The singular values are sqrt(1 + |sin p|), 1, sqrt(1 - |sin p|).</span>
     <p>
       With <code>p = 0.188</code> and <code>N = 4081</code> that is 0.6&nbsp;%. Four times as many samples halve it. It is why
       a profiler that looks in a thousand times a second is enough, and why a hundred samples already say where to look.
+    </p>
+  </div>
+
+  <h2 id="alignment"><span class="num">8p</span>The next multiple of a power of two</h2>
+
+  <div class="card">
+    <h3>Rounding up with two operations <span class="from">Lesson 9.7</span></h3>
+    <div class="eq">
+      \[ \text{align\_up}(n, a) = (n + a - 1)\ \mathbin{\&}\ \lnot(a - 1) \]
+      <span class="eq-plain">Add a &minus; 1, then set the last bits, those that a &minus; 1 has, to zero. For a power of two a.</span>
+    </div>
+    <p>
+      <code>align_up(13, 8)</code>: 13 + 7 = 20 = 10100, and without the last three bits 10000 = 16. It works because the
+      multiples of 2<sup>k</sup> are exactly the numbers that end in k zeros.
     </p>
   </div>
 

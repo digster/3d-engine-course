@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.6 CPU and GPU Profiling: Case Studies;
+updated: 2026-12-28 (9.7 Custom Allocators: Arena and Pool;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         107 of 115 lessons published, ~828 h). History: state/updated.md.)
+         108 of 115 lessons published, ~829 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -44,6 +44,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   gpu_timing: SDL_GPU HAS NO TIMESTAMPS: execute_one_by_one SUBMITS AND WAITS AFTER EACH PASS. COMPARE, DO NOT ADD UP.
   casters_by_mesh: SHADOW CASTERS ARE DRAWN BY THE MESH: gpu_instanced_depth, PLACEMENTS IN THE ONE INSTANCE BUFFER OF THE FRAME.
   measuring: EXPECT, THEN MEASURE; COMPARE; BEST OR MEDIAN OF SEVERAL STARTS; THE BUILD YOU SHIP; ONE CHANGE.
+  memory_choice: CHOOSE BY LIFETIME: VARIABLE, MEMBER, REUSED VECTOR, HANDLE POOL, ARENA, BLOCK POOL, AND new IS FINE.
+  scratch_is_lent: A FUNCTION THAT NEEDS SCRATCH MEMORY TAKES AN arena* LAST, AND OPENS A SCOPE. NO static thread_local LISTS.
+  poison: AN ALLOCATOR OF OURS TELLS ADDRESSSANITIZER WHAT BELONGS TO NOBODY: ENGINE_FORBID, ENGINE_PERMIT.
+  job_closures: A JOB HOLDS WHAT IT CAPTURED, 64 BYTES AT MOST. MORE: CAPTURE A POINTER.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -152,7 +156,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~828 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~829 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -273,6 +277,7 @@ completed:
   - 9.4 A Job System
   - 9.5 The Renderer, Assembled
   - 9.6 CPU and GPU Profiling: Case Studies
+  - 9.7 Custom Allocators: Arena and Pool
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -280,6 +285,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
   - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
   - 9.5 MODULE 6 IN ONE FRAME: world_renderer DRAWS A REGISTRY ON THE CARD, AND HAS TESTS THAT LOOK AT PIXELS.
   - 9.4 A JOB SYSTEM, AND THE SOFTWARE RENDERER ON EVERY THREAD, BIT FOR BIT THE SAME.
@@ -431,16 +437,16 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      08-10-sequential-impulses.html, 08-11-constraints-and-joints.html, 08-12-ragdolls.html,
      08-13-character-controller.html, 08-14-scene-queries.html, 09-01-hardening-the-build.html,
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
-     09-05-renderer-assembled.html, 09-06-profiling.html
+     09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html
   docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
   engine/include/engine/anim/: clip.hpp, import.hpp, skeleton.hpp, skin.hpp
   engine/include/engine/asset/: asset_store.hpp, search_path.hpp
   engine/include/engine/audio/: mixer.hpp, sound.hpp, spatial.hpp
-  engine/include/engine/core/: actions.hpp, assert.hpp, bench.hpp, clock.hpp, denormals.hpp,
-     fixed_step.hpp, handle.hpp, input.hpp, jobs.hpp, log.hpp, pool.hpp, profile.hpp,
-     spsc_queue.hpp, thread_owner.hpp, timeline.hpp
+  engine/include/engine/core/: actions.hpp, arena.hpp, assert.hpp, bench.hpp, block_pool.hpp,
+     clock.hpp, denormals.hpp, fixed_step.hpp, handle.hpp, input.hpp, jobs.hpp, log.hpp,
+     poison.hpp, pool.hpp, profile.hpp, spsc_queue.hpp, thread_owner.hpp, timeline.hpp
   engine/include/engine/ecs/: camera.hpp, entity.hpp, hierarchy.hpp, pool.hpp, registry.hpp,
      view.hpp
   engine/include/engine/gfx/: antialias.hpp, blend.hpp, bloom.hpp, cascade.hpp, clip.hpp,
@@ -465,8 +471,8 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   engine/src/anim/: clip.cpp, import.cpp, skeleton.cpp, skin.cpp
   engine/src/asset/: asset_store.cpp, search_path.cpp
   engine/src/audio/: mixer.cpp, sound.cpp, spatial.cpp
-  engine/src/core/: actions.cpp, clock.cpp, denormals.cpp, fixed_step.cpp, input.cpp, jobs.cpp,
-     log.cpp, profile.cpp, timeline.cpp
+  engine/src/core/: actions.cpp, arena.cpp, clock.cpp, denormals.cpp, fixed_step.cpp, input.cpp,
+     jobs.cpp, log.cpp, profile.cpp, timeline.cpp
   engine/src/gfx/: antialias.cpp, blend.cpp, bloom.cpp, cascade.cpp, clip.cpp, colour.cpp,
      cubemap.cpp, debug_draw.cpp, debug_lines.cpp, depth_buffer.cpp, draw_order.cpp, font.cpp,
      frame_graph.cpp, framebuffer.cpp, frustum.cpp, gltf.cpp, gpu_assets.cpp, gpu_buffer.cpp,
@@ -499,23 +505,28 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, gfx.cpp, main.cpp, math.cpp,
      phys.cpp, raster.cpp, threads.cpp
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2112 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2140 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.7 — Custom Allocators: Arena and Pool
+next: 9.8 — Serialization and a Scene Format
 
-      Appended, like 9.1 to 9.6: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The last stop of
-      the memory spiral (new, RAII, handles, allocators). FIRST MEASURE: count allocations per frame (a counting
-      operator new in the test programs, or malloc hooks) in world, gltf_view, stack and collector, and put zones
-      round what allocates. Arena for a frame, pool for equal things; core/pool.hpp exists since 5.4 and is not an
-      allocator. Decide with std::pmr or without (no exceptions, no RTTI: memory_resource has virtual functions and
-      no dynamic_cast is needed). phys' little_world pattern allocates in every step (proxies, grid, manifolds);
-      batch_instances and friends use static thread_local vectors, which is an arena by hand. ASan can poison an
-      arena (ASAN_POISON_MEMORY_REGION), which finds use after reset.
+      Appended, like 9.1 to 9.7: commit the code first, then the page; CODE_SINCE in estimate-hours.py. The courtyard of
+      demos/world is C++ (furnish). Write a registry to a text file that people can read and diff, and read it back:
+      the editor (9.10) saves with it and the capstone's levels are such files. Decide: our own small text format or JSON
+      (writing a parser is in scope; cgltf has jsmn inside, not public). Must hold: components by NAME and not by id
+      (9.3 made ids atomic and per-run), references between entities (parent) as ids of the file, assets by name,
+      defaults left out, unknown fields kept or reported, a version number and a migration, a round trip that is
+      byte-identical, floats that survive (%.9g). world_transform is derived and not written (5.9). Parse into an arena
+      (9.7): 100,000 nodes in 2.7 ms. Errors with file:line. Fuzz the reader (CI has ASan).
+
+      LEFT BY 9.7 (state/capabilities.md has the detail):
+        - manifold_cache builds a new table every frame, and drive_to_pose a vector: exercise 2, a few lines each.
+        - No arena for a level: exercise 3. No scratch arena per worker: exercise 4.
+        - import_rig is 522 us, of which 387 requests are no longer the point.
 
       LEFT BY 9.6 (state/capabilities.md has the detail):
         - `gather` copies 400 bytes per entity: exercise 4. `fit shadows` is the longest of our stages with a crowd (3.7 ms).

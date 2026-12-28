@@ -5,6 +5,18 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  job_closures: A JOB HOLDS WHAT IT CAPTURED, 64 BYTES AT MOST. MORE: CAPTURE A POINTER.
+        (9.7.) submit is a template with a static_assert; jobs come from a block_pool under the system's lock. Asking the
+        heap here and giving back on a worker costs 170 ns, 25 times a malloc and free on one thread.
+  poison: AN ALLOCATOR OF OURS TELLS ADDRESSSANITIZER WHAT BELONGS TO NOBODY: ENGINE_FORBID, ENGINE_PERMIT.
+        (9.7 §8.) engine/core/poison.hpp; nothing in other builds. core.what_was_given_back_is_forbidden asks.
+  scratch_is_lent: A FUNCTION THAT NEEDS SCRATCH MEMORY TAKES AN arena* LAST, AND OPENS A SCOPE. NO static thread_local LISTS.
+        (9.7.) nullptr means it makes its own and gives it back. The caller decides how long a RESULT lives.
+  memory_choice: CHOOSE BY LIFETIME: VARIABLE, MEMBER, REUSED VECTOR, HANDLE POOL, ARENA, BLOCK POOL, AND new IS FINE.
+        (9.7 §9.) arena for what is needed until something ends (scopes inside scopes; trivially destructible types
+        only; arena_vector for the standard containers; reset once a frame and it keeps one block). block_pool for
+        many of one kind that must not move. engine::pool (5.4) moves things and hands out handles. A frame of ours
+        allocates nothing: keep it so, and count (scratch/verify_97.py --frames) before writing an allocator.
   measuring: EXPECT, THEN MEASURE; COMPARE; BEST OR MEDIAN OF SEVERAL STARTS; THE BUILD YOU SHIP; ONE CHANGE.
         (9.6 §9.) A profile that is flat, or a frame in which somebody else is slowest, is where to stop. An optimisation
         not made is written down: sub-stepping (9.6 §8).

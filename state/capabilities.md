@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.7 AN ARENA AND A BLOCK POOL, WATCHED BY THE SANITIZER, AND JOBS THAT ASK THE HEAP FOR NOTHING.
+    engine/core/arena.{hpp,cpp}: allocate, make, make_array, reset, here/back_to, arena_scope, arena_allocator,
+    arena_vector, most_used. block_pool.hpp: create, destroy, living. poison.hpp. job_system::submit takes any
+    callable up to 64 bytes. batch_instances(…, arena* scratch); world_renderer owns one.
+    MEASURED: requests a frame 0 to 2.2 in every program; malloc+free 6.7 ns, 171 across threads; pool 2.3, arena
+    2.5; 100,000 nodes 4.6 ms on the heap and 2.7 in an arena; a job 0.91 to 0.58 us; import_rig 3,757 to 387
+    requests and 550 to 522 us; a level of 47.3 MB freed but for 1 % of its things stays whole (8.1 after malloc_trim),
+    0 with an arena. scratch/verify_97.py: 14 checks in eight parts. Tests: 108 unit, 68 mutants.
+
   - 9.6 EVERY PROGRAM CAN SHOW WHAT ITS THREADS DID WHEN, AND THE RENDERER NO LONGER DIVIDES POINTERS.
     engine/core/timeline.{hpp,cpp}: ENGINE_ZONE, start, stop, lanes, totals (self time), save, add,
     name_this_thread. engine/core/denormals.{hpp,cpp}. frame_graph::execute_one_by_one, a debug group for each

@@ -531,4 +531,6 @@ completed:
         (2026-12-28. Code committed before the page.)
   - 9.6 CPU and GPU Profiling: Case Studies
         (2026-12-28. Code committed before the page.)
+  - 9.7 Custom Allocators: Arena and Pool
+        (2026-12-28. Code committed before the page.)
 ```
