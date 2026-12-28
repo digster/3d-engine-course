@@ -5,6 +5,13 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 capabilities:
+  - 9.13 A REFERENCE OF EVERY PUBLIC NAME, MADE FROM THE HEADERS, AND A GUIDE FOR NEWCOMERS.
+    tools/cpp_reader.py (read_header, everything), tools/apidoc.py (--check), tools/test_cpp_reader.py, tools/guide.in.html;
+    docs/api/ (142 pages, 3.7 MB, search by name), docs/guide.html, docs/shared/api.css; demos/first_game (177 lines).
+    MEASURED: 141 headers, 43,624 lines, 27,397 of them comments; 4,733 names, 4,713 of 4,728 the same as Doxygen's and every
+    difference explained; 13,681 links; one second. scratch/verify_913.py: 11 checks in six parts (A wants Doxygen).
+    Tests: 150 unit, 26 GPU, 96 mutants and 19 for the card, 12 for the reader; ctest docs.*.
+
   - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
     cmake/Package.cmake (engine_package, engine_license, ENGINE_SHIP, target package_world), packaging/ (split_symbols.cmake,
     README.txt.in, Info.plist.in, old-linux.Dockerfile), ENGINE_PREBUILT_SHADERS, tests/package.py, tests/shader_linkage.py,

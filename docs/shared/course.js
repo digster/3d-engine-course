@@ -487,7 +487,8 @@
     "9.9": "09-09-hot-reloading.html",
     "9.10": "09-10-editor.html",
     "9.11": "09-11-gizmos.html",
-    "9.12": "09-12-packaging.html"
+    "9.12": "09-12-packaging.html",
+    "9.13": "09-13-documentation.html"
   /* LESSON-MAP:END */};
 
   function headingNumber(h) {

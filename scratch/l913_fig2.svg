@@ -1,0 +1,52 @@
+<svg viewBox="0 0 860 272" role="img" aria-labelledby="g2-t g2-d">
+  <title id="g2-t">Where does a declaration end?</title>
+  <desc id="g2-d">Eleven lines of a header, and beside each what the reader makes of it: a comment is kept, a semicolon ends a function, struct with a brace is entered, braces behind a member belong to its value, braces behind round brackets are a body and are skipped, and what is private is left out.</desc>
+  <defs>
+    <marker id="e-i-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink)"/></marker>
+    <marker id="e-s-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-ink-soft)"/></marker>
+    <marker id="e-h-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--dia-hi)"/></marker>
+    <marker id="e-b-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker>
+    <marker id="e-g-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker>
+  </defs>
+<defs><marker id="e-blue-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5082e6"/></marker></defs>
+<defs><marker id="e-amber-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0961e"/></marker></defs>
+<defs><marker id="e-grey-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f918a"/></marker></defs>
+<defs><marker id="e-green-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ac878"/></marker></defs>
+<defs><marker id="e-red-g2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e05c5c"/></marker></defs>
+<rect x="14" y="12" width="470" height="20" fill="#f0961e" opacity="0.13"/>
+<text x="22" y="26" class="xs mono" text-anchor="start">/// The first thing that `r` meets.</text>
+<line x1="486.00" y1="22.00" x2="528.00" y2="22.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="26" class="xs" text-anchor="start">doc: keep it</text>
+<rect x="14" y="35" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="49" class="xs mono" text-anchor="start">[[nodiscard]] pick_hit pick(registry&amp; w, const ray&amp; r);</text>
+<line x1="486.00" y1="45.00" x2="528.00" y2="45.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="49" class="xs" text-anchor="start">; ends it: a function</text>
+<rect x="14" y="81" width="470" height="20" fill="#f0961e" opacity="0.13"/>
+<text x="22" y="95" class="xs mono" text-anchor="start">/// What `pick` has found.</text>
+<line x1="486.00" y1="91.00" x2="528.00" y2="91.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="95" class="xs" text-anchor="start">doc</text>
+<rect x="14" y="104" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="118" class="xs mono" text-anchor="start">struct pick_hit</text>
+<line x1="486.00" y1="114.00" x2="528.00" y2="114.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="118" class="xs" text-anchor="start">struct … {: go in</text>
+<rect x="14" y="127" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="141" class="xs mono" text-anchor="start">{</text>
+<rect x="14" y="150" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="164" class="xs mono" text-anchor="start">    ecs::entity e{};      ///&lt; the one that was hit</text>
+<line x1="486.00" y1="160.00" x2="528.00" y2="160.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="164" class="xs" text-anchor="start">{} belongs to a value; doc behind it</text>
+<rect x="14" y="173" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="187" class="xs mono" text-anchor="start">    bool hit() const { return e.valid(); }</text>
+<line x1="486.00" y1="183.00" x2="528.00" y2="183.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="187" class="xs" text-anchor="start">( ) {: a body, skip it</text>
+<rect x="14" y="196" width="470" height="20" fill="#8f918a" opacity="0.13"/>
+<text x="22" y="210" class="xs mono" text-anchor="start">private:</text>
+<line x1="486.00" y1="206.00" x2="528.00" y2="206.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="210" class="xs" text-anchor="start">from here on it is not ours to say</text>
+<rect x="14" y="219" width="470" height="20" fill="#8f918a" opacity="0.13"/>
+<text x="22" y="233" class="xs mono" text-anchor="start">    int cache_ = 0;</text>
+<rect x="14" y="242" width="470" height="20" fill="#5082e6" opacity="0.13"/>
+<text x="22" y="256" class="xs mono" text-anchor="start">};</text>
+<line x1="486.00" y1="252.00" x2="528.00" y2="252.00" stroke="#8f918a" stroke-width="1" marker-end="url(#e-grey-g2)"/>
+<text x="536" y="256" class="xs" text-anchor="start">out again</text>
+</svg>

@@ -3107,3 +3107,5 @@ Produced Lesson 9.10 — The Editor: Hierarchy and Inspector.
 Produced Lesson 9.11 — Transform Gizmos.
 
 Produced Lesson 9.12 — Packaging and Distribution.
+
+Produced Lesson 9.13 — Documentation.

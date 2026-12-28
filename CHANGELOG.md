@@ -127,6 +127,11 @@ root, not a one-frame lag; a non-uniform-scale test that flagged Blender's float
 tolerance the specification forbids), and 6.6's "a glTF model presents its back" is corrected — it
 faces the camera. Module 7 is complete again. `verify_77b`: 36 checks.
 
+**9.13 (written 2026-12-28).** The API can be looked up.
+[9.13](docs/lessons/09-13-documentation.html) adds [docs/api/](docs/api/index.html), a page for each public header made from its
+comments, and [docs/guide.html](docs/guide.html), a first game in six steps (`demos/first_game`). After a change to a public
+header run `python3 tools/apidoc.py`; `ctest` and CI check it. The navigation at the top of every lesson is readable again.
+
 **9.12 (written 2026-12-28).** Packages, and Direct3D 12.
 [9.12](docs/lessons/09-12-packaging.html) makes archives for other people: configure with `-DENGINE_SHIP=ON` and build
 `package_world`. `tests/package.py` tries the archive. A program outside its build directory writes `log.txt` into the user's own

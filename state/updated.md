@@ -4,6 +4,10 @@ Moved verbatim from STATE.md's `updated:` block on 2026-09-27, when that file be
 a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in step.
 
 ```text
+updated: 2026-12-28 (9.13 Documentation. )
+         REFUTED: that a list which looks complete is complete (dot, cross and length were missing from the first one, because of
+         operator+=); that a good comment is attached to what it is about (texture_binding since 6.10, app_config since 9.12).
+
 updated: 2026-12-28 (9.12 Packaging and Distribution. )
          REFUTED: that a log file is safe because "the platform buffers it" (5.3: 0 bytes after a crash); that linking the C++
          library in only makes a program more portable (it wanted a newer C library than all the rest: --gc-sections); that a renderer

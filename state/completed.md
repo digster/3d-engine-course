@@ -543,4 +543,6 @@ completed:
         (2026-12-28. Code committed before the page.)
   - 9.12 Packaging and Distribution
         (2026-12-28. Code committed before the page.)
+  - 9.13 Documentation
+        (2026-12-28. Code committed before the page.)
 ```

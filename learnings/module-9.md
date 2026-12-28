@@ -147,3 +147,17 @@ Append new sections at the end, and add each heading to LEARNINGS.md.
 - **SDL opens files for writing without sharing on Windows**: nobody can read a log while the program runs.
 - **Sign last.** Every byte changed afterwards makes a Mac say "damaged".
 - **Test a package where nothing is**: another directory, a space and an umlaut in the path, no write access, an empty home.
+
+## Lesson 9.13: documentation
+
+- **One place.** What the compiler does not read goes out of date.
+- **Compare with another program, and explain every difference.** "Nearly the same" hides the interesting ones.
+- **A reader for the part of a language that one uses** is a tenth of a parser, if one says where it ends.
+- **Do not demand comments on everything.** `/// Returns the size.` teaches people to skip comments.
+- **A check that is wrong nine times out of ten is switched off.** Narrow it down until every finding counts.
+- **An example that nobody compiles is a rumour.** Cut examples out of programs.
+- **A guide is the first impatient user of an API.** "Before that you must also..." is a finding about the engine.
+- **A forward declaration between a comment and its type** takes the comment away.
+- **Look at the picture that you put in the lesson.** Figure 4 showed that `///<` was handed on to the next line.
+- **`.a span` also meets what is inside the links**: use `>` (the navigation of every page was grey for that reason).
+- **`pkill -f NAME` in a script also meets the shell that runs the script.** Use the process id.

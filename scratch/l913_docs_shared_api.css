@@ -1,0 +1,30 @@
+/* docs/shared/api.css: what the pages in docs/api/ need besides course.css. Lesson 9.13. */
+.api-sig { margin: 0.4rem 0 0.7rem; padding: 0.55rem 0.8rem; background: var(--bg-sunken); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 4px; overflow-x: auto; }
+.api-sig code { font: 0.8rem/1.6 var(--font-mono); color: var(--text); background: none; border: 0; padding: 0; white-space: pre; }
+.api-sig a { color: var(--accent-text); text-decoration: none; border-bottom: 1px dotted var(--accent); }
+.api-sig a:hover, .api-sig a:focus-visible { border-bottom-style: solid; }
+.api-k { color: var(--text-muted); }
+.api-as-is { overflow-x: auto; }
+.api-as-is code { white-space: pre; }
+.api-space { margin: -0.4rem 0 0.6rem; font-size: 0.85rem; color: var(--text-muted); }
+.api-i { margin: 0 0 2.2rem; }
+.api-i > h3 { overflow-wrap: anywhere; }
+.api-m { margin: 0 0 0.9rem 1.1rem; }
+.api-m .api-sig { border-left-color: var(--rule-strong); margin-bottom: 0.3rem; }
+.api-doc { margin-left: 0.9rem; font-size: 0.95em; }
+.api-doc > :first-child, .api-doc > :last-child { margin-block: 0.2rem; }
+.api-params { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.6rem 0; }
+.api-params dt { font-weight: 600; }
+.api-params dd { margin: 0; min-width: 0; }
+.api-toc { list-style: none; padding: 0; margin: 0; font-size: 0.92rem; }
+.api-toc li { margin: 0.25rem 0; }
+.api-find { display: block; margin: 1.4rem 0 0.6rem; font: 600 0.95rem var(--font-ui); }
+.api-find input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.6rem 0.75rem; font: 1rem var(--font-mono); color: var(--text); background: var(--bg-raised); border: 1px solid var(--rule-strong); border-radius: 6px; }
+.api-find input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.api-names { columns: 18rem auto; list-style: none; padding: 0; margin: 0 0 1.5rem; font: 0.85rem/1.9 var(--font-mono); }
+.api-names li { overflow-wrap: anywhere; break-inside: avoid; }
+@media (max-width: 40rem) { .api-params { grid-template-columns: 1fr; } .api-params dd { margin-left: 1rem; } .api-m { margin-left: 0.3rem; } }
+.api-sub { margin: 1.4rem 0 0.5rem; font: 600 1rem var(--font-ui); }
+.api-shot { margin: 1.5rem 0; }
+.api-shot img { width: 100%; height: auto; border-radius: 8px; display: block; }
+.api-about, .api-i, .api-doc, .deck { overflow-wrap: anywhere; }

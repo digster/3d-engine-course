@@ -5,6 +5,15 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 conventions:
+  names_in_comments: `type::member` AND `name()` IN A COMMENT MUST EXIST.
+        (9.13 §5.3.) What is deliberately not there is written without brackets, or goes into NOT_OURS.
+  blank_line_means: A DECLARATION WITHOUT A COMMENT DIRECTLY UNDER ANOTHER SHARES ITS `///`; A BLANK LINE ENDS THAT; A `///<` IS NEVER SHARED.
+        (9.13 §4.) And nothing between a comment and its declaration, not even a forward declaration.
+  what_needs_a_comment: EVERY PUBLIC TYPE, FREE FUNCTION AND CONSTANT HAS A `///`. MEMBERS, OPERATORS AND name_of NEED NONE.
+        (9.13 §5.2.) The first sentence says what the thing is: it is what stands in the list.
+  docs_from_headers: docs/api/ AND docs/guide.html ARE WRITTEN BY tools/apidoc.py. NEVER EDIT THEM; RUN IT AFTER CHANGING A PUBLIC HEADER, first_game OR tools/guide.in.html.
+        (9.13.) CI and ctest (docs.api_is_current) run --check. The generated pages are committed, so that the site has no build
+        step.
   vs_ps_registers: A PIXEL SHADER MUST READ EVERY OUTPUT OF ITS VERTEX SHADER THAT COMES BEFORE THE LAST ONE IT NEEDS; SV_Position COMES LAST.
         (9.12 §8.1.) Otherwise Direct3D 12 refuses the pair. tests/shader_linkage.py compares; new pairs go into its PAIRS.
   license_where_fetched: engine_license(...) STANDS WHERE THE DEPENDENCY IS FETCHED.

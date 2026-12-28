@@ -13,7 +13,7 @@ import re
 
 OUT = "docs/lessons/09-12-packaging.html"
 
-HOURS = "5"
+HOURS = "7"
 CHECKS = "8"
 
 FIGURES = {
@@ -231,9 +231,9 @@ TAIL = """
       <span class="dir">Index</span>
       <span class="ttl">All lessons</span>
     </a>
-    <a class="next-l" href="../index.html">
+    <a class="next-l" href="09-13-documentation.html">
       <span class="dir">Next →</span>
-      <span class="ttl">9.13 — Documentation (not yet written)</span>
+      <span class="ttl">9.13 — Documentation</span>
     </a>
   </nav>
 

@@ -466,7 +466,7 @@ sub-headings, which are not repeated here.
 - Lesson 7.7b's tooling notes (2026-09-30)
 - What a second platform finds (December 2026 review)
 
-### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (12)
+### [`learnings/module-9.md`](learnings/module-9.md) — learnings from its lessons (13)
 
 - Lesson 9.1: what a flag does not say
 - Lesson 9.2: what a test is worth
@@ -480,3 +480,4 @@ sub-headings, which are not repeated here.
 - Lesson 9.10: tools for people
 - Lesson 9.11: hands
 - Lesson 9.12: somebody else's computer
+- Lesson 9.13: documentation

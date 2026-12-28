@@ -10,9 +10,9 @@ place and never regenerate: a lesson updates `updated:`, `completed:`, `capabili
 ```STATE
 course: Build a Professional 3D Game Engine (SDL3 + C++20)
 version: 1.0
-updated: 2026-12-28 (9.12 Packaging and Distribution;
+updated: 2026-12-28 (9.13 Documentation;
          MODULES 0-8 COMPLETE, MODULE 9 IN PROGRESS —
-         113 of 115 lessons published, ~850 h). History: state/updated.md.)
+         114 of 115 lessons published, ~856 h). History: state/updated.md.)
 
 conventions:   (headline of each key, verbatim; full text: state/conventions.md;
                the reader's version: docs/conventions.html)
@@ -71,6 +71,10 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   ship_build: PACKAGES COME FROM A BUILD DIRECTORY OF THEIR OWN WITH -DENGINE_SHIP=ON; ON LINUX, BUILT IN AN OLD SYSTEM.
   license_where_fetched: engine_license(...) STANDS WHERE THE DEPENDENCY IS FETCHED.
   vs_ps_registers: A PIXEL SHADER MUST READ EVERY OUTPUT OF ITS VERTEX SHADER THAT COMES BEFORE THE LAST ONE IT NEEDS; SV_Position COMES LAST.
+  docs_from_headers: docs/api/ AND docs/guide.html ARE WRITTEN BY tools/apidoc.py. NEVER EDIT THEM; RUN IT AFTER CHANGING A PUBLIC HEADER, first_game OR tools/guide.in.html.
+  what_needs_a_comment: EVERY PUBLIC TYPE, FREE FUNCTION AND CONSTANT HAS A `///`. MEMBERS, OPERATORS AND name_of NEED NONE.
+  blank_line_means: A DECLARATION WITHOUT A COMMENT DIRECTLY UNDER ANOTHER SHARES ITS `///`; A BLANK LINE ENDS THAT; A `///<` IS NEVER SHARED.
+  names_in_comments: `type::member` AND `name()` IN A COMMENT MUST EXIST.
   gpu_lifetime: A GPU OBJECT DIES BEFORE THE DEVICE THAT MADE IT; LET SCOPE DO IT, NEVER A HAND-WRITTEN LIST.
   shader_portability: A SHADER IS DONE WHEN DXC AND glslc BOTH COMPILE IT: ?: TAKES A SCALAR, AND select() IS DXC's ALONE.
   shader_formats: OFFER SDL ONLY THE SHADER FORMATS ON DISK, BECAUSE IT PICKS THE BACKEND FROM THE OFFER.
@@ -179,7 +183,7 @@ conventions:   (headline of each key, verbatim; full text: state/conventions.md;
   traversal: fill_style::traverse {scanline, quad, quad_debug}, defaulting to SCANLINE — what a CPU rasterizer should do, and what every measurement before 4.1 was taken against.
   measurement: A REFACTOR'S PERFORMANCE CLAIM NEEDS THE SAME CONTROL AS A FEATURE'S.
 
-curriculum: 115 lessons, ~850 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
+curriculum: 115 lessons, ~856 h (measured; was ~510), 10 modules   (reshaped 2026-09-08 — see `roadmap:`)
   M0:6  M1:8  M2:12  M3:10  M4:9  M5:12  M6:21  M7:9  M8:14  M9:14   (the 2026-12-28 counts: 6.19 and
   9.5 planned, old 9.5-9.13 now 9.6-9.14)
   (reshapes and their reasons: state/curriculum.md)
@@ -306,6 +310,7 @@ completed:
   - 9.10 The Editor: Hierarchy and Inspector
   - 9.11 Transform Gizmos
   - 9.12 Packaging and Distribution
+  - 9.13 Documentation
   ===> MODULE 8 COMPLETE — 14 lessons, ~160 h. Physics built, none imported. <===
   (2026-09-27: 6.17b, 6.18b, 7.7b and 8.14 were inserted into Modules 6–8. 6.17b landed
    2026-09-28 and 6.18b 2026-09-29, completing Module 6 again; 7.7b landed 2026-09-30,
@@ -313,6 +318,7 @@ completed:
 
 capabilities:   (the first headline of each lesson, verbatim; every entry in full:
                  state/capabilities.md)
+  - 9.13 A REFERENCE OF EVERY PUBLIC NAME, MADE FROM THE HEADERS, AND A GUIDE FOR NEWCOMERS.
   - 9.12 A PACKAGE FOR SOMEBODY ELSE, ON THREE SYSTEMS, AND A TEST THAT TRIES IT.
   - 9.11 HANDLES IN THE PICTURE: PICK, MOVE, TURN, SCALE; LINES ON THE CARD.
   - 9.10 AN EDITOR IN THE RUNNING PROGRAM: TREE, INSPECTOR, UNDO, COPY AS TEXT, PLAY AND STOP.
@@ -427,14 +433,47 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   cmake/: BuildRules.cmake, EngineHelpers.cmake, Package.cmake, Shaders.cmake
   demos/: CMakeLists.txt
   demos/<name>/main.cpp: audio, bodies, broadphase, character, collector, collide, ecs_swarm, epa,
-     gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold, mannequin,
-     particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack, world
+     first_game, gimbal, gjk, gltf_view, hello_cube, impulse, integrate, joints, manifold,
+     mannequin, particles, plane, pong, queries, races, ragdoll, rig, sandbox, spin, stack, world
   demos/common/: demo_scene.cpp, demo_scene.hpp, pong.cpp, pong.hpp
-  docs/: conventions.html, cpp-style.html, index.html, math-toolbox.html
+  docs/: conventions.html, cpp-style.html, guide.html, index.html, math-toolbox.html
   docs/_template/: README.md, apply-shared.py, build-search-index.py, check-builders.py,
      check-continuity.py, check-curriculum.py, check-page.js, continuity-known.txt,
      estimate-hours.py, lesson-template.html
   docs/_template/tests/: test_checkers.py
+  docs/api/: anim-clip.html, anim-import.html, anim-skeleton.html, anim-skin.html,
+     asset-asset_store.html, asset-search_path.html, audio-mixer.html, audio-sound.html,
+     audio-spatial.html, core-actions.html, core-arena.html, core-assert.html, core-bench.html,
+     core-block_pool.html, core-build_tree.html, core-clock.html, core-denormals.html,
+     core-file_watcher.html, core-fixed_step.html, core-handle.html, core-input.html,
+     core-jobs.html, core-log.html, core-poison.html, core-pool.html, core-profile.html,
+     core-save_file.html, core-spsc_queue.html, core-text_tree.html, core-thread_owner.html,
+     core-timeline.html, core-user_files.html, ecs-camera.html, ecs-entity.html,
+     ecs-hierarchy.html, ecs-name.html, ecs-pool.html, ecs-registry.html, ecs-view.html,
+     engine.html, gfx-antialias.html, gfx-blend.html, gfx-bloom.html, gfx-cascade.html,
+     gfx-clip.html, gfx-colour.html, gfx-cubemap.html, gfx-cull.html, gfx-debug_draw.html,
+     gfx-debug_lines.html, gfx-depth_buffer.html, gfx-draw_order.html, gfx-font.html,
+     gfx-frame_graph.html, gfx-framebuffer.html, gfx-frustum.html, gfx-gltf.html,
+     gfx-gpu_assets.html, gfx-gpu_buffer.html, gfx-gpu_compute.html, gfx-gpu_debug.html,
+     gfx-gpu_device.html, gfx-gpu_lines.html, gfx-gpu_mesh.html, gfx-gpu_overlay.html,
+     gfx-gpu_particles.html, gfx-gpu_pipeline.html, gfx-gpu_post.html, gfx-gpu_present.html,
+     gfx-gpu_scene.html, gfx-gpu_shader.html, gfx-gpu_shadow.html, gfx-gpu_skybox.html,
+     gfx-gpu_texture.html, gfx-gpu_uniform.html, gfx-hdr.html, gfx-image.html,
+     gfx-instancing.html, gfx-lens.html, gfx-light.html, gfx-material.html, gfx-mesh.html,
+     gfx-microfacet.html, gfx-mipmap.html, gfx-obj.html, gfx-overlay.html, gfx-particles.html,
+     gfx-projector.html, gfx-raster.html, gfx-renderable.html, gfx-scene.html, gfx-shadow.html,
+     gfx-soft_renderer.html, gfx-texture.html, gfx-viewport.html, gfx-world_renderer.html,
+     index.html, math-axis_angle.html, math-bounds.html, math-complex.html, math-euler.html,
+     math-mat2.html, math-mat3.html, math-mat4.html, math-quat.html, math-ray.html,
+     math-rotation.html, math-transform.html, math-vec2.html, math-vec3.html, math-vec4.html,
+     phys-broadphase.html, phys-cast.html, phys-character.html, phys-collide.html,
+     phys-constraint.html, phys-convex.html, phys-epa.html, phys-gjk.html, phys-inertia.html,
+     phys-integrate.html, phys-manifold.html, phys-mesh_collider.html, phys-query.html,
+     phys-ragdoll.html, phys-raycast.html, phys-rigid_body.html, phys-shape.html,
+     phys-solver.html, phys-triangle.html, platform-app.html, platform-main.html,
+     platform-platform.html, scene-component_types.html, scene-live_reload.html,
+     scene-scene_file.html, ui-debug_ui.html, ui-edit_session.html, ui-gizmo.html, ui-pick.html,
+     ui-world_editor.html, ui-world_hands.html
   docs/lessons/: 00-01-what-is-an-engine.html, 00-02-how-this-course-works.html,
      00-03-toolchain.html, 00-04-cmake-from-zero.html, 00-05-first-window.html,
      00-06-headers-and-debugger.html, 01-01-events-properly.html,
@@ -472,8 +511,9 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
      09-02-testing-strategy.html, 09-03-multithreading.html, 09-04-job-system.html,
      09-05-renderer-assembled.html, 09-06-profiling.html, 09-07-allocators.html,
      09-08-scene-format.html, 09-09-hot-reloading.html, 09-10-editor.html, 09-11-gizmos.html,
-     09-12-packaging.html
-  docs/shared/: course.css, course.js, favicon.svg, search-index.js, search.js
+     09-12-packaging.html, 09-13-documentation.html
+  docs/shared/: api.css, course.css, course.js, favicon.svg, first-game.jpg, search-index.js,
+     search.js
   engine/: CMakeLists.txt
   engine/include/engine/: engine.hpp
   engine/include/engine/anim/: clip.hpp, import.hpp, skeleton.hpp, skin.hpp
@@ -546,23 +586,33 @@ files:   (paths only, from `git ls-files`; commentary: state/files.md)
   tests/gpu/: renderer.cpp
   tests/unit/: anim.cpp, assets.cpp, audio.cpp, check.hpp, core.cpp, editor.cpp, gfx.cpp,
      gizmo.cpp, main.cpp, math.cpp, phys.cpp, raster.cpp, scene.cpp, threads.cpp
+  tools/: apidoc.py, cpp_reader.py, guide.in.html, test_cpp_reader.py
   memory/: 63 dated session logs (memory/YYYY-MM-DD.md)
-  scratch/: 2345 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
+  scratch/: 2413 authoring sources, force-added (builders, fragments, figures, pins, harnesses)
   learnings/: foundations.md, module-2.md … module-9.md, tooling.md
   state/: README.md, capabilities.md, completed.md, conventions.md, curriculum.md, decisions.md, files.md, roadmap.md, updated.md
 
 roadmap: RESHAPED 2026-09-08, AFTER TWO EXTERNAL REVIEWS OF THE PUBLISHED OUTLINE.
          (the whole of it: state/roadmap.md)
 
-next: 9.13 — Documentation
+next: 9.14 — Capstone
 
-      Appended, like 9.1 to 9.12: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Master prompt §5: "public API
-      docs and an HTML docs site"; §12: "a documented public C++ API; an HTML documentation site". The headers have doc comments (///)
-      everywhere; what is missing is a reader. To decide: a generator of our own (Python, in `tools/`, which CLAUDE.md §8 mentions and which does not exist
-      yet) or Doxygen (approved libraries are for the engine; a tool is a tool: say why). Things worth having: every public name on a page per
-      header, links between types, the lesson in which each was built, search (docs/_template/build-search-index.py exists for the lessons); a
-      check that every public function has a comment and every example in a comment COMPILES; CI. A guide "a game in an afternoon" for
-      somebody who has not read 111 lessons. README's layout section is as of 9.5: bring it up to date, and `tools/` in it.
+      Appended, like 9.1 to 9.13: commit the code first, then the page; CODE_SINCE in estimate-hours.py. Master prompt §5: "a complete small
+      3D game built exclusively against the engine's public API — the proof that the engine is professional grade"; §12 is the
+      definition of done: go through it line by line and say where each is. The game should USE: a level as a scene file, built with the editor
+      (9.8, 9.10); an imported, animated figure (7.7b) on the character controller (8.13); a static mesh collider and queries
+      (8.14); rigid bodies, joints (8.10, 8.12); point and spot lights with shadows, sky and IBL, HDR, bloom, AA, transparency, particles
+      (6.x) through world_renderer; sound in space (7.8); action map; HUD text; save file; jobs where they pay; hot reload; package. What the
+      engine lacks for that goes into the engine and is said so (5.12 is the model: what a game asks of an engine). Known gaps: 9.13
+      exercise 4 (add_hierarchy_components), no physics components in scene files (collider, body), no sound component, no triggers. A demo
+      in demos/, included only through public headers; its own tests (logic without a window, as pong and collector have);
+      engine_package for it; a golden picture. Then: README, index, STATE say COMPLETE; CLAUDE.md §12 checked; version 1.0.0.
+
+      LEFT BY 9.13 (state/capabilities.md has the detail):
+        - The examples in comments are sketches and are not compiled: only their names are checked.
+        - The two searches (lessons, API) are separate: exercise 3.
+        - `add_hierarchy_components` must not be forgotten: exercise 4.
+        - ui/ and docs in other languages than English: no.
 
       LEFT BY 9.12 (state/capabilities.md has the detail):
         - No icon: exercise 3. No crash handler: exercise 4.

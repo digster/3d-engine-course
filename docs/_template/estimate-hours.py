@@ -67,14 +67,14 @@ COMMENT_PER_HOUR = 900.0
 HOURS_PER_EXERCISE = 0.5
 OVERHEAD = 1.15
 
-TYPED_DIRS = ("src/", "engine/", "demos/", "shaders/", "cmake/", "tests/")
-TYPED_EXT = (".hpp", ".cpp", ".h", ".c", ".inl", ".hlsl", ".cmake", ".txt")
+TYPED_DIRS = ("src/", "engine/", "demos/", "shaders/", "cmake/", "tests/", "packaging/", "tools/")
+TYPED_EXT = (".hpp", ".cpp", ".h", ".c", ".inl", ".hlsl", ".cmake", ".txt", ".py")
 COMMENT_C = re.compile(r"^\s*(//|/\*|\*)")
 COMMENT_CMAKE = re.compile(r"^\s*#")
 
 # A lesson whose code landed in commits of its own BEFORE the "Add Lesson" one (Module 9
 # does this, one commit per logical change): the commit to measure its code from.
-CODE_SINCE = {"9.1": "cb4a009", "9.2": "b14a33b", "9.3": "3057e7c", "9.4": "4a49473", "9.5": "5f80ad9", "9.6": "1564e32", "9.7": "75d5347", "9.8": "04ea9fd", "9.9": "54e6dc4", "9.10": "8c4fc46", "9.11": "e98b454", "9.12": "cd49990"}
+CODE_SINCE = {"9.1": "cb4a009", "9.2": "b14a33b", "9.3": "3057e7c", "9.4": "4a49473", "9.5": "5f80ad9", "9.6": "1564e32", "9.7": "75d5347", "9.8": "04ea9fd", "9.9": "54e6dc4", "9.10": "8c4fc46", "9.11": "e98b454", "9.12": "cd49990", "9.13": "206c8d8"}
 
 SECTION_RE = re.compile(r"(?=<h2\b)")
 DROP_BLOCKS = re.compile(
