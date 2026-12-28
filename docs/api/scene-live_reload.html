@@ -46,7 +46,7 @@ const engine::live_news&amp; news = live_.update(world_, assets_, &amp;view_);  
 <p>A program that was packed and sent away has no build tree (<a href="../lessons/09-09-hot-reloading.html">9.9</a> §6), and there this does nothing.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="live_news">live_news</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="scene-live_reload.html#live_news">live_news</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> live_news</code></pre>
 <p>What has happened in one <code>update</code>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="live_news-assets">std::vector&lt;std::string&gt; assets</span></code></pre><div class="api-doc"><p>read again: their names in the store</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="live_news-others">std::vector&lt;std::string&gt; others</span></code></pre><div class="api-doc"><p>changed, and yours to read: what you gave to <code>watch</code></p></div></div>
@@ -55,13 +55,13 @@ const engine::live_news&amp; news = live_.update(world_, assets_, &amp;view_);  
 <div class="api-m"><pre class="api-sig"><code><span id="live_news-any"><span class="api-k">bool</span> any() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="live_reload">live_reload</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="scene-live_reload.html#live_reload">live_reload</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> live_reload</code></pre>
 <p>Everything that is loaded again while the program runs (Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>). See the top of this file.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="live_reload-live_reload"><a href="scene-live_reload.html#live_reload">live_reload</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-live_reload">live_reload()= <span class="api-k">default</span></span>
 <span id="live_reload-not-live_reload">~<a href="scene-live_reload.html#live_reload">live_reload</a>()</span>
-<span id="live_reload-live_reload-2"><a href="scene-live_reload.html#live_reload">live_reload</a>(<span class="api-k">const</span> <a href="scene-live_reload.html#live_reload">live_reload</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="live_reload-live_reload-2">live_reload(<span class="api-k">const</span> live_reload&amp;)= <span class="api-k">delete</span></span>
 <span id="live_reload-op-eq"><a href="scene-live_reload.html#live_reload">live_reload</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="scene-live_reload.html#live_reload">live_reload</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="live_reload-start"><span class="api-k">bool</span> <a href="core-timeline.html#start">start</a>()</span></code></pre><div class="api-doc"><p>Begin to watch. False, and nothing will ever happen, if this is not a build tree.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="live_reload-start"><span class="api-k">bool</span> start()</span></code></pre><div class="api-doc"><p>Begin to watch. False, and nothing will ever happen, if this is not a build tree.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="live_reload-watch"><span class="api-k">void</span> watch(std::string_view <a href="ecs-name.html#name">name</a>, <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets)</span></code></pre><div class="api-doc"><p>A file among the assets that the store does not read itself, such as a scene.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="live_reload-update"><span class="api-k">const</span> <a href="scene-live_reload.html#live_news">live_news</a>&amp; update(<a href="ecs-registry.html#registry">ecs::registry</a>&amp; world, <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets, <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>* <a href="ecs-view.html#view">view</a>)</span></code></pre><div class="api-doc"><p>Once a frame, between frames: afterwards meshes, textures and shaders may be others. Without a renderer the shaders are left alone. Good until the next call.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="live_reload-running"><span class="api-k">bool</span> running() <span class="api-k">const</span></span>

@@ -49,11 +49,11 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <p>The GPU counterpart is &lt;engine/gfx/gpu_scene.hpp&gt;, and the two consume the same <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> (Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>'s split view is what made that a requirement rather than a nicety).</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_band_rows">k_band_rows</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-soft_renderer.html#k_band_rows">k_band_rows</a> = 16</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_band_rows = 16</code></pre>
 <p>How many rows <a href="gfx-soft_renderer.html#draw_triangles"><code>draw_triangles</code></a> gives to a thread at a time. Few enough that a busy part of the picture is shared out, and enough that looking at every triangle for each band stays cheap. Even, for the quads of 6.10.</p>
 </section>
 <section class="api-i"><h3 id="raster_triangle">raster_triangle</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#raster_triangle">raster_triangle</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> raster_triangle</code></pre>
 <p>One triangle, already projected, ready to hand to the rasterizer.</p>
 <p>The three vertices carry pixel coordinates AND device depth, which is all the z-buffer needs. <code>sort_key</code> is the extra thing the painter's algorithm needs and the z-buffer does not — keeping it in the struct rather than recomputing it lets the two paths be compared on exactly the same geometry.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="raster_triangle-v"><a href="gfx-raster.html#vertex">vertex</a> v[3]</span></code></pre></div>
@@ -61,12 +61,12 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <p>Note what this number is not: it is not "the depth of the triangle", because a triangle stretched in depth does not have one. §1.2.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="raster_triangle-front_by_forward"><span class="api-k">bool</span> front_by_forward = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>What the <strong>wrong</strong> facing test says about this triangle: the sign of <a href="math-vec2.html#dot"><code>dot(face_normal, camera_forward)</code></a>, computed in VIEW space (Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> §3.4).</p>
 <p>Kept alongside the geometry purely so the two tests can be compared on identical triangles, every frame, and the disagreement counted. The right test needs no storage at all — it is the sign of an area the rasterizer already computes, which is most of the argument for using it.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="raster_triangle-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>{}</span></code></pre><div class="api-doc"><p>The surface parameters this triangle should be shaded with — Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="raster_triangle-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> surface{}</span></code></pre><div class="api-doc"><p>The surface parameters this triangle should be shaded with — Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>.</p>
 <p><strong>This field is a cheat, and the cheat is instructive.</strong> Under per-pixel shading the material is read inside the fragment loop, so it has to be available per triangle; a GPU cannot do that, because a material is pipeline state and changing it means ending the draw call and starting another. Real renderers therefore <strong>batch by material</strong>, and a scene with three materials is three draws.</p>
 <p>A software rasterizer can just carry the pointer along, and this one does, because splitting the demo's single pass into per-object draws would break the painter's-algorithm comparison that has run since 3.1 (that one needs a sort ACROSS objects). It is named here rather than hidden: the moment this engine reaches Module 4, this field stops being possible. That is the same pressure 3.4 found with cull modes and 3.7 found with <code>specular</code>, arriving for the third time and from a new direction.</p></div></div>
 </section>
 <section class="api-i"><h3 id="face_shade">face_shade</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-soft_renderer.html#face_shade">face_shade</a>(Uint32 base, std::size_t face)</code></pre>
+<pre class="api-sig"><code>Uint32 face_shade(Uint32 base, std::size_t face)</code></pre>
 <p>Per-face brightness, so adjacent faces of a solid can be told apart.</p>
 <p><strong>This is a debug palette, not lighting.</strong> There is no light in the scene, no normal is consulted, and the number depends only on which triangle this happens to be. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> replaces it with a Lambert term computed from a real normal and a real light direction — and keeps this behind <code>[G]</code>, because the two pictures side by side are the fastest way to see what "the shading does not change when the object turns" actually means. Eighth keep-the-wrong-thing bargain in this engine, and the first where the wrong thing was ever the default.</p>
 <p>The scaling happens in LINEAR LIGHT, decoding and re-encoding around it, because "70% as bright" is a statement about light and multiplying a stored sRGB value by 0.7 does not produce 70% of the light (Lesson <a href="../lessons/01-06-colour.html">1.6</a>).</p>
@@ -74,13 +74,13 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <h2 id="part-1">Lesson 3.6 — normals, and light that is actually light</h2>
 
 <section class="api-i"><h3 id="normal_source">normal_source</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-soft_renderer.html#normal_source">normal_source</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> normal_source</code></pre>
 <p>Where the surface normal comes from. [Q] cycles.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="normal_source-face">face</span></code></pre><div class="api-doc"><p>One normal per TRIANGLE, from the cross product of its own two edges. Every point on the face gets the same normal, so the face is flat by construction whatever the evaluation does with it.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="normal_source-vertex"><a href="gfx-raster.html#vertex">vertex</a></span></code></pre><div class="api-doc"><p>One normal per VERTEX, as the mesh authored it. Shared vertices carry an averaged normal, which is what makes a tessellated surface read as curved — and is also why a mesh with SPLIT vertices (a cube's 24) stays faceted no matter which evaluation is chosen. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> measured that: 0 pixels differ between the two sources on <code>cube.obj</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="normal_source-vertex">vertex</span></code></pre><div class="api-doc"><p>One normal per VERTEX, as the mesh authored it. Shared vertices carry an averaged normal, which is what makes a tessellated surface read as curved — and is also why a mesh with SPLIT vertices (a cube's 24) stays faceted no matter which evaluation is chosen. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> measured that: 0 pixels differ between the two sources on <code>cube.obj</code>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="shade_eval">shade_eval</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-soft_renderer.html#shade_eval">shade_eval</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> shade_eval</code></pre>
 <p>Where the shading equation is evaluated. [G] cycles.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shade_eval-palette">palette</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>'s debug ramp: no light, no normal, indexed by triangle number. Not an evaluation point at all — kept in the same cycle because it is the "off" position, and because a fake next to three real ones is instructive.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shade_eval-flat">flat</span></code></pre><div class="api-doc"><p>ONCE PER TRIANGLE, at the centroid. All three corners get that one answer, so the fill interpolates between three equal values and the face comes out uniform.</p></div></div>
@@ -96,38 +96,38 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="normal_stats">normal_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#normal_stats">normal_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> normal_stats</code></pre>
 <p>What this frame's normals did, for the HUD.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="normal_stats-shaded"><span class="api-k">int</span> shaded = 0</span></code></pre><div class="api-doc"><p>vertices given a Lambert term</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="normal_stats-fell_back"><span class="api-k">int</span> fell_back = 0</span></code></pre><div class="api-doc"><p>…of which had no authored normal, so used the face's</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="normal_stats-max_tilt"><span class="api-k">float</span> max_tilt = 0.0f</span></code></pre><div class="api-doc"><p>worst angle, in degrees, between the correct normal transform and the naive one. Zero unless something in the scene is non-uniformly scaled.</p></div></div>
 </section>
 <section class="api-i"><h3 id="angle_between_deg">angle_between_deg</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-soft_renderer.html#angle_between_deg">angle_between_deg</a>(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_between_deg(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
 <p>The angle between two directions, in degrees. Used only for the HUD's honesty check, so the acos guard matters more than the speed.</p>
 </section>
 <h2 id="part-2">Lesson 3.4 — back-face culling</h2>
 
 <section class="api-i"><h3 id="cull_choice">cull_choice</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-soft_renderer.html#cull_choice">cull_choice</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> cull_choice</code></pre>
 <p>What the demo does about faces pointing away from the camera. [U] cycles.</p>
 <p>Three of these are <a href="gfx-cull.html#cull_mode"><code>engine::cull_mode</code></a> and one is not: <code>back_by_forward</code> culls with the <em>wrong test</em> — the one almost everybody writes first — so it can be watched failing rather than described. Seventh time this bargain has been made in the engine, and the pattern is now the house style: keep the wrong thing, behind a key.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_choice-none">none</span></code></pre><div class="api-doc"><p>draw everything (engine::cull_mode::none)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_choice-back">back</span></code></pre><div class="api-doc"><p>the right test, the useful direction (cull_mode::back)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cull_choice-front">front</span>
-<span id="cull_choice-back_by_forward">back_by_forward</span></code></pre><div class="api-doc"><p>the right test, inverted — see inside things (cull_mode::front) THE CLASSIC BUG: dot(normal, camera_forward). Demo-only.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_choice-front">front</span></code></pre><div class="api-doc"><p>the right test, inverted — see inside things (cull_mode::front) THE CLASSIC BUG: dot(normal, camera_forward). Demo-only.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_choice-back_by_forward">back_by_forward</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of-3">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-soft_renderer.html#cull_choice">cull_choice</a> c)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="to_engine_cull">to_engine_cull</h3>
-<pre class="api-sig"><code><a href="gfx-cull.html#cull_mode">cull_mode</a> <a href="gfx-soft_renderer.html#to_engine_cull">to_engine_cull</a>(<a href="gfx-soft_renderer.html#cull_choice">cull_choice</a> c)</code></pre>
+<pre class="api-sig"><code><a href="gfx-cull.html#cull_mode">cull_mode</a> to_engine_cull(<a href="gfx-soft_renderer.html#cull_choice">cull_choice</a> c)</code></pre>
 <p>The <a href="gfx-cull.html#cull_mode"><code>engine::cull_mode</code></a> this choice asks the rasterizer for.</p>
 <p><code>back_by_forward</code> maps to <code>none</code>, because that mode does its (wrong) culling in the demo, in view space, before the triangles ever reach the rasterizer. That is exactly where the bug lives in the codebases that have it.</p>
 </section>
 <section class="api-i"><h3 id="cull_stats">cull_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#cull_stats">cull_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cull_stats</code></pre>
 <p>What culling did to this frame, for the HUD.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_stats-submitted"><span class="api-k">int</span> submitted = 0</span></code></pre><div class="api-doc"><p>triangles handed to the rasterizer</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_stats-front"><span class="api-k">int</span> front = 0</span></code></pre><div class="api-doc"><p>…of which front-facing, by the SCREEN-SPACE test</p></div></div>
@@ -135,7 +135,7 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_stats-disagree"><span class="api-k">int</span> disagree = 0</span></code></pre><div class="api-doc"><p>triangles the two facing tests classify differently</p></div></div>
 </section>
 <section class="api-i"><h3 id="projection_scratch">projection_scratch</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#projection_scratch">projection_scratch</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> projection_scratch</code></pre>
 <p>Reusable working storage for <a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a>.</p>
 <p>The per-vertex arrays used to be fixed 64-element stacks, which was fine while the largest mesh was a twelve-vertex icosahedron and silently wrong the moment Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a>'s tessellated floor arrived with 289. Vectors remove the cap; owning them <strong>across frames</strong> rather than declaring them inside the function is what removes the per-frame allocation, since <code>clear()</code> keeps the capacity.</p>
 <p>This is the smallest possible taste of Module 9's allocators: the fix for allocation in a hot loop is almost never a faster allocator, it is not allocating.</p>
@@ -151,10 +151,10 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="projection_scratch-world_tangent">std::vector&lt;<a href="math-vec4.html#vec4">vec4</a>&gt; world_tangent</span></code></pre><div class="api-doc"><p>World-space tangents, one per vertex — Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>. A <a href="math-vec4.html#vec4"><code>vec4</code></a>, because the handedness travels with the direction (see <a href="gfx-mesh.html#mesh"><code>mesh::tangents</code></a>).</p></div></div>
 </section>
 <section class="api-i"><h3 id="clip_stats">clip_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#clip_stats">clip_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> clip_stats</code></pre>
 <p>What the near plane did to this frame's geometry. Purely for the HUD.</p>
 <p>Reported as properties of the GEOMETRY rather than of the mode, so the same three numbers mean the same thing whichever setting [K] is on: <code>straddling</code> is how many triangles genuinely cross the plane, whether or not the current mode does anything sensible about them. That is what makes the modes comparable — only <code>output</code> changes.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="clip_stats-input"><span class="api-k">int</span> <a href="core-input.html#input">input</a> = 0</span></code></pre><div class="api-doc"><p>triangles the scene offered</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="clip_stats-input"><span class="api-k">int</span> input = 0</span></code></pre><div class="api-doc"><p>triangles the scene offered</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="clip_stats-in_front"><span class="api-k">int</span> in_front = 0</span></code></pre><div class="api-doc"><p>wholly in front of the near plane — the common case</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="clip_stats-straddling"><span class="api-k">int</span> straddling = 0</span></code></pre><div class="api-doc"><p>crossing it: the ones that need cutting</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="clip_stats-behind"><span class="api-k">int</span> behind = 0</span></code></pre><div class="api-doc"><p>wholly behind it: nothing to draw either way</p></div></div>
@@ -162,34 +162,34 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="clip_stats-guard_clipped"><span class="api-k">int</span> guard_clipped = 0</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>: triangles that also needed the four GUARD planes, because a near-clipped corner projected past +-7,936 px (clip.hpp). Zero in every frame Modules 3-6 rendered — which is why the fix could not move a reference picture — and non-zero the first time a lamp with a 5 cm near plane looked across a floor.</p></div></div>
 </section>
 <section class="api-i"><h3 id="camera_view">camera_view</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#camera_view">camera_view</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> camera_view</code></pre>
 <p>Where the camera is, and what it is looking at.</p>
 <p>Two values that have travelled together at every call site since Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>, because view-dependent shading needs both: the matrix to get into view space, and the eye's WORLD position to point a highlight at. Keeping them apart meant every caller had to remember to derive them from the same camera — and one that did not would produce a picture with a highlight in the wrong place and nothing else wrong, which is the worst kind of bug to find.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="camera_view-view_from_world"><a href="math-mat4.html#mat4">mat4</a> view_from_world</span></code></pre><div class="api-doc"><p>world -&gt; view (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>'s look_at)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="camera_view-eye_world"><a href="math-vec3.html#vec3">vec3</a> eye_world</span></code></pre><div class="api-doc"><p>the eye's position, in world space</p></div></div>
 </section>
 <section class="api-i"><h3 id="render_options">render_options</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#render_options">render_options</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> render_options</code></pre>
 <p>The policy choices the CPU pipeline offers.</p>
 <p><strong>EVERY DEFAULT HERE IS THE CORRECT ANSWER</strong>, and that is the design rule, not a coincidence. <a href="gfx-scene.html#trs_order"><code>trs_order::tsr</code></a> deforms; <a href="gfx-soft_renderer.html#normal_source"><code>normal_source::face</code></a> faceted; <code>correct_normal_matrix = false</code> is Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>'s bug. All three are reachable, because a failure you can summon on a keypress teaches more than a paragraph describing it — but reaching one costs you a line of code that says its name out loud. Default-constructing this struct cannot get you a wrong picture.</p>
 <p>It also exists because of a number: <a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a> took FIFTEEN parameters at eight call sites, seven of which were these. Adding a knob meant editing eight calls, so nobody would; gathering them means adding a field, and the call sites that do not care never mention it. State that always travels together should travel as one thing — the same argument <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> made in Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> and <a href="gfx-projector.html#projector"><code>projector</code></a> made in 3.3, arriving a third time and settling the pattern.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="render_options-compose"><a href="gfx-scene.html#trs_order">trs_order</a> compose = trs_order::trs</span></code></pre><div class="api-doc"><p>2.8 — T*R*S</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="render_options-cull"><a href="gfx-soft_renderer.html#cull_choice">cull_choice</a> cull = cull_choice::none</span></code></pre><div class="api-doc"><p>3.4</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="render_options-normals"><a href="gfx-soft_renderer.html#normal_source">normal_source</a> normals = <a href="gfx-raster.html#vertex">normal_source::vertex</a></span></code></pre><div class="api-doc"><p>3.6</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="render_options-shading"><a href="gfx-soft_renderer.html#shade_eval">shade_eval</a> <a href="gfx-raster.html#shading">shading</a> = shade_eval::gouraud</span></code></pre><div class="api-doc"><p>3.6 / 3.8</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="render_options-shading"><a href="gfx-soft_renderer.html#shade_eval">shade_eval</a> shading = shade_eval::gouraud</span></code></pre><div class="api-doc"><p>3.6 / 3.8</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="render_options-specular"><a href="gfx-light.html#specular_model">specular_model</a> specular = specular_model::cook_torrance</span></code></pre><div class="api-doc"><p>3.7, 6.4</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="render_options-correct_normal_matrix"><span class="api-k">bool</span> correct_normal_matrix = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>3.6 — inverse transpose</p></div></div>
 </section>
 <section class="api-i"><h3 id="collect_stats">collect_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-soft_renderer.html#collect_stats">collect_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> collect_stats</code></pre>
 <p>What <a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a> measured on the way through. Purely instrumentation: pass <code>nullptr</code> and the renderer does not fill it in.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="collect_stats-clip"><a href="gfx-soft_renderer.html#clip_stats">clip_stats</a> <a href="anim-clip.html#clip">clip</a></span></code></pre><div class="api-doc"><p>what the near plane did (<a href="../lessons/03-03-near-plane-clipping.html">3.3</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="collect_stats-clip"><a href="gfx-soft_renderer.html#clip_stats">clip_stats</a> clip</span></code></pre><div class="api-doc"><p>what the near plane did (<a href="../lessons/03-03-near-plane-clipping.html">3.3</a>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="collect_stats-normals"><a href="gfx-soft_renderer.html#normal_stats">normal_stats</a> normals</span></code></pre><div class="api-doc"><p>what the normals did (<a href="../lessons/03-06-normals-and-lambert.html">3.6</a>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="collect_stats-unresolved"><span class="api-k">int</span> unresolved = 0</span></code></pre><div class="api-doc"><p>Objects skipped because their <a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a> did not resolve — Lesson <a href="../lessons/05-04-handles.html">5.4</a>.</p>
 <p><strong>A number that could not previously exist.</strong> A dangling <code>std::span</code> is not detectable, so before handles there was no version of this field: an object whose geometry had been freed either drew garbage or crashed, and either way nothing counted it. Now the failure has a name, a count, and a place on the HUD, which is the difference between a bug and a symptom.</p></div></div>
 </section>
 <section class="api-i"><h3 id="collect_triangles">collect_triangles</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-soft_renderer.html#collect_triangles">collect_triangles</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> collect_triangles(
     std::vector&lt;<a href="gfx-soft_renderer.html#raster_triangle">raster_triangle</a>&gt;&amp; out,
     <a href="gfx-soft_renderer.html#projection_scratch">projection_scratch</a>&amp; scratch,
     std::span&lt;<span class="api-k">const</span> <a href="gfx-scene.html#scene_object">scene_object</a>&gt; objects,
@@ -205,12 +205,12 @@ draw_triangles()      triangles -&gt; pixels, through raster.hpp</code></pre>
 <p><code>out</code> and <code>scratch</code> are the caller's, and are reused across frames on purpose: <code>clear()</code> keeps the capacity, so a steady-state frame allocates nothing. It is the smallest taste of Module 9's allocators — the fix for allocation in a hot loop is almost never a faster allocator, it is not allocating. <code>meshes</code> resolves every object's <code>geometry</code> handle, and an object whose handle does not resolve is SKIPPED and counted in <a href="gfx-soft_renderer.html#collect_stats"><code>collect_stats::unresolved</code></a> — one missing asset costs one object, never the frame (Lesson <a href="../lessons/05-04-handles.html">5.4</a>).</p>
 </section>
 <section class="api-i"><h3 id="sort_back_to_front">sort_back_to_front</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-soft_renderer.html#sort_back_to_front">sort_back_to_front</a>(std::vector&lt;<a href="gfx-soft_renderer.html#raster_triangle">raster_triangle</a>&gt;&amp; tris)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> sort_back_to_front(std::vector&lt;<a href="gfx-soft_renderer.html#raster_triangle">raster_triangle</a>&gt;&amp; tris)</code></pre>
 <p>Sort the painter's algorithm's triangles, furthest first.</p>
 <p>Extracted from <a href="gfx-soft_renderer.html#draw_triangles"><code>draw_triangles</code></a> in Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a> so that the demo can run it under <code>zone::sort</code> and <a href="gfx-soft_renderer.html#draw_triangles"><code>draw_triangles</code></a> can still do it for callers that do not care. <strong>One rule, one place, two callers</strong> — the same discipline <a href="gfx-raster.html#is_front_facing"><code>is_front_facing</code></a> established in 3.4: instrumentation may duplicate the question, never the answer.</p>
 </section>
 <section class="api-i"><h3 id="draw_triangles">draw_triangles</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-soft_renderer.html#draw_triangles">draw_triangles</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> draw_triangles(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>* depth,
     std::vector&lt;<a href="gfx-soft_renderer.html#raster_triangle">raster_triangle</a>&gt;&amp; tris,

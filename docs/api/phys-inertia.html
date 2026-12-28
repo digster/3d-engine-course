@@ -53,60 +53,60 @@ L = I * omega                                                    (2)</code></pre
 <h2 id="part-1">The atom: one point mass</h2>
 
 <section class="api-i"><h3 id="point_mass">point_mass</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-inertia.html#point_mass">point_mass</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> point_mass</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A lump of mass at an offset from the point the tensor is taken about.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="point_mass-offset"><a href="math-vec3.html#vec3">vec3</a> offset{}</span></code></pre><div class="api-doc"><p>metres, from the reference point</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="point_mass-mass"><span class="api-k">float</span> mass = 0.0f</span></code></pre><div class="api-doc"><p>kilograms</p></div></div>
 </section>
 <section class="api-i"><h3 id="inertia_of_point">inertia_of_point</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_of_point">inertia_of_point</a>(<span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_of_point(<span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Equation (1) for a single point: <code>m * (|r|^2 * identity - outer(r, r))</code>.</p>
 <p>This is the whole subject in one line, and it is worth reading as geometry rather than as arithmetic. <code>|r|^2 * identity</code> says "resist every axis by <code>m r^2</code>"; <code>- outer(r, r)</code> then takes all of that back along <code>r</code> itself. What is left resists rotation about any axis perpendicular to <code>r</code> by <code>m r^2</code> and rotation about <code>r</code> not at all — which is exactly right, because a point mass spun about an axis running through it does not move.</p>
 <p>Two consequences worth having before you read anything below:</p>
 <ul><li>The result is <strong>symmetric</strong>, because <code>identity</code> and <a href="math-mat3.html#outer"><code>outer(r, r)</code></a> both are. Sums of symmetric matrices are symmetric, so every tensor in this file is, and <a href="math-mat3.html#asymmetry"><code>asymmetry()</code></a> on any of them is a bug detector rather than a tolerance.</li><li>It is **quadratic in <code>r</code>**, so doubling every distance quadruples the tensor. That is the <code>r^2</code> in every textbook formula, and it is why a hoop is so much harder to spin than a disc of the same mass.</li></ul>
 </section>
 <section class="api-i"><h3 id="inertia_of_points">inertia_of_points</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_of_points">inertia_of_points</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-inertia.html#point_mass">point_mass</a>&gt; points)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_of_points(std::span&lt;<span class="api-k">const</span> <a href="phys-inertia.html#point_mass">point_mass</a>&gt; points)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Equation (1) evaluated literally, over a cloud of point masses.</p>
 <p>The slow, obviously-correct version. Nothing in the engine's hot path calls it; <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5 uses it to check the closed forms below by filling a shape with a few hundred thousand sample points and summing. A formula and a brute-force sum agreeing to five digits is evidence; either one on its own is a hope.</p>
 </section>
 <h2 id="part-2">Closed forms, about the centre of mass, in body axes</h2>
 <p>Every function below is equation (1) integrated over a uniform-density shape. All of them are DIAGONAL, which is not a coincidence and not an approximation: each of these shapes is symmetric about all three coordinate planes, so for every point mass at <code>r</code> there is a mirror one that cancels the off-diagonal terms exactly. Body axes chosen along the symmetries of a shape are its PRINCIPAL AXES, and a tensor in its principal axes is diagonal. This is why engines let you author a box and not a nine-float matrix.</p>
 <section class="api-i"><h3 id="inertia_solid_box">inertia_solid_box</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_solid_box">inertia_solid_box</a>(<span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> half_extents)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_solid_box(<span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> half_extents)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A uniform solid box, <code>half_extents</code> from centre to face along each axis.</p>
 <p><code>Ixx = m*(b^2 + c^2)/3</code> for half-extents <code>(a, b, c)</code> — note that the <code>x</code> entry does not contain <code>a</code>. A body's resistance to spinning about an axis depends on how far its mass is from that AXIS, not from the origin, and the <code>x</code> extent is measured along the <code>x</code> axis, where it contributes nothing. Getting this backwards is the single most common inertia bug there is, and it looks almost right, which is worse.</p>
 </section>
 <section class="api-i"><h3 id="inertia_solid_sphere">inertia_solid_sphere</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_solid_sphere">inertia_solid_sphere</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_solid_sphere(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A uniform solid sphere: <code>(2/5) m R^2</code> about every axis.</p>
 <p>The one shape whose tensor is a multiple of the identity, which makes it the only shape that spins the same way about every axis. That is why a thrown ball does not tumble and a thrown book does — <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §10.</p>
 </section>
 <section class="api-i"><h3 id="inertia_hollow_sphere">inertia_hollow_sphere</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_hollow_sphere">inertia_hollow_sphere</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_hollow_sphere(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A thin spherical shell: <code>(2/3) m R^2</code>.</p>
 <p>Two thirds against the solid sphere's two fifths, for the same mass and radius — a 67% difference from nothing but moving the mass outward. Worth knowing when you are tempted to approximate a hollow object with a solid one.</p>
 </section>
 <section class="api-i"><h3 id="inertia_solid_cylinder">inertia_solid_cylinder</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_solid_cylinder">inertia_solid_cylinder</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius, <span class="api-k">float</span> height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_solid_cylinder(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius, <span class="api-k">float</span> height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A uniform solid cylinder whose axis is <strong>+y</strong>, of the given radius and total height.</p>
 <p><code>Iyy = m R^2 / 2</code> about the axis; <code>Ixx = Izz = m*(3R^2 + H^2)/12</code> across it.</p>
 <p>The <code>+y</code> convention is this engine's, not physics': conventions.html §10 has had <code>+y</code> up since Lesson <a href="../lessons/02-06-mat4.html">2.6</a>, so a capsule standing on a floor stands along <code>y</code>. Every textbook you will read uses <code>z</code>. Transcribe carefully.</p>
 </section>
 <section class="api-i"><h3 id="inertia_thin_rod">inertia_thin_rod</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_thin_rod">inertia_thin_rod</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> length)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_thin_rod(<span class="api-k">float</span> mass, <span class="api-k">float</span> length)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A thin rod of the given length along <strong>+y</strong>: <code>Ixx = Izz = m L^2 / 12</code>, and exactly zero about the rod itself.</p>
 <p>The zero is real and it is a trap: a body with a zero principal moment has a SINGULAR inertia tensor, so <a href="phys-inertia.html#inverse_inertia"><code>inverse_inertia</code></a> on it produces zeros and the body will not spin about its own length no matter what torque you apply. That is correct physics for an infinitely thin rod and wrong for anything you can hold, which is why <a href="phys-rigid_body.html#set_inertia"><code>set_inertia</code></a> refuses it — see rigid_body.hpp.</p>
 </section>
 <section class="api-i"><h3 id="inertia_capsule">inertia_capsule</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inertia_capsule">inertia_capsule</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius, <span class="api-k">float</span> cylinder_height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inertia_capsule(<span class="api-k">float</span> mass, <span class="api-k">float</span> radius, <span class="api-k">float</span> cylinder_height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A uniform capsule along <strong>+y</strong>: a cylinder of <code>cylinder_height</code> capped with two hemispheres of <code>radius</code>. Total height is <code>cylinder_height + 2*radius</code>.</p>
 <p>The workhorse shape for characters, limbs and most props, and the one whose formula is genuinely fiddly — the hemisphere contributions need the parallel-axis theorem applied about each cap's own centre of mass, which sits <code>3R/8</code> from its flat face and not at the sphere centre. <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5 checks it in both directions: <code>cylinder_height = 0</code> must reproduce <a href="phys-inertia.html#inertia_solid_sphere"><code>inertia_solid_sphere</code></a> to the bit, and <code>radius -&gt; 0</code> must approach <a href="phys-inertia.html#inertia_thin_rod"><code>inertia_thin_rod</code></a>.</p>
 </section>
 <h2 id="part-3">Moving a tensor: the parallel-axis theorem</h2>
 
 <section class="api-i"><h3 id="shift_inertia">shift_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#shift_inertia">shift_inertia</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; about_centre, <span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> shift_inertia(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; about_centre, <span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Carry a tensor from a body's centre of mass <strong>out</strong> to a point offset by <code>offset</code> from it.</p>
 <pre class="api-as-is"><code>I_point = I_centre + m * (|d|^2 * identity - outer(d, d))</code></pre>
 <p>The correction term is <a href="phys-inertia.html#inertia_of_point"><code>inertia_of_point(m, d)</code></a> — the tensor of a single point mass <code>m</code> sitting at the offset — which is the theorem's real content: <em>moving the reference point costs exactly as much as if the entire body were concentrated at its centre of mass</em>. <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5 derives it in three lines from equation (1) and the definition of the centre of mass, which is where the cross term vanishes.</p>
@@ -114,26 +114,26 @@ L = I * omega                                                    (2)</code></pre
 <p><strong>It only works from the centre of mass.</strong> Shifting from an arbitrary point to another arbitrary point by calling this twice is wrong unless one of them is the centre of mass; <a href="phys-inertia.html#unshift_inertia"><code>unshift_inertia</code></a> is the way back.</p>
 </section>
 <section class="api-i"><h3 id="unshift_inertia">unshift_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#unshift_inertia">unshift_inertia</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; about_point, <span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> unshift_inertia(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; about_point, <span class="api-k">float</span> mass, <a href="math-vec3.html#vec3">vec3</a> offset)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The inverse move: carry a tensor taken about some point <strong>back</strong> to the centre of mass, which sits at <code>-offset</code> from that point.</p>
 <p>Every compound body needs this. You measure or look up each part about its own centre, shift them all to a common origin to add them up, and then shift the total back to the assembly's centre of mass — which you only knew after adding the parts. <a href="phys-inertia.html#inertia_assembly"><code>inertia_assembly</code></a> does all three steps for you.</p>
 </section>
 <h2 id="part-4">Changing the basis: the similarity transform</h2>
 
 <section class="api-i"><h3 id="rotate_inertia">rotate_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#rotate_inertia">rotate_inertia</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; <a href="math-mat2.html#rotation">rotation</a>, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotate_inertia(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; <a href="math-mat2.html#rotation">rotation</a>, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Re-express a tensor in axes rotated by <a href="math-mat2.html#rotation"><code>rotation</code></a>: <code>R * I * transpose(R)</code>.</p>
 <p><strong>This is a basis change, not a transformation of the body</strong>, and the sandwich is where that shows. Read it right to left on an angular velocity: <a href="math-mat2.html#transpose"><code>transpose(R)</code></a> carries <code>omega</code> from the new axes into the ones <code>I</code> is written in, <code>I</code> turns it into an angular momentum there, and <code>R</code> carries that momentum back out. A quantity that eats a vector and produces a vector has to be converted on both sides, which is why a tensor transforms with <code>R ... R^T</code> where a plain vector transforms with <code>R</code>.</p>
 <p>The consequences are the cheapest tests in this file, and <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §6 runs all three: <a href="math-mat3.html#trace"><code>trace</code></a>, <a href="math-mat2.html#determinant"><code>determinant</code></a> and the set of principal moments are all unchanged by any rotation, because none of them depends on which axes you wrote the tensor in.</p>
 <p><a href="math-mat2.html#rotation"><code>rotation</code></a> must be a rotation. Hand it a matrix with a scale in it and the result is not an inertia tensor of anything — which is the deeper reason 8.2 insisted that bodies live in world space, restated in <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §11: a non-uniformly scaled parent does not tilt a body's inertia, it turns the body into a different body.</p>
 </section>
 <section class="api-i"><h3 id="world_inertia">world_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#world_inertia">world_inertia</a>(<a href="math-quat.html#quat">quat</a> orientation, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; body_inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> world_inertia(<a href="math-quat.html#quat">quat</a> orientation, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; body_inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The world-space tensor of a body whose body-axis tensor is <code>body_inertia</code> and whose orientation is <code>orientation</code>.</p>
 <p>Convenience for <a href="phys-inertia.html#rotate_inertia"><code>rotate_inertia(mat3_from_quat(q), I)</code></a>, and the function a solver actually calls — once per body per step, because <code>q</code> changed.</p>
 </section>
 <section class="api-i"><h3 id="world_inverse_inertia">world_inverse_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#world_inverse_inertia">world_inverse_inertia</a>(<a href="math-quat.html#quat">quat</a> orientation, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inv_body_inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> world_inverse_inertia(<a href="math-quat.html#quat">quat</a> orientation, <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inv_body_inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The world-space <strong>inverse</strong> tensor: <code>R * inv_body_inertia * transpose(R)</code>.</p>
 <p>Note what this is NOT: it is not the inverse of <a href="phys-inertia.html#world_inertia"><code>world_inertia</code></a>, computed fresh each step. It is the same sandwich applied to a tensor that was inverted once, when the body was created — which is legitimate because <code>(R I R^T)^-1 = R I^-1 R^T</code> exactly (the transpose of a rotation is its inverse, so the sandwich's inverse is the sandwich of the inverse). A 3x3 inverse per body per step becomes two matrix products, and <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §12 measures what that is worth.</p>
 <p>This is also where 8.2's inverse-mass argument pays off a second time: a body that must not rotate stores a <strong>zero tensor</strong>, and zero survives the sandwich unchanged, so every torque applied to it produces exactly no angular acceleration with no branch and no special case.</p>
@@ -141,28 +141,28 @@ L = I * omega                                                    (2)</code></pre
 <h2 id="part-5">Inverting, and refusing to</h2>
 
 <section class="api-i"><h3 id="inverse_inertia">inverse_inertia</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#inverse_inertia">inverse_inertia</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> inverse_inertia(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Invert an inertia tensor, returning all zeros when it cannot be inverted.</p>
 <p>Zeros rather than NaN, for the third time in this engine (<a href="gfx-frustum.html#normalised"><code>normalised</code></a>, <a href="math-mat3.html#mat3"><code>mat3::inverse</code></a>, and now here): a zero inverse tensor is the exact, representable, physically meaningful statement "no torque can spin this", which is what an immovable body wants. A NaN is that statement smeared over every subsequent frame.</p>
 </section>
 <h2 id="part-6">Compound bodies</h2>
 
 <section class="api-i"><h3 id="inertia_part">inertia_part</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-inertia.html#inertia_part">inertia_part</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> inertia_part</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>One part of an assembly, as its own mass, its own tensor, and where it sits.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_part-mass"><span class="api-k">float</span> mass = 0.0f</span></code></pre><div class="api-doc"><p>kilograms</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_part-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span></code></pre><div class="api-doc"><p>the part's centre of mass, in assembly coordinates</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_part-inertia"><a href="math-mat3.html#mat3">mat3</a> inertia{mat3::identity()}</span></code></pre><div class="api-doc"><p>about the PART's own centre, in assembly AXES</p></div></div>
 </section>
 <section class="api-i"><h3 id="inertia_assembly_result">inertia_assembly_result</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-inertia.html#inertia_assembly_result">inertia_assembly_result</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> inertia_assembly_result</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The result of assembling parts: a total mass, where the whole thing balances, and the tensor about that point.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_assembly_result-mass"><span class="api-k">float</span> mass = 0.0f</span>
 <span id="inertia_assembly_result-centre"><a href="math-vec3.html#vec3">vec3</a> centre{}</span>
 <span id="inertia_assembly_result-inertia"><a href="math-mat3.html#mat3">mat3</a> inertia{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="inertia_assembly">inertia_assembly</h3>
-<pre class="api-sig"><code><a href="phys-inertia.html#inertia_assembly_result">inertia_assembly_result</a> <a href="phys-inertia.html#inertia_assembly">inertia_assembly</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-inertia.html#inertia_part">inertia_part</a>&gt; parts)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-inertia.html#inertia_assembly_result">inertia_assembly_result</a> inertia_assembly(std::span&lt;<span class="api-k">const</span> <a href="phys-inertia.html#inertia_part">inertia_part</a>&gt; parts)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Combine parts into one rigid body.</p>
 <p>Three steps, and the middle one is the theorem: total the masses and take the mass-weighted mean of the centres; shift each part's tensor from its own centre out to the assembly's centre; add. Tensors add because they are <em>quantities</em> — see the note at the head of mat3.hpp's arithmetic block.</p>
 <p><strong>Each part's tensor must already be expressed in the assembly's axes.</strong> A part that is rotated relative to the assembly needs <a href="phys-inertia.html#rotate_inertia"><code>rotate_inertia</code></a> first; this function has no way to know and cannot check, which is exactly the kind of silent-wrong-answer <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §5 demonstrates rather than describes.</p>
@@ -170,18 +170,18 @@ L = I * omega                                                    (2)</code></pre
 <h2 id="part-7">Diagnostics</h2>
 
 <section class="api-i"><h3 id="inertia_report">inertia_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-inertia.html#inertia_report">inertia_report</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> inertia_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What can be said about a tensor without knowing what shape it came from.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-asymmetry"><span class="api-k">float</span> <a href="math-mat3.html#asymmetry">asymmetry</a> = 0.0f</span></code></pre><div class="api-doc"><p>Largest <code>|I_ij - I_ji|</code>. Must be zero for anything built by this file.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-trace"><span class="api-k">float</span> <a href="math-mat3.html#trace">trace</a> = 0.0f</span></code></pre><div class="api-doc"><p><a href="math-mat3.html#trace"><code>trace(I) = 2 * sum(m |r|^2)</code></a>, invariant under any rotation of the axes.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-diagonal"><a href="math-vec3.html#vec3">vec3</a> <a href="math-mat3.html#diagonal">diagonal</a>{}</span></code></pre><div class="api-doc"><p>The diagonal entries. These are the principal moments <strong>only if the tensor is diagonal</strong> — which <code>off_diagonal</code> tells you.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-asymmetry"><span class="api-k">float</span> asymmetry = 0.0f</span></code></pre><div class="api-doc"><p>Largest <code>|I_ij - I_ji|</code>. Must be zero for anything built by this file.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-trace"><span class="api-k">float</span> trace = 0.0f</span></code></pre><div class="api-doc"><p><a href="math-mat3.html#trace"><code>trace(I) = 2 * sum(m |r|^2)</code></a>, invariant under any rotation of the axes.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-diagonal"><a href="math-vec3.html#vec3">vec3</a> diagonal{}</span></code></pre><div class="api-doc"><p>The diagonal entries. These are the principal moments <strong>only if the tensor is diagonal</strong> — which <code>off_diagonal</code> tells you.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_report-off_diagonal"><span class="api-k">float</span> off_diagonal = 0.0f</span></code></pre><div class="api-doc"><p>Largest off-diagonal magnitude, relative to the largest diagonal entry. Zero means the current axes are the principal axes.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_report-positive"><span class="api-k">bool</span> positive = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Every diagonal entry strictly positive. A zero is a degenerate shape (a thin rod along an axis, a point mass); a negative is a bug.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-triangle"><span class="api-k">bool</span> <a href="phys-triangle.html#triangle">triangle</a> = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>The <strong>triangle inequality</strong>: for principal moments sorted <code>I1 &lt;= I2 &lt;= I3</code>, no real mass distribution can have <code>I1 + I2 &lt; I3</code>. It is the tensor equivalent of "a mass cannot be negative", and it catches hand-authored tensors that could not exist. Only meaningful when <code>off_diagonal</code> is zero — this field reports the test on the diagonal as it stands.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="inertia_report-triangle"><span class="api-k">bool</span> triangle = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>The <strong>triangle inequality</strong>: for principal moments sorted <code>I1 &lt;= I2 &lt;= I3</code>, no real mass distribution can have <code>I1 + I2 &lt; I3</code>. It is the tensor equivalent of "a mass cannot be negative", and it catches hand-authored tensors that could not exist. Only meaningful when <code>off_diagonal</code> is zero — this field reports the test on the diagonal as it stands.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="inertia_report-usable"><span class="api-k">bool</span> usable = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>True when the tensor is one this engine will accept: symmetric, positive, and satisfying the triangle inequality.</p></div></div>
 </section>
 <section class="api-i"><h3 id="inspect_inertia">inspect_inertia</h3>
-<pre class="api-sig"><code><a href="phys-inertia.html#inertia_report">inertia_report</a> <a href="phys-inertia.html#inspect_inertia">inspect_inertia</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-inertia.html#inertia_report">inertia_report</a> inspect_inertia(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inertia)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Measure a tensor against the four things every real one satisfies.</p>
 <p>Called by <a href="phys-rigid_body.html#set_inertia"><code>set_inertia</code></a> (rigid_body.hpp) before a tensor is allowed into a body, and by 8.3's harness after every construction in this file. The check is cheap and the failure it prevents is not: a tensor that violates the triangle inequality integrates into a body that gains energy from nothing.</p>
 </section>

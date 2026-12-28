@@ -44,7 +44,7 @@
 <p>Header-only, and deliberately so. These functions are two or three lines each and are called thousands of times per frame; putting them where the compiler can inline them at every call site is worth more than the tidiness of a .cpp. That trade only holds for small, hot, stable code — which is exactly what a vector type is, and is not what most of the engine is.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="vec2">vec2</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-vec2.html#vec2">vec2</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> vec2</code></pre>
 <p>A 2-D vector: an arrow with components along x and y.</p>
 <p>A plain struct with public members, passed and returned <strong>by value</strong>. Eight bytes fit in a register, so a <code>const vec2&amp;</code> would mean passing an address the callee must then dereference — more work, not less. The rule of thumb this establishes: pass small value types by value, and reach for a reference only when the object is large or must be mutated in place.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="vec2-x"><span class="api-k">float</span> x = 0.0f</span>
@@ -114,7 +114,7 @@
 <p>As normalised(), but a zero-length input yields <code>fallback</code> — for the cases where some direction must be produced, such as a facing that must point somewhere even when the player is standing still.</p>
 </section>
 <section class="api-i"><h3 id="perpendicular">perpendicular</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <a href="math-vec2.html#perpendicular">perpendicular</a>(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> perpendicular(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
 <p>Rotated a quarter turn. Useful for "the direction to my left", for surface normals in 2-D, and for the separating axes of Module 8's collision work.</p>
 <p>Which way it turns depends on which way your y axis points, so the answer is only meaningful once that is pinned down — in framebuffer coordinates, where +y is down, this turns clockwise on screen. Dot it with the original and you get zero, which is the check worth remembering.</p>
 </section>
@@ -123,7 +123,7 @@
 <p>Straight-line interpolation between two vectors, component by component. Same operation as Lesson <a href="../lessons/01-04-fixed-timestep.html">1.4</a>'s scalar lerp, one dimension wider.</p>
 </section>
 <section class="api-i"><h3 id="project_onto">project_onto</h3>
-<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> <a href="math-vec2.html#project_onto">project_onto</a>(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</code></pre>
+<pre class="api-sig"><code><a href="math-vec2.html#vec2">vec2</a> project_onto(<a href="math-vec2.html#vec2">vec2</a> a, <a href="math-vec2.html#vec2">vec2</a> b)</code></pre>
 <p>The component of <code>a</code> that lies along <code>b</code> — the <em>shadow</em> of <code>a</code> on <code>b</code>, as a vector rather than a length.</p>
 <p>This is the geometric picture the dot product came from, reassembled: scale b's direction by how far a's shadow reaches along it. Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a> §3.3.</p>
 </section>

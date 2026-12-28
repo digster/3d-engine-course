@@ -44,14 +44,14 @@
 <h2 id="part-1">Packing and unpacking</h2>
 <p>ARGB8888: alpha in the most significant byte, blue in the least. See Lesson <a href="../lessons/01-05-framebuffer.html">1.5</a> §3.3 for why this layout, and why we only ever touch pixels as Uint32.</p>
 <section class="api-i"><h3 id="pack_argb">pack_argb</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 <a href="gfx-colour.html#pack_argb">pack_argb</a>(Uint8 r, Uint8 g, Uint8 b, Uint8 a = 255)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 pack_argb(Uint8 r, Uint8 g, Uint8 b, Uint8 a = 255)</code></pre>
 <p>Pack 8-bit components into one 32-bit pixel: 0xAARRGGBB.</p>
 </section>
 <section class="api-i"><h3 id="alpha_of">alpha_of, red_of, green_of, blue_of</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint8 <a href="gfx-colour.html#alpha_of">alpha_of</a>(Uint32 c)
-<span id="red_of"><span class="api-k">constexpr</span> Uint8 <a href="gfx-colour.html#red_of">red_of</a>(Uint32 c)</span>
-<span id="green_of"><span class="api-k">constexpr</span> Uint8 <a href="gfx-colour.html#green_of">green_of</a>(Uint32 c)</span>
-<span id="blue_of"><span class="api-k">constexpr</span> Uint8 <a href="gfx-colour.html#blue_of">blue_of</a>(Uint32 c)</span></code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint8 alpha_of(Uint32 c)
+<span id="red_of"><span class="api-k">constexpr</span> Uint8 red_of(Uint32 c)</span>
+<span id="green_of"><span class="api-k">constexpr</span> Uint8 green_of(Uint32 c)</span>
+<span id="blue_of"><span class="api-k">constexpr</span> Uint8 blue_of(Uint32 c)</span></code></pre>
 <p>One channel of a packed ARGB colour, 0 to 255. The other way is <a href="gfx-colour.html#pack_argb"><code>pack_argb</code></a>.</p>
 </section>
 <h2 id="part-2">The sRGB transfer functions</h2>
@@ -59,20 +59,20 @@
 <p>The consequence, in one number: the stored value 128 emits about 21.6% of white's light, not 50%. Half the light is stored as 188.</p>
 <p>These two functions are the exact standard transform and its inverse. They are piecewise: a short linear segment near black, then a power curve. The linear toe exists because the power curve's slope goes to infinity at zero, which would make the darkest few values impossible to represent sensibly.</p>
 <section class="api-i"><h3 id="srgb_to_linear">srgb_to_linear</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-colour.html#srgb_to_linear">srgb_to_linear</a>(<span class="api-k">float</span> encoded)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> srgb_to_linear(<span class="api-k">float</span> encoded)</code></pre>
 <p>Encoded sRGB [0,1] -&gt; linear light [0,1].</p>
 </section>
 <section class="api-i"><h3 id="linear_to_srgb">linear_to_srgb</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-colour.html#linear_to_srgb">linear_to_srgb</a>(<span class="api-k">float</span> linear)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> linear_to_srgb(<span class="api-k">float</span> linear)</code></pre>
 <p>Linear light [0,1] -&gt; encoded sRGB [0,1].</p>
 </section>
 <section class="api-i"><h3 id="srgb_to_linear_u8">srgb_to_linear_u8</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-colour.html#srgb_to_linear_u8">srgb_to_linear_u8</a>(Uint8 encoded)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> srgb_to_linear_u8(Uint8 encoded)</code></pre>
 <p>Encoded 8-bit channel -&gt; linear light, via a 256-entry lookup table.</p>
 <p>There are only 256 possible inputs, so the entire function fits in a kilobyte of floats computed once. That turns a <code>pow</code> — tens of cycles — into a load, which matters when it is called three times per pixel. The reverse direction gets no such table, because its input is a continuous float.</p>
 </section>
 <section class="api-i"><h3 id="linear_to_srgb_u8">linear_to_srgb_u8</h3>
-<pre class="api-sig"><code>Uint8 <a href="gfx-colour.html#linear_to_srgb_u8">linear_to_srgb_u8</a>(<span class="api-k">float</span> linear)</code></pre>
+<pre class="api-sig"><code>Uint8 linear_to_srgb_u8(<span class="api-k">float</span> linear)</code></pre>
 <p>Linear light -&gt; encoded 8-bit channel, clamped and rounded.</p>
 </section>
 <h2 id="part-3">The same encode, without the pow (Lesson 3.10)</h2>
@@ -82,17 +82,17 @@
 <p>MEASURED (scratch/fit_srgb.py, then scratch/verify_310.cpp §F): worst error 0.0000451 in [0,1] — about one hundredth of an 8-bit code — and yet <strong>0.60% of inputs still come out one code different</strong>, because rounding is a cliff and an error of a hundredth of a code flips the answer for every input that lands within a hundredth of a halfway point. Exact at 0 and exact at 1.</p>
 <p>The coefficients were FITTED for this course, by least squares reweighted toward minimax, and constrained to be exact at white. They are not magic numbers to be copied around: <code>scratch/fit_srgb.py</code> derives them and prints the error, and re-running it is how you would change the trade.</p>
 <section class="api-i"><h3 id="linear_to_srgb_fast">linear_to_srgb_fast</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-colour.html#linear_to_srgb_fast">linear_to_srgb_fast</a>(<span class="api-k">float</span> linear)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> linear_to_srgb_fast(<span class="api-k">float</span> linear)</code></pre>
 <p>Linear light [0,1] -&gt; encoded sRGB [0,1], approximately. See above for the error.</p>
 </section>
 <section class="api-i"><h3 id="linear_to_srgb_u8_fast">linear_to_srgb_u8_fast</h3>
-<pre class="api-sig"><code>Uint8 <a href="gfx-colour.html#linear_to_srgb_u8_fast">linear_to_srgb_u8_fast</a>(<span class="api-k">float</span> linear)</code></pre>
+<pre class="api-sig"><code>Uint8 linear_to_srgb_u8_fast(<span class="api-k">float</span> linear)</code></pre>
 <p>Linear light -&gt; encoded 8-bit channel, via <a href="gfx-colour.html#linear_to_srgb_fast"><code>linear_to_srgb_fast</code></a>.</p>
 </section>
 <h2 id="part-4">Linear-light colour</h2>
 
 <section class="api-i"><h3 id="linear_rgb">linear_rgb</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> linear_rgb</code></pre>
 <p>A colour as the three quantities of light it represents, each in [0,1].</p>
 <p>This is the form to do <strong>arithmetic</strong> in. A <code>Uint32</code> is a <em>storage</em> format: its channels have been through the transfer function above, so adding or scaling them does not add or scale light. Every operation that models light — interpolating a colour across a triangle (Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a>), summing the contributions of several lamps (Module 3), multiplying by a material's reflectance (Module 6) — belongs in this type, and the conversion happens at the edges of the calculation rather than inside it.</p>
 <p>Values are allowed to exceed 1.0. That is what "brighter than white" means, and Module 6's HDR pipeline treats it as signal; <a href="gfx-colour.html#to_encoded"><code>to_encoded</code></a> clamps only because an 8-bit pixel has nowhere to put the excess.</p>
@@ -101,30 +101,30 @@
 <span id="linear_rgb-b"><span class="api-k">float</span> b = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="to_linear">to_linear</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-colour.html#to_linear">to_linear</a>(Uint32 encoded)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> to_linear(Uint32 encoded)</code></pre>
 <p>Decode a stored pixel into the light it represents.</p>
 <p>Alpha is dropped, deliberately: alpha is a coverage fraction rather than a quantity of light, so it does not belong in a type whose whole purpose is to be linear in light. Carry it separately if you need it.</p>
 </section>
 <section class="api-i"><h3 id="encode_mode">encode_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-colour.html#encode_mode">encode_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> encode_mode</code></pre>
 <p>Which sRGB encode a fill uses — Lesson <a href="../lessons/03-10-profiling-capstone.html">3.10</a>.</p>
 <p>This is a <strong>speed/accuracy point</strong>, not a right-and-wrong pair, which makes it the first knob in this engine that is neither. <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a>, <a href="gfx-raster.html#interpolation"><code>interpolation::affine</code></a> and <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> are all kept so a <em>mistake</em> can be summoned; this one is kept because both answers are defensible and the choice belongs to whoever knows what the pixels are for.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="encode_mode-exact">exact</span></code></pre><div class="api-doc"><p><code>std::pow</code>, to the last bit of the standard. What an offline renderer, a texture compressor or a test that compares against a reference wants.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="encode_mode-fast">fast</span></code></pre><div class="api-doc"><p>The square-root fit. <strong>The default for real-time work</strong>, because it is several times cheaper and its worst error is one 8-bit code on 0.60% of inputs — a difference that is, by construction, at the very limit of what the output format can even represent.</p></div></div>
 </section>
 <section class="api-i"><h3 id="to_encoded">to_encoded</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-colour.html#to_encoded">to_encoded</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> light, <a href="gfx-colour.html#encode_mode">encode_mode</a> mode = encode_mode::exact)</code></pre>
+<pre class="api-sig"><code>Uint32 to_encoded(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> light, <a href="gfx-colour.html#encode_mode">encode_mode</a> mode = encode_mode::exact)</code></pre>
 <p>Encode light back into a stored pixel — clamped to [0,1], alpha 255.</p>
 </section>
 <h2 id="part-5">Mixing</h2>
 
 <section class="api-i"><h3 id="mix_encoded">mix_encoded</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-colour.html#mix_encoded">mix_encoded</a>(Uint32 a, Uint32 b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code>Uint32 mix_encoded(Uint32 a, Uint32 b, <span class="api-k">float</span> t)</code></pre>
 <p>Mix two colours by interpolating their <strong>stored values</strong> directly.</p>
 <p>This is what everyone writes first, and it is what almost every naive blending, fading and image-scaling routine does. It is wrong in a specific, visible way: mixing red and green half-and-half gives a dark olive rather than a bright yellow, because averaging the encoded numbers does not average the light. Kept here — and used in the demo — so the error can be seen next to the correct version rather than described.</p>
 </section>
 <section class="api-i"><h3 id="mix_linear">mix_linear</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-colour.html#mix_linear">mix_linear</a>(Uint32 a, Uint32 b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code>Uint32 mix_linear(Uint32 a, Uint32 b, <span class="api-k">float</span> t)</code></pre>
 <p>Mix two colours by interpolating the <strong>light</strong> they represent.</p>
 <p>Decode both to linear, interpolate, re-encode. This is what "half way between these two colours" physically means, and it is what a renderer must do whenever it is modelling light rather than choosing an artistic ramp.</p>
 <p>Note that alpha is interpolated in its stored form, without conversion: alpha is a coverage fraction, not a quantity of light, and putting it through a transfer function meant for light would be a category error.</p>

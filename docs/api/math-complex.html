@@ -52,7 +52,7 @@
 <h2 id="part-1">The type</h2>
 
 <section class="api-i"><h3 id="complex">complex</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-complex.html#complex">complex</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> complex</code></pre>
 <p>A complex number <code>re + im·i</code> — equivalently, a rotation-and-scale of the plane.</p>
 <p><strong>The two readings are the same object, and switching between them at will is the skill this file exists to teach.</strong> Read <code>z</code> as a number and <code>z * w</code> is multiplication. Read <code>z</code> as a transformation and <code>z * w</code> is "do <code>w</code>, then do <code>z</code>". Read <code>z</code> as a point and it is the place <code>(re, im)</code>. Nothing converts; the three readings are three sentences about one pair of floats.</p>
 <p>**Why <code>i² = −1</code> is a geometric statement.** Take the transformation "turn a quarter circle anticlockwise". Apply it to <code>(1,0)</code> and you get <code>(0,1)</code>; apply it again and you get <code>(−1,0)</code>. So performing a quarter turn twice is exactly multiplication by <code>−1</code>. Call that quarter turn <code>i</code>, and <code>i² = −1</code> is not a rule imposed on the algebra to make it close — it is a measurement of the plane. Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §3 derives the rest of the multiplication table from that one observation and nothing else.</p>
@@ -115,11 +115,11 @@
 <h2 id="part-3">The plane, as points and as numbers</h2>
 <p>These two are reinterpretations, not conversions: no arithmetic happens, and both compile to nothing. They exist so that a call site can SAY which reading it means, which is worth two function calls that cost zero instructions.</p>
 <section class="api-i"><h3 id="vec2_from_complex">vec2_from_complex</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <a href="math-complex.html#vec2_from_complex">vec2_from_complex</a>(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> vec2_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
 <p>The point <code>(re, im)</code>, as a <a href="math-vec2.html#vec2"><code>vec2</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="complex_from_vec2">complex_from_vec2</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_from_vec2">complex_from_vec2</a>(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> complex_from_vec2(<a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
 <p>The number <code>v.x + v.y·i</code>, as a <a href="math-complex.html#complex"><code>complex</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="op-mul-4">operator*</h3>
@@ -170,13 +170,13 @@
 <h2 id="part-5">Angles: in and out</h2>
 
 <section class="api-i"><h3 id="complex_from_angle">complex_from_angle</h3>
-<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_from_angle">complex_from_angle</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_from_angle(<span class="api-k">float</span> radians)</code></pre>
 <p>The unit complex number for a turn of <code>radians</code> — <code>cos θ + i·sin θ</code>.</p>
 <p><strong>This is the only trigonometry in the file</strong>, and noticing that is the point. Trig appears exactly at the boundary where a human angle enters or leaves; everything in between — composing, inverting, interpolating, applying — is arithmetic. Axis-angle could not make that separation (Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> §10 measured 82% of a <code>slerp</code> call going on trig), and <a href="math-mat2.html#mat2"><code>mat2</code></a> makes it only for composition.</p>
 <p>Anticlockwise in a y-up space, clockwise on screen in framebuffer coordinates where +y is down. Same numbers, flipped picture — see <a href="math-mat2.html#mat2"><code>mat2</code></a>'s <a href="math-mat2.html#rotation"><code>rotation</code></a> for the same warning in the same words, and the Conventions page §8d.</p>
 </section>
 <section class="api-i"><h3 id="angle_from_complex">angle_from_complex</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="math-complex.html#angle_from_complex">angle_from_complex</a>(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
 <p>The turn <code>z</code> performs, in radians, in <code>(−π, π]</code>.</p>
 <p><strong>Signed</strong>, unlike the 3-D metric in <code>math/rotation.hpp</code>, and that difference is real rather than an inconsistency: the plane has an orientation, so "30° clockwise" and "30° anticlockwise" are different rotations and a single number can say which. Space does not — a rotation of space is a turn about an axis, and swapping the axis for its negative and the angle for its negative gives the same rotation, so the angle alone carries no sign to report.</p>
 <p><code>atan2</code> handles all four quadrants and the modulus is irrelevant to it, so an un-normalised <code>z</code> gives the right angle anyway.</p>
@@ -188,7 +188,7 @@
 <p>Assumes <code>a</code> is unit; if it is not, the answer is still the correct angle, because a positive scale factor cannot change an argument.</p>
 </section>
 <section class="api-i"><h3 id="complex_pow_unit">complex_pow_unit</h3>
-<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_pow_unit">complex_pow_unit</a>(<a href="math-complex.html#complex">complex</a> z, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_pow_unit(<a href="math-complex.html#complex">complex</a> z, <span class="api-k">float</span> t)</code></pre>
 <p><code>z</code> raised to a real power — the rotation <code>z</code> performs, scaled by <code>t</code>.</p>
 <p>For a <strong>unit</strong> <code>z</code> this is <a href="math-complex.html#complex_from_angle"><code>complex_from_angle(t · arg z)</code></a>: do a fraction of the turn. <code>t = 0.5</code> is the halfway rotation, <code>t = 2</code> is the doubled one, and <code>t = −1</code> is the inverse. This is the function <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> is built out of, and it is <em>identically</em> the function quaternion slerp is built out of one dimension up.</p>
 <p>**Restricted to unit <code>z</code> on purpose.** The general <code>z^t = |z|^t · e^{i·t·arg z}</code> needs a <code>pow</code> and raises a branch-cut question this engine has no use for, and every caller in the course is interpolating a rotation. The modulus is ignored, not honoured: hand it a non-unit <code>z</code> and you get a unit answer.</p>
@@ -196,7 +196,7 @@
 <h2 id="part-6">Reflections, and where the half-angle comes from</h2>
 <p>Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7. This block is short and it is the most important thing in the file, because it is where the <code>θ/2</code> that Lesson <a href="../lessons/07-04-quaternions.html">7.4</a>'s quaternions are built out of stops being a convention and becomes a consequence.</p>
 <section class="api-i"><h3 id="reflect_in_line">reflect_in_line</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <a href="math-complex.html#reflect_in_line">reflect_in_line</a>(<a href="math-vec2.html#vec2">vec2</a> v, <a href="math-complex.html#complex">complex</a> mirror)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> reflect_in_line(<a href="math-vec2.html#vec2">vec2</a> v, <a href="math-complex.html#complex">complex</a> mirror)</code></pre>
 <p>Reflect the point <code>v</code> in the line through the origin along the unit <code>mirror</code>.</p>
 <p><strong>Derivation, in two moves.</strong> Conjugation <code>v ↦ v̄</code> reflects in the x axis: it flips the sign of y and leaves x alone, which is the definition. Every other mirror is the x axis in disguise — rotate the plane so the mirror lands on the x axis, conjugate, rotate back — three steps, left to right:</p>
 <pre class="api-as-is"><code>turn the mirror onto the x axis      conj(m) · v
@@ -213,14 +213,14 @@ turn the mirror back                 m · ( m · v̄ )      = m² · v̄</code><
 <p><strong>It also explains the double cover before you meet it.</strong> <code>R</code> and <code>−R</code> are different rotors — <code>−R</code> is <code>R</code> with an extra half-turn, a different pair of mirrors — and they produce the <em>same</em> rotation, because <code>(−R)² = R²</code>. Two rotors per rotation, exactly. In the plane you can dodge this by writing rotations one-sidedly as <code>z * v</code> and never mentioning mirrors; in space there is no one-sided form to dodge into, which is why every quaternion library has a <code>-q == q</code> footnote and this file has this paragraph.</p>
 </section>
 <section class="api-i"><h3 id="apply_rotor">apply_rotor</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <a href="math-complex.html#apply_rotor">apply_rotor</a>(<a href="math-complex.html#complex">complex</a> r, <a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> apply_rotor(<a href="math-complex.html#complex">complex</a> r, <a href="math-vec2.html#vec2">vec2</a> v)</code></pre>
 <p>Apply a rotor: the rotation it generates is <code>r</code> twice over.</p>
 <p>Kept as a named function rather than left as <code>r * r * v</code> at call sites, because the name is the documentation — a rotor is not a rotation, it is a square root of one, and code that multiplies by it once has a bug that looks like a halved turn rate.</p>
 </section>
 <h2 id="part-7">The bridge to mat2</h2>
 
 <section class="api-i"><h3 id="mat2_from_complex">mat2_from_complex</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> <a href="math-complex.html#mat2_from_complex">mat2_from_complex</a>(<a href="math-complex.html#complex">complex</a> z)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> mat2_from_complex(<a href="math-complex.html#complex">complex</a> z)</code></pre>
 <p>The <a href="math-mat2.html#mat2"><code>mat2</code></a> that multiplies by <code>z</code>.</p>
 <p><strong>This is the proof that complex numbers were never a separate thing.</strong> The columns of a matrix are where the basis vectors land (Lesson <a href="../lessons/02-05-matrices.html">2.5</a>), so build the matrix of "multiply by <code>a + bi</code>" by multiplying the two basis vectors: <code>1</code> lands on <code>a + bi</code>, and <code>i</code> lands on <code>(a+bi)i = −b + ai</code>. Written out:</p>
 <pre class="api-as-is"><code>| a  −b |
@@ -229,7 +229,7 @@ turn the mirror back                 m · ( m · v̄ )      = m² · v̄</code><
 <p>Also the honest cost statement: this is where the other two floats come from and why they are redundant. A <a href="math-mat2.html#mat2"><code>mat2</code></a> holding a rotation stores <code>cos θ</code> and <code>sin θ</code> twice, with one sign flipped.</p>
 </section>
 <section class="api-i"><h3 id="complex_from_mat2">complex_from_mat2</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_from_mat2">complex_from_mat2</a>(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-complex.html#complex">complex</a> complex_from_mat2(<span class="api-k">const</span> <a href="math-mat2.html#mat2">mat2</a>&amp; m)</code></pre>
 <p>The complex number a rotation-and-scale <code>m</code> multiplies by.</p>
 <p>Reads the first column, which by the argument above is the image of <code>1</code> and therefore is the number itself. **It does not check that <code>m</code> is of that form**: a general <a href="math-mat2.html#mat2"><code>mat2</code></a> also shears and reflects, and neither is a complex multiplication. Handed one, this returns the nearest thing it can see and silently discards the rest — so it is for round-tripping rotations, and Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §5.3 measures what it does to a shear so the failure is on record rather than a surprise.</p>
 </section>
@@ -238,7 +238,7 @@ turn the mirror back                 m · ( m · v̄ )      = m² · v̄</code><
 <p>EULER LERP   wrong path, wrong speed.  (Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>: +14% to +209% of excess turning. It has no analogue here, because one angle has no order to get wrong — which is itself the finding.) NLERP        RIGHT path, wrong speed.  Straight line through the disc, pushed back out to the circle. It cannot leave the arc, so it wastes no turning at all; it just arrives at the wrong time. SLERP        right path, right speed.</p>
 <p>The middle row is the one people get wrong in both directions — some treat nlerp as a cheap approximation that drifts off course, others as a free lunch. It is neither, and §10.3 puts a closed form on exactly what it costs.</p>
 <section class="api-i"><h3 id="complex_slerp">complex_slerp</h3>
-<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_slerp">complex_slerp</a>(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_slerp(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
 <p>Spherical linear interpolation between two <strong>unit</strong> rotations of the plane.</p>
 <p><strong>Three lines, and the middle one is the whole idea.</strong> <a href="math-complex.html#conjugate"><code>conjugate(a) * b</code></a> is the single rotation carrying <code>a</code> onto <code>b</code>; <a href="math-complex.html#complex_pow_unit"><code>complex_pow_unit(·, t)</code></a> is a fraction of it; multiplying back onto <code>a</code> starts the journey from where it should start. Read aloud: <em>undo a, take t of the difference, redo a.</em></p>
 <pre class="api-as-is"><code>slerp(a, b, t) = a · (a⁻¹ b)^t</code></pre>
@@ -247,7 +247,7 @@ turn the mirror back                 m · ( m · v̄ )      = m² · v̄</code><
 <p><strong>It takes the short way round.</strong> <a href="math-complex.html#angle_from_complex"><code>angle_from_complex</code></a> returns an angle in <code>(−π, π]</code>, so the difference rotation is always the shorter of the two ways about — 350° apart becomes −10°. That is almost always what a caller wants and is occasionally exactly what it does not (a turntable meant to spin the long way); Exercise 7.3.4 asks for the other one.</p>
 </section>
 <section class="api-i"><h3 id="complex_nlerp">complex_nlerp</h3>
-<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> <a href="math-complex.html#complex_nlerp">complex_nlerp</a>(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-complex.html#complex">complex</a> complex_nlerp(<a href="math-complex.html#complex">complex</a> a, <a href="math-complex.html#complex">complex</a> b, <span class="api-k">float</span> t)</code></pre>
 <p>Normalised linear interpolation: the straight line between them, pushed back onto the circle.</p>
 <p>**Cheaper than <a href="math-complex.html#complex_slerp"><code>complex_slerp</code></a> and it lands on the same arc.** No <code>atan2</code>, no <code>sin</code>, no <code>cos</code> — two lerps and a normalise. Because the straight segment between two points of the circle stays inside the disc and never leaves the plane they span, projecting it outward cannot wander off the arc: nlerp's PATH is exactly the geodesic, and Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §10.3 measures 0.00% of excess turning to confirm it.</p>
 <p><strong>What it gets wrong is the schedule.</strong> It moves fastest at the midpoint and slowest at the ends, and the ratio between the two is exactly <code>sec²(Ω/2)</code> for an arc of <code>Ω</code> — derived in §10.3, measured against a sweep in the same place. At 90° that is a factor of 2; at 179° it is over 13,000. The visible consequence is a turn that lurches through its middle, which is why an animation system that blends short arcs can use nlerp happily and one that blends near-opposite poses cannot.</p>

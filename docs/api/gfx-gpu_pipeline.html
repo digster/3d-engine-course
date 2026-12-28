@@ -48,18 +48,18 @@
 <ul><li><code>instance_buffer</code> — a binding whose attributes advance once per INSTANCE instead of once per vertex. One field of one struct; that is all instancing costs at this level.</li><li><code>check_layout</code> — the cross-check Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> said nothing performs, run against the reflection JSON the build has been emitting since Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a>. SDL validates almost nothing here (<a href="../lessons/04-04-first-triangle.html">4.4</a> §B measured it), so this is the only thing standing between a mistyped offset and an evening of confusion.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="size_of">size_of</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-gpu_pipeline.html#size_of">size_of</a>(SDL_GPUVertexElementFormat format)</code></pre>
+<pre class="api-sig"><code>Uint32 size_of(SDL_GPUVertexElementFormat format)</code></pre>
 <p>Bytes one attribute of this format occupies <strong>in the buffer</strong>.</p>
 <p>Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a>. Needed for exactly one thing: deciding whether the attributes you declared actually fit inside the pitch you declared. Every silent layout bug is an arithmetic disagreement, and this is the arithmetic.</p>
 </section>
 <section class="api-i"><h3 id="shader_type_of">shader_type_of</h3>
-<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* <a href="gfx-gpu_pipeline.html#shader_type_of">shader_type_of</a>(SDL_GPUVertexElementFormat format)</code></pre>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* shader_type_of(SDL_GPUVertexElementFormat format)</code></pre>
 <p>The HLSL type the <strong>shader</strong> receives when an attribute of this format arrives.</p>
 <p>NOT the same question as <a href="gfx-gpu_pipeline.html#size_of"><code>size_of</code></a>, and the gap between them is the single most useful thing on this page. <code>UBYTE4_NORM</code> occupies four bytes in the buffer and arrives in the shader as a <code>float4</code> — four bytes of storage, sixteen bytes of register, and a divide by 255 performed by fixed-function hardware on the way. That conversion is free, which is why a vertex colour has no business being four floats, and why Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> shrinks ours.</p>
 <dl class="api-params"><dt>returns</dt><dd>a static string like "float3"; "" for <code>INVALID</code>.</dd></dl>
 </section>
 <section class="api-i"><h3 id="layout_report">layout_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_pipeline.html#layout_report">layout_report</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> layout_report</code></pre>
 <p>What <code>check_layout</code> found. Zero problems is the only good answer.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="layout_report-checked"><span class="api-k">int</span> checked = 0</span></code></pre><div class="api-doc"><p>attributes compared against a shader input</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="layout_report-missing"><span class="api-k">int</span> missing = 0</span></code></pre><div class="api-doc"><p>the shader declares a location nothing supplies</p></div></div>
@@ -72,10 +72,10 @@
 <span id="layout_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="pipeline_desc">pipeline_desc</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_pipeline.html#pipeline_desc">pipeline_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> pipeline_desc</code></pre>
 <p>Builds an <code>SDL_GPUGraphicsPipelineCreateInfo</code> and owns the arrays it points at.</p>
 <p>Not a fluent "builder" hiding the API — every field of the create-info is still reachable and still spelled SDL's way. This is a lifetime holder with the course's conventions pre-filled, which is the same bargain <a href="gfx-gpu_device.html#gpu_device"><code>gpu_device</code></a> made about its raw handle in Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="pipeline_desc-pipeline_desc"><a href="gfx-gpu_pipeline.html#pipeline_desc">pipeline_desc</a>(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>, SDL_GPUShader* fragment)</span></code></pre><div class="api-doc"><p>Start from the course's defaults: triangle list, fill mode, <strong>CCW-front and cull-back</strong> (conventions §7), no depth test yet, no blending, and one colour target whose format is <em>taken from the device's swapchain</em> rather than chosen.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="pipeline_desc-pipeline_desc">pipeline_desc(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, SDL_GPUShader* <a href="gfx-raster.html#vertex">vertex</a>, SDL_GPUShader* fragment)</span></code></pre><div class="api-doc"><p>Start from the course's defaults: triangle list, fill mode, <strong>CCW-front and cull-back</strong> (conventions §7), no depth test yet, no blending, and one colour target whose format is <em>taken from the device's swapchain</em> rather than chosen.</p>
 <p>That last one is load-bearing. A pipeline whose colour target format does not match the texture it renders to fails to create, and the swapchain's format is not ours to pick — Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> logged it for this moment.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="pipeline_desc-vertex_buffer"><a href="gfx-gpu_pipeline.html#pipeline_desc">pipeline_desc</a>&amp; vertex_buffer(Uint32 slot, Uint32 pitch)</span></code></pre><div class="api-doc"><p>Describe one vertex buffer binding: which slot, and the stride between consecutive vertices.</p>
 <p><code>pitch</code> is the whole vertex's size, not one attribute's. Getting it wrong does not fail to create — it walks the buffer at the wrong rate and draws a smear, which Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> will make a much bigger point of.</p></div></div>
@@ -119,19 +119,19 @@ ONE,       ONE_MINUS_SRC_ALPHA, ADD   =&gt;   src   + dst*(1-a)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="pipeline_desc-raw">SDL_GPUGraphicsPipelineCreateInfo&amp; raw()</span></code></pre><div class="api-doc"><p>Direct access, for the fields this class has no opinion about. The create-info has nine top-level fields and fifty-three once its nested state structs are expanded; pre-empting all of them behind setters would be inventing an API to avoid learning one.</p></div></div>
 </section>
 <section class="api-i"><h3 id="gpu_pipeline">gpu_pipeline</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_pipeline</code></pre>
 <p>Owns an <code>SDL_GPUGraphicsPipeline</code>.</p>
 <p>A pipeline holds its own reference to the shaders it was built from, so the <a href="gfx-gpu_shader.html#gpu_shader"><code>gpu_shader</code></a> objects may be released as soon as every pipeline using them exists. We keep ours alive anyway, because a lesson that releases them would have to explain why the picture still works, which is a distraction.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline"><a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline">gpu_pipeline()= <span class="api-k">default</span></span>
 <span id="gpu_pipeline-not-gpu_pipeline">~<a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline-2"><a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>(<span class="api-k">const</span> <a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline-2">gpu_pipeline(<span class="api-k">const</span> gpu_pipeline&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_pipeline-op-eq"><a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline-3"><a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>(<a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-gpu_pipeline-3">gpu_pipeline(gpu_pipeline&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_pipeline-op-eq-2"><a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_pipeline.html#gpu_pipeline">gpu_pipeline</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-create"><span class="api-k">bool</span> create(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">const</span> SDL_GPUGraphicsPipelineCreateInfo&amp; info)</span></code></pre><div class="api-doc"><p>Create it. Failure is logged with SDL's message, which is unusually good for this call — a format mismatch says so by name.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
-<span id="gpu_pipeline-handle">SDL_GPUGraphicsPipeline* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span></code></pre></div>
+<span id="gpu_pipeline-handle">SDL_GPUGraphicsPipeline* handle() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_pipeline-create_ms"><span class="api-k">double</span> create_ms() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Milliseconds the creation call took. Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>'s whole §5 is this number.</p></div></div>
 </section>
 </div>

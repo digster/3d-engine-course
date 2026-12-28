@@ -55,15 +55,15 @@ component, write it to a scene file, print it in a log line.</code></pre>
 <h2 id="part-1">Import settings</h2>
 
 <section class="api-i"><h3 id="mesh_import">mesh_import</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#mesh_import">mesh_import</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_import</code></pre>
 <p>What the import step does to geometry on the way in.</p>
 <p><strong>These are part of an asset's IDENTITY, not arguments to a function</strong>, and that is the non-obvious part. The same <code>torus.obj</code> imported with the uv flip and without it is two different meshes with two different vertex arrays; they cannot share a cache entry, and a store that keyed on the filename alone would hand the second requester the first one's geometry and be quietly wrong.</p>
 <p>So the cache key is the name <strong>and</strong> these settings (<a href="asset-asset_store.html#asset_key"><code>asset_key()</code></a> below). Every real pipeline does this: Unity writes a <code>.meta</code> file beside each asset and re-imports when it changes, Unreal keys its derived-data cache on a hash of the settings. Ours is one bool and a string; the shape is the same.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="mesh_import-flip_uv_v"><span class="api-k">bool</span> <a href="gfx-mesh.html#flip_uv_v">flip_uv_v</a> = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>OBJ writes <code>v</code> upwards from the bottom left; a texture is addressed downwards from the top left. Lesson <a href="../lessons/03-09-textures.html">3.9</a> established that the reconciliation belongs to the import step, and this is that step.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_import-flip_uv_v"><span class="api-k">bool</span> flip_uv_v = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>OBJ writes <code>v</code> upwards from the bottom left; a texture is addressed downwards from the top left. Lesson <a href="../lessons/03-09-textures.html">3.9</a> established that the reconciliation belongs to the import step, and this is that step.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_import-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="asset-asset_store.html#mesh_import">mesh_import</a>, <a href="asset-asset_store.html#mesh_import">mesh_import</a>)= <span class="api-k">default</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="asset_key">asset_key</h3>
-<pre class="api-sig"><code>std::string <a href="asset-asset_store.html#asset_key">asset_key</a>(std::string_view <a href="ecs-name.html#name">name</a>, <span class="api-k">const</span> <a href="asset-asset_store.html#mesh_import">mesh_import</a>&amp; settings)</code></pre>
+<pre class="api-sig"><code>std::string asset_key(std::string_view <a href="ecs-name.html#name">name</a>, <span class="api-k">const</span> <a href="asset-asset_store.html#mesh_import">mesh_import</a>&amp; settings)</code></pre>
 <p>The cache key for a name plus its import settings.</p>
 <p><strong>The DEFAULT import adds nothing</strong>, so <a href="asset-asset_store.html#asset_key"><code>asset_key(&quot;torus.obj&quot;, {})</code></a> is just <code>&quot;torus.obj&quot;</code> and only a non-default import earns a suffix (<code>&quot;torus.obj|flip=0&quot;</code>). That is not cosmetic. Generated content has no import step and is stored under its bare name; if the default import decorated its key, <code>insert_mesh(&quot;cube&quot;, …)</code> and <code>find_mesh(&quot;cube&quot;)</code> would disagree about where the cube lives — which is exactly the bug the first run of <code>verify_55</code> found, in §D, one check after the one that stored it.</p>
 <p>A string rather than a hashed struct, deliberately: it is human-readable in a log and in a debugger, which matters much more than the handful of bytes it costs on a few hundred assets. When there are ten settings and fifty thousand assets, hash it — and Module 9, which caches cooked assets on disk, is where that becomes true.</p>
@@ -71,41 +71,41 @@ component, write it to a scene file, print it in a log line.</code></pre>
 <h2 id="part-2">What an acquire returns</h2>
 
 <section class="api-i"><h3 id="mesh_load">mesh_load</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#mesh_load">mesh_load</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_load</code></pre>
 <p>The result of asking for a mesh: the handle, what the loader saw, and whether the file was touched at all.</p>
 <p><code>cached</code> is not a nicety. It is the observable difference between a cache that works and one that does not, and it is what <code>verify_55</code> asserts on: ask twice, get the same handle, and see <code>files_read</code> stay where it was.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="mesh_load-handle"><a href="gfx-mesh.html#mesh_handle">mesh_handle</a> <a href="core-handle.html#handle">handle</a></span></code></pre><div class="api-doc"><p>null if the load failed</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_load-handle"><a href="gfx-mesh.html#mesh_handle">mesh_handle</a> handle</span></code></pre><div class="api-doc"><p>null if the load failed</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_load-report"><a href="gfx-obj.html#obj_report">obj_report</a> report</span></code></pre><div class="api-doc"><p>what the file contained; empty-ish on a cache hit</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_load-cached"><span class="api-k">bool</span> cached = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>true if this name was already loaded</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_load-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="image_load">image_load</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#image_load">image_load</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> image_load</code></pre>
 <p>The same, for images.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="image_load-handle"><a href="gfx-image.html#image_handle">image_handle</a> <a href="core-handle.html#handle">handle</a></span>
+<div class="api-m"><pre class="api-sig"><code><span id="image_load-handle"><a href="gfx-image.html#image_handle">image_handle</a> handle</span>
 <span id="image_load-report"><a href="gfx-image.html#image_report">image_report</a> report</span>
 <span id="image_load-cached"><span class="api-k">bool</span> cached = <span class="api-k">false</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="image_load-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="texture_load">texture_load</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#texture_load">texture_load</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> texture_load</code></pre>
 <p>And for textures — <strong>which are derived, not loaded</strong>, and the extra field is where that shows.</p>
 <p>A texture is made FROM an image (<a href="gfx-texture.html#to_texture"><code>to_texture</code></a>), so acquiring one acquires two assets and the caller may legitimately want both: the image to hand to the GPU as bytes, the texture to sample on the CPU. Returning only the derived half would force a second lookup by name to get back to the source, which is exactly the kind of "the API knows and won't say" that makes people cache things themselves.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="texture_load-handle"><a href="gfx-texture.html#texture_handle">texture_handle</a> <a href="core-handle.html#handle">handle</a></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="texture_load-source"><a href="gfx-image.html#image_handle">image_handle</a> source</span>
-<span id="texture_load-report"><a href="gfx-image.html#image_report">image_report</a> report</span>
-<span id="texture_load-cached"><span class="api-k">bool</span> cached = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>the image it was built from</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="texture_load-handle"><a href="gfx-texture.html#texture_handle">texture_handle</a> handle</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="texture_load-source"><a href="gfx-image.html#image_handle">image_handle</a> source</span></code></pre><div class="api-doc"><p>the image it was built from</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="texture_load-report"><a href="gfx-image.html#image_report">image_report</a> report</span>
+<span id="texture_load-cached"><span class="api-k">bool</span> cached = <span class="api-k">false</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="texture_load-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="model_load">model_load</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#model_load">model_load</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> model_load</code></pre>
 <p>What loading a whole MODEL produced — Lesson <a href="../lessons/06-06-gltf.html">6.6</a>.</p>
 <p><strong>The first acquire in this engine that returns more than one of anything</strong>, and that is not an inconvenience, it is what a scene format IS. A <code>.gltf</code> is a node tree of primitives pointing into a material table; one file yields n meshes, m materials and however many textures those materials named. An API returning a single handle would have to pick which one, and every choice is wrong for some caller.</p>
 <p>The three vectors are parallel to nothing — <code>meshes</code> and <code>materials</code> are indexed independently, and <code>placements[i]</code> is the world transform for <code>meshes[i]</code>, which IS a parallel array and is documented as one.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="model_load-name">std::string <a href="ecs-name.html#name">name</a></span>
-<span id="model_load-meshes">std::vector&lt;<a href="gfx-mesh.html#mesh_handle">mesh_handle</a>&gt; meshes</span></code></pre><div class="api-doc"><p>what <code>load_model</code> was asked for (<a href="../lessons/09-08-scene-format.html">9.8</a>)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="model_load-placements">std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt; placements</span>
-<span id="model_load-materials">std::vector&lt;<a href="gfx-material.html#material_handle">material_handle</a>&gt; materials</span></code></pre><div class="api-doc"><p>one per mesh, same index</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="model_load-name">std::string name</span></code></pre><div class="api-doc"><p>what <code>load_model</code> was asked for (<a href="../lessons/09-08-scene-format.html">9.8</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="model_load-meshes">std::vector&lt;<a href="gfx-mesh.html#mesh_handle">mesh_handle</a>&gt; meshes</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="model_load-placements">std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt; placements</span></code></pre><div class="api-doc"><p>one per mesh, same index</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="model_load-materials">std::vector&lt;<a href="gfx-material.html#material_handle">material_handle</a>&gt; materials</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="model_load-mesh_material">std::vector&lt;<a href="gfx-material.html#material_handle">material_handle</a>&gt; mesh_material</span></code></pre><div class="api-doc"><p>one per mesh, same index</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="model_load-report"><a href="gfx-gltf.html#gltf_report">gltf_report</a> report</span>
 <span id="model_load-cached"><span class="api-k">bool</span> cached = <span class="api-k">false</span></span></code></pre></div>
@@ -120,7 +120,7 @@ component, write it to a scene file, print it in a log line.</code></pre>
 <h2 id="part-3">Counters</h2>
 
 <section class="api-i"><h3 id="asset_counters">asset_counters</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#asset_counters">asset_counters</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> asset_counters</code></pre>
 <p>Everything the store has done, so that claims about it can be checked.</p>
 <p>A store with no counters can only be believed. These make "loaded once" a number rather than an intention, and the counts at shutdown are the whole safety net that explicit unload is traded against.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_counters-files_read"><span class="api-k">int</span> files_read = 0</span></code></pre><div class="api-doc"><p>times a file was actually opened</p></div></div>
@@ -128,40 +128,40 @@ component, write it to a scene file, print it in a log line.</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_counters-loads_failed"><span class="api-k">int</span> loads_failed = 0</span></code></pre><div class="api-doc"><p>resolves or decodes that did not produce an asset</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_counters-inserted"><span class="api-k">int</span> inserted = 0</span></code></pre><div class="api-doc"><p>generated content given a name</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_counters-derived"><span class="api-k">int</span> derived = 0</span></code></pre><div class="api-doc"><p>assets produced FROM another asset</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_counters-unloaded"><span class="api-k">int</span> unloaded = 0</span>
-<span id="asset_counters-bytes_read">std::uint64_t bytes_read = 0</span></code></pre><div class="api-doc"><p>assets released, cascades included</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_counters-unloaded"><span class="api-k">int</span> unloaded = 0</span></code></pre><div class="api-doc"><p>assets released, cascades included</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_counters-bytes_read">std::uint64_t bytes_read = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_counters-models_loaded"><span class="api-k">int</span> models_loaded = 0</span></code></pre><div class="api-doc"><p>Models loaded from a scene format — Lesson <a href="../lessons/06-06-gltf.html">6.6</a>. Counted separately from <code>files_read</code> because one model file reads MANY files (a <code>.gltf</code>, its <code>.bin</code>, and one per texture), and a counter that conflated the two would make "did the cache work?" unanswerable.</p></div></div>
 </section>
 <h2 id="part-4">The store</h2>
 
 <section class="api-i"><h3 id="asset_file">asset_file</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#asset_file">asset_file</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> asset_file</code></pre>
 <p>Owns every loaded asset, and is the only thing allowed to free one.</p>
 <p>Not copyable — it owns pools, and a copy would issue handles that resolve in two places and are unloaded from one. Movable, so it can be returned and stored. A file that something in the store came from: its name here, and where it lies. Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_file-name">std::string <a href="ecs-name.html#name">name</a></span>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_file-name">std::string name</span>
 <span id="asset_file-path">std::string path</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="asset_reload">asset_reload</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="asset-asset_store.html#asset_reload">asset_reload</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> asset_reload</code></pre>
 <p>What <a href="asset-asset_store.html#asset_store"><code>asset_store::reload</code></a> has done. Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_reload-ok"><span class="api-k">bool</span> ok = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>false: the file cannot be read, and nothing has changed</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_reload-meshes">std::vector&lt;<a href="gfx-mesh.html#mesh_handle">mesh_handle</a>&gt; meshes</span>
-<span id="asset_reload-textures">std::vector&lt;<a href="gfx-texture.html#texture_handle">texture_handle</a>&gt; textures</span></code></pre><div class="api-doc"><p>the same handles as before, and new data behind them</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_reload-meshes">std::vector&lt;<a href="gfx-mesh.html#mesh_handle">mesh_handle</a>&gt; meshes</span></code></pre><div class="api-doc"><p>the same handles as before, and new data behind them</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_reload-textures">std::vector&lt;<a href="gfx-texture.html#texture_handle">texture_handle</a>&gt; textures</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_reload-model"><span class="api-k">bool</span> model = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>it was a model, and may consist of other parts now</p></div></div>
 </section>
 <section class="api-i"><h3 id="asset_store">asset_store</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="asset-asset_store.html#asset_store">asset_store</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> asset_store</code></pre>
 <p>Everything that comes from files, each thing once: meshes, textures, materials, models and sounds, by name. It owns them and gives out handles. Names are looked up in <code>paths()</code>.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store"><a href="asset-asset_store.html#asset_store">asset_store</a>()</span></code></pre><div class="api-doc"><p>A store over the standard search path (<code>&lt;base&gt;/assets/</code>).</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store-2"><span class="api-k">explicit</span> <a href="asset-asset_store.html#asset_store">asset_store</a>(<a href="asset-search_path.html#search_path">search_path</a> paths)</span></code></pre><div class="api-doc"><p>A store over roots you choose. Used by tests, by tools, and by anything that wants an override directory in front.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store-3"><a href="asset-asset_store.html#asset_store">asset_store</a>(<span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store">asset_store()</span></code></pre><div class="api-doc"><p>A store over the standard search path (<code>&lt;base&gt;/assets/</code>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store-2"><span class="api-k">explicit</span> asset_store(<a href="asset-search_path.html#search_path">search_path</a> paths)</span></code></pre><div class="api-doc"><p>A store over roots you choose. Used by tests, by tools, and by anything that wants an override directory in front.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_store-asset_store-3">asset_store(<span class="api-k">const</span> asset_store&amp;)= <span class="api-k">delete</span></span>
 <span id="asset_store-op-eq"><a href="asset-asset_store.html#asset_store">asset_store</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="asset_store-asset_store-4"><a href="asset-asset_store.html#asset_store">asset_store</a>(<a href="asset-asset_store.html#asset_store">asset_store</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
+<span id="asset_store-asset_store-4">asset_store(asset_store&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
 <span id="asset_store-op-eq-2"><a href="asset-asset_store.html#asset_store">asset_store</a>&amp; <span class="api-k">operator</span>=(<a href="asset-asset_store.html#asset_store">asset_store</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span></code></pre></div>
 <h4>Loading</h4>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_store-load_mesh"><a href="asset-asset_store.html#mesh_load">mesh_load</a> load_mesh(std::string_view <a href="ecs-name.html#name">name</a>, <span class="api-k">const</span> <a href="asset-asset_store.html#mesh_import">mesh_import</a>&amp; settings = {})</span></code></pre><div class="api-doc"><p>Get the mesh called <a href="ecs-name.html#name"><code>name</code></a>, loading it if it is not already resident.</p>
 <p><strong>Failure is the common case, not the error case.</strong> A missing file, an unparseable one, or a name that escapes the search path all return a NULL handle and a report that says which — and the caller carries on. Lesson <a href="../lessons/05-04-handles.html">5.4</a>'s renderer already skips an object whose handle does not resolve and counts it, so "the asset is missing" costs one object and never a frame.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="asset_store-load_image"><a href="asset-asset_store.html#image_load">image_load</a> <a href="gfx-image.html#load_image">load_image</a>(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Get the image called <a href="ecs-name.html#name"><code>name</code></a>, loading it if it is not already resident.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="asset_store-load_image"><a href="asset-asset_store.html#image_load">image_load</a> load_image(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Get the image called <a href="ecs-name.html#name"><code>name</code></a>, loading it if it is not already resident.</p>
 <p>Note the collision worth knowing about: <a href="gfx-image.html#load_image"><code>engine::load_image</code></a> is also a free function (gfx/image.hpp), and inside this class the member hides it. The implementation calls <a href="gfx-image.html#load_image"><code>engine::load_image</code></a> fully qualified for that reason.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="asset_store-load_model"><a href="asset-asset_store.html#model_load">model_load</a> load_model(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p><strong>Load a whole model</strong> — Lesson <a href="../lessons/06-06-gltf.html">6.6</a>, and the door glTF comes through.</p>
 <p>One call does what <code>load_mesh</code> plus four <code>load_texture</code>s plus a pile of bookkeeping would: parse the file, insert each primitive's geometry under a derived name, resolve each material's base colour image against the search path, build one <a href="gfx-material.html#material"><code>material</code></a> per file material, and hand back handles into this store's own pools.</p>

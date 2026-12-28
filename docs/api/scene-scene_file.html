@@ -45,22 +45,22 @@
 <p>What is left out: a field that is as a fresh component has it, and everything that can be worked out from the rest (<a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, the parts of a model).</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_scene_version">k_scene_version</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="scene-scene_file.html#k_scene_version">k_scene_version</a> = 1</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_scene_version = 1</code></pre>
 <p>The version that <a href="scene-scene_file.html#write_scene"><code>write_scene</code></a> writes. It goes up when the MEANING of something changes; for a new component, a new field or a new name nobody needs a number.</p>
 </section>
 <section class="api-i"><h3 id="unread_components">unread_components</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="scene-scene_file.html#unread_components">unread_components</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> unread_components</code></pre>
 <p>The components of an entity that this program could not read, as text. They are written again as they were, so that a level survives a program that does not know all of it.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="unread_components-text">std::string text</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="scene_problem">scene_problem</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="scene-scene_file.html#scene_problem">scene_problem</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> scene_problem</code></pre>
 <p>One thing in a level that could not be understood.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="scene_problem-line"><span class="api-k">int</span> line = 0</span>
-<span id="scene_problem-what">std::string what</span></code></pre><div class="api-doc"><p>in the file; 0 when writing</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_problem-line"><span class="api-k">int</span> line = 0</span></code></pre><div class="api-doc"><p>in the file; 0 when writing</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_problem-what">std::string what</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="scene_report">scene_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="scene-scene_file.html#scene_report">scene_report</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> scene_report</code></pre>
 <p>What was read or written, and what was wrong. A level with problems is read as far as possible.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_report-entities"><span class="api-k">int</span> entities = 0</span>
 <span id="scene_report-components"><span class="api-k">int</span> components = 0</span>
@@ -69,7 +69,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="scene_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="write_scene">write_scene</h3>
-<pre class="api-sig"><code>std::string <a href="scene-scene_file.html#write_scene">write_scene</a>(
+<pre class="api-sig"><code>std::string write_scene(
     <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
     <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
     <span class="api-k">const</span> <a href="scene-component_types.html#component_types">component_types</a>&amp; types,
@@ -78,7 +78,7 @@
 <p>The world as text, or one entity of it with everything below it: enough to put it on the clipboard, into another level, or beside itself (Lesson <a href="../lessons/09-10-editor.html">9.10</a>).</p>
 </section>
 <section class="api-i"><h3 id="read_scene">read_scene</h3>
-<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> <a href="scene-scene_file.html#read_scene">read_scene</a>(
+<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> read_scene(
     std::string_view text,
     <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
     <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
@@ -87,7 +87,7 @@
 <p>Put everything in <code>text</code> into <code>world</code>, beside what is there, or below one of the entities that are. A reference to a name that is not in the text is looked for in the world. Text that cannot be read at all changes nothing. Otherwise all that makes sense is there, and the rest is in the report.</p>
 </section>
 <section class="api-i"><h3 id="save_scene">save_scene</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="scene-scene_file.html#save_scene">save_scene</a>(
+<pre class="api-sig"><code><span class="api-k">bool</span> save_scene(
     <span class="api-k">const</span> <span class="api-k">char</span>* path,
     <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
     <span class="api-k">const</span> <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,
@@ -95,7 +95,7 @@
 <p>Write to a file. The old one is replaced when the new one is complete and not before: a full disk or a crash costs you the new version, never both. Problems go to the log.</p>
 </section>
 <section class="api-i"><h3 id="load_scene">load_scene</h3>
-<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> <a href="scene-scene_file.html#load_scene">load_scene</a>(
+<pre class="api-sig"><code><a href="scene-scene_file.html#scene_report">scene_report</a> load_scene(
     std::string_view <a href="ecs-name.html#name">name</a>,
     <a href="ecs-registry.html#registry">ecs::registry</a>&amp; world,
     <a href="asset-asset_store.html#asset_store">asset_store</a>&amp; assets,

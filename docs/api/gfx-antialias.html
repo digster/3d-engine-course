@@ -56,18 +56,18 @@
 <h2 id="part-1">Geometric: supersampling</h2>
 
 <section class="api-i"><h3 id="aa_settings">aa_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-antialias.html#aa_settings">aa_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> aa_settings</code></pre>
 <p>Everything the antialiasing needs, gathered — the bargain <a href="gfx-bloom.html#bloom_settings"><code>bloom_settings</code></a> and <a href="gfx-hdr.html#tonemap_settings"><code>tonemap_settings</code></a> both made.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="aa_settings-factor"><span class="api-k">int</span> factor = 1</span></code></pre><div class="api-doc"><p>Linear supersampling factor. 1 is off; 2 renders at 2x2 = 4 samples per pixel, 4 at 4x4 = 16.</p>
 <p><strong>Off by default</strong>, the fifth time this course has made that call (<a href="../lessons/06-07-normal-mapping.html">6.7</a>'s <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>, 6.10's opt-in chain, 6.11's <a href="gfx-mipmap.html#mip_options"><code>mip_options</code></a>, 6.13's bloom, this): a new capability is a new path, so every prior measurement and the reference render survive it untouched.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="aa_settings-specular"><span class="api-k">bool</span> specular = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Widen the NDF to match the normal variation across a pixel — the SHADING half, which supersampling addresses only by brute force and MSAA not at all. See <a href="gfx-antialias.html#filtered_roughness"><code>filtered_roughness</code></a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="aa_samples">aa_samples</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-antialias.html#aa_samples">aa_samples</a>(<span class="api-k">int</span> factor)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> aa_samples(<span class="api-k">int</span> factor)</code></pre>
 <p>Samples per pixel for a given linear factor. <code>factor</code> 2 means 4 samples.</p>
 </section>
 <section class="api-i"><h3 id="resolve_supersampled">resolve_supersampled</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-antialias.html#resolve_supersampled">resolve_supersampled</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> resolve_supersampled(
     <span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; hi,
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; lo,
     <span class="api-k">int</span> factor,
@@ -80,16 +80,16 @@
 <h2 id="part-2">Shading: filtering the normal distribution</h2>
 
 <section class="api-i"><h3 id="k_specular_aa_sigma2">k_specular_aa_sigma2</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-antialias.html#k_specular_aa_sigma2">k_specular_aa_sigma2</a> = 0.15915494f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_specular_aa_sigma2 = 0.15915494f</code></pre>
 <p>The screen-space filter width, in the convention of Tokuyoshi &amp; Kaplanyan (2019). <strong>Quoted, not derived</strong> — it is a choice of how wide a pixel's reconstruction filter is taken to be, and 1/(2*pi) is theirs.</p>
 </section>
 <section class="api-i"><h3 id="k_specular_aa_kappa">k_specular_aa_kappa</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-antialias.html#k_specular_aa_kappa">k_specular_aa_kappa</a> = 0.18f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_specular_aa_kappa = 0.18f</code></pre>
 <p>The ceiling on how much roughness may be added. <strong>Also quoted, also a fit.</strong></p>
 <p>Without it, a surface seen edge-on — where the normal swings through most of a hemisphere inside one pixel — would be filtered to fully rough, and a chrome bumper would go matte at its own silhouette. 0.18 is the paper's value and is the sort of number an artist should be allowed to change.</p>
 </section>
 <section class="api-i"><h3 id="filtered_alpha2">filtered_alpha2</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#filtered_alpha2">filtered_alpha2</a>(<span class="api-k">float</span> alpha2, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> filtered_alpha2(<span class="api-k">float</span> alpha2, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
 <p>Widen <code>alpha^2</code> to cover the normal variation across one pixel.</p>
 <p><strong>THE DERIVABLE CORE IS THAT VARIANCES ADD.</strong> A pixel does not see one normal; it sees a distribution of them, spread across its footprint. What the pixel therefore integrates is the surface's NDF <strong>convolved</strong> with that spread — and convolution adds variances. GGX's <code>alpha</code> behaves (approximately) as a standard deviation in the half-vector domain, so the filtered surface is</p>
 <pre class="api-as-is"><code>alpha&#x27;^2 = alpha^2 + 2 * sigma^2</code></pre>
@@ -99,12 +99,12 @@
 <dl class="api-params"><dt><code>dndx</code></dt><dd>d(normal)/d(screen x), a world-space vector. On the GPU this is <code>ddx(n)</code>; on the CPU it comes from the triangle, the same way Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a>'s <a href="gfx-mipmap.html#uv_gradients"><code>uv_gradients</code></a> does, because a scanline rasterizer has no neighbouring fragment to subtract.</dd></dl>
 </section>
 <section class="api-i"><h3 id="filtered_roughness">filtered_roughness</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#filtered_roughness">filtered_roughness</a>(<span class="api-k">float</span> roughness, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> filtered_roughness(<span class="api-k">float</span> roughness, <a href="math-vec3.html#vec3">vec3</a> dndx, <a href="math-vec3.html#vec3">vec3</a> dndy)</code></pre>
 <p><a href="gfx-antialias.html#filtered_alpha2"><code>filtered_alpha2</code></a>, expressed in the perceptual roughness the rest of the engine speaks.</p>
 <p>Note the double round trip — roughness to alpha, filter, alpha back to roughness — which is deliberate: the filtering is a statement about the NDF's actual width, and <code>roughness</code> is a remapping chosen to make a slider feel linear (<a href="../lessons/06-03-microfacet-theory.html">6.3</a>). Filtering the slider instead of the quantity would be filtering the wrong thing, and the error would grow with how nonlinear the remap is.</p>
 </section>
 <section class="api-i"><h3 id="lobe_to_variation_ratio">lobe_to_variation_ratio</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-antialias.html#lobe_to_variation_ratio">lobe_to_variation_ratio</a>(<span class="api-k">float</span> roughness, <span class="api-k">float</span> normal_turn_per_pixel)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> lobe_to_variation_ratio(<span class="api-k">float</span> roughness, <span class="api-k">float</span> normal_turn_per_pixel)</code></pre>
 <p>How much of a pixel's normal variation a lobe can absorb, as a ratio.</p>
 <p>Above 1 the lobe is wider than the variation and the highlight is resolved; below 1 it can fall between sample points entirely, which is a <strong>sparkle</strong> rather than a staircase and is why no amount of coverage sampling helps.</p>
 <p><code>verify_614</code> §B bisects the crossover on a sphere 40 px in radius and gets <strong>roughness 0.2468</strong> — which places the demo's own 0.49 safely above it, and places every polished material Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a> introduced safely below.</p>

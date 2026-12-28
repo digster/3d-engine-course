@@ -57,7 +57,7 @@
 <p>Too quiet, as Lesson <a href="../lessons/09-08-scene-format.html">9.8</a> found: at ERROR nobody ever saw a warning of ours. So <a href="core-log.html#configure_logging"><code>configure_logging</code></a> begins by raising our categories to WARN, and INFO and below stay off.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="log_category">log_category</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <a href="core-log.html#log_category">log_category</a> : <span class="api-k">int</span></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> log_category : <span class="api-k">int</span></code></pre>
 <p>The engine's log categories.</p>
 <p><code>SDL_LOG_CATEGORY_CUSTOM</code> is where SDL stops and applications begin — the header says so in a comment, and everything below it is reserved. Basing the first value there and letting the rest follow means we never have to know what number SDL_LOG_CATEGORY_CUSTOM currently is, and a future SDL that adds a category cannot collide with us.</p>
 <p><strong>These are subsystems, not severities.</strong> A category answers "who is speaking"; a priority answers "how much does it matter". Conflating them is the classic mistake — a <code>log_error</code> <em>category</em> means you can never turn errors off for one subsystem without turning them off everywhere.</p>
@@ -70,8 +70,8 @@
 <div class="api-m"><pre class="api-sig"><code><span id="log_category-log_gfx">log_gfx</span></code></pre><div class="api-doc"><p>the CPU rasterizer, meshes, textures</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="log_category-log_gpu">log_gpu</span></code></pre><div class="api-doc"><p>SDL_GPU: devices, pipelines, uploads</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="log_category-log_asset">log_asset</span></code></pre><div class="api-doc"><p>files: images, OBJ, and Module 5's asset system</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_audio">log_audio</span>
-<span id="log_category-log_category_count">log_category_count</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/07-08-audio.html">7.8</a>: devices, sounds, the mixer not a category; the count, for iteration</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_audio">log_audio</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/07-08-audio.html">7.8</a>: devices, sounds, the mixer not a category; the count, for iteration</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="log_category-log_category_count">log_category_count</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="core-log.html#log_category">log_category</a> c)</code></pre>
@@ -82,7 +82,7 @@
 <p>A priority's short name: "trace", "debug", "info", "warn", "error", "critical", or "quiet" for SDL_LOG_PRIORITY_INVALID.</p>
 </section>
 <section class="api-i"><h3 id="set_log_levels">set_log_levels</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-log.html#set_log_levels">set_log_levels</a>(<span class="api-k">const</span> <span class="api-k">char</span>* spec)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> set_log_levels(<span class="api-k">const</span> <span class="api-k">char</span>* spec)</code></pre>
 <p>Apply a filter spec like <code>&quot;gfx=debug,platform=warn,*=error&quot;</code>.</p>
 <p>Grammar, deliberately the same shape as SDL's own <code>SDL_LOGGING</code> environment variable so that two things a user might type do not need two mental models:</p>
 <pre class="api-as-is"><code>spec     := entry (&quot;,&quot; entry)*
@@ -94,47 +94,47 @@ priority := &quot;trace&quot; | &quot;debug&quot; | &quot;info&quot; | &quot;war
 <p>Returns false and logs the offending token if the spec does not parse. <strong>A rejected spec changes nothing</strong>: it is applied in two passes, so a typo in the last entry cannot leave you with the first three applied and no idea which took effect.</p>
 </section>
 <section class="api-i"><h3 id="configure_logging">configure_logging</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-log.html#configure_logging">configure_logging</a>(<span class="api-k">int</span> argc, <span class="api-k">char</span>* argv[], <span class="api-k">const</span> <span class="api-k">char</span>* usual = &quot;warn&quot;)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> configure_logging(<span class="api-k">int</span> argc, <span class="api-k">char</span>* argv[], <span class="api-k">const</span> <span class="api-k">char</span>* usual = &quot;warn&quot;)</code></pre>
 <p>Scan <code>argv</code> for <code>--log SPEC</code> and apply it. Returns false only if a spec was present and failed to parse; a command line with no <code>--log</code> is a success.</p>
 <p>Called for you by <a href="platform-platform.html#platform"><code>platform::start</code></a> before anything else it does, so every program built on the engine has the flag whether or not it thought about it. <code>usual</code> is what holds where the command line says nothing.</p>
 </section>
 <section class="api-i"><h3 id="set_log_file">set_log_file</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-log.html#set_log_file">set_log_file</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> set_log_file(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre>
 <p>Also write every message to <code>path</code>, alongside wherever it was already going. Pass <code>nullptr</code> to stop and close the file.</p>
 <p>Implemented with <code>SDL_SetLogOutputFunction</code>, chaining to the default handler rather than replacing it — so this ADDS a destination instead of moving one, which is what "also" has to mean if a redirect is not to lose your console.</p>
 <p>SDL holds a mutex across the output callback, so the file is written from one thread at a time even when Module 9's job system is pushing messages from several.</p>
 <p>Every line is with the system when the call returns, so it is in the file even if the program crashes at the next instruction. (Since Lesson <a href="../lessons/09-12-packaging.html">9.12</a>, which tried it.)</p>
 </section>
 <section class="api-i"><h3 id="first_logged_error">first_logged_error</h3>
-<pre class="api-sig"><code><span class="api-k">const</span> std::string&amp; <a href="core-log.html#first_logged_error">first_logged_error</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">const</span> std::string&amp; first_logged_error()</code></pre>
 <p>The first message of level <code>error</code> or above since the log file was opened; empty if there was none. The first, because one thing goes wrong and then five others do, which only repeat it.</p>
 </section>
 <section class="api-i"><h3 id="compiled_log_floor">compiled_log_floor</h3>
-<pre class="api-sig"><code>SDL_LogPriority <a href="core-log.html#compiled_log_floor">compiled_log_floor</a>()</code></pre>
+<pre class="api-sig"><code>SDL_LogPriority compiled_log_floor()</code></pre>
 <p>The lowest priority the macros below will emit, as an <code>SDL_LogPriority</code> value. Anything below it is discarded at compile time and costs nothing.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_TRACE">ENGINE_LOG_TRACE</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_TRACE">ENGINE_LOG_TRACE</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_TRACE(category, ...)</code></pre>
 <p>Per-frame or per-item detail. Off in release, and off at runtime by default.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_DEBUG">ENGINE_LOG_DEBUG</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_DEBUG">ENGINE_LOG_DEBUG</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_DEBUG(category, ...)</code></pre>
 <p>What a subsystem did, once per operation. Off in release.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_INFO">ENGINE_LOG_INFO</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_INFO">ENGINE_LOG_INFO</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_INFO(category, ...)</code></pre>
 <p>A fact somebody might want on a bug report: what device, what format, what file.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_WARN">ENGINE_LOG_WARN</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_WARN">ENGINE_LOG_WARN</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_WARN(category, ...)</code></pre>
 <p>Something is wrong and we carried on anyway. <strong>If we recovered, it is a warning.</strong></p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_ERROR">ENGINE_LOG_ERROR</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_ERROR">ENGINE_LOG_ERROR</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_ERROR(category, ...)</code></pre>
 <p>The operation did not happen. <strong>If the caller gets a failure back, it is an error.</strong></p>
 </section>
 <section class="api-i"><h3 id="ENGINE_LOG_CRITICAL">ENGINE_LOG_CRITICAL</h3>
-<pre class="api-sig"><code>#define <a href="core-log.html#ENGINE_LOG_CRITICAL">ENGINE_LOG_CRITICAL</a>(category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_LOG_CRITICAL(category, ...)</code></pre>
 <p>The program cannot continue. Rare, and it should stay rare.</p>
 </section>
 </div>

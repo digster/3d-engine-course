@@ -45,12 +45,12 @@
 <p>It is also FLAT, which no shape before it was, and that is where the lesson's trouble comes from. A flat shape has two sides and no inside. "How deep is this crate in the floor" has an answer for a box floor and, for a triangle, has two — out the top or out the bottom, whichever is nearer — and only one of them is what the level's author meant. <code>mesh_collider.hpp</code> decides between them.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="triangle">triangle</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-triangle.html#triangle">triangle</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> triangle</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Three points in world space, <strong>counter-clockwise seen from the front</strong> — the winding the rasterizer has used since 3.4 and glTF requires.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle-a"><a href="math-vec3.html#vec3">vec3</a> a{}</span>
 <span id="triangle-b"><a href="math-vec3.html#vec3">vec3</a> b{}</span>
 <span id="triangle-c"><a href="math-vec3.html#vec3">vec3</a> c{}</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="triangle-vertex"><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-raster.html#vertex">vertex</a>(<span class="api-k">int</span> i) <span class="api-k">const</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle-vertex"><a href="math-vec3.html#vec3">vec3</a> vertex(<span class="api-k">int</span> i) <span class="api-k">const</span></span>
 <span id="triangle-centre"><a href="math-vec3.html#vec3">vec3</a> centre() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle-cross_product"><a href="math-vec3.html#vec3">vec3</a> cross_product() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Twice the area, along the front normal. Not unit: the length is the area.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle-normal"><a href="math-vec3.html#vec3">vec3</a> normal() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The unit front normal, or zero for a triangle with no area.</p></div></div>

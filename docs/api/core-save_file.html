@@ -43,7 +43,7 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="save_file">save_file</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-save_file.html#save_file">save_file</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path, std::string_view bytes)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> save_file(<span class="api-k">const</span> <span class="api-k">char</span>* path, std::string_view bytes)</code></pre>
 <p>Put <code>bytes</code> into the file <code>path</code>. If there was one, it is replaced in one step when the new one is complete and on the disk: a full disk, a crash or a power cut costs you the new version and never both. False, and a line in the log, if it did not work; then nothing has changed.</p>
 </section>
 </div>

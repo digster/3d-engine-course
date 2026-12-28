@@ -297,7 +297,7 @@ class reader:
     def value(self, items, code, doc, offset):
         code = squeeze(code)
         new = item("value", re.match(r"\w*", code).group(), code, "\n".join(doc), self.line(offset))
-        new.shares = not doc and bool(items)
+        new.shares = not doc and bool(items) and not behind(items[-1])
         if new.name:
             items.append(new)
         return new
@@ -339,9 +339,14 @@ class reader:
                 new = item("variable", ", ".join(found), clean)
         new.doc = "\n".join(doc)
         new.line = self.line(start)
-        new.shares = not doc and not blank and last is not None
+        new.shares = not doc and not blank and last is not None and not behind(last)
         items.append(new)
         return new
+
+
+def behind(i):
+    """A `///<` is for what stands before it, and not for the next line."""
+    return getattr(i, "open_doc", False)
 
 
 def tidy(comment):

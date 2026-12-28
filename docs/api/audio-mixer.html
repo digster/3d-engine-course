@@ -53,11 +53,11 @@
 <p>Not a streaming mixer: every sound is fully decoded in memory, so a four-minute music track costs 44 MB and Module 9's job system is where that gets fixed. No effects, no filters, no submix buses, no reverb. No voice stealing — a play past <code>max_voices</code> is refused and counted, and §3's arithmetic is why that is less brutal than it sounds. Those are all exercises or later lessons, and each one is named where it belongs.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="voice_id">voice_id</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="audio-mixer.html#voice_id">voice_id</a> = <a href="core-handle.html#handle">handle</a>&lt;voice&gt;</code></pre><p class="api-space">in <code>engine::audio</code></p>
+<pre class="api-sig"><code><span class="api-k">using</span> voice_id = <a href="core-handle.html#handle">handle</a>&lt;voice&gt;</code></pre><p class="api-space">in <code>engine::audio</code></p>
 <p>A reference to a playing sound. Four bytes, copyable, and safe to keep forever — it goes stale, it never dangles.</p>
 </section>
 <section class="api-i"><h3 id="mixer_config">mixer_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="audio-mixer.html#mixer_config">mixer_config</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> mixer_config</code></pre><p class="api-space">in <code>engine::audio</code></p>
 <p>How the device is opened and how big a bite the mixer takes.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_config-freq"><span class="api-k">int</span> freq = 0</span></code></pre><div class="api-doc"><p>0 means "ask the device what it runs at and use that", which is what you want: it makes the common case resample nothing. A non-zero value forces a rate and lets SDL convert, which is one more resampler in the path.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_config-channels"><span class="api-k">int</span> channels = 2</span></code></pre><div class="api-doc"><ol><li>Mono output would make <code>spatial.hpp</code> pointless and more than two</li></ol>
@@ -68,7 +68,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_config-max_voices"><span class="api-k">int</span> max_voices = 64</span></code></pre><div class="api-doc"><p>The voice table's size. 64 is generous: see §3 for why the 65th simultaneous sound is inaudible anyway.</p></div></div>
 </section>
 <section class="api-i"><h3 id="voice_params">voice_params</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="audio-mixer.html#voice_params">voice_params</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> voice_params</code></pre><p class="api-space">in <code>engine::audio</code></p>
 <p>How a voice plays. Everything here can be changed while it is playing.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="voice_params-gain"><span class="api-k">float</span> gain = 1.0f</span></code></pre><div class="api-doc"><p>Applied to both channels before the pan law. Amplitude, not loudness: 0.5 is -6.02 dB.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="voice_params-pan"><span class="api-k">float</span> pan = 0.0f</span></code></pre><div class="api-doc"><p>-1 hard left, 0 centre, +1 hard right. Ignored for a stereo <a href="audio-sound.html#sound"><code>sound</code></a>, which carries its own image and cannot be panned without destroying it — the mixer counts the attempt rather than silently doing nothing.</p></div></div>
@@ -76,12 +76,12 @@
 <div class="api-m"><pre class="api-sig"><code><span id="voice_params-loops"><span class="api-k">bool</span> loops = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Restart at the beginning on reaching the end. A looping voice never finishes on its own and must be stopped by id — which is the one case where letting the handle go is a leak.</p></div></div>
 </section>
 <section class="api-i"><h3 id="mixer_report">mixer_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="audio-mixer.html#mixer_report">mixer_report</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> mixer_report</code></pre><p class="api-space">in <code>engine::audio</code></p>
 <p>What the audio thread has been doing, sampled at the moment you asked.</p>
 <p>A plain copyable struct assembled from the mixer's internal atomics, not the atomics themselves, so that reading it cannot accidentally become a synchronisation point. Every field is a COUNT or a measured time, for the reason every report in this engine is: when audio is wrong the question is never "is it wrong", it is <em>which of six things happened</em>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_report-buffers">std::uint64_t buffers = 0</span></code></pre><div class="api-doc"><p>calls to <code>mix_into</code> since <code>open</code></p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="mixer_report-frames_mixed">std::uint64_t frames_mixed = 0</span>
-<span id="mixer_report-voices_started">std::uint64_t voices_started = 0</span></code></pre><div class="api-doc"><p>output frames produced</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mixer_report-frames_mixed">std::uint64_t frames_mixed = 0</span></code></pre><div class="api-doc"><p>output frames produced</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mixer_report-voices_started">std::uint64_t voices_started = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_report-voices_finished">std::uint64_t voices_finished = 0</span></code></pre><div class="api-doc"><p>reached the end and retired themselves</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_report-voices_rejected">std::uint64_t voices_rejected = 0</span></code></pre><div class="api-doc"><p><code>play</code> calls refused because the table was full. Non-zero means the game is asking for more simultaneous sound than it budgeted for; it does not mean anything was audibly lost (§3).</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_report-commands_refused">std::uint64_t commands_refused = 0</span></code></pre><div class="api-doc"><p>Changes of gain or pitch that did not fit in the queue to the audio thread. Zero unless the device has stopped asking for sound (Lesson <a href="../lessons/09-03-multithreading.html">9.3</a>).</p></div></div>
@@ -101,7 +101,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="mixer_report-worst_load"><span class="api-k">double</span> worst_load() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>mix_us_max / budget_us</code>. Under 1.0 by a wide margin or you are gambling — and the margin is what §8 argues about, because the mean is not the risk.</p></div></div>
 </section>
 <section class="api-i"><h3 id="mixer">mixer</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="audio-mixer.html#mixer">mixer</a></code></pre><p class="api-space">in <code>engine::audio</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> mixer</code></pre><p class="api-space">in <code>engine::audio</code></p>
 <p>The voice table, the mix, and (optionally) a device to play it on.</p>
 <p>Two-phase construction, the same shape as <a href="platform-platform.html#platform"><code>platform</code></a> (<a href="../lessons/05-02-platform-layer.html">5.2</a>) and <a href="gfx-gpu_device.html#gpu_device"><code>gpu_device</code></a> (<a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>) and for the same reason: opening a device can fail and a constructor has no way to say so.</p>
 <p><strong>It is useful without a device</strong>, and that is a deliberate design property rather than a side effect. <code>mix_into</code> is a pure function of the voice table — call it yourself, into your own buffer, with no audio hardware anywhere — which is what makes every number in this lesson reproducible on a build machine with no sound card, and what let this file be tested before it ever made a noise. <strong>Real-time code you cannot call from a test is real-time code you cannot debug.</strong></p>
@@ -113,11 +113,11 @@ const engine::audio::voice_id v = mix.play(step, {.gain = 0.8f});
 ...
 mix.update();   // once a frame, on the main thread</code></pre>
 <p><strong>TWO THREADS, AND EACH FUNCTION BELONGS TO ONE</strong> (Lesson <a href="../lessons/09-03-multithreading.html">9.3</a>). <code>mix_into</code> belongs to whichever thread mixes: SDL's, when a device is open. Everything else belongs to the thread that opened the mixer, and a debug build asserts it. The two never wait for each other, with one exception that says so: <code>stop_sound</code> and <code>stop_all</code> may wait for the buffer being mixed.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="mixer-mixer"><a href="audio-mixer.html#mixer">mixer</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="mixer-mixer">mixer()= <span class="api-k">default</span></span>
 <span id="mixer-not-mixer">~<a href="audio-mixer.html#mixer">mixer</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="mixer-mixer-2"><a href="audio-mixer.html#mixer">mixer</a>(<span class="api-k">const</span> <a href="audio-mixer.html#mixer">mixer</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="mixer-mixer-2">mixer(<span class="api-k">const</span> mixer&amp;)= <span class="api-k">delete</span></span>
 <span id="mixer-op-eq"><a href="audio-mixer.html#mixer">mixer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="audio-mixer.html#mixer">mixer</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="mixer-mixer-3"><a href="audio-mixer.html#mixer">mixer</a>(<a href="audio-mixer.html#mixer">mixer</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="mixer-mixer-3">mixer(mixer&amp;&amp;)= <span class="api-k">delete</span></span>
 <span id="mixer-op-eq-2"><a href="audio-mixer.html#mixer">mixer</a>&amp; <span class="api-k">operator</span>=(<a href="audio-mixer.html#mixer">mixer</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <h4>Lifecycle</h4>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-open"><span class="api-k">bool</span> open(<span class="api-k">const</span> <a href="audio-mixer.html#mixer_config">mixer_config</a>&amp; cfg = {})</span></code></pre><div class="api-doc"><p>Open a playback device and start the callback.</p>
@@ -144,7 +144,7 @@ mix.update();   // once a frame, on the main thread</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-set_gain_pan"><span class="api-k">bool</span> set_gain_pan(<a href="audio-mixer.html#voice_id">voice_id</a> id, <span class="api-k">float</span> gain, <span class="api-k">float</span> pan)</span></code></pre><div class="api-doc"><p>Convenience: gain and pan, combined through the constant-power law. Refused (and counted) for a stereo sound.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-set_pitch"><span class="api-k">bool</span> set_pitch(<a href="audio-mixer.html#voice_id">voice_id</a> id, <span class="api-k">float</span> pitch)</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-playing"><span class="api-k">bool</span> playing(<a href="audio-mixer.html#voice_id">voice_id</a> id) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True until the voice ends or is stopped. A non-looping voice becomes false on its own, as soon as the buffer in which it ended has been mixed.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="mixer-stop"><span class="api-k">bool</span> <a href="core-timeline.html#stop">stop</a>(<a href="audio-mixer.html#voice_id">voice_id</a> id)</span></code></pre><div class="api-doc"><p>Stop one voice. Returns false for a stale id, which is the normal outcome for a fire-and-forget sound and is not an error.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="mixer-stop"><span class="api-k">bool</span> stop(<a href="audio-mixer.html#voice_id">voice_id</a> id)</span></code></pre><div class="api-doc"><p>Stop one voice. Returns false for a stale id, which is the normal outcome for a fire-and-forget sound and is not an error.</p>
 <p><strong>Stops it at the next buffer boundary, not mid-buffer</strong>, so the tail of the current buffer still plays. That is deliberate: a voice cut at an arbitrary sample is a step to zero, and a step is a click.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-stop_sound"><span class="api-k">void</span> stop_sound(<span class="api-k">const</span> <a href="audio-sound.html#sound">sound</a>&amp; s)</span></code></pre><div class="api-doc"><p>Stop every voice reading <code>s</code>. <strong>Call this before releasing any sound</strong>; see <code>play</code>. When it returns nobody is reading <code>s</code>, and nobody will: if a buffer is being mixed at that moment, this waits for it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mixer-stop_all"><span class="api-k">void</span> stop_all()</span></code></pre><div class="api-doc"><p>Stop everything, with the same promise about every sound.</p></div></div>

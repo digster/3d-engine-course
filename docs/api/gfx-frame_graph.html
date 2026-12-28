@@ -67,30 +67,30 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <p>The frame graph literature to read next is named in the lesson's Further Reading: O'Donnell's "FrameGraph: Extensible Rendering Architecture in Frostbite" (GDC 2017) is where the version-per-write idea above comes from.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_max_fg_passes">k_max_fg_passes, k_max_fg_resources</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_passes">k_max_fg_passes</a> = 48
-<span id="k_max_fg_resources"><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_resources">k_max_fg_resources</a> = 32</span></code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_passes = 48
+<span id="k_max_fg_resources"><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_resources = 32</span></code></pre>
 <p>Capacity caps, and why they are caps rather than <code>std::vector</code>.</p>
 <p>A frame graph is rebuilt <strong>every frame</strong>. A version that allocates is a per-frame malloc storm hidden behind an architecture, which is the exact failure mode Module 5's data-oriented lessons warned about. These arrays live inside the <a href="gfx-frame_graph.html#frame_graph"><code>frame_graph</code></a> object, which the caller keeps across frames, so building a frame touches no allocator at all — §7 measures what that costs.</p>
 <p>The numbers are sized from the frame this engine actually renders (4 cascades + scene + skybox + 11 bloom + resolve = 18 passes, 11 resources) with room to roughly double. Exceeding one is a logged error from <code>add_pass</code> / <code>create</code>, not a silent truncation.</p>
 </section>
 <section class="api-i"><h3 id="k_max_fg_accesses">k_max_fg_accesses</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_accesses">k_max_fg_accesses</a> = 12</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_accesses = 12</code></pre>
 <p>Accesses per pass: reads plus writes. The scene pass is the widest user — it samples a shadow map, three environment textures and a material texture, and writes colour and depth — but only the cross-pass ones are declared here.</p>
 </section>
 <section class="api-i"><h3 id="k_max_fg_colours">k_max_fg_colours</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_colours">k_max_fg_colours</a> = 4</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_colours = 4</code></pre>
 <p>Colour attachments in one pass. <code>SDL_BeginGPURenderPass</code> takes an array, so supporting more than one costs a constant rather than a branch; nothing in this engine uses more than one yet.</p>
 </section>
 <section class="api-i"><h3 id="k_max_fg_versions">k_max_fg_versions</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_versions">k_max_fg_versions</a> = 12</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_versions = 12</code></pre>
 <p>Versions per resource. The deepest is the shadow array at one per cascade plus the initial undefined value.</p>
 </section>
 <section class="api-i"><h3 id="k_max_fg_pool">k_max_fg_pool</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-frame_graph.html#k_max_fg_pool">k_max_fg_pool</a> = 32</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_fg_pool = 32</code></pre>
 <p>Pooled textures the graph may own at once.</p>
 </section>
 <section class="api-i"><h3 id="fg_texture_desc">fg_texture_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frame_graph.html#fg_texture_desc">fg_texture_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> fg_texture_desc</code></pre>
 <p>What a transient texture must be, in the only terms the pool can compare.</p>
 <p>**Every field participates in <code>matches</code>**, and that is the whole reason the aliasing story here is weak: two targets that differ in a single field cannot share a texture, where an engine aliasing raw memory would only care that one allocation is big enough for both.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_texture_desc-width">Uint32 width = 0</span>
@@ -106,7 +106,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_texture_desc-bytes">std::size_t bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Footprint in bytes, for §5's memory table. Mip levels are not counted: every transient in this engine's frame is a single-level render target.</p></div></div>
 </section>
 <section class="api-i"><h3 id="fg_texture">fg_texture</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frame_graph.html#fg_texture">fg_texture</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> fg_texture</code></pre>
 <p>A handle to <strong>one value of one resource</strong> — not to a texture.</p>
 <p>Passing the wrong version is the mistake this type exists to make visible: <code>hdr@1</code> and <code>hdr@2</code> are different C++ values, so sampling the pre-skybox image where you meant the post-skybox one is a different variable name and not an identical pointer.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_texture-k_none"><span class="api-k">static</span> <span class="api-k">constexpr</span> Uint16 k_none = 0xFFFFu</span></code></pre></div>
@@ -115,7 +115,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_texture-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fg_buffer">fg_buffer</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frame_graph.html#fg_buffer">fg_buffer</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> fg_buffer</code></pre>
 <p>A handle to one value of one BUFFER — <a href="gfx-frame_graph.html#fg_texture"><code>fg_texture</code></a>'s twin, and a different type on purpose: passing a buffer where a texture was meant is then a compile error rather than a wrong binding. Lesson <a href="../lessons/06-18b-compute-particles.html">6.18b</a>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_buffer-k_none"><span class="api-k">static</span> <span class="api-k">constexpr</span> Uint16 k_none = 0xFFFFu</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_buffer-index">Uint16 index = k_none</span></code></pre><div class="api-doc"><p>which resource</p></div></div>
@@ -123,7 +123,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_buffer-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fg_init">fg_init</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-frame_graph.html#fg_init">fg_init</a> : Uint8</code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> fg_init : Uint8</code></pre>
 <p>How a pass treats what was already in an attachment. <strong>This is a statement about dataflow, not about SDL</strong>, and the load op is derived from it:</p>
 <p><code>discard</code> -&gt; DONT_CARE   the pass writes every texel and reads none <code>clear</code>   -&gt; CLEAR       the pass wants a known value underneath <code>keep</code>    -&gt; LOAD        the pass's output DEPENDS on the old contents</p>
 <p>The third is the interesting one. <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom</code></a>'s upsample blends <code>src + dst</code>, so the destination is an operand; Lesson <a href="../lessons/06-13-bloom-post-stack.html">6.13</a> wrote the load op by hand and warned in a comment that getting it wrong "looks like a tuning problem rather than a load op". Spelled as <code>keep</code>, it is not a load op at all — it is the sentence "this pass reads its own target", from which the load op, the ordering edge and the previous pass's store op all follow.</p>
@@ -132,24 +132,24 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <span id="fg_init-keep">keep</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fg_use">fg_use</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-frame_graph.html#fg_use">fg_use</a> : Uint8</code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> fg_use : Uint8</code></pre>
 <p>What a pass does with a resource. Internal to an access record; exposed because <a href="gfx-frame_graph.html#frame_graph"><code>frame_graph::access_at</code></a> reports it for the tables in §6.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_use-sample">sample</span></code></pre><div class="api-doc"><p>read through a sampler in a shader</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_use-colour">colour</span></code></pre><div class="api-doc"><p>a colour attachment of this pass</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_use-depth">depth</span></code></pre><div class="api-doc"><p>the depth/stencil attachment of this pass</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="fg_use-buffer_read">buffer_read</span>
-<span id="fg_use-buffer_write">buffer_write</span></code></pre><div class="api-doc"><p>6.18b: a buffer read — storage, or a draw's indirect arguments 6.18b: a compute pass's read-write storage buffer</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fg_use-buffer_read">buffer_read</span></code></pre><div class="api-doc"><p>6.18b: a buffer read — storage, or a draw's indirect arguments 6.18b: a compute pass's read-write storage buffer</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fg_use-buffer_write">buffer_write</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fg_is_read">fg_is_read</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="gfx-frame_graph.html#fg_is_read">fg_is_read</a>(<a href="gfx-frame_graph.html#fg_use">fg_use</a> u)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> fg_is_read(<a href="gfx-frame_graph.html#fg_use">fg_use</a> u)</code></pre>
 <p>True for the two uses that READ a version and produce none.</p>
 </section>
 <section class="api-i"><h3 id="fg_is_attachment">fg_is_attachment</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="gfx-frame_graph.html#fg_is_attachment">fg_is_attachment</a>(<a href="gfx-frame_graph.html#fg_use">fg_use</a> u)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> fg_is_attachment(<a href="gfx-frame_graph.html#fg_use">fg_use</a> u)</code></pre>
 <p>True for the two uses that are attachments of a render pass.</p>
 </section>
 <section class="api-i"><h3 id="fg_pass_context">fg_pass_context</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frame_graph.html#fg_pass_context">fg_pass_context</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> fg_pass_context</code></pre>
 <p>What a pass's callback is handed.</p>
 <p>The render pass is <strong>already begun</strong> — with the attachments, load ops and store ops the graph derived — so a pass body contains binds and draws and never a <code>SDL_BeginGPURenderPass</code>. That inversion is the point: the ops are exactly the facts we are trying to stop people writing by hand.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_pass_context-cb">SDL_GPUCommandBuffer* cb = <span class="api-k">nullptr</span></span>
@@ -157,23 +157,23 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <span id="fg_pass_context-graph"><span class="api-k">const</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a>* graph = <span class="api-k">nullptr</span></span>
 <span id="fg_pass_context-pass_index"><span class="api-k">int</span> pass_index = -1</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_pass_context-compute">SDL_GPUComputePass* compute = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>6.18b. The compute pass, already begun with every read-write buffer the pass declared bound at its slot. Null in a render pass, as <code>pass</code> is null in a compute one — a callback knows which kind it was declared as.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="fg_pass_context-texture">SDL_GPUTexture* <a href="gfx-texture.html#texture">texture</a>(<a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The real texture behind a handle. Valid for any handle the pass declared.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fg_pass_context-texture">SDL_GPUTexture* texture(<a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The real texture behind a handle. Valid for any handle the pass declared.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fg_pass_context-buffer">SDL_GPUBuffer* buffer(<a href="gfx-frame_graph.html#fg_buffer">fg_buffer</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The real buffer behind a handle. Valid for any handle the pass declared.</p></div></div>
 </section>
 <section class="api-i"><h3 id="fg_execute_fn">fg_execute_fn</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-frame_graph.html#fg_execute_fn">fg_execute_fn</a> = <span class="api-k">void</span>(*)(<span class="api-k">const</span> <a href="gfx-frame_graph.html#fg_pass_context">fg_pass_context</a>&amp; ctx, <span class="api-k">void</span>* user)</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> fg_execute_fn = <span class="api-k">void</span>(*)(<span class="api-k">const</span> <a href="gfx-frame_graph.html#fg_pass_context">fg_pass_context</a>&amp; ctx, <span class="api-k">void</span>* user)</code></pre>
 <p>A plain function pointer and a <code>void*</code>, not <code>std::function</code>.</p>
 <p><code>std::function</code> type-erases, which means it may heap-allocate for any callable larger than its small-buffer, and it is exactly the lambdas that capture a renderer, a settings block and a draw list that exceed it. A frame graph rebuilt every frame would then allocate once per pass, per frame, invisibly. A function pointer plus a user pointer costs two words, never allocates, and is callable from the engine core with exceptions off.</p>
 </section>
 <section class="api-i"><h3 id="frame_graph">frame_graph</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> frame_graph</code></pre>
 <p>Declare a frame; let the order, the ops and the lifetimes be deduced.</p>
 <p>Usage is three phases, in this order, every frame:</p>
 <p>``<code>cpp fg.reset();                                  // 1. declare const fg_texture hdr0 = fg.create(&quot;hdr&quot;, hdr_desc); const fg_texture back = fg.import(&quot;backbuffer&quot;, swapchain, back_desc); const int scene = fg.add_pass(&quot;scene&quot;, &amp;draw_scene, &amp;ctx); const fg_texture hdr1 = fg.clear(scene, hdr0, black); ... if (!fg.compile(dev)) { /* the graph said what is wrong */ }   // 2. deduce fg.execute(cb);                                                // 3. record </code>``</p>
 <p>**<code>reset</code> keeps the texture pool.** Declarations are per frame; the textures they resolve to are not, because creating a render target is a driver call and a possible stall — the same argument <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom::resize</code></a> makes for being idempotent.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-frame_graph"><a href="gfx-frame_graph.html#frame_graph">frame_graph</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-frame_graph">frame_graph()= <span class="api-k">default</span></span>
 <span id="frame_graph-not-frame_graph">~<a href="gfx-frame_graph.html#frame_graph">frame_graph</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-frame_graph-2"><a href="gfx-frame_graph.html#frame_graph">frame_graph</a>(<span class="api-k">const</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-frame_graph-2">frame_graph(<span class="api-k">const</span> frame_graph&amp;)= <span class="api-k">delete</span></span>
 <span id="frame_graph-op-eq"><a href="gfx-frame_graph.html#frame_graph">frame_graph</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-reset"><span class="api-k">void</span> reset()</span></code></pre><div class="api-doc"><p>Forget this frame's passes and resources. Keeps the pool and its textures.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-destroy"><span class="api-k">void</span> destroy()</span></code></pre><div class="api-doc"><p>Release every pooled texture. Called by the destructor; call it by hand before the device goes away.</p></div></div>
@@ -199,7 +199,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-clear_depth"><a href="gfx-frame_graph.html#fg_texture">fg_texture</a> clear_depth(<span class="api-k">int</span> pass, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h, <span class="api-k">float</span> value, Uint32 layer = 0)</span>
 <span id="frame_graph-keep_depth"><a href="gfx-frame_graph.html#fg_texture">fg_texture</a> keep_depth(<span class="api-k">int</span> pass, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h, Uint32 layer = 0)</span>
 <span id="frame_graph-discard_depth"><a href="gfx-frame_graph.html#fg_texture">fg_texture</a> discard_depth(<span class="api-k">int</span> pass, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h, Uint32 layer = 0)</span></code></pre><div class="api-doc"><p>The same three, for the depth attachment.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-resolve"><a href="gfx-frame_graph.html#fg_texture">fg_texture</a> <a href="gfx-hdr.html#resolve">resolve</a>(<span class="api-k">int</span> pass, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> target, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> resolved)</span></code></pre><div class="api-doc"><p>Attach a multisample resolve to this pass's colour write of <code>target</code>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-resolve"><a href="gfx-frame_graph.html#fg_texture">fg_texture</a> resolve(<span class="api-k">int</span> pass, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> target, <a href="gfx-frame_graph.html#fg_texture">fg_texture</a> resolved)</span></code></pre><div class="api-doc"><p>Attach a multisample resolve to this pass's colour write of <code>target</code>.</p>
 <p>Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>'s rule, made structural: with MSAA on, the scene's colour attachment is a texture nothing may sample and the single-sample resolve destination is what everything downstream reads. Declaring it here makes "forgot the resolve" impossible in the same way the load op is — <code>resolved</code> gets a new version, and that version is what later passes name.</p>
 <dl class="api-params"><dt><code>target</code></dt><dd>the handle <code>clear</code>/<code>discard_write</code> returned for the multisample attachment.</dd><dt>returns</dt><dd>the resolved resource's new version.</dd></dl></div></div>
 <h4>Phase 2: deduce</h4>
@@ -226,7 +226,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-access_report"><span class="api-k">struct</span> access_report</span></code></pre><div class="api-doc"><p>How many accesses a pass declared, and what the i'th one resolved to. Reported so a debug view — and §6's table — can print the derived ops beside the hand-written ones rather than trusting either.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-access_count"><span class="api-k">int</span> access_count(<span class="api-k">int</span> pass) <span class="api-k">const</span></span>
 <span id="frame_graph-access_at">access_report access_at(<span class="api-k">int</span> pass, <span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-texture">SDL_GPUTexture* <a href="gfx-texture.html#texture">texture</a>(<a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The texture a handle resolved to after <code>compile</code>. Null before it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_graph-texture">SDL_GPUTexture* texture(<a href="gfx-frame_graph.html#fg_texture">fg_texture</a> h) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The texture a handle resolved to after <code>compile</code>. Null before it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-first_use"><span class="api-k">int</span> first_use(<span class="api-k">int</span> res) <span class="api-k">const</span></span>
 <span id="frame_graph-last_use"><span class="api-k">int</span> last_use(<span class="api-k">int</span> res) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>First and last position in the SCHEDULE at which a resource is live, or -1 / -1 when nothing live touches it. This is the interval §5 colours.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-transient_bytes_naive">std::size_t transient_bytes_naive() <span class="api-k">const</span></span>
@@ -240,7 +240,7 @@ hdr@2  what the skybox pass produced from hdr@1</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_graph-compile_us"><span class="api-k">double</span> compile_us() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Microseconds the last <code>compile</code> took. The whole justification for the fixed-capacity arrays above, so it is measured rather than assumed.</p></div></div>
 </section>
 <section class="api-i"><h3 id="dump_frame_graph">dump_frame_graph</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-frame_graph.html#dump_frame_graph">dump_frame_graph</a>(<span class="api-k">const</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a>&amp; fg)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> dump_frame_graph(<span class="api-k">const</span> <a href="gfx-frame_graph.html#frame_graph">frame_graph</a>&amp; fg)</code></pre>
 <p>The frame graph's whole deduction, printed. For a debug key and for §6.</p>
 <p>One line per scheduled pass with its attachments and their derived ops, then one line per resource with its lifetime interval and pool slot. Writing it out is how you find that a pass you expected was culled — which, the first time it happens, always looks like the pass being broken.</p>
 </section>

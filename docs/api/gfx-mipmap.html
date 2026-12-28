@@ -51,11 +51,11 @@
 <ul><li><strong>No non-power-of-two smarts.</strong> Odd sizes round down, which loses a row. Real engines box-filter with weights; the difference is invisible and the code is twice as long.</li><li><strong>No mip generation on the GPU.</strong> SDL does that (<code>SDL_GenerateMipmapsForGPUTexture</code>), and §5 says what it costs and what it demands of the texture's usage flags.</li><li><strong>The chain is OPT-IN.</strong> <a href="gfx-texture.html#texture"><code>texture</code></a> is untouched and a texture without a chain samples exactly as it did in 3.9. That is deliberate: a chain costs 33% more memory, a 1x1 fallback has nothing to average, and — the honest reason — building one for every texture would move the reference render, which has been byte-identical for eighteen lessons.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_max_mip_levels">k_max_mip_levels</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-mipmap.html#k_max_mip_levels">k_max_mip_levels</a> = 17</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_mip_levels = 17</code></pre>
 <p>The most levels a chain will ever hold: 2^16 is 65536, wider than any texture this engine loads, and the array is small enough to make a cap cheaper than a growth policy.</p>
 </section>
 <section class="api-i"><h3 id="uv_footprint">uv_footprint</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> uv_footprint</code></pre>
 <p>How fast uv moves per screen pixel, at one fragment.</p>
 <p><strong>This is the whole input to level selection</strong>, and its two vectors are not interchangeable: <code>du_dx</code> is how far the sample point travels across the texture when the pixel moves one step in screen <em>x</em>, and <code>du_dy</code> the same for screen <em>y</em>. A footprint that is long in one and short in the other is exactly the anisotropic case.</p>
 <p>Both are in TEXTURE units (0..1), not texels — multiplying by the level-0 size happens in <a href="gfx-mipmap.html#mip_level_for"><code>mip_level_for</code></a>, once, where the size is known.</p>
@@ -63,7 +63,7 @@
 <span id="uv_footprint-d_dy"><a href="math-vec2.html#vec2">vec2</a> d_dy{0.0f, 0.0f}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="uv_gradients">uv_gradients</h3>
-<pre class="api-sig"><code><a href="gfx-mipmap.html#uv_footprint">uv_footprint</a> <a href="gfx-mipmap.html#uv_gradients">uv_gradients</a>(
+<pre class="api-sig"><code><a href="gfx-mipmap.html#uv_footprint">uv_footprint</a> uv_gradients(
     <a href="math-vec2.html#vec2">vec2</a> du_dx_num,
     <a href="math-vec2.html#vec2">vec2</a> du_dy_num,
     <span class="api-k">float</span> dw_dx,
@@ -80,10 +80,10 @@
 <dl class="api-params"><dt><code>du_dx_num</code></dt><dd><code>dU/dx</code>, <code>dV/dx</code> — the numerator's screen-x gradient.</dd><dt><code>du_dy_num</code></dt><dd>the same for screen y.</dd><dt><code>dw_dx</code></dt><dd><code>dW/dx</code>, the interpolated 1/w's screen-x gradient.</dd><dt><code>dw_dy</code></dt><dd>the same for screen y.</dd><dt><code>uv</code></dt><dd>the uv at this fragment, already divided.</dd><dt><code>w_recip</code></dt><dd><code>1/W</code> at this fragment — the reciprocal the fill loop already computed, reused rather than recomputed.</dd></dl>
 </section>
 <section class="api-i"><h3 id="mip_chain">mip_chain</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> mip_chain</code></pre>
 <p>A texture and every halving of it, down to 1x1.</p>
 <p>Level 0 is a full copy of the source rather than a reference, so a chain owns its pixels and cannot dangle. That costs one image; the chain costs 1/3 of one more (1/4 + 1/16 + 1/64 + ... = 1/3), which is the famous <strong>33%</strong>.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-mip_chain"><a href="gfx-mipmap.html#mip_chain">mip_chain</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mip_chain-mip_chain">mip_chain()= <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mip_chain-empty"><span class="api-k">bool</span> empty() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mip_chain-levels"><span class="api-k">int</span> levels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many levels. <code>1 + floor(log2(max(w, h)))</code> for a built chain.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mip_chain-level"><span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; level(<span class="api-k">int</span> i) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Level <code>i</code>, clamped into range. Level 0 is the original size.</p></div></div>
@@ -92,7 +92,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="mip_chain-texels">std::size_t texels() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Total texels across every level, for the memory claim in §5.</p></div></div>
 </section>
 <section class="api-i"><h3 id="build_mips">build_mips</h3>
-<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> <a href="gfx-mipmap.html#build_mips">build_mips</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base)</code></pre>
+<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> build_mips(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base)</code></pre>
 <p>Build the chain by repeated 2x2 averaging.</p>
 <p><strong>Averaged in LINEAR LIGHT when the source is sRGB-encoded</strong>, which is the whole correctness story of this function. <a href="gfx-texture.html#texel_space"><code>texel_space</code></a> already records which a texture is (Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> gave it that field so a normal map would stop being decoded as colour), so the decision is read from the data rather than passed in — a caller who has to remember is a caller who will forget on the third texture.</p>
 <p>The failure mode if you skip it is not subtle once you know to look: every level is darker than the one above, so a surface <em>gets darker as it recedes</em>, and the usual diagnosis is "the lighting falls off too fast".</p>
@@ -100,7 +100,7 @@
 <h2 id="part-1">Lesson 6.11: what a chain does to an alpha channel</h2>
 
 <section class="api-i"><h3 id="mip_options">mip_options</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mipmap.html#mip_options">mip_options</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mip_options</code></pre>
 <p>The two things that go wrong when the image being downsampled is a <strong>cutout</strong>, and the switches that fix them.</p>
 <p>Both defaults reproduce Lesson <a href="../lessons/06-10-mipmaps.html">6.10</a> <strong>exactly</strong>, which is deliberate and is the third time this course has made the same call (<a href="../lessons/06-07-normal-mapping.html">6.7</a>'s <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>, 6.10's opt-in chain, this): a new capability is a new path, so nineteen lessons of measurements and a byte-identical reference render survive it. Neither switch does anything at all to a fully opaque image — but they are still off by default, because "does nothing in effect" and "does nothing to the last bit of every float" are different claims and only the second one keeps a golden.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="mip_options-alpha_weighted"><span class="api-k">bool</span> alpha_weighted = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p><strong>Weight the colour average by each texel's alpha</strong> — the cure for the dark halo around every cutout edge.</p>
@@ -112,30 +112,30 @@
 <p>(Ignacio Castaño's 2010 note "Computing Alpha Mipmaps" is the standard reference and the source of the bisection used here. The other production answer is alpha-to-coverage, which is an MSAA feature and therefore Lesson <a href="../lessons/06-14-antialiasing.html">6.14</a>'s to introduce.)</p></div></div>
 </section>
 <section class="api-i"><h3 id="build_mips-2">build_mips</h3>
-<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> <a href="gfx-mipmap.html#build_mips">build_mips</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base, <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_options">mip_options</a>&amp; opts)</code></pre>
+<pre class="api-sig"><code><a href="gfx-mipmap.html#mip_chain">mip_chain</a> build_mips(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; base, <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_options">mip_options</a>&amp; opts)</code></pre>
 <p>Build a chain with the alpha rules above applied.</p>
 <p>The one-argument <a href="gfx-mipmap.html#build_mips"><code>build_mips</code></a> is <a href="gfx-mipmap.html#build_mips"><code>build_mips(base, {})</code></a>, and stays as the spelling for the ninety percent of textures that have no meaningful alpha.</p>
 </section>
 <section class="api-i"><h3 id="coverage_of">coverage_of</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-mipmap.html#coverage_of">coverage_of</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> cutoff)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> coverage_of(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> cutoff)</code></pre>
 <p>What fraction of an image's texels would pass an alpha test at <code>cutoff</code>?</p>
 <p>The number the whole coverage argument is about, and it is worth being able to print: a leaf texture at 0.5 might be 0.48 at level 0 and 0.31 by level 4, and <em>that</em> is the tree thinning out, stated as a number before it is stated as a picture.</p>
 <p>Counts texels, not area — which are the same thing for a single level, since every texel in a level covers the same area.</p>
 </section>
 <section class="api-i"><h3 id="rescale_alpha_to_coverage">rescale_alpha_to_coverage</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-mipmap.html#rescale_alpha_to_coverage">rescale_alpha_to_coverage</a>(<a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> target, <span class="api-k">float</span> cutoff)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> rescale_alpha_to_coverage(<a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">float</span> target, <span class="api-k">float</span> cutoff)</code></pre>
 <p>Scale an image's alpha channel so that <a href="gfx-mipmap.html#coverage_of"><code>coverage_of(image, cutoff)</code></a> lands as close to <code>target</code> as a bisection on the scale factor can bring it.</p>
 <p><strong>Modifies the alpha only.</strong> The colour channels are untouched — which is correct for straight storage and, for premultiplied storage, is a small inconsistency named rather than hidden: rescaling coverage without rescaling the premultiplied colour makes the two disagree by the scale factor. In practice a coverage rescale is for alpha <em>testing</em>, where the colour is consumed at full strength and the alpha only ever meets a comparison, so the disagreement never reaches a blend. <code>verify_611</code> §E asserts the coverage and the lesson's §5 says exactly this.</p>
 </section>
 <section class="api-i"><h3 id="mip_level_for">mip_level_for</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-mipmap.html#mip_level_for">mip_level_for</a>(<span class="api-k">const</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a>&amp; fp, <span class="api-k">int</span> width, <span class="api-k">int</span> height)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> mip_level_for(<span class="api-k">const</span> <a href="gfx-mipmap.html#uv_footprint">uv_footprint</a>&amp; fp, <span class="api-k">int</span> width, <span class="api-k">int</span> height)</code></pre>
 <p>Which level has texels about the size of this footprint, as a CONTINUOUS value — 2.4 means "level 2, four tenths of the way to level 3".</p>
 <p>The derivation, in one line: a level halves the texture's size, so level <code>L</code> has texels <code>2^L</code> times as wide. We want the level whose texel matches the footprint, so</p>
 <pre class="api-as-is"><code>2^L = footprint_in_texels   =&gt;   L = log2(footprint_in_texels)</code></pre>
 <p><strong>The footprint is the LONGER of the two axes</strong>, and that choice is the whole of why isotropic mipmapping over-blurs: taking the longer axis guarantees no aliasing along either, at the cost of blurring the short one. Taking the shorter would keep the detail and alias. Anisotropic filtering is what refuses the choice.</p>
 </section>
 <section class="api-i"><h3 id="sample_mipped">sample_mipped</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-mipmap.html#sample_mipped">sample_mipped</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_mipped(
     <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a>&amp; chain,
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <a href="math-vec2.html#vec2">vec2</a> uv,
@@ -145,7 +145,7 @@
 <p>With an empty chain this returns black rather than guessing; callers hold a chain only when they built one.</p>
 </section>
 <section class="api-i"><h3 id="sample_mipped_rgba">sample_mipped_rgba</h3>
-<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-mipmap.html#sample_mipped_rgba">sample_mipped_rgba</a>(
+<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> sample_mipped_rgba(
     <span class="api-k">const</span> <a href="gfx-mipmap.html#mip_chain">mip_chain</a>&amp; chain,
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <a href="math-vec2.html#vec2">vec2</a> uv,

@@ -223,8 +223,8 @@ class book:
 
     # ---- Declarations into HTML
 
-    def signature(self, code):
-        """With links on our types, and one parameter on each line if it is long."""
+    def signature(self, code, own=""):
+        """With links on our types, and one parameter on each line if it is long. `own` is the thing itself: no link."""
         code = re.sub(r"= \{.{160,}$", "= { ... }", code)
         if len(code) > 92 and "(" in code:
             depth, parts, cur = 0, [], ""
@@ -246,7 +246,7 @@ class book:
         out = []
         for word in re.split(r"([A-Za-z_][\w:]*)", code):
             to = self.short.get(re.sub(r"^(?:\w+::)+", "", word)) if re.fullmatch(r"[A-Za-z_][\w:]*", word) else None
-            if to and not word.startswith(("std::", "SDL_")):
+            if to and word != own and not word.startswith(("std::", "SDL_")):
                 out.append(f'<a href="{to}">{html.escape(word)}</a>')
             elif word in KEYWORDS:
                 out.append(f'<span class="api-k">{word}</span>')
@@ -260,7 +260,7 @@ class book:
             if group[0].kind == "heading":
                 out.append(f'<h4>{html.escape(group[0].name)}</h4>' + self.prose(group[0].doc))
                 continue
-            codes = "\n".join(f'<span id="{m.id}">{self.signature(m.code)}</span>' for m in group)
+            codes = "\n".join(f'<span id="{m.id}">{self.signature(m.code, m.name)}</span>' for m in group)
             doc = "\n\n".join(m.doc for m in group if m.doc)
             out.append(f'<div class="api-m"><pre class="api-sig"><code>{codes}</code></pre>' + (f'<div class="api-doc">{self.prose(doc)}</div>' if doc else "") + "</div>")
         return "\n".join(out)
@@ -279,7 +279,7 @@ class book:
             doc = "\n\n".join(m.doc for m in group if m.doc)
             names = ", ".join(dict.fromkeys(x for m in group for x in m.name.split(", ")))
             out.append(f'<section class="api-i"><h3 id="{first.id}">{html.escape(names)}</h3>')
-            sigs = "\n".join(f'<span id="{m.id}">{self.signature(m.code)}</span>' if m is not first else self.signature(m.code) for m in group)
+            sigs = "\n".join(f'<span id="{m.id}">{self.signature(m.code, m.name)}</span>' if m is not first else self.signature(m.code, m.name) for m in group)
             space = first.space.removeprefix("engine").removeprefix("::")
             out.append(f'<pre class="api-sig"><code>{sigs}</code></pre>' + (f'<p class="api-space">in <code>{first.space}</code></p>' if space else ""))
             if not doc and first.name == "name_of":

@@ -53,7 +53,7 @@
 <p>AND THE HONEST PART, which most treatments of this skip. Linear compositing is physically correct and it is <em>not</em> what a font's outlines were tuned against. Type designers and hinting engines have spent thirty years compensating for sRGB-space blending, so switching to correct blending makes light-on-dark text measurably thinner than the designer intended. The answer is not to go back to the wrong arithmetic; it is <strong>stem darkening</strong> — a coverage adjustment applied before compositing, which every serious text renderer has and which §7.4 derives, measures, and then declines to enable by default.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="overlay_vertex">overlay_vertex</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-overlay.html#overlay_vertex">overlay_vertex</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> overlay_vertex</code></pre>
 <p>One corner of one quad. <strong>20 bytes, and the layout is the interface</strong> — the GPU reads this memory through a vertex attribute description, so every field's offset is load-bearing.</p>
 <p>THE COLOUR IS FOUR BYTES AND NOT A <code>Uint32</code>, DELIBERATELY. Everywhere else in this engine a colour is a packed word in <strong>ARGB</strong> order (<code>colour.hpp</code>, since Lesson <a href="../lessons/01-06-colour.html">1.6</a>). A vertex attribute is not a word: <code>UBYTE4_NORM</code> hands the shader the four bytes <strong>in memory order</strong>, so a packed ARGB word arrives on a little-endian machine as (B, G, R, A) and the text comes out blue. That is not a hypothetical — Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a> shipped exactly this bug in a BRDF lookup table, where it survived review because green is bits 8-15 in both layouts and so half the data read correctly.</p>
 <p>Naming the four bytes makes the question disappear rather than making it catchable. <code>set_colour</code> is the one place the ARGB convention is unpacked.</p>
@@ -63,12 +63,12 @@
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_vertex-set_colour"><span class="api-k">void</span> set_colour(Uint32 argb)</span></code></pre><div class="api-doc"><p>Unpack one of this engine's ARGB words into the four bytes above.</p></div></div>
 </section>
 <section class="api-i"><h3 id="k_max_overlay_quads">k_max_overlay_quads</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-overlay.html#k_max_overlay_quads">k_max_overlay_quads</a> = 16384</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_overlay_quads = 16384</code></pre>
 <p>The most quads one batch may hold.</p>
 <p><strong>Set by the index type, not by taste.</strong> Indices are 16-bit, so vertex indices must stay below 65,536 and four vertices per quad puts the ceiling at 16,384. A 32-bit index buffer would lift it and double the index bandwidth for a case that does not exist: 16,384 quads is about 16,000 characters on screen at once, which is forty times what a debug overlay shows.</p>
 </section>
 <section class="api-i"><h3 id="overlay_batch">overlay_batch</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-overlay.html#overlay_batch">overlay_batch</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> overlay_batch</code></pre>
 <p>Accumulated 2D geometry for one frame, in pixel space.</p>
 <p><strong>Cleared and refilled every frame, and it keeps its storage.</strong> <code>begin()</code> resizes the arrays to zero without freeing them, so after the first frame an overlay of a stable size performs no allocation at all — the same argument <a href="gfx-frame_graph.html#frame_graph"><code>frame_graph</code></a> (<a href="../lessons/06-17-frame-graph.html">6.17</a>) makes for its fixed-capacity arrays, applied to a container that can legitimately grow.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_batch-begin"><span class="api-k">void</span> begin(<span class="api-k">int</span> viewport_width, <span class="api-k">int</span> viewport_height)</span></code></pre><div class="api-doc"><p>Start a frame. The viewport is remembered because the vertex positions are in pixels and something has to know what to divide by; <a href="gfx-gpu_overlay.html#gpu_overlay"><code>gpu_overlay</code></a> pushes it as a uniform and the software compositor ignores it.</p></div></div>
@@ -101,7 +101,7 @@
 <h2 id="part-1">The software path</h2>
 
 <section class="api-i"><h3 id="overlay_blend">overlay_blend</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-overlay.html#overlay_blend">overlay_blend</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> overlay_blend</code></pre>
 <p>Which arithmetic <a href="gfx-overlay.html#composite_overlay"><code>composite_overlay</code></a> performs.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_blend-linear">linear</span></code></pre><div class="api-doc"><p>Decode both operands, lerp in linear light, re-encode. <strong>Correct</strong>, and what an <code>_SRGB</code> render target's blend hardware does for free.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_blend-encoded">encoded</span></code></pre><div class="api-doc"><p>Lerp the stored sRGB codes. <strong>Wrong</strong>, kept as an instrument: it is what a plain UNORM target with a shader that encodes its own output does in silicon, which is a configuration this engine can still be in (<a href="gfx-gpu_device.html#gpu_device"><code>gpu_device</code></a> falls back to it when SDR_LINEAR is unavailable) and which a great many shipped renderers are in permanently.</p></div></div>
@@ -111,7 +111,7 @@
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="composite_overlay">composite_overlay</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-overlay.html#composite_overlay">composite_overlay</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> composite_overlay(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; target,
     <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
     <span class="api-k">const</span> <a href="gfx-overlay.html#overlay_batch">overlay_batch</a>&amp; batch,
@@ -123,7 +123,7 @@
 <dl class="api-params"><dt><code>stem_darken</code></dt><dd>coverage adjustment applied before compositing, in the sense of <a href="gfx-overlay.html#apply_stem_darkening"><code>apply_stem_darkening</code></a> below. Zero disables it.</dd></dl>
 </section>
 <section class="api-i"><h3 id="apply_stem_darkening">apply_stem_darkening</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-overlay.html#apply_stem_darkening">apply_stem_darkening</a>(<span class="api-k">float</span> coverage, <span class="api-k">float</span> k)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> apply_stem_darkening(<span class="api-k">float</span> coverage, <span class="api-k">float</span> k)</code></pre>
 <p>Adjust a coverage value to compensate for correct compositing making text thinner than its designer tuned it to look.</p>
 <p><strong>The gamma-correct-text paradox, in one function.</strong> Blending in linear light is right, and it makes light-on-dark text visibly lighter-weight than the same font rendered by software that blends in sRGB space — because the outlines were hinted and the coverage tuned against that wrong arithmetic for thirty years. Every serious text stack has a knob for this: FreeType calls it stem darkening, Skia calls it gamma correction and contrast, and macOS's historical "font smoothing" was a version of it.</p>
 <p>Ours is the simplest form that is honest about what it is: a power curve on coverage, <code>a&#x27; = a^(1 - k)</code>, which pushes partially-covered pixels up and leaves 0 and 1 fixed. <code>k = 0</code> is off. §7.4 measures what <code>k = 0.2</code> does to mean stem weight and explains why it is <strong>not</strong> the default: the correction depends on which way round the contrast runs, and a single global constant makes dark-on-light text worse by exactly as much as it makes light-on-dark text better.</p>

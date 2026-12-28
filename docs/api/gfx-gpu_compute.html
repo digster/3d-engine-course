@@ -52,29 +52,29 @@
 <p>A vertex shader uses spaces 0 and 1, a fragment shader 2 and 3 (Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>'s storage buffer lives at t8, space2). A compute shader's <code>b0</code> is in space2 — the fragment stage's TEXTURE space — which is the one number in this file a muscle memory trained on graphics shaders will get wrong.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="groups_for">groups_for</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 <a href="gfx-gpu_compute.html#groups_for">groups_for</a>(Uint32 items, Uint32 per_group)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 groups_for(Uint32 items, Uint32 per_group)</code></pre>
 <p>Thread groups needed to cover <code>items</code> threads, <code>per_group</code> at a time.</p>
 <p>The ceiling, because the grid is sized in whole groups: 1,000 particles at 64 a group is 16 groups — 1,024 threads — and the last 24 must find nothing to do. <strong>Every kernel that is dispatched this way needs the bounds check that makes those 24 harmless</strong>, and §3 of the lesson shows what they write when it is missing.</p>
 <p>Written as <code>items / per_group + (remainder ? 1 : 0)</code> rather than the familiar <code>(items + per_group - 1) / per_group</code>, which overflows for <code>items</code> within a group of 2^32 — not a particle count anybody will reach, and exactly the kind of edge a helper should close rather than document.</p>
 </section>
 <section class="api-i"><h3 id="gpu_compute_pipeline">gpu_compute_pipeline</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_compute_pipeline</code></pre>
 <p>Owns one <code>SDL_GPUComputePipeline</code>. Move-only, like every device resource here.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline">gpu_compute_pipeline()= <span class="api-k">default</span></span>
 <span id="gpu_compute_pipeline-not-gpu_compute_pipeline">~<a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-2"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>(<span class="api-k">const</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-2">gpu_compute_pipeline(<span class="api-k">const</span> gpu_compute_pipeline&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_compute_pipeline-op-eq"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-3"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>(<a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-gpu_compute_pipeline-3">gpu_compute_pipeline(gpu_compute_pipeline&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_compute_pipeline-op-eq-2"><a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_compute.html#gpu_compute_pipeline">gpu_compute_pipeline</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-load"><span class="api-k">bool</span> load(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Load <code>shaders/&lt;name&gt;.&lt;ext&gt;</code> and <code>shaders/&lt;name&gt;.json</code> and create the pipeline, named <a href="ecs-name.html#name"><code>name</code></a> for debuggers and captures.</p>
 <dl class="api-params"><dt><code>name</code></dt><dd>"particles_step.comp" — the stem the build emits.</dd><dt>returns</dt><dd>false on any failure, with the reason logged. A missing or malformed reflection is a failure, never a guess: a pipeline created with too few read-write buffers binds nothing where the shader writes, and on most backends that is a write into nowhere with no error at all.</dd></dl></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
-<span id="gpu_compute_pipeline-handle">SDL_GPUComputePipeline* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span></code></pre></div>
+<span id="gpu_compute_pipeline-handle">SDL_GPUComputePipeline* handle() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-resources"><span class="api-k">const</span> <a href="gfx-gpu_shader.html#compute_resources">compute_resources</a>&amp; resources() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>What the shader declared — the counts the pipeline was created with.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-threads_x">Uint32 threads_x() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><code>[numthreads]</code>'s x — the only dimension the engine's kernels use.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-groups_for_items">Uint32 groups_for_items(Uint32 items) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Groups needed to give <code>items</code> threads one each, along x.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-name"><span class="api-k">const</span> std::string&amp; <a href="ecs-name.html#name">name</a>() <span class="api-k">const</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_compute_pipeline-name"><span class="api-k">const</span> std::string&amp; name() <span class="api-k">const</span></span>
 <span id="gpu_compute_pipeline-code_bytes">std::size_t code_bytes() <span class="api-k">const</span></span></code></pre></div>
 </section>
 </div>

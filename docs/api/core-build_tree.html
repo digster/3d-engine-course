@@ -43,7 +43,7 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-09-hot-reloading.html">9.9</a>. A program finds its data beside itself (<a href="../lessons/03-05-obj-loader.html">3.5</a>), and that is a copy. Whoever works on the originals wants the program to read those. So the build leaves a note beside its programs, <code>build_tree.txt</code>, that says where everything came from. A program that is packed and sent to somebody has no such note (<a href="../lessons/09-12-packaging.html">9.12</a>) and knows only what lies beside it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="build_tree">build_tree</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-build_tree.html#build_tree">build_tree</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> build_tree</code></pre>
 <p>What the note beside a program says. Everything is empty if there is none.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="build_tree-source">std::string source</span></code></pre><div class="api-doc"><p>the directory with assets/ and shaders/; empty: there is no note</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="build_tree-build">std::string build</span></code></pre><div class="api-doc"><p>what <code>cmake --build</code> is given</p></div></div>
@@ -54,7 +54,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="build_tree-found"><span class="api-k">bool</span> found() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="this_build">this_build</h3>
-<pre class="api-sig"><code><span class="api-k">const</span> <a href="core-build_tree.html#build_tree">build_tree</a>&amp; <a href="core-build_tree.html#this_build">this_build</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">const</span> <a href="core-build_tree.html#build_tree">build_tree</a>&amp; this_build()</code></pre>
 <p>Read once, when first asked for.</p>
 </section>
 </div>

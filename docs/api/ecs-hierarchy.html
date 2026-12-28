@@ -51,14 +51,14 @@
 <h2 id="part-1">The components</h2>
 
 <section class="api-i"><h3 id="parent">parent</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-hierarchy.html#parent">parent</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> parent</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>"My placement is relative to this entity."</p>
 <p>One entity, four bytes. Note what is NOT here: no child list, and no ordering information of any kind. Children are derivable from parents — this file does exactly that, once per rebuild — and a stored child list would be a second source of truth that has to be kept in step with the first. That is the same argument <a href="ecs-registry.html#registry"><code>registry::destroy</code></a> makes for not keeping a per-entity component mask, and it costs the same thing: a scan where an index would have been O(1). The lesson's §7 prices it.</p>
 <p>An entity with no <a href="ecs-hierarchy.html#parent"><code>parent</code></a> component is a ROOT: its <a href="math-transform.html#transform"><code>transform</code></a> is already in world space. That is exactly the rule that held before this lesson, which is why Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>'s flat world keeps working with nothing changed.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="parent-value"><a href="ecs-entity.html#entity">entity</a> value</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="world_transform">world_transform</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-hierarchy.html#world_transform">world_transform</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> world_transform</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The composed result: this entity's local-to-world matrix.</p>
 <p>**Written by <a href="ecs-hierarchy.html#hierarchy"><code>hierarchy::resolve</code></a>, and by nothing else.** It is a component rather than a return value because everything downstream — the renderer, the culler, Module 8's physics — wants to look it up by entity, and because Module 9's serializer will want to skip it precisely BECAUSE it is derived data that can be recomputed from the things that are not.</p>
 <p>An entity with a <a href="math-transform.html#transform"><code>transform</code></a> but no <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a> is simply not resolved. <a href="gfx-hdr.html#resolve"><code>resolve</code></a> never creates components, so the shape of the world stays the caller's decision; <a href="ecs-hierarchy.html#add_hierarchy_components"><code>add_hierarchy_components</code></a> below is the convenience that attaches the pair.</p>
@@ -67,7 +67,7 @@
 <h2 id="part-2">What a rebuild found</h2>
 
 <section class="api-i"><h3 id="hierarchy_report">hierarchy_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-hierarchy.html#hierarchy_report">hierarchy_report</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> hierarchy_report</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Facts about the last <code>rebuild()</code>.</p>
 <p>The shape Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> settled on, minus the status: a rebuild cannot fail, but there are diagnostics worth having on success, which is exactly the case rule 1 says deserves a report.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="hierarchy_report-entities">std::size_t entities = 0</span></code></pre><div class="api-doc"><p>entities with a <a href="math-transform.html#transform"><code>transform</code></a> — the rows resolved</p></div></div>
@@ -81,7 +81,7 @@
 <h2 id="part-3">Editing the shape</h2>
 
 <section class="api-i"><h3 id="parent_status">parent_status</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="ecs-hierarchy.html#parent_status">parent_status</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> parent_status</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Why <a href="ecs-hierarchy.html#set_parent"><code>set_parent</code></a> refused.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="parent_status-ok">ok</span></code></pre><div class="api-doc"><p>the link was made (or removed)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="parent_status-dead_child">dead_child</span></code></pre><div class="api-doc"><p><code>child</code> is not a live entity</p></div></div>
@@ -89,32 +89,32 @@
 <div class="api-m"><pre class="api-sig"><code><span id="parent_status-cycle">cycle</span></code></pre><div class="api-doc"><p><code>new_parent</code> IS <code>child</code>, or is below it</p></div></div>
 </section>
 <section class="api-i"><h3 id="is_ancestor_of">is_ancestor_of</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="ecs-hierarchy.html#is_ancestor_of">is_ancestor_of</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> maybe_ancestor, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> is_ancestor_of(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> maybe_ancestor, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Is <code>maybe_ancestor</code> at or above <code>e</code> in the tree?</p>
 <p>O(depth), and it terminates on a malformed graph: the walk is bounded by the number of live entities rather than trusted to reach a root, so a pre-existing cycle makes this return false instead of hanging. Exposed because it is exactly the check an editor's "can I drop this here" needs — Module 9's scene hierarchy panel is the first caller.</p>
 </section>
 <section class="api-i"><h3 id="set_parent">set_parent</h3>
-<pre class="api-sig"><code><a href="ecs-hierarchy.html#parent_status">parent_status</a> <a href="ecs-hierarchy.html#set_parent">set_parent</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> child, <a href="ecs-entity.html#entity">entity</a> new_parent)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="ecs-hierarchy.html#parent_status">parent_status</a> set_parent(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> child, <a href="ecs-entity.html#entity">entity</a> new_parent)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Re-parent <code>child</code> under <code>new_parent</code>, or detach it by passing <a href="ecs-entity.html#null_entity"><code>null_entity</code></a>.</p>
 <p><strong>Refuses to create a cycle</strong>, which is the one invariant this module cannot recover from cheaply. The test is a single walk up from <code>new_parent</code>: if <code>child</code> is anywhere on that path, the new link would close a loop.</p>
 <p>The caller must tell the resolver afterwards — <a href="ecs-hierarchy.html#hierarchy"><code>hierarchy::mark_topology_changed()</code></a>. This function deliberately does not, because re-parenting comes in batches (a squad boards a vehicle) and rebuilding once per link would be N rebuilds for one logical change.</p>
 </section>
 <section class="api-i"><h3 id="destroy_subtree">destroy_subtree</h3>
-<pre class="api-sig"><code>std::size_t <a href="ecs-hierarchy.html#destroy_subtree">destroy_subtree</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code>std::size_t destroy_subtree(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Destroy <code>e</code> and everything beneath it. Returns how many entities died.</p>
 <p><strong>The explicit alternative to the orphan policy</strong>, and the reason that policy can afford to be permissive: a caller who wants a subtree gone says so, in a function whose name says it.</p>
 <p>The links are gathered and sorted once — O(n log n) — rather than rescanning the parent pool per node, which would be O(subtree × n). That is the cost of <a href="ecs-hierarchy.html#parent"><code>parent</code></a> not keeping a child index, paid here where it is visible instead of being paid every frame by a second source of truth.</p>
 <p><strong>Collect first, destroy after</strong>, which is Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a>'s iteration rule arriving exactly where it was predicted to: destroying an entity erases rows from every pool, and that swap-and-pops the very array a view is walking.</p>
 </section>
 <section class="api-i"><h3 id="add_hierarchy_components">add_hierarchy_components</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="ecs-hierarchy.html#add_hierarchy_components">add_hierarchy_components</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e, <span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&amp; local)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> add_hierarchy_components(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e, <span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&amp; local)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Give <code>e</code> the pair of components a resolved entity needs.</p>
 <p>Convenience only — there is nothing magic about having both, and an entity may legitimately have a <a href="math-transform.html#transform"><code>transform</code></a> and no <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, in which case it is simply not resolved.</p>
 </section>
 <h2 id="part-4">The resolver</h2>
 
 <section class="api-i"><h3 id="hierarchy">hierarchy</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="ecs-hierarchy.html#hierarchy">hierarchy</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> hierarchy</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Computes every <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, parents before children.</p>
 <p>Two operations with very different frequencies, and keeping them apart is the single most useful thing this class does:</p>
 <p><code>rebuild()</code>  reads every <a href="ecs-hierarchy.html#parent"><code>parent</code></a> link and produces a LEVEL ORDER. Costs about as much as one resolve. Needed only when the SHAPE changes — an entity gains or loses a transform, a parent link is set or cleared, an entity is destroyed. <a href="gfx-hdr.html#resolve"><code>resolve()</code></a>  walks that order and composes. Needed every frame.</p>
@@ -123,7 +123,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="hierarchy-rebuild"><a href="ecs-hierarchy.html#hierarchy_report">hierarchy_report</a> rebuild(<a href="ecs-registry.html#registry">registry</a>&amp; world)</span></code></pre><div class="api-doc"><p>Rebuild the level order from the registry's current parent links.</p>
 <p>Three passes, all O(n): compute each entity's depth by a memoised chase up its ancestors, counting-sort the entities into depth buckets, and total up the report. <strong>The memoisation is what keeps it O(n) rather than O(n × depth)</strong> — without it, a 16-deep chain of 100,000 entities walks 1.6 million links instead of 100,000, and the difference is measurable at exactly the sizes where anybody cares.</p>
 <p><code>depth_</code> is a SPARSE ARRAY keyed by entity index, sized by the allocator's high-water mark — the same shape, and the same memory story, as every component pool's sparse array (Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> §5.4). A hash map keyed by entity would have been the obvious spelling and would have put a hash on the one path this whole module exists to keep as an array index.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="hierarchy-resolve"><span class="api-k">void</span> <a href="gfx-hdr.html#resolve">resolve</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world)</span></code></pre><div class="api-doc"><p>Compose every <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, parents before children.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="hierarchy-resolve"><span class="api-k">void</span> resolve(<a href="ecs-registry.html#registry">registry</a>&amp; world)</span></code></pre><div class="api-doc"><p>Compose every <a href="ecs-hierarchy.html#world_transform"><code>world_transform</code></a>, parents before children.</p>
 <p><strong>The loop is deliberately dull, and that is the finding.</strong> No recursion, no stack, no visited set, and no "has my parent been done yet" test — because the ORDER already guarantees it. Everything a level reads was written by an earlier level, so within a level the iterations are completely independent of one another. That is the property Module 9 turns into a <a href="core-jobs.html#parallel_for"><code>parallel_for</code></a>, and it is worth noticing that it arrived free with the choice of visit order rather than being designed in.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hierarchy-rebuild_and_resolve"><a href="ecs-hierarchy.html#hierarchy_report">hierarchy_report</a> rebuild_and_resolve(<a href="ecs-registry.html#registry">registry</a>&amp; world)</span></code></pre><div class="api-doc"><p><code>rebuild()</code> then <a href="gfx-hdr.html#resolve"><code>resolve()</code></a>. Always correct; wasteful on the frames when the shape did not change, which is most of them.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hierarchy-mark_topology_changed"><span class="api-k">void</span> mark_topology_changed()</span></code></pre><div class="api-doc"><p>Tell the resolver that the shape changed and a rebuild is required.</p>

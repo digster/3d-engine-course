@@ -65,7 +65,7 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <h2 id="part-1">Configuration and state</h2>
 
 <section class="api-i"><h3 id="character_config">character_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#character_config">character_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> character_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The character's shape and every design knob, with the defaults 8.13 measured.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-radius"><span class="api-k">float</span> radius = 0.3f</span>
 <span id="character_config-half_height"><span class="api-k">float</span> half_height = 0.6f</span></code></pre><div class="api-doc"><p>The capsule. A 1.8 m person: <code>2·(half_height + radius)</code>.</p></div></div>
@@ -80,7 +80,7 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-max_slides"><span class="api-k">int</span> max_slides = 4</span></code></pre><div class="api-doc"><p>Planes a single move may slide along before it gives up the rest.</p></div></div>
 <h4>The alternatives 8.13 measures, one knob each</h4><p>Each of these exists because a section of the lesson needs to show what happens WITHOUT the decision it names, and each default is the decision. <code>step_height = 0</code> and <code>snap_distance = 0</code> switch those two off the same way.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-clip_rule"><span class="api-k">enum</span> <span class="api-k">class</span> clip_rule : std::uint8_t</span></code></pre><div class="api-doc"><p><strong>What the rest of a move is clipped from, and against what</strong> (§4).</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="character_config-clip">clip_rule <a href="anim-clip.html#clip">clip</a> = clip_rule::original</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="character_config-clip">clip_rule clip = clip_rule::original</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-flatten_walls"><span class="api-k">bool</span> flatten_walls = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Flatten an unwalkable surface's normal before sliding along it (§5).</p>
 <p><code>false</code> lets the slide lift the character up a slope it may not climb — though on the ground, laying the move along the floor already throws the climb away. It is IN THE AIR that it matters: hopping 0.5 m at a time into a 50° slope, the character gets 0.64 m in with it off and 0.26 with it on.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-lay_along_ground"><span class="api-k">bool</span> lay_along_ground = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Lay a grounded sideways move along the ground, horizontal part kept (§5). <code>false</code> moves horizontally and leaves gravity to keep up (§7).</p></div></div>
@@ -89,10 +89,10 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-carry">carry_rule carry = <a href="math-transform.html#transform">carry_rule::transform</a></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_config-push_mass_limit"><span class="api-k">float</span> push_mass_limit = 40.0f</span></code></pre><div class="api-doc"><p><strong>A dynamic body this light or lighter is pushed, not walked into.</strong> kg.</p>
 <p>The controller's sideways moves ignore it and the proxy shoves it; the downward ones still stand on it. Heavier bodies are walls.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="character_config-cast"><a href="phys-cast.html#cast_config">cast_config</a> <a href="phys-cast.html#cast">cast</a>{}</span></code></pre><div class="api-doc"><p>Handed to every cast. <code>skin</code> is overwritten with the field above.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="character_config-cast"><a href="phys-cast.html#cast_config">cast_config</a> cast{}</span></code></pre><div class="api-doc"><p>Handed to every cast. <code>skin</code> is overwritten with the field above.</p></div></div>
 </section>
 <section class="api-i"><h3 id="character">character</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#character">character</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> character</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A character: a capsule with a position and no mass.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="character-position"><a href="math-vec3.html#vec3">vec3</a> position{}</span></code></pre><div class="api-doc"><p>The capsule's centre, world space. Its axis is world +y, always.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character-velocity"><a href="math-vec3.html#vec3">vec3</a> velocity{}</span></code></pre><div class="api-doc"><p><strong>What the last move achieved</strong>, <code>(end − start)/h</code> — never what was asked for. Walk into a wall and this is zero. It is the velocity to show a camera, an animation blend, or a proxy.</p></div></div>
@@ -102,7 +102,7 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="character-ground_body">std::uint32_t ground_body = <a href="phys-query.html#k_no_body">k_no_body</a></span></code></pre><div class="api-doc"><p>The body index of the ground, or <a href="phys-query.html#k_no_body"><code>k_no_body</code></a>. The carry reads it.</p></div></div>
 </section>
 <section class="api-i"><h3 id="character_world">character_world</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#character_world">character_world</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> character_world</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What the controller may collide with: the same parallel arrays every Module 8 scene keeps — <code>bodies[i]</code> has <code>shapes[i]</code> — which is a precondition, as it is for <a href="phys-ragdoll.html#ragdoll"><code>ragdoll</code></a>. Module 9's scene layer owns bodies by handle and lifts it.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="character_world-bodies">std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies{}</span>
 <span id="character_world-shapes">std::span&lt;<span class="api-k">const</span> <a href="phys-shape.html#shape">shape</a>&gt; shapes{}</span></code></pre></div>
@@ -116,23 +116,23 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <h2 id="part-2">The one query, and what it found</h2>
 
 <section class="api-i"><h3 id="sweep_filter">sweep_filter</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-character.html#sweep_filter">sweep_filter</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> sweep_filter : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Which bodies a sweep collides with.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="sweep_filter-everything">everything</span></code></pre><div class="api-doc"><p>Every body but the proxy. Downward moves: you can stand on a crate.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="sweep_filter-solid">solid</span></code></pre><div class="api-doc"><p>Leaves out pushable dynamic bodies. Sideways moves: you push a crate.</p></div></div>
 </section>
 <section class="api-i"><h3 id="character_hit">character_hit</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#character_hit">character_hit</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> character_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The nearest thing a sweep hit.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="character_hit-hit"><span class="api-k">bool</span> hit = <span class="api-k">false</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p>Fraction of the displacement that is free.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_hit-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>Surface normal, obstacle → character. Unit.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="character_hit-point"><a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#point">point</a>{}</span></code></pre><div class="api-doc"><p>On the obstacle, world space.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="character_hit-point"><a href="math-vec3.html#vec3">vec3</a> point{}</span></code></pre><div class="api-doc"><p>On the obstacle, world space.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="character_hit-body">std::uint32_t body = <a href="phys-query.html#k_no_body">k_no_body</a></span></code></pre><div class="api-doc"><p>Which body.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="character_hit-triangle">std::uint32_t <a href="phys-triangle.html#triangle">triangle</a> = <a href="phys-mesh_collider.html#k_no_triangle">k_no_triangle</a></span></code></pre><div class="api-doc"><p>Which triangle of it, if it is a mesh (<a href="../lessons/08-14-scene-queries.html">8.14</a>).</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="character_hit-triangle">std::uint32_t triangle = <a href="phys-mesh_collider.html#k_no_triangle">k_no_triangle</a></span></code></pre><div class="api-doc"><p>Which triangle of it, if it is a mesh (<a href="../lessons/08-14-scene-queries.html">8.14</a>).</p></div></div>
 </section>
 <section class="api-i"><h3 id="move_report">move_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#move_report">move_report</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> move_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What one <a href="phys-character.html#move_character"><code>move_character</code></a> call did, for the demo's panel and the harness.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="move_report-sweeps"><span class="api-k">int</span> sweeps = 0</span></code></pre><div class="api-doc"><p>Calls to <a href="phys-character.html#sweep"><code>sweep</code></a>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="move_report-candidates"><span class="api-k">int</span> candidates = 0</span></code></pre><div class="api-doc"><p>Obstacles that survived the AABB cull, summed.</p></div></div>
@@ -153,19 +153,19 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="move_report-carried_turn"><a href="math-quat.html#quat">quat</a> carried_turn{}</span></code></pre><div class="api-doc"><p>Rotation taken from it. Apply to the facing.</p></div></div>
 </section>
 <section class="api-i"><h3 id="character_capsule">character_capsule</h3>
-<pre class="api-sig"><code><a href="phys-shape.html#capsule">capsule</a> <a href="phys-character.html#character_capsule">character_capsule</a>(<a href="math-vec3.html#vec3">vec3</a> position, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-shape.html#capsule">capsule</a> character_capsule(<a href="math-vec3.html#vec3">vec3</a> position, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The character's capsule, placed.</p>
 </section>
 <section class="api-i"><h3 id="walkable">walkable</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-character.html#walkable">walkable</a>(<a href="math-vec3.html#vec3">vec3</a> surface_normal, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> walkable(<a href="math-vec3.html#vec3">vec3</a> surface_normal, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Is this surface floor?</strong> <code>normal.y ≥ cos(max_slope)</code>.</p>
 </section>
 <section class="api-i"><h3 id="pushable">pushable</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="phys-character.html#pushable">pushable</a>(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> pushable(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Is this body pushed rather than walked into?</strong> Dynamic, and no heavier than <code>push_mass_limit</code>. Fixed and kinematic bodies never are.</p>
 </section>
 <section class="api-i"><h3 id="sweep">sweep</h3>
-<pre class="api-sig"><code><a href="phys-character.html#character_hit">character_hit</a> <a href="phys-character.html#sweep">sweep</a>(
+<pre class="api-sig"><code><a href="phys-character.html#character_hit">character_hit</a> sweep(
     <a href="math-vec3.html#vec3">vec3</a> position,
     <a href="math-vec3.html#vec3">vec3</a> d,
     <span class="api-k">const</span> <a href="phys-character.html#character_world">character_world</a>&amp; w,
@@ -178,57 +178,57 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <h2 id="part-3">Policy, one function per decision</h2>
 
 <section class="api-i"><h3 id="slide_along">slide_along</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#slide_along">slide_along</a>(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> n)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> slide_along(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> n)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Remove the part of <code>v</code> that points INTO a surface: <code>v − min(0, v·n)·n</code>.</p>
 </section>
 <section class="api-i"><h3 id="clip_to_planes">clip_to_planes</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#clip_to_planes">clip_to_planes</a>(<a href="math-vec3.html#vec3">vec3</a> v, std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; planes)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> clip_to_planes(<a href="math-vec3.html#vec3">vec3</a> v, std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; planes)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**Quake's rule: <code>v</code> with nothing left that goes INTO any of <code>planes</code>.**</p>
 <p>Try each plane alone; if the result goes into none of the others, use it. Otherwise try each pair's CREASE — the line <code>n_i × n_j</code> both planes contain; if that goes into none of the rest, use it. Otherwise stop. An empty list returns <code>v</code>.</p>
 <p>Which <code>v</code> to hand it is the other half of the rule, and <a href="phys-character.html#character_config"><code>character_config:: clip_rule</code></a> names the three answers §4 measures. Quake 1's is the ORIGINAL motion, every time — not what was left after the last hit.</p>
 </section>
 <section class="api-i"><h3 id="wall_normal">wall_normal</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#wall_normal">wall_normal</a>(<a href="math-vec3.html#vec3">vec3</a> n)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> wall_normal(<a href="math-vec3.html#vec3">vec3</a> n)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A wall's normal with its vertical part removed.</strong> An unwalkable surface may stop you and slide you sideways, but must never lift you; flattening the normal makes the slide horizontal. Returns <code>n</code> itself when it is too close to vertical to flatten (a ceiling or a floor).</p>
 </section>
 <section class="api-i"><h3 id="along_ground">along_ground</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#along_ground">along_ground</a>(<a href="math-vec3.html#vec3">vec3</a> d, <a href="math-vec3.html#vec3">vec3</a> ground_normal)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> along_ground(<a href="math-vec3.html#vec3">vec3</a> d, <a href="math-vec3.html#vec3">vec3</a> ground_normal)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A sideways motion laid onto walkable ground, keeping its horizontal part.</strong></p>
 <pre class="api-as-is"><code>t = d − ŷ·(d·n)/n.y</code></pre>
 <p>The unique vector with <code>d</code>'s horizontal part that lies in the ground plane. So a character crosses a map at the same horizontal speed on a ramp as on the flat — a design choice, and <a href="../lessons/08-13-character-controller.html">8.13</a> §5 names the other one.</p>
 </section>
 <section class="api-i"><h3 id="recover">recover</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-character.html#recover">recover</a>(<a href="phys-character.html#character">character</a>&amp; c, <span class="api-k">const</span> <a href="phys-character.html#character_world">character_world</a>&amp; w, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">int</span> recover(<a href="phys-character.html#character">character</a>&amp; c, <span class="api-k">const</span> <a href="phys-character.html#character_world">character_world</a>&amp; w, <span class="api-k">const</span> <a href="phys-character.html#character_config">character_config</a>&amp; cfg)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**Push the character out of any FIXED or KINEMATIC body it overlaps, and back to <code>skin</code> from any nearer than half of it.** Returns how many pushes.</p>
 <p>Overlap arrives from outside the controller — a platform moving into a standing character, a door swinging shut on it — and is a question for 8.6's EPA, not for a cast. <strong>Dynamic bodies are left out, heavy ones included</strong>: they are the solver's, and they meet the character through the proxy. <a href="../lessons/08-13-character-controller.html">8.13</a> §11 measured the version that pushed out of heavy dynamic bodies too: a 200 kg boulder carried the character 2.94 m, because the solver was now moving a body the controller owns. Two owners, one position.</p>
 </section>
 <h2 id="part-4">Standing on things that move</h2>
 
 <section class="api-i"><h3 id="body_step">body_step</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-character.html#body_step">body_step</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> body_step</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Exactly what one <code>integrate_positions</code> step does to a body: it travels <a href="math-mat4.html#translation"><code>translation</code></a> and turns by <a href="math-mat2.html#rotation"><code>rotation</code></a> about where its centre WAS.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="body_step-translation"><a href="math-vec3.html#vec3">vec3</a> <a href="math-mat4.html#translation">translation</a>{}</span>
-<span id="body_step-rotation"><a href="math-quat.html#quat">quat</a> <a href="math-mat2.html#rotation">rotation</a>{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="body_step-translation"><a href="math-vec3.html#vec3">vec3</a> translation{}</span>
+<span id="body_step-rotation"><a href="math-quat.html#quat">quat</a> rotation{}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="body_step-pivot"><a href="math-vec3.html#vec3">vec3</a> pivot{}</span></code></pre><div class="api-doc"><p>The centre before the step.</p></div></div>
 </section>
 <section class="api-i"><h3 id="step_motion">step_motion</h3>
-<pre class="api-sig"><code><a href="phys-character.html#body_step">body_step</a> <a href="phys-character.html#step_motion">step_motion</a>(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">float</span> h, <a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-character.html#body_step">body_step</a> step_motion(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">float</span> h, <a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**The step <code>b</code> has just taken**, read back from its current state.</p>
 <p>Call it AFTER the step. The translation is <code>v·h</code> and the rotation is the one <a href="phys-integrate.html#advance_orientation"><code>advance_orientation</code></a> performs — for the linearised rule <code>normalise(1, ½hω)</code>, NOT the axis-angle <code>|ω|h</code> a reader would write down. That is 8.12's lesson again: whatever reads a body's motion must invert the integrator the body was actually moved by.</p>
 </section>
 <section class="api-i"><h3 id="carry_by_transform">carry_by_transform</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#carry_by_transform">carry_by_transform</a>(<a href="math-vec3.html#vec3">vec3</a> p, <span class="api-k">const</span> <a href="phys-character.html#body_step">body_step</a>&amp; m)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> carry_by_transform(<a href="math-vec3.html#vec3">vec3</a> p, <span class="api-k">const</span> <a href="phys-character.html#body_step">body_step</a>&amp; m)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Where a point riding on the body ends up after <code>m</code>: <code>c + v·h + R(p − c)</code>.</p>
 </section>
 <section class="api-i"><h3 id="carry_by_velocity">carry_by_velocity</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-character.html#carry_by_velocity">carry_by_velocity</a>(<a href="math-vec3.html#vec3">vec3</a> p, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> carry_by_velocity(<a href="math-vec3.html#vec3">vec3</a> p, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The tempting carry, and it is wrong.</strong> <code>p + h·(v + ω × (p − c))</code>.</p>
 <p>The point velocity at <code>p</code> is tangent to the circle it is on, so each step moves the rider along a TANGENT and it spirals outward: <code>|r|² ← |r|²(1 + (ωh)²)</code>, a factor <code>e^(πωh)</code> per revolution. The same drift as 8.11's velocity joint, for the same reason. Kept for <a href="../lessons/08-13-character-controller.html">8.13</a> §10.</p>
 </section>
 <h2 id="part-5">The move</h2>
 
 <section class="api-i"><h3 id="move_character">move_character</h3>
-<pre class="api-sig"><code><a href="phys-character.html#move_report">move_report</a> <a href="phys-character.html#move_character">move_character</a>(
+<pre class="api-sig"><code><a href="phys-character.html#move_report">move_report</a> move_character(
     <a href="phys-character.html#character">character</a>&amp; c,
     <a href="math-vec3.html#vec3">vec3</a> displacement,
     <span class="api-k">float</span> h,
@@ -238,41 +238,41 @@ move_character(ch, displacement, h, view, cfg);</code></pre>
 <p>In order: carry by the ground body's last step; recover from overlaps; the SIDEWAYS pass (x and z, laid along walkable ground, slid off walls, stepping up what it can); the VERTICAL pass (y: landing, sliding off steep slopes, stopping at ceilings); then the ground probe, and the snap if the ground has dropped away. <a href="../lessons/08-13-character-controller.html">8.13</a> §13 writes it in that order and says why each is there.</p>
 </section>
 <section class="api-i"><h3 id="steer_proxy">steer_proxy</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-character.html#steer_proxy">steer_proxy</a>(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; <a href="phys-broadphase.html#proxy">proxy</a>, <a href="math-vec3.html#vec3">vec3</a> target, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> steer_proxy(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; <a href="phys-broadphase.html#proxy">proxy</a>, <a href="math-vec3.html#vec3">vec3</a> target, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Steer a kinematic proxy onto the character by velocity</strong>: the chord <code>(target − x)/h</code>, which the next <code>integrate_positions</code> lands exactly — 8.12's <a href="phys-ragdoll.html#steer"><code>steer</code></a>, for one body and no rotation. Never teleport it: <a href="../lessons/08-13-character-controller.html">8.13</a> §11.</p>
 </section>
 <h2 id="part-6">Closed forms, each measured against the controller in 8.13</h2>
 
 <section class="api-i"><h3 id="free_curb_height">free_curb_height</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#free_curb_height">free_curb_height</a>(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> free_curb_height(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The tallest ledge a capsule climbs with no step-up at all</strong>: <code>r(1 − cos θ)</code>. The round bottom meets a ledge's edge with a normal tilted by <code>acos((r − s)/r)</code>, and while that is walkable the edge is a ramp. §6.</p>
 </section>
 <section class="api-i"><h3 id="edge_overhang">edge_overhang</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#edge_overhang">edge_overhang</a>(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> edge_overhang(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How far a capsule's centre may hang past an edge and still stand</strong>: <code>r·sin θ</code>. §6.</p>
 </section>
 <section class="api-i"><h3 id="step_forward_min">step_forward_min</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#step_forward_min">step_forward_min</a>(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> step_forward_min(<span class="api-k">float</span> radius, <span class="api-k">float</span> max_slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The least a step-up must carry the capsule forward</strong> for it to land on the ledge's edge with a walkable normal: <code>r(1 − sin θ)</code>. At the riser the centre is up to <code>r</code> short of the edge, and it has to be within <code>r·sin θ</code>. §8.</p>
 </section>
 <section class="api-i"><h3 id="slope_creep_speed">slope_creep_speed</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#slope_creep_speed">slope_creep_speed</a>(<span class="api-k">float</span> g, <span class="api-k">float</span> h, <span class="api-k">float</span> slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> slope_creep_speed(<span class="api-k">float</span> g, <span class="api-k">float</span> h, <span class="api-k">float</span> slope)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How fast a character creeps down a slope it is standing still on</strong> when its gravity is slid along the ground instead of stopped by it: <code>g·h·sin α</code> — the per-step drop <code>g·h²</code>, projected. §5.</p>
 </section>
 <section class="api-i"><h3 id="skip_speed">skip_speed</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#skip_speed">skip_speed</a>(<span class="api-k">float</span> g, <span class="api-k">float</span> h, <span class="api-k">float</span> slope, <span class="api-k">float</span> reach = 0.0f)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> skip_speed(<span class="api-k">float</span> g, <span class="api-k">float</span> h, <span class="api-k">float</span> slope, <span class="api-k">float</span> reach = 0.0f)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The speed down a slope above which a character that moves horizontally and leaves gravity to keep it down loses the ground every step</strong>: <code>(g·h² + reach) / (h·tan α)</code>. One step of gravity drops it <code>g·h²</code>, the ground drops <code>v·h·tan α</code>, and whatever the ground probe reaches below that is a small snap of its own — <code>2·skin</code> in <a href="phys-character.html#move_character"><code>move_character</code></a>. With no probe at all it is <code>g·h / tan α</code>: 28 cm/s on a 30° slope at 60 Hz. §7.</p>
 </section>
 <section class="api-i"><h3 id="velocity_carry_growth">velocity_carry_growth</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#velocity_carry_growth">velocity_carry_growth</a>(<span class="api-k">float</span> omega, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> velocity_carry_growth(<span class="api-k">float</span> omega, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How much a rider carried by velocity drifts outward per revolution</strong>, as a factor on its radius: <code>(1 + (ωh)²)^(N/2)</code> with <code>N = 2π / θ_step</code> steps and <code>θ_step = 2·atan(ωh/2)</code>, the turn of one linearised step. <code>≈ e^(πωh)</code>. §10.</p>
 </section>
 <section class="api-i"><h3 id="jump_speed">jump_speed</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#jump_speed">jump_speed</a>(<span class="api-k">float</span> g, <span class="api-k">float</span> height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> jump_speed(<span class="api-k">float</span> g, <span class="api-k">float</span> height)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**The launch speed for a jump of <code>height</code> metres**: <code>√(2 g H)</code>. A designer names the height; the speed is arithmetic.</p>
 </section>
 <section class="api-i"><h3 id="stopping_distance">stopping_distance</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-character.html#stopping_distance">stopping_distance</a>(<span class="api-k">float</span> speed, <span class="api-k">float</span> friction, <span class="api-k">float</span> g)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> stopping_distance(<span class="api-k">float</span> speed, <span class="api-k">float</span> friction, <span class="api-k">float</span> g)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How far a sliding body travels before friction stops it</strong>: <code>v²/(2μg)</code>. The rigid-body character's stop, §1.</p>
 </section>
 </div>

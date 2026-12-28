@@ -49,13 +49,13 @@
 <p>LESSON <a href="../lessons/06-04-cook-torrance.html">6.4</a> ADDED F AND ASSEMBLED, and the second half of this file is that work: Schlick's Fresnel and the constant it needs, the 4(n.l)(n.v) denominator DERIVED from a change of variables rather than quoted, <a href="gfx-microfacet.html#microsurface"><code>microsurface</code></a> (the parameters that replace <code>shininess</code> and <code>specular::colour</code>), and the two lobes composed into one BRDF that cannot emit more light than arrives. <a href="gfx-light.html#shade"><code>shade()</code></a> and <code>scene.frag.hlsl</code> both call into it, and the reference render moved for the first time in fifteen lessons.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_min_alpha">k_min_alpha</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-microfacet.html#k_min_alpha">k_min_alpha</a> = 1.0e-3f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_min_alpha = 1.0e-3f</code></pre>
 <p>The smallest roughness the model is allowed to see.</p>
 <p><strong>A perfectly smooth surface is a delta function</strong>, not a small number: every microfacet faces exactly <code>n</code>, so <code>D</code> is infinite at <code>h == n</code> and zero everywhere else. That is the correct physics and it is unrepresentable in floating point — <a href="gfx-microfacet.html#ndf"><code>ndf()</code></a> divides by a quantity that goes to zero, and the answer arrives as <code>inf</code> and then as <code>NaN</code> the moment it meets a zero.</p>
 <p>Clamping is the standard answer, and it is worth being clear that it is a <em>lie with a physical reading</em>: no real surface is smooth at the scale of a light wavelength, so a floor on roughness is closer to the truth than zero is. The value is chosen so that <code>alpha*alpha</code> stays well clear of <code>float</code>'s denormals: at 1e-3 the peak of GGX is 1/(pi*alpha^2) = 318,310, which is large and finite.</p>
 </section>
 <section class="api-i"><h3 id="ndf_model">ndf_model</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-microfacet.html#ndf_model">ndf_model</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> ndf_model</code></pre>
 <p>Which distribution of microfacet normals to use.</p>
 <p><strong>This is pipeline state, not a material parameter</strong> — the same call 3.7 made for <a href="gfx-light.html#specular_model"><code>specular_model</code></a>, and for the same reason. A real engine bakes one choice into a shader; it is a runtime knob here so the three can be rendered side by side and the differences measured (Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> §5) rather than asserted.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ndf_model-blinn">blinn</span></code></pre><div class="api-doc"><p>Blinn-Phong's <code>cos^s</code> lobe — <strong>which is a microfacet distribution</strong>, and always was. Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> introduced it as a shape that looked right and said so; all it has ever been missing is its normalising constant. Kept because that continuity is worth being able to see, and because it is the cheapest of the three.</p></div></div>
@@ -63,28 +63,28 @@
 <div class="api-m"><pre class="api-sig"><code><span id="ndf_model-ggx">ggx</span></code></pre><div class="api-doc"><p>GGX / Trowbridge-Reitz. Same peak as Beckmann for the same roughness, and a <strong>far heavier tail</strong> — measured at 456x Beckmann's value 45 degrees off the peak (verify_63 §C). That tail is the whole reason it won: real surfaces have a glow around the highlight that Beckmann cuts off abruptly.</p></div></div>
 </section>
 <section class="api-i"><h3 id="alpha_from_roughness">alpha_from_roughness</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#alpha_from_roughness">alpha_from_roughness</a>(<span class="api-k">float</span> roughness)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> alpha_from_roughness(<span class="api-k">float</span> roughness)</code></pre>
 <p>Perceptual roughness in [0,1] to the <code>alpha</code> the distributions actually use.</p>
 <p>**<code>alpha = roughness^2</code>, and this is a CHOICE, not a derivation.** The distributions are written in terms of <code>alpha</code>, which is the RMS slope of the microfacet field — a physical quantity. But <code>alpha</code> is a terrible thing to hand an artist: almost all the visible change happens in its bottom fifth, so a slider in <code>alpha</code> spends four fifths of its travel doing nothing. Squaring a [0,1] parameter pushes resolution toward the smooth end where the eye is, which is the same argument Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> made about sRGB spending codes where the eye is.</p>
 <p>It is Disney's remap, it is what UE4 and Filament ship, and it is worth knowing that it is a convention rather than physics: a roughness value copied from one renderer into another that squares it differently will not match.</p>
 </section>
 <section class="api-i"><h3 id="roughness_from_alpha">roughness_from_alpha</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#roughness_from_alpha">roughness_from_alpha</a>(<span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> roughness_from_alpha(<span class="api-k">float</span> alpha)</code></pre>
 <p>The inverse, for reading a stored <code>alpha</code> back into artist units.</p>
 </section>
 <section class="api-i"><h3 id="blinn_exponent_from_alpha">blinn_exponent_from_alpha</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#blinn_exponent_from_alpha">blinn_exponent_from_alpha</a>(<span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> blinn_exponent_from_alpha(<span class="api-k">float</span> alpha)</code></pre>
 <p>The Blinn exponent whose distribution PEAKS at the same height as GGX's.</p>
 <p><strong>The word "peaks" is doing all the work here, and the folklore leaves it out.</strong> Both distributions are largest at <code>h == n</code>; setting those two values equal gives <code>(s + 2) / 2pi = 1 / (pi * alpha^2)</code>, hence <code>s = 2/alpha^2 - 2</code>. That is the mapping everyone quotes.</p>
 <p>It matches the peak and nothing else. Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> §6 instead <em>fits</em> the exponent by minimising the difference over the whole hemisphere, and gets consistently <strong>about 0.80x</strong> this value (0.806 at alpha 0.1, 0.758 at 0.5) — because a lobe fit trades peak height for the tail, and GGX has a tail Blinn cannot reproduce at any exponent. Both numbers are right; they are answers to different questions, and quoting one without saying which is how the folklore travels.</p>
 </section>
 <section class="api-i"><h3 id="alpha_from_blinn_exponent">alpha_from_blinn_exponent</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#alpha_from_blinn_exponent">alpha_from_blinn_exponent</a>(<span class="api-k">float</span> shininess)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> alpha_from_blinn_exponent(<span class="api-k">float</span> shininess)</code></pre>
 <p>The reverse: what roughness a Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> <code>shininess</code> was asking for.</p>
 <p>Useful for exactly one thing, and it is the thing this lesson needs: reading the engine's existing materials into the new vocabulary. The demo's default shininess of 32 turns out to mean <code>alpha = 0.2425</code>, a perceptual roughness of <strong>0.49</strong> — almost exactly half way, which is a reasonable thing for a default to be and was never chosen on purpose.</p>
 </section>
 <section class="api-i"><h3 id="ndf">ndf</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#ndf">ndf</a>(<a href="gfx-microfacet.html#ndf_model">ndf_model</a> model, <span class="api-k">float</span> n_dot_h, <span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> ndf(<a href="gfx-microfacet.html#ndf_model">ndf_model</a> model, <span class="api-k">float</span> n_dot_h, <span class="api-k">float</span> alpha)</code></pre>
 <p><strong>The normal distribution function</strong>: the fraction of microfacets facing <code>h</code>.</p>
 <p>Derived in Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> §4. <code>n_dot_h</code> is the cosine between the surface's macroscopic normal and the halfway vector — so this asks "how much of the surface is tilted to send this light at my eye?", which is the question Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>'s halfway vector was already a way of asking.</p>
 <p><strong>THE DEFINING PROPERTY IS THAT IT IS A DISTRIBUTION</strong>, and the test is not that it integrates to 1 over the hemisphere but that it does so *weighted by <code>cos(theta_h)</code>*:</p>
@@ -94,19 +94,19 @@
 <p>Returns 0 for a halfway vector below the surface, which is not a degenerate case to guard against but a true statement: no microfacet faces that way.</p>
 </section>
 <section class="api-i"><h3 id="smith_g1">smith_g1</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#smith_g1">smith_g1</a>(<span class="api-k">float</span> n_dot_x, <span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> smith_g1(<span class="api-k">float</span> n_dot_x, <span class="api-k">float</span> alpha)</code></pre>
 <p>Smith's masking function for <strong>one</strong> direction: the fraction of microfacets visible from <code>n_dot_x</code> rather than hidden behind their neighbours.</p>
 <p>Derived in Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> §7. The exact GGX form (Walter 2007), not the Schlick approximation — the approximation belongs with the rest of 6.4's arithmetic budget, and this lesson is about knowing what is being approximated.</p>
 <p>It is 1 looking straight down and falls toward 0 at grazing incidence, and how fast it falls depends entirely on roughness: at <code>alpha = 0.05</code> it is still 0.9914 at 75 degrees, and at <code>alpha = 1.0</code> it is 0.4112 there. <strong>That is the term Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> was missing when it measured a 5.36x view-angle swing it could not explain</strong> — a rough surface really does hide part of itself from you, and a model with no G has no way to say so.</p>
 </section>
 <section class="api-i"><h3 id="smith_g_separable">smith_g_separable</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#smith_g_separable">smith_g_separable</a>(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> n_dot_v, <span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> smith_g_separable(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> n_dot_v, <span class="api-k">float</span> alpha)</code></pre>
 <p>The separable Smith geometry term: mask the light, then mask the eye.</p>
 <p><strong>The assumption is stated in the name.</strong> Multiplying the two G1s assumes that whether a microfacet is lit and whether it is visible are independent events. They are not: both depend on the facet's height in the same landscape, so a facet down in a valley tends to be hidden from <em>both</em> directions at once, and treating the two as independent counts that facet as hidden twice.</p>
 <p>Kept, named, and measured rather than quietly replaced — see <a href="gfx-microfacet.html#smith_g"><code>smith_g</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="smith_g">smith_g</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#smith_g">smith_g</a>(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> n_dot_v, <span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> smith_g(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> n_dot_v, <span class="api-k">float</span> alpha)</code></pre>
 <p><strong>Height-correlated Smith</strong> (Heitz 2014), and the default, because the correlation is not a small effect.</p>
 <p>Same idea as the separable form with the independence assumption dropped: the two maskings are resolved together, over the shared height distribution.</p>
 <p>Measured against the separable version (verify_63 §D): identical to four decimals on smooth surfaces and at steep angles, and **1.715x apart at <code>alpha = 0.8</code> with both directions 80 degrees off the normal** — 0.1255 against 0.2152. The separable form loses that light. Grazing angles on rough surfaces are exactly where sunset lighting, wet roads and worn metal live, so this is not a corner case, and "either is fine" would have been a comfortable thing to write and wrong.</p>
@@ -115,25 +115,25 @@
 <p>Everything above describes the surface. Nothing above says how much light it actually reflects, and that is the missing third: <code>D</code> says which facets face the right way, <code>G</code> says which of those you can see, and **<code>F</code> says what fraction of the light that reaches a facet bounces off it instead of going in.** That last sentence is why Fresnel is not one more multiplier. It is the only term in the model that talks about the light that DOESN'T reflect, and the diffuse lobe is made of exactly that light.</p>
 <p>Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> measured a white surface with a white highlight reflecting 1.1386 of what hit it, and named the cause: the two lobes were added with no coupling, so the same photon was counted once as having bounced off the surface and once as having gone into it. Normalising D (Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>) does not touch that, and 6.3 said so and left the number standing. <code>F</code> is the coupling.</p>
 <section class="api-i"><h3 id="k_dielectric_f0">k_dielectric_f0</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-microfacet.html#k_dielectric_f0">k_dielectric_f0</a> = 0.04f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_dielectric_f0 = 0.04f</code></pre>
 <p>The reflectance of a smooth interface at NORMAL incidence, for the ordinary dielectrics — plastic, glass, skin, wood, water, most of the world.</p>
 <p><strong>This is not a tuning constant, it is a measurement</strong>, and one line of algebra away from the index of refraction. <a href="gfx-microfacet.html#f0_from_ior"><code>f0_from_ior(1.5)</code></a> is exactly 0.04, and 1.5 is roughly every common dielectric: glass is 1.5, most plastics 1.46-1.55, skin 1.4, water 1.33. The whole visible range of dielectric F0 is <strong>0.02 to 0.08</strong>, which is a remarkably small box, and it is the reason a single default is defensible where <code>specular::colour</code> never was.</p>
 <p>Compare what it replaces. This engine shipped <code>specular::colour</code> values of 0.85, 0.60, 0.55 and 0.30 — between seven and twenty-one times a physically possible dielectric reflectance. They were not wrong, exactly; they were absorbing the 17x normalisation error Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> measured, plus an exposure, plus taste. An error a PARAMETER can absorb is invisible, and this is the constant that makes it visible.</p>
 </section>
 <section class="api-i"><h3 id="f0_from_ior">f0_from_ior</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#f0_from_ior">f0_from_ior</a>(<span class="api-k">float</span> ior)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> f0_from_ior(<span class="api-k">float</span> ior)</code></pre>
 <p>Normal-incidence reflectance from an index of refraction, for light arriving from air.</p>
 <p>Derived in Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a> §5.1 from the Fresnel equations at <code>theta = 0</code>, where the s- and p-polarised forms collapse to the same expression:</p>
 <pre class="api-as-is"><code>F0 = ((n1 - n2) / (n1 + n2))^2,  with n1 = 1 for air</code></pre>
 <p>It is squared because the Fresnel equations give an <em>amplitude</em> ratio and reflectance is a ratio of POWERS. That squaring is the single most common place to lose a factor of two in this subject.</p>
 </section>
 <section class="api-i"><h3 id="ior_from_f0">ior_from_f0</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#ior_from_f0">ior_from_f0</a>(<span class="api-k">float</span> f0)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> ior_from_f0(<span class="api-k">float</span> f0)</code></pre>
 <p>The inverse: what index of refraction an authored F0 is claiming.</p>
 <p>Worth having for exactly one reason, and it is a debugging reason: an F0 of 0.85 comes back as an IOR of <strong>25.3</strong>, and there is no such material. A number that round-trips into an absurdity is a number somebody guessed.</p>
 </section>
 <section class="api-i"><h3 id="fresnel_schlick">fresnel_schlick</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#fresnel_schlick">fresnel_schlick</a>(<span class="api-k">float</span> cos_theta, <span class="api-k">float</span> f0)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> fresnel_schlick(<span class="api-k">float</span> cos_theta, <span class="api-k">float</span> f0)</code></pre>
 <p><strong>Schlick's approximation to the Fresnel equations.</strong></p>
 <p>The exact equations need the transmitted angle (so Snell's law, so a square root), separate s- and p-polarised terms, and an average of the two — about twenty operations, per light, per pixel. Schlick 1994 replaces all of it with</p>
 <pre class="api-as-is"><code>F(cos) = F0 + (1 - F0) * (1 - cos)^5</code></pre>
@@ -144,12 +144,12 @@
 <p><code>cos_theta</code> is the cosine between the view direction and the MICROFACET normal — that is, <code>v.h</code>, not <code>n.v</code>. The facet is the mirror; its own normal is the one the light is bouncing off. Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a> §5.3 is about how easy that is to get wrong and what it looks like when you do.</p>
 </section>
 <section class="api-i"><h3 id="fresnel_schlick-2">fresnel_schlick</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-microfacet.html#fresnel_schlick">fresnel_schlick</a>(<span class="api-k">float</span> cos_theta, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> f0)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> fresnel_schlick(<span class="api-k">float</span> cos_theta, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> f0)</code></pre>
 <p>The same, per channel — which is what makes a metal a metal.</p>
 <p><strong>A metal's F0 is COLOURED, and that is very nearly the whole of what separates it from a dielectric.</strong> Gold reflects about (1.00, 0.71, 0.29) at normal incidence, copper (0.95, 0.64, 0.54), silver (0.97, 0.96, 0.92) — so a gold surface tints the light it mirrors, where a plastic one does not. A dielectric's F0 is grey because its index of refraction barely varies across the visible spectrum; a metal's does not have that courtesy.</p>
 </section>
 <section class="api-i"><h3 id="diffuse_coupling">diffuse_coupling</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-microfacet.html#diffuse_coupling">diffuse_coupling</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> diffuse_coupling</code></pre>
 <p>How the diffuse lobe is told about the light the specular lobe already took.</p>
 <p>**This is a real choice with a measured answer, kept as an enum for the same reason <a href="gfx-microfacet.html#smith_g_separable"><code>smith_g_separable</code></a> was kept in Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>: the difference is large enough that picking one is a decision rather than a default.**</p>
 <div class="api-m"><pre class="api-sig"><code><span id="diffuse_coupling-two_crossing">two_crossing</span></code></pre><div class="api-doc"><p><code>(1 - F(n.l)) * (1 - F(n.v))</code> — <strong>the default, and the one the physics actually says.</strong> Light crosses the interface TWICE: once going in, at the light's angle, and once coming out, at the eye's. Each crossing reflects its own Fresnel fraction and only the remainder gets through.</p>
@@ -166,7 +166,7 @@
 <p>Kept, named and measured rather than quietly dropped, because it is the glTF reference BRDF's coupling and the student will meet it again. Not everywhere: Filament, for one, simply adds its lobes, <code>Fd + Fr</code>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="diffuse_transmission">diffuse_transmission</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-microfacet.html#diffuse_transmission">diffuse_transmission</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> diffuse_transmission(
     <a href="gfx-microfacet.html#diffuse_coupling">diffuse_coupling</a> coupling,
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> f0,
     <span class="api-k">float</span> n_dot_l,
@@ -177,7 +177,7 @@
 <p><code>f0</code> is the coloured F0 (see <a href="gfx-microfacet.html#f0_of"><code>f0_of</code></a>), because a metal's coupling is coloured too — though a metal has no diffuse lobe to couple, so in practice this matters only for the partly-metallic values in between.</p>
 </section>
 <section class="api-i"><h3 id="ggx_lobe_half_angle">ggx_lobe_half_angle</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#ggx_lobe_half_angle">ggx_lobe_half_angle</a>(<span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> ggx_lobe_half_angle(<span class="api-k">float</span> alpha)</code></pre>
 <p><strong>What a surface is, in four numbers</strong> — the struct that replaces <code>specular</code>.</p>
 <p>The rename is the point, exactly as it was when Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> turned <code>intensity</code> into <code>irradiance</code>. <code>specular::colour = 0.85f</code> and <code>f0 = 0.04f</code> are both plausible-looking floats, so keeping the old name would let every material in the engine keep compiling while meaning something twenty-one times different. A rename is the only tool that reaches every call site, and the name it reaches them with should say what changed: this struct no longer describes the highlight, it describes THE SURFACE — including, through <code>metallic</code>, whether there is a diffuse lobe at all.</p>
 <p>It lives in this header rather than <code>light.hpp</code> because these are the parameters of the microfacet model, and this file is the model.</p>
@@ -191,14 +191,14 @@ set to 1/2  =&gt;  d = sqrt(2) alpha^2
 <p><strong>This is the HALF-VECTOR lobe.</strong> The reflected lobe is twice as wide, because rotating the half-vector by <code>t</code> rotates the mirror direction by <code>2t</code>. Which of the two you want depends on whether you are asking about the surface or about the image of a light in it.</p>
 </section>
 <section class="api-i"><h3 id="ggx_lobe_solid_angle">ggx_lobe_solid_angle</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-microfacet.html#ggx_lobe_solid_angle">ggx_lobe_solid_angle</a>(<span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> ggx_lobe_solid_angle(<span class="api-k">float</span> alpha)</code></pre>
 <p>The lobe's <strong>solid angle</strong> — how much of the sky one specular highlight sees.</p>
 <p>Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>, and it is <a href="gfx-microfacet.html#ggx_lobe_half_angle"><code>ggx_lobe_half_angle</code></a> turned into the unit that can be compared against something. A half-angle is not commensurable with a texel; a steradian is, because a cube-map texel has one too (<a href="gfx-cubemap.html#cube_texel_solid_angle"><code>cube_texel_solid_angle</code></a> in <code>cubemap.hpp</code>). Setting those two equal is what decides which mip level of a prefiltered environment map a given roughness should read, and that turns the usual hand-picked <code>roughness * (levels - 1)</code> into something derived.</p>
 <p>The cap of a cone of half-angle <code>t</code> subtends <code>2*pi*(1 - cos t)</code> steradians — the spherical-cap area, and the one piece of solid-angle geometry worth memorising. At <code>t = 90</code> degrees it is <code>2*pi</code>, the whole hemisphere, which is the right answer for <code>alpha = 1</code> and is the check to run first.</p>
 <p><strong>This is the HALF-VECTOR lobe's solid angle</strong>, inheriting that caveat from the function above. The reflected lobe is about four times larger in solid angle (twice the angle, and area goes as the angle squared for small caps), which matters if you are asking about the image of a light rather than about the surface.</p>
 </section>
 <section class="api-i"><h3 id="ggx_importance_sample">ggx_importance_sample</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-microfacet.html#ggx_importance_sample">ggx_importance_sample</a>(<span class="api-k">float</span> u1, <span class="api-k">float</span> u2, <span class="api-k">float</span> alpha)</code></pre>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> ggx_importance_sample(<span class="api-k">float</span> u1, <span class="api-k">float</span> u2, <span class="api-k">float</span> alpha)</code></pre>
 <p>Draw a microfacet normal from the GGX distribution — <strong>the NDF's own inverse CDF</strong>.</p>
 <p>Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>. Prefiltering an environment map and integrating the BRDF both come down to the same question: <em>given this surface, which directions matter?</em> Sampling uniformly over the hemisphere answers it terribly — at roughness 0.1 the lobe is 0.37 degrees wide, so all but roughly one sample in 100,000 lands where D is numerically zero. Importance sampling puts the samples where the distribution already is.</p>
 <p><strong>The derivation, which is short because GGX was chosen to make it short.</strong> The density we want to sample is <code>D(theta) cos(theta)</code> over the hemisphere (the <code>cos</code> is there because D is defined per unit <em>projected</em> area — Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> §5). Integrate it over phi and out to theta, and the normalisation is exactly what makes GGX integrate to one, so the cumulative distribution collapses to</p>
@@ -208,7 +208,7 @@ cos t = sqrt( (1 - u2) / (1 + (alpha^2 - 1) u2) )</code></pre>
 <dl class="api-params"><dt><code>u1,u2</code></dt><dd>a pair in [0,1) — use <a href="gfx-cubemap.html#hammersley"><code>hammersley</code></a> (cubemap.hpp) rather than <code>rand()</code>, because a low-discrepancy sequence converges as roughly 1/N against random sampling's 1/sqrt(N).</dd><dt>returns</dt><dd>the half-vector in <strong>tangent space, +Z up</strong>, matching the basis Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>'s TBN builds (<code>tangent * x + bitangent * y + normal * z</code>). Unit length by construction.</dd></dl>
 </section>
 <section class="api-i"><h3 id="microsurface">microsurface</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-microfacet.html#microsurface">microsurface</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> microsurface</code></pre>
 <p>What <a href="gfx-light.html#cook_torrance_brdf"><code>cook_torrance_brdf</code></a> has to know about a surface, besides its colour.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="microsurface-roughness"><span class="api-k">float</span> roughness = 0.5f</span></code></pre><div class="api-doc"><p>Perceptual roughness in [0,1]; <a href="gfx-microfacet.html#alpha_from_roughness"><code>alpha_from_roughness</code></a> squares it.</p>
 <p>**The parameter that replaces <code>shininess</code>, and the difference is that this one measures something.** 0 is a mirror, 1 is chalk. Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>'s <a href="gfx-microfacet.html#alpha_from_blinn_exponent"><code>alpha_from_blinn_exponent</code></a> translates the old values: the engine's default shininess of 32 was asking for roughness 0.49.</p></div></div>
@@ -219,18 +219,18 @@ cos t = sqrt( (1 - u2) / (1 + (alpha^2 - 1) u2) )</code></pre>
 <p>Defaults to <a href="gfx-microfacet.html#k_dielectric_f0"><code>k_dielectric_f0</code></a>, which covers most of the world. Raise it for gemstones, lower it for water. Ignored entirely when <code>metallic</code> is 1, because a metal's F0 comes from its albedo instead.</p></div></div>
 </section>
 <section class="api-i"><h3 id="f0_of">f0_of</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-microfacet.html#f0_of">f0_of</a>(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> f0_of(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
 <p>The coloured normal-incidence reflectance this surface actually has.</p>
 <p><strong>The metallic workflow in one line</strong>, and it arrives as a consequence rather than a checkbox: a dielectric reflects a grey 4% and scatters the rest coloured, so its F0 is grey and its albedo is the colour you see. A metal absorbs everything that gets in, so the only light leaving it is the mirrored part — which means the colour has to live in F0 instead. Gold's albedo IS its F0, (1.00, 0.71, 0.29).</p>
 <p>So one <code>albedo</code> field serves both, and <code>metallic</code> chooses which question it is answering. That is why every modern pipeline authors base colour + metallic + roughness: it is not a compression, it is the physics.</p>
 </section>
 <section class="api-i"><h3 id="diffuse_albedo_of">diffuse_albedo_of</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-microfacet.html#diffuse_albedo_of">diffuse_albedo_of</a>(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> diffuse_albedo_of(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
 <p>The albedo the DIFFUSE lobe gets, which is nothing at all for a metal.</p>
 <p>See <a href="gfx-microfacet.html#microsurface"><code>microsurface::metallic</code></a>: light that crosses into a conductor is absorbed within a few atomic layers, so there is no subsurface scattering to come back out. A metal is a mirror and nothing else, which is why a rough metal looks dark rather than pale — and why Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>'s missing 69% at full roughness is a visible problem for metals specifically and barely matters for plastic.</p>
 </section>
 <section class="api-i"><h3 id="cook_torrance_specular">cook_torrance_specular</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-microfacet.html#cook_torrance_specular">cook_torrance_specular</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> cook_torrance_specular(
     <a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>,
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> f0,
     <span class="api-k">float</span> n_dot_l,

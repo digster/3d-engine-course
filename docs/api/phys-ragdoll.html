@@ -55,7 +55,7 @@
 <h2 id="part-1">Authoring</h2>
 
 <section class="api-i"><h3 id="ragdoll_link">ragdoll_link</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-ragdoll.html#ragdoll_link">ragdoll_link</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> ragdoll_link : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>How a part hangs from its parent part.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_link-root">root</span></code></pre><div class="api-doc"><p>No parent. Exactly one part — conventionally the pelvis — is the root.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_link-hinge">hinge</span></code></pre><div class="api-doc"><p>One degree of freedom: an elbow or a knee. <a href="phys-ragdoll.html#ragdoll_part_desc"><code>ragdoll_part_desc::axis</code></a> is the hinge axis and <code>lower</code>/<code>upper</code> its range, measured from the bind pose.</p></div></div>
@@ -66,10 +66,10 @@
 <p><code>&quot;root&quot;</code>, <code>&quot;hinge&quot;</code>, <code>&quot;cone-twist&quot;</code>.</p>
 </section>
 <section class="api-i"><h3 id="ragdoll_part_desc">ragdoll_part_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-ragdoll.html#ragdoll_part_desc">ragdoll_part_desc</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ragdoll_part_desc</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One body of a ragdoll, authored against the skeleton's BIND pose, in MODEL space.</strong></p>
 <p>Model space rather than joint space because that is where a person authoring a ragdoll is looking: the character stands in its bind pose, the capsules are drawn over it, and the numbers are read off the picture. <a href="phys-ragdoll.html#build_ragdoll"><code>build_ragdoll</code></a> converts everything into the frames the runtime needs.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part_desc-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>For logs and debug UI.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part_desc-name">std::string name</span></code></pre><div class="api-doc"><p>For logs and debug UI.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part_desc-bone"><a href="anim-skeleton.html#joint_index">anim::joint_index</a> bone = <a href="anim-skeleton.html#k_no_parent">anim::k_no_parent</a></span></code></pre><div class="api-doc"><p>The skeleton joint this body follows. Its bind position is also where the part's joint to its parent is anchored — a shoulder joint sits at the shoulder.</p>
 <p>**Called <code>bone</code> rather than <code>joint</code> because this file has two kinds of joint in it**: the skeleton's, which is a frame in a hierarchy, and the solver's, which is a constraint between two bodies. Every part has one of each and they sit at the same place, which is exactly why one name for both would be a bug waiting for a reader.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part_desc-from"><a href="math-vec3.html#vec3">vec3</a> from{}</span>
@@ -84,7 +84,7 @@
 <span id="ragdoll_part_desc-upper"><span class="api-k">float</span> upper = 0.0f</span></code></pre><div class="api-doc"><p>The hinge range (hinge) or twist range (cone-twist), radians, measured from the bind pose.</p></div></div>
 </section>
 <section class="api-i"><h3 id="ragdoll_exclusion">ragdoll_exclusion</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-ragdoll.html#ragdoll_exclusion">ragdoll_exclusion</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> ragdoll_exclusion : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Which pairs of parts a ragdoll keeps from colliding with each other.</p>
 <p><strong><a href="../lessons/08-12-ragdolls.html">8.12</a> §6 is the argument, measured on the humanoid.</strong> A jointed pair overlaps at its joint by construction and must be excluded — the control that excludes nothing leaves a 68 mm joint gap and a ragdoll that never settles. Beyond that, the humanoid's audit finds NO unjointed pair within 4 cm at rest, in the bind pose or over either motion 8.12 hands over. The obvious wider rule, "anything within two links", excludes thirteen more pairs — and three of them are exactly the pairs that touch when a ragdoll falls: the forearms against the torso (in nine falls of twelve) and the thighs against each other. Under it a forearm comes to rest inside the chest, 180 mm deep. So the rule is about what overlaps AT REST, and it is only a default because the audit is cheap: a description with a fatter pelvis or a longer torso capsule does overlap its thighs, and then it matters.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_exclusion-jointed">jointed</span></code></pre><div class="api-doc"><p>Only pairs a joint connects. 8.11's rule, and not enough.</p></div></div>
@@ -92,7 +92,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_exclusion-two_links">two_links</span></code></pre><div class="api-doc"><p>Every pair of parts at most two links apart in the tree. What most people write first.</p></div></div>
 </section>
 <section class="api-i"><h3 id="ragdoll_desc">ragdoll_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-ragdoll.html#ragdoll_desc">ragdoll_desc</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ragdoll_desc</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A whole ragdoll, before it has met a skeleton.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_desc-parts">std::vector&lt;<a href="phys-ragdoll.html#ragdoll_part_desc">ragdoll_part_desc</a>&gt; parts</span></code></pre><div class="api-doc"><p>Parent parts BEFORE their children — the skeleton's own precondition, and checked (<a href="phys-ragdoll.html#ragdoll_report"><code>ragdoll_report::out_of_order</code></a>).</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_desc-mass"><span class="api-k">float</span> mass = 70.0f</span></code></pre><div class="api-doc"><p>The character's total mass, kilograms.</p></div></div>
@@ -102,27 +102,27 @@
 <h2 id="part-2">The runtime</h2>
 
 <section class="api-i"><h3 id="ragdoll_part">ragdoll_part</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-ragdoll.html#ragdoll_part">ragdoll_part</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ragdoll_part</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>One body of a built ragdoll: everything the runtime needs, in the frames it needs it in.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-name">std::string name</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-bone"><a href="anim-skeleton.html#joint_index">anim::joint_index</a> bone = <a href="anim-skeleton.html#k_no_parent">anim::k_no_parent</a></span>
-<span id="ragdoll_part-parent"><span class="api-k">int</span> <a href="ecs-hierarchy.html#parent">parent</a> = -1</span></code></pre><div class="api-doc"><p>The skeleton joint this part follows (see <a href="phys-ragdoll.html#ragdoll_part_desc"><code>ragdoll_part_desc::bone</code></a>), and its parent PART (−1 for the root).</p></div></div>
+<span id="ragdoll_part-parent"><span class="api-k">int</span> parent = -1</span></code></pre><div class="api-doc"><p>The skeleton joint this part follows (see <a href="phys-ragdoll.html#ragdoll_part_desc"><code>ragdoll_part_desc::bone</code></a>), and its parent PART (−1 for the root).</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-collider"><a href="phys-shape.html#shape">shape</a> collider{}</span></code></pre><div class="api-doc"><p>A capsule along body +y, centred on the centre of mass (<a href="../lessons/08-04-collision-primitives.html">8.4</a>'s rule).</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-mass"><span class="api-k">float</span> mass = 0.0f</span>
 <span id="ragdoll_part-inertia"><a href="math-mat3.html#mat3">mat3</a> inertia{}</span></code></pre><div class="api-doc"><p>Kilograms, and the tensor about the centre in body axes. Kept here rather than only on the body because an ANIMATED ragdoll's bodies are kinematic and carry no mass at all; <a href="phys-ragdoll.html#simulate"><code>simulate</code></a> gives it back from here.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-offset"><a href="math-vec3.html#vec3">vec3</a> offset{}</span>
-<span id="ragdoll_part-rotation"><a href="math-quat.html#quat">quat</a> <a href="math-mat2.html#rotation">rotation</a>{}</span></code></pre><div class="api-doc"><p><strong>Where the body sits in its skeleton joint's frame</strong>: <code>joint_from_body</code>, as a position and a rotation. Constant — the body is bolted to the bone — and the only link between the two representations. A pose places the body with it; a body gives back the pose with its inverse.</p></div></div>
+<span id="ragdoll_part-rotation"><a href="math-quat.html#quat">quat</a> rotation{}</span></code></pre><div class="api-doc"><p><strong>Where the body sits in its skeleton joint's frame</strong>: <code>joint_from_body</code>, as a position and a rotation. Constant — the body is bolted to the bone — and the only link between the two representations. A pose places the body with it; a body gives back the pose with its inverse.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_part-link">joint link{}</span>
 <span id="ragdoll_part-kind"><a href="phys-ragdoll.html#ragdoll_link">ragdoll_link</a> kind = ragdoll_link::root</span></code></pre><div class="api-doc"><p>The joint to the parent part, authored at the bind pose in the two bodies' own frames, so it is valid at any pose. Also where the solver's warm-start impulses live, so the part vector must not reallocate between <a href="phys-ragdoll.html#add_joints"><code>add_joints</code></a> and <a href="phys-solver.html#constraint_solver"><code>constraint_solver::solve</code></a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="ragdoll_mode">ragdoll_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-ragdoll.html#ragdoll_mode">ragdoll_mode</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> ragdoll_mode : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Who owns the bodies. See the file header.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_mode-animated">animated</span>
 <span id="ragdoll_mode-simulated">simulated</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="ragdoll">ragdoll</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ragdoll</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A built ragdoll.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll-parts">std::vector&lt;<a href="phys-ragdoll.html#ragdoll_part">ragdoll_part</a>&gt; parts</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll-part_of_joint">std::vector&lt;<span class="api-k">int</span>&gt; part_of_joint</span></code></pre><div class="api-doc"><p>Skeleton joint → part index, or −1 for a passenger. Sized to the skeleton.</p></div></div>
@@ -132,7 +132,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll-mode"><a href="phys-ragdoll.html#ragdoll_mode">ragdoll_mode</a> mode = ragdoll_mode::animated</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="ragdoll_report">ragdoll_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-ragdoll.html#ragdoll_report">ragdoll_report</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ragdoll_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What <a href="phys-ragdoll.html#build_ragdoll"><code>build_ragdoll</code></a> found. Counts rather than a bool, 5.3's shape.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_report-parts">std::size_t parts = 0</span>
 <span id="ragdoll_report-hinges">std::size_t hinges = 0</span>
@@ -149,7 +149,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="ragdoll_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="build_ragdoll">build_ragdoll</h3>
-<pre class="api-sig"><code><a href="phys-ragdoll.html#ragdoll_report">ragdoll_report</a> <a href="phys-ragdoll.html#build_ragdoll">build_ragdoll</a>(
+<pre class="api-sig"><code><a href="phys-ragdoll.html#ragdoll_report">ragdoll_report</a> build_ragdoll(
     <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">anim::skeleton</a>&amp; sk,
     <span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll_desc">ragdoll_desc</a>&amp; desc,
     <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; out)</code></pre><p class="api-space">in <code>engine::phys</code></p>
@@ -158,7 +158,7 @@
 <p>Reads only <code>sk.joints</code> — the bind pose is composed here, so the inverse binds need not have been baked. Requires unit scale on every joint: a ragdoll bolts rigid bodies to bones, and a scaled bone is not rigid.</p>
 </section>
 <section class="api-i"><h3 id="part_targets">part_targets</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#part_targets">part_targets</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> part_targets(
     <span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd,
     std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; model_from_joint,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_model,
@@ -168,18 +168,18 @@
 <p><code>model_from_joint</code> is <a href="anim-skeleton.html#compose_pose"><code>anim::compose_pose</code></a>'s output. <code>out</code> is resized to the part count; each entry's <a href="math-mat2.html#scale"><code>scale</code></a> is one.</p>
 </section>
 <section class="api-i"><h3 id="spawn">spawn</h3>
-<pre class="api-sig"><code>std::uint32_t <a href="phys-ragdoll.html#spawn">spawn</a>(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-rigid_body.html#body_world">body_world</a>&amp; world, std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; targets)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code>std::uint32_t spawn(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-rigid_body.html#body_world">body_world</a>&amp; world, std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; targets)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**Add the ragdoll's bodies to <code>world</code>, KINEMATIC, at <code>targets</code>, at rest.** Returns the index of the first; the rest follow it, in part order. Also records it in <code>rd.first_body</code> and puts the ragdoll in <code>animated</code> mode.</p>
 </section>
 <section class="api-i"><h3 id="steering_angular_velocity">steering_angular_velocity</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-ragdoll.html#steering_angular_velocity">steering_angular_velocity</a>(<a href="math-quat.html#quat">quat</a> from, <a href="math-quat.html#quat">quat</a> to, <span class="api-k">float</span> h, <a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> steering_angular_velocity(<a href="math-quat.html#quat">quat</a> from, <a href="math-quat.html#quat">quat</a> to, <span class="api-k">float</span> h, <a href="phys-integrate.html#spin_rule">spin_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**The angular velocity that turns <code>from</code> into <code>to</code> in exactly one step of <code>rule</code>.** Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p>
 <p>Not the calculus answer. The calculus answer is <code>angle · axis / h</code> — the logarithm — and it is exact only for <a href="phys-integrate.html#spin_rule"><code>spin_rule::exponential</code></a>. The engine's default rule, <code>linearised</code>, steps <code>q ← normalise(q + ½·h·ω·q)</code>, which turns by <code>2·atan(|ω|·h/2)</code> rather than <code>|ω|·h</code>; inverting THAT gives</p>
 <pre class="api-as-is"><code>ω = (2/h) · Δq.v / Δq.w,       Δq = to · conj(from), moved to Δq.w &gt; 0</code></pre>
 <p>the Rodrigues vector, which is <code>tan(θ/2)</code> where the logarithm has <code>θ/2</code>. The two differ by <code>θ²/12</code> of the rotation — 0.06% for a limb turning 5 rad/s at 60 Hz — and <a href="../lessons/08-12-ragdolls.html">8.12</a> §9 measures the landing error of each. The point is not the size: it is that the velocity to hand a body is whatever its integrator will invert, and the same is true of the linear half, where it is the chord.</p>
 </section>
 <section class="api-i"><h3 id="steer">steer</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#steer">steer</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> steer(
     <span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd,
     std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; targets,
@@ -189,23 +189,23 @@
 <p>Call it BEFORE the step, every step the ragdoll is animated. Its bodies are then never teleported, their velocities are always the ones that actually move them, and contacts see the truth — which is why <a href="phys-ragdoll.html#simulate"><code>simulate</code></a> can leave the velocities exactly as they are.</p>
 </section>
 <section class="api-i"><h3 id="simulate">simulate</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#simulate">simulate</a>(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies, std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; pose)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> simulate(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies, std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; pose)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Hand the ragdoll to the solver.</strong> Every body becomes dynamic with its part's mass and inertia, its velocities untouched, awake. <code>pose</code> is the animation's LOCAL pose at this instant, kept as <code>frozen_local</code> for the passengers.</p>
 </section>
 <section class="api-i"><h3 id="animate">animate</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#animate">animate</a>(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> animate(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Hand the ragdoll back to the animation.</strong> Every body becomes kinematic — no mass, no inertia — keeping its position, orientation and velocity, and the joints' cached impulses are cleared so that the next <a href="phys-ragdoll.html#simulate"><code>simulate</code></a> does not inherit an impulse from a pose it is no longer in.</p>
 </section>
 <section class="api-i"><h3 id="add_joints">add_joints</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#add_joints">add_joints</a>(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-solver.html#constraint_solver">constraint_solver</a>&amp; solver)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> add_joints(<a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-solver.html#constraint_solver">constraint_solver</a>&amp; solver)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Add the ragdoll's joints to a solve.</strong> Every step, between <code>begin</code> and <code>solve</code>, while the ragdoll is simulated; nothing while it is animated, because a joint between two kinematic bodies has an effective mass of zero and nothing to do.</p>
 </section>
 <section class="api-i"><h3 id="exclude_pairs">exclude_pairs</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#exclude_pairs">exclude_pairs</a>(<span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-constraint.html#collision_filter">collision_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> exclude_pairs(<span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, <a href="phys-constraint.html#collision_filter">collision_filter</a>&amp; <a href="gfx-texture.html#filter">filter</a>)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Exclude the ragdoll's non-colliding pairs from a filter, as body indices. Call <code>finalize</code> on the filter afterwards.</p>
 </section>
 <section class="api-i"><h3 id="read_pose">read_pose</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-ragdoll.html#read_pose">read_pose</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> read_pose(
     <span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd,
     <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">anim::skeleton</a>&amp; sk,
     std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
@@ -216,7 +216,7 @@
 <p><code>world_from_model</code> is the frame the pose is to be expressed in — the character's placement, or <a href="phys-ragdoll.html#realign_model"><code>realign_model</code></a>'s answer. Scales are copied from <code>frozen_local</code>.</p>
 </section>
 <section class="api-i"><h3 id="realign_model">realign_model</h3>
-<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="phys-ragdoll.html#realign_model">realign_model</a>(
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> realign_model(
     <span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd,
     std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; world_from_model,
@@ -225,7 +225,7 @@
 <p>Without it the return blend drags the whole character from where it fell to where it was standing when it tripped; <a href="../lessons/08-12-ragdolls.html">8.12</a> §11 measures the slide.</p>
 </section>
 <section class="api-i"><h3 id="worst_joint_error">worst_joint_error</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#joint_error">joint_error</a> <a href="phys-ragdoll.html#worst_joint_error">worst_joint_error</a>(<span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#joint_error">joint_error</a> worst_joint_error(<span class="api-k">const</span> <a href="phys-ragdoll.html#ragdoll">ragdoll</a>&amp; rd, std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The worst joint error in a simulated ragdoll right now — the largest anchor gap, metres, and the largest angular violation, radians. Instrumentation.</p>
 </section>
 </div>

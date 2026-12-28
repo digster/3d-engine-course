@@ -58,7 +58,7 @@
 <p>AND THE NUMBER THAT MATTERS IS NOT THE CULL RATE. It is frame time, and there is a scene size below which culling LOSES — the test costs more than the draw it saves. §8 finds the crossover on this engine rather than asserting one.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="plane">plane</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frustum.html#plane">plane</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> plane</code></pre>
 <p>A plane, as the four coefficients of <code>a*x + b*y + c*z + d</code>.</p>
 <p><strong>The sign convention is: positive is INSIDE.</strong> <a href="gfx-frustum.html#signed_distance"><code>signed_distance</code></a> returns how far a point is along the inward normal, so a point is inside the half-space when the result is <code>&gt;= 0</code>. Every plane this file produces points inward, which is what lets the six tests be one loop instead of six special cases.</p>
 <p><code>normal</code> is unit length **only after <code>normalise()</code>** — and whether that has been done is not cosmetic, it is the difference between <a href="gfx-frustum.html#signed_distance"><code>signed_distance</code></a> returning metres and returning "metres times whatever scale this row happened to have". A pure inside/outside test does not care (the sign survives any positive scale); anything that compares a distance against a length — a sphere's radius, a bias, a fade band — cares completely.</p>
@@ -66,7 +66,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="plane-d"><span class="api-k">float</span> d = 0.0f</span></code></pre><div class="api-doc"><p>the constant term; <code>normal . p + d</code> is the distance</p></div></div>
 </section>
 <section class="api-i"><h3 id="signed_distance">signed_distance</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-frustum.html#signed_distance">signed_distance</a>(<span class="api-k">const</span> <a href="gfx-frustum.html#plane">plane</a>&amp; pl, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> signed_distance(<span class="api-k">const</span> <a href="gfx-frustum.html#plane">plane</a>&amp; pl, <a href="math-vec3.html#vec3">vec3</a> p)</code></pre>
 <p>How far <code>p</code> is along the plane's inward normal. Negative means outside.</p>
 </section>
 <section class="api-i"><h3 id="normalised">normalised</h3>
@@ -75,7 +75,7 @@
 <p>A degenerate plane (a zero normal, which a singular matrix can produce) is left alone rather than producing infinities — the caller then sees a plane that accepts everything, which is the safe failure for a culler.</p>
 </section>
 <section class="api-i"><h3 id="frustum">frustum</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frustum.html#frustum">frustum</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> frustum</code></pre>
 <p>The six planes bounding what a camera can see.</p>
 <p><strong>Stored inward-facing and normalised</strong>, both by <a href="gfx-frustum.html#frustum_of"><code>frustum_of</code></a> below. The order is fixed by the constants so that a test can name a plane by index and mean the same one every time — the same rule <a href="math-bounds.html#aabb"><code>aabb::corners</code></a> fixed for corners in Lesson <a href="../lessons/06-08-shadow-mapping.html">6.8</a>, and for the same reason: a diagnostic that says "rejected by plane 3" is useless if plane 3 moves.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="frustum-planes"><a href="gfx-frustum.html#plane">plane</a> planes[6]{}</span></code></pre><div class="api-doc"><p>Index by the constants below, never by a literal.</p></div></div>
@@ -88,50 +88,50 @@
 <div class="api-m"><pre class="api-sig"><code><span id="frustum-k_count"><span class="api-k">static</span> <span class="api-k">constexpr</span> <span class="api-k">int</span> k_count = 6</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of_plane">name_of_plane</h3>
-<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* <a href="gfx-frustum.html#name_of_plane">name_of_plane</a>(<span class="api-k">int</span> index)</code></pre>
+<pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of_plane(<span class="api-k">int</span> index)</code></pre>
 <p>The name of a plane index, for diagnostics and the HUD.</p>
 </section>
 <section class="api-i"><h3 id="frustum_of">frustum_of</h3>
-<pre class="api-sig"><code><a href="gfx-frustum.html#frustum">frustum</a> <a href="gfx-frustum.html#frustum_of">frustum_of</a>(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; clip_from_world)</code></pre>
+<pre class="api-sig"><code><a href="gfx-frustum.html#frustum">frustum</a> frustum_of(<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; clip_from_world)</code></pre>
 <p>Extract the six planes from a world -&gt; clip matrix.</p>
 <p><code>clip_from_world</code> is exactly the matrix the renderer uses — <code>projection * view</code>, the one <a href="gfx-gpu_uniform.html#camera_uniforms"><code>camera_uniforms::clip_from_world</code></a> carries to the GPU. Passing a different one is the single most common way to get a culler that works until the camera does something unusual.</p>
 <p><strong>Worked example (Lesson <a href="../lessons/06-16-frustum-culling.html">6.16</a> §3.4).</strong> For the course's default camera the extraction is checkable against three facts that need no trust:</p>
 <ul><li><a href="gfx-frustum.html#signed_distance"><code>signed_distance(left, eye)</code></a> is <strong>0.000000</strong>, and so are right, bottom and top — the eye is the APEX of the pyramid, so it lies exactly ON all four side planes. Four independent zeros is a strong test of the row algebra; the first draft of this code put the sign on the wrong row and produced left and right as exact negatives of each other, which those four zeros would still have passed — so the near and far checks below are not optional.</li><li><a href="gfx-frustum.html#signed_distance"><code>signed_distance(near_z, eye)</code></a> is <strong>-0.300000</strong>, i.e. the eye sits exactly <code>near</code> BEHIND the near plane. Negative is correct: the eye is outside the volume.</li><li><a href="gfx-frustum.html#signed_distance"><code>signed_distance(far_z, eye)</code></a> is <strong>99.998642</strong> where the arithmetic says</li><li>That 1.36e-3 discrepancy is NOT this function's: §4 of the lesson traces it into <a href="math-mat4.html#perspective"><code>perspective()</code></a> itself, where forming <code>A + 1</code> with <code>A = -1.003009</code> cancels away eight bits and amplifies A's last unit in the last place by <strong>332x</strong>. The matrix's own far plane is at -99.998217. This function reports the matrix it was given, faithfully, including its error.</li></ul>
 </section>
 <section class="api-i"><h3 id="visibility">visibility</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-frustum.html#visibility">visibility</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> visibility</code></pre>
 <p>Where a volume sits relative to a frustum.</p>
 <p>Three states and not two, because the third is worth money: a box that is WHOLLY inside needs no further testing, which is what makes a bounding-volume hierarchy able to accept an entire subtree in one test. We have no hierarchy yet (that is this lesson's Exercise 7 and Module 9's spatial structures), so <code>inside</code> is currently only reported — but reporting it is how you find out whether a hierarchy would pay, before building one.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="visibility-outside">outside</span></code></pre><div class="api-doc"><p>no part of it is in the frustum — safe to reject</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="visibility-intersecting">intersecting</span>
-<span id="visibility-inside">inside</span></code></pre><div class="api-doc"><p>it crosses at least one plane every corner is inside every plane</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="visibility-intersecting">intersecting</span></code></pre><div class="api-doc"><p>it crosses at least one plane every corner is inside every plane</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="visibility-inside">inside</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-frustum.html#visibility">visibility</a> v)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="classify">classify</h3>
-<pre class="api-sig"><code><a href="gfx-frustum.html#visibility">visibility</a> <a href="gfx-frustum.html#classify">classify</a>(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre>
+<pre class="api-sig"><code><a href="gfx-frustum.html#visibility">visibility</a> classify(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre>
 <p>Classify a box. <strong>The full answer</strong>, with the <code>inside</code> case distinguished.</p>
 <p>Costs up to twelve plane evaluations (two corners per plane) against <a href="gfx-frustum.html#intersects"><code>intersects</code></a>' six, so it is the one to call when the extra state is used and not the one to call in a hot loop that only needs a yes or no.</p>
 </section>
 <section class="api-i"><h3 id="intersects">intersects</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-frustum.html#intersects">intersects</a>(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> intersects(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box)</code></pre>
 <p>Is any part of <code>box</code> inside <code>f</code>? <strong>The hot-loop test.</strong></p>
 <p>The classic "negative vertex" formulation: for each plane, pick the single box corner FURTHEST along that plane's inward normal, and if even that corner is outside then all eight are. One corner selection (three comparisons, or three <code>select</code>s once the compiler vectorises it) plus one dot product per plane — six planes, no loop over corners, and an early exit on the first rejecting plane.</p>
 <p><strong>Returns true for a box it cannot reject, which is not the same as "visible"</strong> — see the false-positive note in this file's header. Conservative in the safe direction, always.</p>
 </section>
 <section class="api-i"><h3 id="intersects-2">intersects</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-frustum.html#intersects">intersects</a>(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#sphere">sphere</a>&amp; s)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> intersects(<span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f, <span class="api-k">const</span> <a href="math-bounds.html#sphere">sphere</a>&amp; s)</code></pre>
 <p>Is any part of <code>s</code> inside <code>f</code>?</p>
 <p><strong>Cheaper and looser than the box test</strong>, and both halves of that matter. One dot product and one comparison per plane, with no corner selection at all — but a sphere derived from a box by <a href="math-bounds.html#bounding_sphere"><code>bounding_sphere</code></a> is 2.72x the box's volume (see <code>bounds.hpp</code>), so it rejects strictly less. It exists to be a PRE-TEST, and §7 measures whether the pre-test earns its place.</p>
 </section>
 <section class="api-i"><h3 id="cull_report">cull_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-frustum.html#cull_report">cull_report</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cull_report</code></pre>
 <p>What a frame's culling pass did. Counters, not correctness.</p>
 <p>The same shape and the same purpose as <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats::ideal_pipeline_binds</code></a> (<a href="../lessons/04-08-porting-the-scene.html">4.8</a>) and <a href="gfx-draw_order.html#order_report"><code>order_report</code></a> (<a href="../lessons/06-11-transparency.html">6.11</a>): <strong>make the policy measurable instead of arguable.</strong> A frame with <code>culled == 0</code> has not proved that culling is useless; it has proved that this scene, from this camera, has nothing off screen — and telling those two apart is the whole reason the counter exists.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_report-tested"><span class="api-k">int</span> tested = 0</span></code></pre><div class="api-doc"><p>bounds offered to the culler</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cull_report-visible"><span class="api-k">int</span> <a href="phys-query.html#visible">visible</a> = 0</span></code></pre><div class="api-doc"><p>…kept</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cull_report-visible"><span class="api-k">int</span> visible = 0</span></code></pre><div class="api-doc"><p>…kept</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_report-culled"><span class="api-k">int</span> culled = 0</span></code></pre><div class="api-doc"><p>…rejected. <code>tested == visible + culled</code>, always.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_report-fully_inside"><span class="api-k">int</span> fully_inside = 0</span></code></pre><div class="api-doc"><p>…of which were wholly inside every plane, so a hierarchy could have accepted them without testing their children. Only filled in by <a href="gfx-frustum.html#cull_visible"><code>cull_visible</code></a> when <code>classify_fully</code> is set, because it costs the second corner per plane.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cull_report-empty"><span class="api-k">int</span> empty = 0</span></code></pre><div class="api-doc"><p>Empty bounds — an object with no geometry. Counted as culled, and counted separately because a scene where this is large has an asset problem rather than a visibility one.</p></div></div>
@@ -140,7 +140,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="cull_report-rejected_by"><span class="api-k">int</span> rejected_by[frustum::k_count]{}</span></code></pre><div class="api-doc"><p>Which plane did the rejecting, indexed by <a href="gfx-frustum.html#frustum"><code>frustum::k_*</code></a>. Diagnostics: a scene rejecting almost everything on <code>k_far_z</code> is telling you the far plane is too close, and nothing else in the engine would say so.</p></div></div>
 </section>
 <section class="api-i"><h3 id="cull_visible">cull_visible</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-frustum.html#cull_visible">cull_visible</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> cull_visible(
     <span class="api-k">const</span> <a href="gfx-frustum.html#frustum">frustum</a>&amp; f,
     std::span&lt;<span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&gt; bounds,
     std::span&lt;<span class="api-k">int</span>&gt; out,

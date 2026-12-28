@@ -57,7 +57,7 @@ look_x  &lt;- mouse delta x (x sensitivity) value unbounded; ask value()</code><
 <h2 id="part-1">Naming an action</h2>
 
 <section class="api-i"><h3 id="action_id">action_id</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-actions.html#action_id">action_id</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> action_id</code></pre>
 <p>A declared action, as a small integer.</p>
 <p>A handle, not a string, for the reason every hot path in this engine is an array index: <code>value(jump)</code> is <code>values_[jump.index]</code>, and comparing two ids is comparing two <code>uint16_t</code>. The NAME still exists — <a href="core-actions.html#action_map"><code>action_map::name_of()</code></a> — because serialization, a rebinding UI and a debug HUD all need it, and none of them is on a hot path.</p>
 <p>Stable for the lifetime of the <a href="core-actions.html#action_map"><code>action_map</code></a> that issued it. Declaring the same name twice returns the same id, so a subsystem may declare the actions it uses without knowing whether somebody else already did.</p>
@@ -68,24 +68,24 @@ look_x  &lt;- mouse delta x (x sensitivity) value unbounded; ask value()</code><
 <span id="action_id-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="core-actions.html#action_id">action_id</a>, <a href="core-actions.html#action_id">action_id</a>)= <span class="api-k">default</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="input_source">input_source</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="core-actions.html#input_source">input_source</a> : std::uint8_t</code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> input_source : std::uint8_t</code></pre>
 <p>Where a binding's value comes from.</p>
 <p>The extension point. A gamepad button and a gamepad axis are two more enumerators and two more arms in <code>update()</code>; see the note at the top of this file for why they are not here.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="input_source-key">key</span></code></pre><div class="api-doc"><p><code>code</code> is an SDL_Scancode. Contributes <a href="math-mat2.html#scale"><code>scale</code></a> while held.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="input_source-mouse_button">mouse_button</span></code></pre><div class="api-doc"><p><code>code</code> is 1..5 (SDL_BUTTON_LEFT…). Contributes <a href="math-mat2.html#scale"><code>scale</code></a> while held.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="input_source-mouse_axis"><a href="core-actions.html#mouse_axis">mouse_axis</a></span></code></pre><div class="api-doc"><p><code>code</code> is a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a>. Contributes delta x <a href="math-mat2.html#scale"><code>scale</code></a>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="input_source-mouse_axis">mouse_axis</span></code></pre><div class="api-doc"><p><code>code</code> is a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a>. Contributes delta x <a href="math-mat2.html#scale"><code>scale</code></a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="mouse_axis">mouse_axis</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="core-actions.html#mouse_axis">mouse_axis</a> : std::uint8_t</code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> mouse_axis : std::uint8_t</code></pre>
 <p>Which continuous quantity a <a href="core-actions.html#mouse_axis"><code>mouse_axis</code></a> binding reads.</p>
 <p>All four are DELTAS — how much the quantity moved during this frame — because an absolute cursor position is not a useful thing to bind an action to. The deltas for <code>x</code> and <code>y</code> are computed by <a href="core-actions.html#action_map"><code>action_map</code></a> from consecutive frames' positions; the wheel is already a per-frame delta in <a href="core-input.html#input"><code>input</code></a>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-x">x</span></code></pre><div class="api-doc"><p>cursor movement right, in window pixels</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-y">y</span>
-<span id="mouse_axis-wheel_x">wheel_x</span>
-<span id="mouse_axis-wheel_y">wheel_y</span></code></pre><div class="api-doc"><p>cursor movement DOWN, in window pixels (+Y is down — 1.5's convention)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-y">y</span></code></pre><div class="api-doc"><p>cursor movement DOWN, in window pixels (+Y is down — 1.5's convention)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mouse_axis-wheel_x">wheel_x</span>
+<span id="mouse_axis-wheel_y">wheel_y</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="binding">binding</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-actions.html#binding">binding</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> binding</code></pre>
 <p>One signal, mapped onto one action.</p>
 <p><a href="math-mat2.html#scale"><code>scale</code></a> is what makes a single mechanism cover buttons and axes: bind a key with +1 and another with −1 and the action is a two-way axis; bind a mouse delta with 0.2 and the action is a sensitivity-scaled look control.</p>
 <p>Trivially copyable and free of pointers, so a binding table is <code>std::vector&lt;binding&gt;</code> and Module 9's serializer will write it as bytes.</p>
@@ -95,18 +95,18 @@ look_x  &lt;- mouse delta x (x sensitivity) value unbounded; ask value()</code><
 <span id="binding-scale"><span class="api-k">float</span> scale = 1.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="k_action_press_threshold">k_action_press_threshold</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="core-actions.html#k_action_press_threshold">k_action_press_threshold</a> = 0.5f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_action_press_threshold = 0.5f</code></pre>
 <p>The threshold at which an action counts as "held".</p>
 <p>A digital binding contributes ±1, so anything above zero would do; 0.5 is chosen so that an analog source (a gamepad trigger, when one arrives) has to be pushed halfway rather than brushed. <code>held()</code> compares the ABSOLUTE value, so a two-way axis is "held" when pushed either way — legal, occasionally useful, and rarely what you want to ask of an axis.</p>
 </section>
 <section class="api-i"><h3 id="k_action_press_queue">k_action_press_queue</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint8_t <a href="core-actions.html#k_action_press_queue">k_action_press_queue</a> = 4</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint8_t k_action_press_queue = 4</code></pre>
 <p>How many unconsumed presses of one action are remembered. See <a href="core-actions.html#action_map"><code>action_map::consume_pressed</code></a>.</p>
 </section>
 <h2 id="part-2">What `update` needs</h2>
 
 <section class="api-i"><h3 id="input_snapshot">input_snapshot</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">concept</span> <a href="core-actions.html#input_snapshot">input_snapshot</a> = <span class="api-k">requires</span>(
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">concept</span> input_snapshot = <span class="api-k">requires</span>(
     <span class="api-k">const</span> T&amp; t,
     SDL_Scancode key,
     <span class="api-k">int</span> button){ ... }</code></pre>
@@ -117,7 +117,7 @@ look_x  &lt;- mouse delta x (x sensitivity) value unbounded; ask value()</code><
 <h2 id="part-3">Handing the input to somebody else, for a while</h2>
 
 <section class="api-i"><h3 id="masked_input">masked_input</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<a href="core-actions.html#input_snapshot">input_snapshot</a> Source&gt; <span class="api-k">class</span> <a href="core-actions.html#masked_input">masked_input</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<a href="core-actions.html#input_snapshot">input_snapshot</a> Source&gt; <span class="api-k">class</span> masked_input</code></pre>
 <p>An input snapshot with the keyboard and/or the mouse withheld.</p>
 <p><strong>Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a>, and it is the concept above earning its keep one lesson after it was written.</strong> The moment a debug UI exists there are TWO consumers of one keyboard, and while a text field has focus the game must not act on what is being typed into it. Typing <a href="phys-ragdoll.html#spawn"><code>spawn</code></a> into a filter box must not spawn anything.</p>
 <p>This is a <code>Source</code> that satisfies <a href="core-actions.html#input_snapshot"><code>input_snapshot</code></a> by wrapping another one and lying about parts of it. <a href="core-actions.html#action_map"><code>action_map::update</code></a> takes it without knowing, and <strong>not one character of Lesson <a href="../lessons/05-10-input-mapping.html">5.10</a>'s map changed</strong> — which is the difference between depending on a shape and depending on a type. Had <code>update</code> taken a <code>const input&amp;</code>, the only ways in would have been an <code>if</code> inside the map (the map learning about UI) or a copy of <a href="core-input.html#input"><code>input</code></a> with fields cleared (a second source of truth about the keyboard).</p>
@@ -150,7 +150,7 @@ actions_.update(gate_);</code></pre>
 <h2 id="part-4">The map</h2>
 
 <section class="api-i"><h3 id="action_map">action_map</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-actions.html#action_map">action_map</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> action_map</code></pre>
 <p>Declared actions, their bindings, and this frame's values.</p>
 <p><strong>Not a singleton, and not owned by the engine.</strong> It is a value: a program holds one, a two-player game holds two, and a game that wants per-entity input puts one in a component and lets <code>view&lt;player_input&gt;</code> find it. That is the same argument <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> made in Lesson <a href="../lessons/05-05-asset-system.html">5.5</a> and <a href="ecs-registry.html#registry"><code>registry</code></a> in 5.8, and it is the reason none of them is reachable through a global — the engine does not know how many of a thing a game needs, so it declines to decide.</p>
 <p>**The per-frame contract is <a href="core-input.html#input"><code>input</code></a>'s, one layer up**, and it is the same contract for the same reason (Lesson <a href="../lessons/01-02-input-state-vs-events.html">1.2</a>):</p>

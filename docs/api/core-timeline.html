@@ -56,55 +56,55 @@ engine::timeline::save(&quot;frame.json&quot;);   // drop it on https://ui.perfe
 <p>THREADS. Each writes into a buffer of its own, and nobody waits for anybody (<a href="../lessons/09-03-multithreading.html">9.3</a>). <a href="core-timeline.html#start"><code>start</code></a>, <a href="core-timeline.html#stop"><code>stop</code></a>, <a href="core-timeline.html#save"><code>save</code></a> and the questions are for one thread, the one that wants to know.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="event">event</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-timeline.html#event">event</a></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> event</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>One zone that has ended.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="event-name"><span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="event-begin">Uint64 begin = 0</span>
-<span id="event-end">Uint64 end = 0</span></code></pre><div class="api-doc"><p>nanoseconds, SDL_GetTicksNS</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="event-name"><span class="api-k">const</span> <span class="api-k">char</span>* name = <span class="api-k">nullptr</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="event-begin">Uint64 begin = 0</span></code></pre><div class="api-doc"><p>nanoseconds, SDL_GetTicksNS</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="event-end">Uint64 end = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="start">start, stop</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-timeline.html#start">start</a>(std::size_t events_per_thread = std::size_t{1} &lt;&lt; 16)
-<span id="stop"><span class="api-k">void</span> <a href="core-timeline.html#stop">stop</a>()</span></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> start(std::size_t events_per_thread = std::size_t{1} &lt;&lt; 16)
+<span id="stop"><span class="api-k">void</span> stop()</span></code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>Forget what was recorded, and record. Each thread has room for <code>events_per_thread</code>; what does not fit is counted and not kept.</p>
 </section>
 <section class="api-i"><h3 id="name_this_thread">name_this_thread</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-timeline.html#name_this_thread">name_this_thread</a>(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> name_this_thread(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>What this thread is called in the picture. The job system names its own.</p>
 </section>
 <section class="api-i"><h3 id="lane">lane</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-timeline.html#lane">lane</a></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> lane</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>What one thread did. Its events are in the order they ENDED, so a zone comes after those in it.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="lane-thread">std::string thread</span>
 <span id="lane-events">std::span&lt;<span class="api-k">const</span> <a href="core-timeline.html#event">event</a>&gt; events</span>
 <span id="lane-lost">std::size_t lost = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="lanes">lanes</h3>
-<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#lane">lane</a>&gt; <a href="core-timeline.html#lanes">lanes</a>()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#lane">lane</a>&gt; lanes()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>Everything that has been recorded. The spans are good until the next <a href="core-timeline.html#start"><code>start</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="total">total</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-timeline.html#total">total</a></code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> total</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>All zones of one name on all threads.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="total-name"><span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="total-name"><span class="api-k">const</span> <span class="api-k">char</span>* name = <span class="api-k">nullptr</span></span>
 <span id="total-count"><span class="api-k">int</span> count = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="total-whole">Uint64 whole = 0</span></code></pre><div class="api-doc"><p>nanoseconds, with what is inside</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="total-self">Uint64 self = 0</span>
-<span id="total-longest">Uint64 longest = 0</span></code></pre><div class="api-doc"><p>and without</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="total-self">Uint64 self = 0</span></code></pre><div class="api-doc"><p>and without</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="total-longest">Uint64 longest = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="totals">totals</h3>
-<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#total">total</a>&gt; <a href="core-timeline.html#totals">totals</a>()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code>std::vector&lt;<a href="core-timeline.html#total">total</a>&gt; totals()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>The totals, by <code>self</code>, the largest first: the place to look.</p>
 </section>
 <section class="api-i"><h3 id="save">save</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-timeline.html#save">save</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> save(<span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>Write the Chrome trace format, which ui.perfetto.dev and chrome://tracing open.</p>
 </section>
 <section class="api-i"><h3 id="recording">recording</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-timeline.html#recording">recording</a>()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> recording()</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>True between <a href="core-timeline.html#start"><code>start</code></a> and <a href="core-timeline.html#stop"><code>stop</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="add">add</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-timeline.html#add">add</a>(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, Uint64 begin)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> add(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, Uint64 begin)</code></pre><p class="api-space">in <code>engine::timeline</code></p>
 <p>For what is not a scope: a zone from <code>begin</code> (nanoseconds, SDL_GetTicksNS) until now.</p>
 </section>
 <section class="api-i"><h3 id="zone">zone</h3>

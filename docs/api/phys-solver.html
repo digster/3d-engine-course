@@ -79,7 +79,7 @@
 <h2 id="part-1">Materials</h2>
 
 <section class="api-i"><h3 id="contact_material">contact_material</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#contact_material">contact_material</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> contact_material</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How a pair of surfaces behaves when they meet.</strong> Two numbers.</p>
 <p>Both are dimensionless and both are ratios, which is why neither carries a unit and why neither depends on the mass, the speed or the scale of the scene — at least in the model. Reality is less tidy and §6 says where.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_material-restitution"><span class="api-k">float</span> restitution = 0.0f</span></code></pre><div class="api-doc"><p>The <strong>coefficient of restitution</strong>, <code>e</code>: the fraction of the approach speed that comes back as separation speed.</p>
@@ -90,7 +90,7 @@
 <p><strong>This engine has ONE coefficient, not two.</strong> Real surfaces have a static coefficient slightly above the sliding one, which is why a heavy box lurches when it finally gives — see <a href="phys-solver.html#solver_config"><code>solver_config::friction</code></a> for the reason a single number is the right call here anyway.</p></div></div>
 </section>
 <section class="api-i"><h3 id="combine_rule">combine_rule</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-solver.html#combine_rule">combine_rule</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> combine_rule : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>How two per-body materials become one pair material.</p>
 <p>There is no physically correct answer — see the file header — so this is a named convention rather than a derivation, and the name is in the call so that a reader knows a choice was made.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="combine_rule-geometric_mean">geometric_mean</span></code></pre><div class="api-doc"><p><code>sqrt(a*b)</code>. <strong>Box2D's rule for friction, and what this engine does NOT use</strong> — see <code>minimum</code> below, and §8. The others differ again: Bullet multiplies the two coefficients, and PhysX averages them by default.</p>
@@ -106,11 +106,11 @@
 <p><code>&quot;geometric mean&quot;</code>, <code>&quot;minimum&quot;</code>, <code>&quot;maximum&quot;</code>, <code>&quot;average&quot;</code>.</p>
 </section>
 <section class="api-i"><h3 id="combine">combine</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#combine">combine</a>(<span class="api-k">float</span> a, <span class="api-k">float</span> b, <a href="phys-solver.html#combine_rule">combine_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> combine(<span class="api-k">float</span> a, <span class="api-k">float</span> b, <a href="phys-solver.html#combine_rule">combine_rule</a> rule)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Apply a <a href="phys-solver.html#combine_rule"><code>combine_rule</code></a> to two numbers. Exposed because §8 sweeps it against published coefficients, and because a material system in Module 9 will want the same rule for its own fields.</p>
 </section>
 <section class="api-i"><h3 id="combine_material">combine_material</h3>
-<pre class="api-sig"><code><a href="phys-solver.html#contact_material">contact_material</a> <a href="phys-solver.html#combine_material">combine_material</a>(
+<pre class="api-sig"><code><a href="phys-solver.html#contact_material">contact_material</a> combine_material(
     <a href="phys-solver.html#contact_material">contact_material</a> a,
     <a href="phys-solver.html#contact_material">contact_material</a> b,
     <a href="phys-solver.html#combine_rule">combine_rule</a> restitution_rule = combine_rule::minimum,
@@ -122,7 +122,7 @@
 <h2 id="part-2">Friction models</h2>
 
 <section class="api-i"><h3 id="friction_model">friction_model</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-solver.html#friction_model">friction_model</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> friction_model : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How the tangential impulse is clipped to Coulomb's limit.</strong></p>
 <p>Coulomb's condition is <code>|j_t| &lt;= mu * j_n</code> with <code>j_t</code> a two-dimensional vector in the contact plane, so the admissible set is a DISC of radius <code>mu*j_n</code>, and stacking that disc over the normal axis is where the phrase "friction cone" comes from. The two implementations differ in whether they respect that the set is round.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="friction_model-none">none</span></code></pre><div class="api-doc"><p>No tangential impulse at all. Everything slides on everything, forever. Kept because it is the control for every friction measurement in §7 and §8, and because an ice level is a real thing.</p></div></div>
@@ -139,20 +139,20 @@
 <h2 id="part-3">The geometry of one contact</h2>
 
 <section class="api-i"><h3 id="tangent_basis">tangent_basis</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-solver.html#tangent_basis">tangent_basis</a>(<a href="math-vec3.html#vec3">vec3</a> n, <a href="math-vec3.html#vec3">vec3</a>&amp; t1, <a href="math-vec3.html#vec3">vec3</a>&amp; t2)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> tangent_basis(<a href="math-vec3.html#vec3">vec3</a> n, <a href="math-vec3.html#vec3">vec3</a>&amp; t1, <a href="math-vec3.html#vec3">vec3</a>&amp; t2)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**Two unit vectors spanning the plane perpendicular to <code>n</code>.**</p>
 <p>There is no canonical answer — 3.5 and <code>vec3.hpp</code> both say so: in three dimensions "perpendicular to this" names a whole circle of directions. Any orthonormal pair will do, PROVIDED the choice is continuous enough not to spin as the normal wobbles, and PROVIDED it never degenerates when <code>n</code> happens to line up with whatever reference axis the construction uses.</p>
 <p>The implementation is the standard branch on the smallest component of <code>n</code>, which guarantees the cross product it takes is never near-parallel: the worst case is a normal at 45 degrees to two axes, where the seed axis is still 54.7 degrees away. §7 measures the worst orthonormality error over a million directions.</p>
 <p>**Under <a href="phys-solver.html#friction_model"><code>friction_model::cone</code></a> the choice of basis cannot affect the answer**, because a disc is round; under <code>box</code> it decides which directions get 41% more friction. That asymmetry is the cleanest statement of what the box model gets wrong, and §7 measures it by rotating the basis and watching the physics change.</p>
 </section>
 <section class="api-i"><h3 id="contact_velocity">contact_velocity</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="phys-solver.html#contact_velocity">contact_velocity</a>(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> world_point)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> contact_velocity(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> world_point)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The world-space velocity of <code>b</code>'s material point at <code>world_point</code>, **relative to <code>a</code>'s**.</p>
 <pre class="api-as-is"><code>(v_b + omega_b x r_b) - (v_a + omega_a x r_a)</code></pre>
 <p><a href="phys-rigid_body.html#point_velocity"><code>point_velocity</code></a> from 8.2 is each half. The sign convention follows <a href="phys-manifold.html#contact_manifold"><code>contact_manifold::normal</code></a>, which points from <code>a</code> toward <code>b</code>: so <a href="math-vec2.html#dot"><code>dot(contact_velocity(...), normal)</code></a> is NEGATIVE when the two are approaching, positive when separating, and zero at a resting contact. Get the sign backwards and every contact in the scene sucks instead of pushing, which is a memorable ten minutes.</p>
 </section>
 <section class="api-i"><h3 id="effective_mass">effective_mass</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#effective_mass">effective_mass</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> effective_mass(
     <span class="api-k">float</span> inv_mass_a,
     <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inv_inertia_a,
     <a href="math-vec3.html#vec3">vec3</a> r_a,
@@ -170,7 +170,7 @@
 <p><strong>Returns zero when both bodies are immovable</strong>, rather than an infinity: two static bodies overlapping is a level-design bug and the solver's job is to apply no impulse, which <code>0 * anything</code> does without a branch. That is <code>inv_mass = 0</code> doing the same work <a href="../lessons/08-02-forces-and-bodies.html">8.2</a> §3 chose it for.</p>
 </section>
 <section class="api-i"><h3 id="effective_mass-2">effective_mass</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#effective_mass">effective_mass</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> effective_mass(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="math-vec3.html#vec3">vec3</a> r_a,
@@ -182,7 +182,7 @@
 <h2 id="part-4">Position correction — Lesson 8.10</h2>
 
 <section class="api-i"><h3 id="position_correction">position_correction</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-solver.html#position_correction">position_correction</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> position_correction : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How the solver repairs penetration that has already happened.</strong></p>
 <p>Iterating the velocity solve to convergence fixes one of 8.9's two failures and cannot touch the other. A converged solve leaves the relative normal velocity at zero, which means <em>the overlap stops growing</em> — it says nothing at all about the overlap the contact ARRIVED with, and a crate arriving at 3.6 m/s at 60 Hz arrives up to 60 mm deep however many passes you make. <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §6 measures that depth moving by <strong>3%</strong> across a sixty-four-fold range of iteration count while the residual moves by six orders of magnitude.</p>
 <p>Position error is not velocity error, so it needs its own machinery.</p>
@@ -202,7 +202,7 @@
 <h2 id="part-5">Configuration</h2>
 
 <section class="api-i"><h3 id="solver_config">solver_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#solver_config">solver_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> solver_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Knobs. Every default is something 8.9 or 8.10 measured.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="solver_config-friction"><a href="phys-solver.html#friction_model">friction_model</a> friction = friction_model::cone</span></code></pre><div class="api-doc"><p>Which Coulomb clip to use. Defaults to the cone; see <a href="phys-solver.html#friction_model"><code>friction_model</code></a>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="solver_config-restitution_threshold"><span class="api-k">float</span> restitution_threshold = 1.0f</span></code></pre><div class="api-doc"><p><strong>Below this approach speed, restitution is switched off.</strong> Metres per second. 1.0 is Box2D's default; Bullet ships 0.2, and PhysX 0.2 times its speed scale, 2 m/s at the defaults. Every engine has one; no two agree.</p>
@@ -237,7 +237,7 @@
 <h2 id="part-6">A prepared contact</h2>
 
 <section class="api-i"><h3 id="contact_constraint">contact_constraint</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#contact_constraint">contact_constraint</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> contact_constraint</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>One contact point, with everything that does not change during the solve computed once.</p>
 <p>The split between this and <a href="phys-manifold.html#contact_point"><code>contact_point</code></a> is the split between GEOMETRY and SOLVING. A <a href="phys-manifold.html#contact_point"><code>contact_point</code></a> says where the surfaces touch and how deep; a <a href="phys-solver.html#contact_constraint"><code>contact_constraint</code></a> says what an impulse there would do, which depends on both bodies' masses, inertia tensors and lever arms. 8.10 will call the solve many times against one prepare, so anything constant across iterations belongs here — and the orientation does not change during a solve, so the inertia tensors and therefore all three effective masses are constant.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-r_a"><a href="math-vec3.html#vec3">vec3</a> r_a{}</span>
@@ -250,7 +250,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-target_normal_velocity"><span class="api-k">float</span> target_normal_velocity = 0.0f</span></code></pre><div class="api-doc"><p><strong>The relative normal velocity this point should have after solving.</strong></p>
 <p>Zero for a resting or slow contact, <code>-e * approach_speed</code> for a bouncy one. Folding restitution into a target velocity rather than into a second equation is what lets non-penetration and bounce share one solve, and it is the reason <code>e</code> never appears in <a href="phys-solver.html#solve_contacts"><code>solve_contacts</code></a>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-initial_normal_velocity"><span class="api-k">float</span> initial_normal_velocity = 0.0f</span></code></pre><div class="api-doc"><p>The relative normal velocity at prepare time, before anything was applied. Negative when approaching. Instrumentation, and what §5 checks the post-solve velocity against.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-separation"><span class="api-k">float</span> <a href="phys-collide.html#separation">separation</a> = 0.0f</span></code></pre><div class="api-doc"><p><strong>How far apart the two surfaces are at this point</strong>, in metres, signed: negative is overlap. Lesson <a href="../lessons/08-10-sequential-impulses.html">8.10</a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-separation"><span class="api-k">float</span> separation = 0.0f</span></code></pre><div class="api-doc"><p><strong>How far apart the two surfaces are at this point</strong>, in metres, signed: negative is overlap. Lesson <a href="../lessons/08-10-sequential-impulses.html">8.10</a>.</p>
 <p><code>-contact_point::depth</code>, and the sign flip is not bookkeeping. The velocity solve's unknown is a <em>rate</em> and its target is zero; the position solve's unknown is a <em>displacement</em> and its target is the separation, so the two solves want the same quantity with opposite conventions and one of them has to be written down. Separation is the one every joint in 8.11 will also want, because a joint's error is a displacement that can be either sign, and a contact is the special case that only pushes.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-bias"><span class="api-k">float</span> bias = 0.0f</span></code></pre><div class="api-doc"><p><strong>The velocity Baumgarte adds to this point's target</strong>, m/s, <code>&gt;= 0</code>.</p>
 <p><code>min(beta*max(0, -separation - slop)/h, max_correction_speed)</code>, computed once in <a href="phys-solver.html#prepare_contacts"><code>prepare_contacts</code></a> and zero under the other two corrections. It is kept apart from <code>target_normal_velocity</code> rather than folded into it so that <a href="phys-solver.html#solve_report"><code>solve_report</code></a> can tell a real target from a made-up one — and because the made-up one is the part that adds energy, which is a thing an instrument should be able to point at.</p></div></div>
@@ -260,14 +260,14 @@
 <div class="api-m"><pre class="api-sig"><code><span id="contact_constraint-sliding"><span class="api-k">bool</span> sliding = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Friction reached Coulomb's limit at this point — the surfaces are SLIDING rather than gripping. Instrumentation, and the thing a character controller in 8.13 will want to ask.</p></div></div>
 </section>
 <section class="api-i"><h3 id="contact_batch">contact_batch</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#contact_batch">contact_batch</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> contact_batch</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Every prepared contact of one manifold, plus the per-body quantities they share.</p>
 <p><strong>The per-body fields are a hoist, and it is the hoist that matters.</strong> <a href="phys-rigid_body.html#world_inv_inertia"><code>world_inv_inertia</code></a> is a basis change — two 3x3 products — and a four-point manifold asks for the tensor twelve times if each <a href="phys-solver.html#effective_mass"><code>effective_mass</code></a> call recomputes it. Computing it twice per manifold instead of twenty-four times is §13's measurement and it is not small.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_batch-points"><a href="phys-solver.html#contact_constraint">contact_constraint</a> points[<a href="phys-manifold.html#k_max_clip_points">k_max_clip_points</a>]</span>
 <span id="contact_batch-count"><span class="api-k">int</span> count = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_batch-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>The manifold's normal, from <code>a</code> toward <code>b</code>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_batch-tangent"><a href="math-vec3.html#vec3">vec3</a> tangent[2] = {}</span></code></pre><div class="api-doc"><p>The shared tangent basis. One basis for the whole manifold, not one per point: every point shares the normal, so every point shares the plane.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="contact_batch-material"><a href="phys-solver.html#contact_material">contact_material</a> <a href="gfx-material.html#material">material</a>{}</span></code></pre><div class="api-doc"><p>The pair material, already combined.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="contact_batch-material"><a href="phys-solver.html#contact_material">contact_material</a> material{}</span></code></pre><div class="api-doc"><p>The pair material, already combined.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_batch-restitution_used"><span class="api-k">float</span> restitution_used = 0.0f</span></code></pre><div class="api-doc"><p>The restitution actually used, after <code>restitution_threshold</code> had its say. Zero on most frames of most contacts, which is the point of the threshold.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_batch-inv_mass_a"><span class="api-k">float</span> inv_mass_a = 0.0f</span>
 <span id="contact_batch-inv_mass_b"><span class="api-k">float</span> inv_mass_b = 0.0f</span>
@@ -275,7 +275,7 @@
 <span id="contact_batch-inv_inertia_b"><a href="math-mat3.html#mat3">mat3</a> inv_inertia_b{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="solve_report">solve_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#solve_report">solve_report</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> solve_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What a solve did. Instrumentation, in the shape 3.10 fixed and every physics header since has followed.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="solve_report-normal_impulse"><span class="api-k">float</span> normal_impulse = 0.0f</span></code></pre><div class="api-doc"><p>Total normal impulse applied, newton-seconds. For a body resting under gravity this converges on <code>m*g*h</code> per step, which is a useful sanity check with a closed form attached.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="solve_report-friction_impulse"><span class="api-k">float</span> friction_impulse = 0.0f</span></code></pre><div class="api-doc"><p>Total tangential impulse applied, newton-seconds, as a magnitude.</p></div></div>
@@ -287,7 +287,7 @@
 <h2 id="part-7">The solve</h2>
 
 <section class="api-i"><h3 id="prepare_contacts">prepare_contacts</h3>
-<pre class="api-sig"><code><a href="phys-solver.html#contact_batch">contact_batch</a> <a href="phys-solver.html#prepare_contacts">prepare_contacts</a>(
+<pre class="api-sig"><code><a href="phys-solver.html#contact_batch">contact_batch</a> prepare_contacts(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <span class="api-k">const</span> <a href="phys-manifold.html#contact_manifold">contact_manifold</a>&amp; m,
@@ -298,13 +298,13 @@
 <p>Note what decides the restitution: the relative normal velocity NOW, minus <a href="phys-solver.html#solver_config"><code>solver_config::restitution_bias</code></a>, compared against <a href="phys-solver.html#solver_config"><code>solver_config::restitution_threshold</code></a>. Both corrections are about the same thing — the velocity a contact "arrived with" is not the velocity it has when the solver looks at it — and §6 measures them separately.</p>
 </section>
 <section class="api-i"><h3 id="warm_start_contacts">warm_start_contacts</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-solver.html#warm_start_contacts">warm_start_contacts</a>(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> warm_start_contacts(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Apply the impulses the batch inherited, once.</strong> Warm starting.</p>
 <p><a href="phys-solver.html#prepare_contacts"><code>prepare_contacts</code></a> seeds each constraint's accumulators from the manifold when <a href="phys-solver.html#solver_config"><code>solver_config::warm_start</code></a> is set; this function puts those impulses into the bodies, so that the solve below begins from the velocity the scene would have if last frame's answer were still right. On a settled stack it is.</p>
 <p><strong>IT IS A ONCE-PER-STEP CALL AND NOT A ONCE-PER-ITERATION ONE</strong>, which is why it is not inside <a href="phys-solver.html#solve_contacts"><code>solve_contacts</code></a>. The first draft of this file did put it there, and with sixteen iterations the inherited impulse was applied sixteen times: a crate dropped on a 20-degree ramp slid <strong>810 mm</strong> down a slope it should have gripped. The symptom did not look like "warm starting is applied too often" — it looked like friction had stopped working, because the spurious normal impulses had launched the crate off the surface.</p>
 </section>
 <section class="api-i"><h3 id="solve_contacts">solve_contacts</h3>
-<pre class="api-sig"><code><a href="phys-solver.html#solve_report">solve_report</a> <a href="phys-solver.html#solve_contacts">solve_contacts</a>(
+<pre class="api-sig"><code><a href="phys-solver.html#solve_report">solve_report</a> solve_contacts(
     <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch,
@@ -320,7 +320,7 @@
 <p>Separate from <a href="phys-solver.html#solve_contacts"><code>solve_contacts</code></a> because 8.10 iterates the solve and writes back once, and because a caller that is not warm starting has no reason to touch the manifold at all.</p>
 </section>
 <section class="api-i"><h3 id="resolve_contact">resolve_contact</h3>
-<pre class="api-sig"><code><a href="phys-solver.html#solve_report">solve_report</a> <a href="phys-solver.html#resolve_contact">resolve_contact</a>(
+<pre class="api-sig"><code><a href="phys-solver.html#solve_report">solve_report</a> resolve_contact(
     <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="phys-manifold.html#contact_manifold">contact_manifold</a>&amp; m,
@@ -332,14 +332,14 @@
 <h2 id="part-8">The position solve — Lesson 8.10</h2>
 
 <section class="api-i"><h3 id="prepare_bias">prepare_bias</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-solver.html#prepare_bias">prepare_bias</a>(<a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch, <span class="api-k">float</span> h, <span class="api-k">const</span> <a href="phys-solver.html#solver_config">solver_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> prepare_bias(<a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch, <span class="api-k">float</span> h, <span class="api-k">const</span> <a href="phys-solver.html#solver_config">solver_config</a>&amp; cfg = {})</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Compute each point's correction bias</strong>, which is the one prepared quantity that depends on how long the step is.</p>
 <pre class="api-as-is"><code>bias = min(beta * max(0, depth - slop) / h, max_correction_speed)</code></pre>
 <p>A velocity, in m/s, and the same number for both corrections — what differs is <em>which</em> velocity it is applied to. Under <code>baumgarte</code> it is added to the real target in <a href="phys-solver.html#solve_contacts"><code>solve_contacts</code></a>; under <code>split_impulse</code> it is the target of <a href="phys-solver.html#solve_positions"><code>solve_positions</code></a> and never touches a real velocity. Under <code>none</code> it is zero.</p>
 <p>**It is separate from <a href="phys-solver.html#prepare_contacts"><code>prepare_contacts</code></a> because <a href="phys-solver.html#prepare_contacts"><code>prepare_contacts</code></a> does not know <code>h</code> and should not.** Everything else it computes — lever arms, effective masses, the restitution target — is a fact about the contact at an instant; this is a fact about the contact <em>and the schedule</em>. Separating them keeps 8.9's signature, and names the dependency instead of hiding it in a config struct where a stale value would silently mis-scale every correction in the scene.</p>
 </section>
 <section class="api-i"><h3 id="solve_positions">solve_positions</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#solve_positions">solve_positions</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> solve_positions(
     <a href="phys-solver.html#contact_batch">contact_batch</a>&amp; batch,
     <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pa,
     <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pb,
@@ -351,7 +351,7 @@
 <p>Returns the largest remaining penetration over the batch, in metres, so a caller can stop iterating when it is under the slop.</p>
 </section>
 <section class="api-i"><h3 id="apply_pseudo_velocity">apply_pseudo_velocity</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-solver.html#apply_pseudo_velocity">apply_pseudo_velocity</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> apply_pseudo_velocity(
     <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; p,
     <span class="api-k">float</span> h,
@@ -362,17 +362,17 @@
 <h2 id="part-9">Islands — Lesson 8.10</h2>
 
 <section class="api-i"><h3 id="contact_pair">contact_pair</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#contact_pair">contact_pair</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> contact_pair</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One manifold, with the two bodies it belongs to.</strong> The solver's input.</p>
 <p>A deliberately thin record: the solver needs the bodies' <em>indices</em> (to find them in the world's array, and to build the contact graph), a pointer to the manifold (to seed the warm start from and to write the impulses back into), and the pair material.</p>
 <p><code>manifold</code> is a pointer into the caller's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a>, which must outlive the step. It is a pointer and not a copy because the write-back is the entire mechanism of warm starting: the impulses this step computes are next step's initial guess, and they get there by living in the cache.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="contact_pair-body_a">std::uint32_t body_a = 0</span>
 <span id="contact_pair-body_b">std::uint32_t body_b = 0</span>
 <span id="contact_pair-manifold"><a href="phys-manifold.html#contact_manifold">contact_manifold</a>* manifold = <span class="api-k">nullptr</span></span>
-<span id="contact_pair-material"><a href="phys-solver.html#contact_material">contact_material</a> <a href="gfx-material.html#material">material</a>{}</span></code></pre></div>
+<span id="contact_pair-material"><a href="phys-solver.html#contact_material">contact_material</a> material{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="joint_pair">joint_pair</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#joint_pair">joint_pair</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_pair</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One joint, with the two bodies it belongs to.</strong> Lesson <a href="../lessons/08-11-constraints-and-joints.html">8.11</a>.</p>
 <p><a href="phys-solver.html#contact_pair"><code>contact_pair</code></a>'s twin, and for the same reasons: indices rather than pointers so the island graph is a set of integers, and a pointer to the caller's <code>joint</code> because the write-back into it is the whole mechanism of warm starting. The joint must outlive the step.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_pair-body_a">std::uint32_t body_a = 0</span>
@@ -380,7 +380,7 @@
 <span id="joint_pair-joint_ptr">joint* joint_ptr = <span class="api-k">nullptr</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="island">island</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#island">island</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> island</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A group of bodies that can only affect one another.</strong></p>
 <p>Two bodies are in the same island when a chain of contacts joins them. Everything in an island has to be solved together, because an impulse anywhere in it propagates everywhere in it; nothing in one island can influence another this step, by construction, which is what makes islands worth computing. Three things fall out:</p>
 <ol><li><strong>Sleeping becomes decidable.</strong> "Is this body quiet" is not a question you can answer about one body — the crate on top of the pile is quiet right up until the crate at the bottom is nudged. "Is this whole island quiet" is answerable, and it is the right question.</li><li><strong>The solve is parallelisable.</strong> Two islands share no body, so two threads can solve them with no synchronisation at all. Module 9's job system is where that is collected; the partition is here.</li><li><strong>Convergence is per-island.</strong> A residual of 1e-6 in a five-crate tower is not improved by iterating over the ten crates on the other side of the level, and an early-out can be taken island by island.</li></ol>
@@ -394,7 +394,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="island-sleeping"><span class="api-k">bool</span> sleeping = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Every body in it was quiet for long enough. Nothing in a sleeping island is integrated and none of its contacts are solved.</p></div></div>
 </section>
 <section class="api-i"><h3 id="build_islands">build_islands</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-solver.html#build_islands">build_islands</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> build_islands(
     std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> <a href="phys-solver.html#contact_pair">contact_pair</a>&gt; contacts,
     std::vector&lt;<span class="api-k">int</span>&gt;&amp; island_of)</code></pre><p class="api-space">in <code>engine::phys</code></p>
@@ -405,7 +405,7 @@
 <p>A body with no contacts at all (a projectile in flight) gets its own island of one. That is not a special case in the implementation and it is the right answer: a falling body is quiet nowhere and its island never sleeps.</p>
 </section>
 <section class="api-i"><h3 id="build_islands-2">build_islands</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-solver.html#build_islands">build_islands</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> build_islands(
     std::span&lt;<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> <a href="phys-solver.html#contact_pair">contact_pair</a>&gt; contacts,
     std::span&lt;<span class="api-k">const</span> <a href="phys-solver.html#joint_pair">joint_pair</a>&gt; joints,
@@ -418,7 +418,7 @@
 <h2 id="part-10">Sleeping — Lesson 8.10</h2>
 
 <section class="api-i"><h3 id="sleep_config">sleep_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#sleep_config">sleep_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> sleep_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>When a body counts as quiet, and for how long it has to stay that way.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="sleep_config-enabled"><span class="api-k">bool</span> enabled = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Off puts nothing to sleep and wakes nothing. The control for <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §10, and the switch to reach for when a physics bug looks like "things stop reacting" — half of those are a waking rule with a hole in it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="sleep_config-linear_threshold"><span class="api-k">float</span> linear_threshold = 0.05f</span></code></pre><div class="api-doc"><p>Metres per second. 0.05 is 5 cm/s, which is 0.8 mm per frame at 60 Hz.</p>
@@ -430,7 +430,7 @@
 <p>It is also why <a href="phys-rigid_body.html#wake"><code>wake</code></a> resets it rather than only clearing the flag, and <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §10 measures the difference in the one case that shows it: a body woken and then left alone falls asleep again after <strong>30 frames</strong> with the reset and after <strong>1</strong> without it — a body woken so that gameplay can act on it next frame, asleep again before gameplay gets there.</p></div></div>
 </section>
 <section class="api-i"><h3 id="wake_islands">wake_islands</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-solver.html#wake_islands">wake_islands</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> wake_islands(
     std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> std::uint32_t&gt; island_bodies,
     std::span&lt;<a href="phys-solver.html#island">island</a>&gt; islands)</code></pre><p class="api-space">in <code>engine::phys</code></p>
@@ -439,7 +439,7 @@
 <p>Returns how many islands are asleep and will therefore be skipped.</p>
 </section>
 <section class="api-i"><h3 id="wake_touched_by_kinematic">wake_touched_by_kinematic</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-solver.html#wake_touched_by_kinematic">wake_touched_by_kinematic</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> wake_touched_by_kinematic(
     std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> <a href="phys-solver.html#contact_pair">contact_pair</a>&gt; contacts,
     std::span&lt;<span class="api-k">const</span> <a href="phys-solver.html#joint_pair">joint_pair</a>&gt; joints,
@@ -450,7 +450,7 @@
 <p>Returns how many bodies it woke.</p>
 </section>
 <section class="api-i"><h3 id="update_sleep">update_sleep</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-solver.html#update_sleep">update_sleep</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> update_sleep(
     std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies,
     std::span&lt;<span class="api-k">const</span> std::uint32_t&gt; island_bodies,
     std::span&lt;<a href="phys-solver.html#island">island</a>&gt; islands,
@@ -467,7 +467,7 @@
 <h2 id="part-11">The solver — Lesson 8.10</h2>
 
 <section class="api-i"><h3 id="solver_stats">solver_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-solver.html#solver_stats">solver_stats</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> solver_stats</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What one <a href="phys-solver.html#contact_solver"><code>contact_solver::solve</code></a> did. Instrumentation, in 3.10's shape.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="solver_stats-manifolds"><span class="api-k">int</span> manifolds = 0</span>
 <span id="solver_stats-solved_manifolds"><span class="api-k">int</span> solved_manifolds = 0</span></code></pre><div class="api-doc"><p>Manifolds handed in, and how many were actually solved — the difference is the ones in sleeping islands, which is the saving, as a number.</p></div></div>
@@ -490,7 +490,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="solver_stats-kinematic_wakes"><span class="api-k">int</span> kinematic_wakes = 0</span></code></pre><div class="api-doc"><p>Bodies woken this step because a moving kinematic body touched them. Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>; see <a href="phys-solver.html#wake_touched_by_kinematic"><code>wake_touched_by_kinematic</code></a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="constraint_solver">constraint_solver</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="phys-solver.html#constraint_solver">constraint_solver</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> constraint_solver</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The sequential-impulse solver: every contact and every joint in the world, iterated.</strong></p>
 <p>Named <a href="phys-solver.html#contact_solver"><code>contact_solver</code></a> in Lesson <a href="../lessons/08-10-sequential-impulses.html">8.10</a>, when contacts were all it held; the alias below keeps that name compiling. Lesson <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> added joints, and a class that holds a hinge is not a contact solver.</p>
 <p>Four calls per step, in order:</p>
@@ -501,13 +501,13 @@
 <ul><li>warm starting <strong>once per step, outside the iteration loop</strong> — 8.9's scar, and applying it per iteration slid a crate 810 mm down a slope it should have gripped;</li><li>all velocity iterations <strong>before any position iteration</strong>, because the position pass reads separations that the velocity pass is about to make stale, and interleaving them spends corrections on a geometry that is still moving;</li><li><strong>waking before the solve and the sleep TEST after it</strong> — two different things that read like one. Waking has to be early, or an island that has just acquired a moving neighbour is skipped on the frame it most needs solving. The test has to be late, because before the solve every resting body in the scene is travelling at <code>g*h</code> and nothing would ever qualify. <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §10 measures 0 of 100 against 96 of 100.</li></ul>
 <p><strong>It keeps its scratch between steps.</strong> <code>begin</code> clears the arrays without releasing them, so a scene of a fixed size allocates in its first step and never again — the same contract 8.8's <a href="phys-broadphase.html#uniform_grid"><code>uniform_grid</code></a> makes, for the same reason, and <code>clear</code> is how a level change gets the memory back.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-begin"><span class="api-k">void</span> begin(std::span&lt;<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&gt; bodies)</span></code></pre><div class="api-doc"><p>Begin a step over these bodies. The span is retained until <code>solve</code> returns and the bodies must not move in memory in between — which is exactly the guarantee <a href="phys-rigid_body.html#body_world"><code>body_world::bodies()</code></a> makes for the duration of a step in which nothing is added or removed.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-add"><span class="api-k">void</span> <a href="core-timeline.html#add">add</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-add"><span class="api-k">void</span> add(
     std::uint32_t body_a,
     std::uint32_t body_b,
     <a href="phys-manifold.html#contact_manifold">contact_manifold</a>&amp; m,
     <span class="api-k">const</span> <a href="phys-solver.html#contact_material">contact_material</a>&amp; <a href="gfx-material.html#material">material</a>)</span></code></pre><div class="api-doc"><p>Add one manifold. Ignored when it has no points.</p>
 <p><code>m</code> is retained by pointer and written back into at the end of <code>solve</code>. The two indices are indices into the span given to <code>begin</code>, which is what makes the contact graph cheap to build: an island is a set of integers, not a set of pointers.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-add-2"><span class="api-k">void</span> <a href="core-timeline.html#add">add</a>(std::uint32_t body_a, std::uint32_t body_b, joint&amp; j)</span></code></pre><div class="api-doc"><p>Add one joint between two bodies. Lesson <a href="../lessons/08-11-constraints-and-joints.html">8.11</a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-add-2"><span class="api-k">void</span> add(std::uint32_t body_a, std::uint32_t body_b, joint&amp; j)</span></code></pre><div class="api-doc"><p>Add one joint between two bodies. Lesson <a href="../lessons/08-11-constraints-and-joints.html">8.11</a>.</p>
 <p><code>j</code> is retained by pointer and written back into at the end of <code>solve</code>, exactly as a manifold is. A joint between two bodies neither of which can move is kept out of every island and never solved — a level-design bug reported by its absence, as for contacts.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-solve"><span class="api-k">const</span> <a href="phys-solver.html#solver_stats">solver_stats</a>&amp; solve(
     <span class="api-k">float</span> h,
@@ -521,34 +521,34 @@
 <div class="api-m"><pre class="api-sig"><code><span id="constraint_solver-joint_batches">std::span&lt;<span class="api-k">const</span> <a href="phys-constraint.html#joint_batch">joint_batch</a>&gt; joint_batches() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The prepared joints of the last <code>solve</code>, in the order they were added. Instrumentation: a demo draws the anchors from these, and 8.11's harness reads the residuals.</p></div></div>
 </section>
 <section class="api-i"><h3 id="contact_solver">contact_solver</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="phys-solver.html#contact_solver">contact_solver</a> = <a href="phys-solver.html#constraint_solver">constraint_solver</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">using</span> contact_solver = <a href="phys-solver.html#constraint_solver">constraint_solver</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**8.10's name for <a href="phys-solver.html#constraint_solver"><code>constraint_solver</code></a>**, kept so that code written against it — 8.10's demo and harness among it — compiles unchanged. New code should use the new name; the old one says less than the class does.</p>
 </section>
 <h2 id="part-12">Closed forms, for checking simulations against</h2>
 
 <section class="api-i"><h3 id="bounce_height">bounce_height</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#bounce_height">bounce_height</a>(<span class="api-k">float</span> drop_height, <span class="api-k">float</span> restitution, <span class="api-k">int</span> bounces)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> bounce_height(<span class="api-k">float</span> drop_height, <span class="api-k">float</span> restitution, <span class="api-k">int</span> bounces)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The height of the <code>n</code>-th bounce of a ball dropped from <code>drop_height</code> with coefficient of restitution <code>e</code>: <code>e^(2n) * h0</code>.</p>
 <p>Each bounce keeps <code>e</code> of the speed, energy goes as the square of speed, and height goes as energy. §6 measures ten of them.</p>
 </section>
 <section class="api-i"><h3 id="terminal_bounce_speed">terminal_bounce_speed</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#terminal_bounce_speed">terminal_bounce_speed</a>(<span class="api-k">float</span> restitution, <span class="api-k">float</span> gravity_step)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> terminal_bounce_speed(<span class="api-k">float</span> restitution, <span class="api-k">float</span> gravity_step)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The speed a ball's bounce converges on when restitution is applied to a velocity that already contains this step's gravity</strong>: <code>e*dv/(1 - e)</code>.</p>
 <p>The fixed point of <code>v -&gt; e*(v + dv)</code>. Solve it and the bounce neither grows nor decays, which is exactly the artifact: a ball that hops forever at a constant height. <code>dv</code> is <code>g*h</code>. Returns infinity at <code>e = 1</code>, correctly — a perfectly elastic ball under this bug gains <code>g*h</code> per bounce without limit.</p>
 <p>See <a href="phys-solver.html#solver_config"><code>solver_config::restitution_bias</code></a>, which is the fix, and §6, which measures the predicted hop against the simulated one.</p>
 </section>
 <section class="api-i"><h3 id="critical_slope_degrees">critical_slope_degrees</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#critical_slope_degrees">critical_slope_degrees</a>(<span class="api-k">float</span> friction)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> critical_slope_degrees(<span class="api-k">float</span> friction)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The steepest slope a body of friction <code>mu</code> sits still on, in degrees: <code>atan(mu)</code>.</p>
 <p>The entire physical content of <code>mu</code>, and the only statement about friction that contains no mass, no area and no speed. §8 bisects the engine's own behaviour against it.</p>
 </section>
 <section class="api-i"><h3 id="rolling_speed_fraction">rolling_speed_fraction</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#rolling_speed_fraction">rolling_speed_fraction</a>(<span class="api-k">float</span> inertia_coefficient)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> rolling_speed_fraction(<span class="api-k">float</span> inertia_coefficient)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The fraction of its initial speed a sliding body keeps when friction has spun it up into a roll: <code>1/(1 + c)</code>, where <code>c</code> is the inertia coefficient in <code>I = c*m*r^2</code> — 2/5 for a solid sphere, 2/3 for a shell.</p>
 <p>A sphere dropped spinning-free onto a floor at <code>v0</code> slides, and friction does two things at once: it slows the centre of mass and it spins the sphere up. When <code>v = omega*r</code> the sliding stops and friction has nothing left to act on. For a solid sphere the answer is <strong>5/7</strong>, independent of <code>mu</code> and of <code>g</code>, which is one of the prettier results in elementary mechanics: friction decides HOW LONG the transition takes and not where it ends up. §9 measures both halves.</p>
 </section>
 <section class="api-i"><h3 id="rolling_time">rolling_time</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#rolling_time">rolling_time</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> rolling_time(
     <span class="api-k">float</span> initial_speed,
     <span class="api-k">float</span> friction,
     <span class="api-k">float</span> gravity,
@@ -557,28 +557,28 @@
 <p>The half that does depend on <code>mu</code>, and the half that a 60 Hz simulation can get wrong by a step. §9 measures it.</p>
 </section>
 <section class="api-i"><h3 id="penalty_stiffness">penalty_stiffness</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#penalty_stiffness">penalty_stiffness</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> gravity, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> penalty_stiffness(<span class="api-k">float</span> mass, <span class="api-k">float</span> gravity, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The stiffness a penalty spring needs to hold <code>mass</code> kilograms at <code>penetration</code> metres of overlap under gravity <code>g</code>: <code>mass*g/penetration</code>, in N/m.</p>
 <p>§1's opening argument, as a function so that the table in the lesson can be regenerated rather than transcribed.</p>
 </section>
 <section class="api-i"><h3 id="penalty_omega">penalty_omega</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#penalty_omega">penalty_omega</a>(<span class="api-k">float</span> gravity, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> penalty_omega(<span class="api-k">float</span> gravity, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The oscillation rate of that spring, in rad/s: <code>sqrt(g/penetration)</code>.</p>
 <p><strong>The mass cancels</strong>, which is the whole problem: you cannot buy stability by making the crate heavier, and the allowed penetration alone decides the rate your simulation has to run at. Pair it with <a href="phys-integrate.html#max_stable_step"><code>max_stable_step</code></a> from 8.1.</p>
 </section>
 <section class="api-i"><h3 id="penalty_impact_stiffness">penalty_impact_stiffness</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#penalty_impact_stiffness">penalty_impact_stiffness</a>(<span class="api-k">float</span> mass, <span class="api-k">float</span> speed, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> penalty_impact_stiffness(<span class="api-k">float</span> mass, <span class="api-k">float</span> speed, <span class="api-k">float</span> penetration)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The stiffness a penalty spring needs to stop <code>mass</code> arriving at <code>speed</code> within <code>penetration</code> metres: <code>mass*speed^2/penetration^2</code>, in N/m.</p>
 <p><strong>The number that matters, and the one the static formula above hides.</strong> A spring tuned to hold a resting crate at 1 mm has no say at all in how far a MOVING one sinks: all the kinetic energy has to go into the spring, so the dynamic penetration is <code>speed*sqrt(mass/k)</code> and is set by the impact rather than by the weight. §1 measures a spring tuned for 1 mm of static sink letting the same crate 44 mm in at 2 m/s, and computes what stiffness the 1 mm really wanted — along with the rate that stiffness would demand, which is in the hundreds of hertz.</p>
 </section>
 <section class="api-i"><h3 id="arrival_depth">arrival_depth</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#arrival_depth">arrival_depth</a>(<span class="api-k">float</span> approach_speed, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> arrival_depth(<span class="api-k">float</span> approach_speed, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The DEEPEST penetration a contact can arrive with</strong>: <code>approach_speed * h</code> metres. Lesson <a href="../lessons/08-10-sequential-impulses.html">8.10</a>.</p>
 <p>A ceiling, and not an equality — <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §6 set out to claim the equality and the measurement refused it by up to 81%. <a href="phys-manifold.html#collide_manifold"><code>collide_manifold</code></a> reports nothing until the shapes actually overlap, so the first frame on which a contact exists is the frame <em>after</em> the body crossed the surface; but the body crossed it at some instant INSIDE a step, and how much of that step was left over depends on where it happened to be when the step began. Over 200 finely spaced drop heights the arrival depth is <strong>uniform on [0, v*h]</strong>: mean 0.49 of the ceiling, largest 0.97, smallest 0.002.</p>
 <p>The ceiling is what matters, because it is the number no velocity solve can repair and therefore the reason a position correction is separate machinery rather than a bigger iteration count. It is also the bound on how good <a href="phys-solver.html#position_correction"><code>position_correction::none</code></a> can be, and the reason a slow-moving scene does not need one at all: a crate lowered at 1 cm/s arrives 0.16 mm in.</p>
 </section>
 <section class="api-i"><h3 id="baumgarte_time_constant">baumgarte_time_constant</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-solver.html#baumgarte_time_constant">baumgarte_time_constant</a>(<span class="api-k">float</span> beta, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> baumgarte_time_constant(<span class="api-k">float</span> beta, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**How long a Baumgarte correction takes to remove <code>1 - 1/e</code> of an overlap**: <code>-h / ln(1 - beta)</code> seconds. Lesson <a href="../lessons/08-10-sequential-impulses.html">8.10</a>.</p>
 <p>Each step removes the fraction <code>beta</code> of whatever excess remains, so the depth decays geometrically as <code>(1 - beta)^n</code> — which is an exponential in disguise, with this as its time constant. At <code>beta = 0.2</code> and 60 Hz it is <strong>74.7 ms</strong>, which is the answer to "how fast does a stack settle" and is independent of the mass, the depth and the number of contacts.</p>
 <p>Returns infinity at <code>beta = 0</code> (nothing is corrected, ever) and zero at <code>beta = 1</code> (all of it in one step — see <a href="phys-solver.html#solver_config"><code>solver_config::baumgarte</code></a> for why that is not the setting you want). <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §7 measures it against the simulation at four values of beta and agrees to within one 16.67 ms step, which is the finest a measurement taken once a frame can be.</p>

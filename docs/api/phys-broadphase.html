@@ -62,7 +62,7 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <h2 id="part-1">What goes in, what comes out</h2>
 
 <section class="api-i"><h3 id="proxy">proxy</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#proxy">proxy</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> proxy</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One body, as the broadphase sees it: a world-space box and an index.</strong></p>
 <p>Not a shape, not a body, not a pointer to either. The broadphase's whole job is to be cheap, and the way it stays cheap is by knowing as little as possible: six floats and a number that means something to the caller. Give it a <code>rigid_body*</code> and it would be tempted to look inside one.</p>
 <p><code>index</code> is whatever the caller uses to name a body — an ECS entity's index, a slot in an array, a handle's index half (<a href="../lessons/05-04-handles.html">5.4</a>). The broadphase never dereferences it and never assumes it is contiguous or small; it only ever copies it into a pair and compares two of them for order.</p>
@@ -71,7 +71,7 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <span id="proxy-index">std::uint32_t index = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="broadphase_pair">broadphase_pair</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> broadphase_pair</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A candidate pair, **with <code>a &lt; b</code> always**.</p>
 <p>The ordering is what lets <a href="phys-manifold.html#pair_key"><code>pair_key(p.a, p.b)</code></a> index 8.7's <a href="phys-manifold.html#manifold_cache"><code>manifold_cache</code></a> and lets <a href="phys-manifold.html#collide_manifold"><code>collide_manifold</code></a> be called with the same shape as <code>a</code> every frame. See this file's header for what happens when it is not.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="broadphase_pair-a">std::uint32_t a = 0</span>
@@ -81,12 +81,12 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <h2 id="part-2">Tuning</h2>
 
 <section class="api-i"><h3 id="k_max_cells_per_proxy">k_max_cells_per_proxy</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-broadphase.html#k_max_cells_per_proxy">k_max_cells_per_proxy</a> = 4096</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_cells_per_proxy = 4096</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The upper bound on cells a single proxy may occupy before the grid gives up on it. See <a href="phys-broadphase.html#broadphase_config"><code>broadphase_config::max_cells_per_proxy</code></a>.</p>
 <p>4096 is 16³, so a proxy sixteen cells wide on every axis still grids. The number is a guard against pathology rather than a tuning knob, and §9 measures the cliff it is standing in front of: at a 1 m cell a 200 m ground plane wants <strong>80,802 cells for itself</strong>, nearly three times what a whole scene of two thousand crates wants, and it is alone in almost all of them.</p>
 </section>
 <section class="api-i"><h3 id="broadphase_config">broadphase_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_config">broadphase_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> broadphase_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How the grid is tuned, which is really one number.</strong></p>
 <div class="api-m"><pre class="api-sig"><code><span id="broadphase_config-cell_size"><span class="api-k">float</span> cell_size = 0.0f</span></code></pre><div class="api-doc"><p>Metres. **Zero means "choose one", via <a href="phys-broadphase.html#auto_cell_size"><code>auto_cell_size</code></a>.**</p>
 <p>The single decision that matters, and it is a genuine trade with a measurable minimum rather than a preference:</p>
@@ -103,7 +103,7 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <h2 id="part-3">What it did</h2>
 
 <section class="api-i"><h3 id="broadphase_stats">broadphase_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#broadphase_stats">broadphase_stats</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> broadphase_stats</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Where the frame went.</strong> Every field is a count the grid already had to keep, or one line to keep.</p>
 <p>This struct exists because of 3.10's rule and because a broadphase is the system in this engine where intuition is least reliable: the difference between a good cell size and a bad one is invisible in the output — the pair list is identical — and visible only here, in <code>entries</code> and <code>bucket_tests</code>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-proxies"><span class="api-k">int</span> proxies = 0</span></code></pre><div class="api-doc"><p>How many went in.</p></div></div>
@@ -122,7 +122,7 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="broadphase_stats-oversized_pairs"><span class="api-k">int</span> oversized_pairs = 0</span></code></pre><div class="api-doc"><p>Pairs that came from the oversized list rather than from the grid.</p></div></div>
 </section>
 <section class="api-i"><h3 id="grid_query_stats">grid_query_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> grid_query_stats</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What one query touched. Handed to a query by the caller who wants to know, so that two queries on two threads never write to the same place.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="grid_query_stats-cells"><span class="api-k">int</span> cells = 0</span></code></pre><div class="api-doc"><p>Cells looked up.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="grid_query_stats-entries"><span class="api-k">int</span> entries = 0</span></code></pre><div class="api-doc"><p>(proxy, cell) entries read out of their buckets.</p></div></div>
@@ -131,14 +131,14 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <h2 id="part-4">The reference</h2>
 
 <section class="api-i"><h3 id="brute_force_pairs">brute_force_pairs</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="phys-broadphase.html#brute_force_pairs">brute_force_pairs</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies, std::vector&lt;<a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">int</span> brute_force_pairs(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies, std::vector&lt;<a href="phys-broadphase.html#broadphase_pair">broadphase_pair</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Every pair whose boxes overlap, found by testing all of them.</strong></p>
 <p><code>n(n-1)/2</code> AABB tests, in index order, <code>a &lt; b</code>. This is here for three reasons and only the third is about production code:</p>
 <ol><li>It is the ORACLE. A broadphase is a thing that is allowed to be wrong, so the only way to check one is against something that cannot be. §3 runs both on every frame of a tumbling scene and asserts the grid's output contains this one's.</li><li>It is the BASELINE. "The grid is faster" is not a claim until there is a number it is faster than.</li><li>It is the RIGHT ANSWER BELOW SOME n, and the n is not small. An AABB overlap test is six comparisons with no memory traffic at all; a grid build touches every proxy twice and then chases a hash table. §10 measures the crossover on this engine, and it is not small: the grid does not start winning until <strong>around a hundred proxies</strong>.</li></ol>
 <p>Returns the number of pairs, which is also <code>out.size()</code>. <code>out</code> is cleared.</p>
 </section>
 <section class="api-i"><h3 id="auto_cell_size">auto_cell_size</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-broadphase.html#auto_cell_size">auto_cell_size</a>(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> auto_cell_size(std::span&lt;<span class="api-k">const</span> <a href="phys-broadphase.html#proxy">proxy</a>&gt; proxies)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A cell size chosen from the proxies: one and a half times the mean box's longest side.</strong></p>
 <p>The rule of thumb every source states is "about the size of an average object". §6 replaces the vague version with a two-term cost model — <code>a * entries + b * pair tests</code>, whose two constants are solved exactly from two rows of a sweep and come out the SAME on scenes of different density (<a href="../lessons/08-01-integrators.html">8.1</a> and 5.4 nanoseconds here) because they are properties of the machine rather than of the scene. Minimising it puts the optimum at <strong>2.13x</strong> the mean side on a sparse scene and <strong>1.32x</strong> on one four times denser.</p>
 <p>The optimum moves with density and the formula does not look at density, which sounds like a flaw and is a measurement: both wings of the cost curve are CUBIC in the cell size, so the minimum goes as the SIXTH ROOT of the crowd and barely moves. 1.5 sits between the two measured optima and is within a few percent of each.</p>
@@ -148,7 +148,7 @@ A BROADPHASE MAY NOT OMIT A PAIR THAT DOES.</code></pre>
 <h2 id="part-5">The grid</h2>
 
 <section class="api-i"><h3 id="uniform_grid">uniform_grid</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="phys-broadphase.html#uniform_grid">uniform_grid</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> uniform_grid</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A hashed uniform grid, rebuilt from scratch every frame.</strong></p>
 <p class="api-sub">Why hashed, and not an array of cells</p>
 <p>The obvious grid is a 3-D array indexed by cell coordinate. It needs the world's extent, and it allocates for every cell whether or not anything is in it: a 1 km world at a 1 m cell is 10⁹ cells, which is four gigabytes of indices for a scene of forty crates. Worse, it has a BOUNDARY — an object that walks off the edge of the array has to be clamped, wrapped, or rejected, and the first two are silent false-negative machines.</p>
@@ -182,7 +182,7 @@ for (const broadphase_pair&amp; p : grid.pairs()) {
     <a href="phys-broadphase.html#grid_query_stats">grid_query_stats</a>* stats = <span class="api-k">nullptr</span>) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><strong>Walk the cells a ray passes through, nearest first</strong>, and call <code>visit(index, t_max)</code> once for each proxy whose box the ray crosses.</p>
 <p>The visitor tests the real shape and returns the new <code>t_max</code>: its hit if it found a nearer one, otherwise what it was given. Return a negative number to stop. The walk ends as soon as <code>t_max</code> falls inside the cells already walked, which is the point of walking in order.</p>
 <p>Returns the final <code>t_max</code>.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-sweep"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">float</span> <a href="phys-character.html#sweep">sweep</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-sweep"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Visit&gt; <span class="api-k">float</span> sweep(
     <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; box,
     <a href="math-vec3.html#vec3">vec3</a> displacement,
     <span class="api-k">float</span> t_max,
@@ -199,7 +199,7 @@ for (const broadphase_pair&amp; p : grid.pairs()) {
 <div class="api-m"><pre class="api-sig"><code><span id="uniform_grid-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Release the memory. A rebuild does not need this; a level change does.</p></div></div>
 </section>
 <section class="api-i"><h3 id="owner_cell">owner_cell</h3>
-<pre class="api-sig"><code>std::int32_t <a href="phys-broadphase.html#owner_cell">owner_cell</a>(std::int32_t lo_a, std::int32_t lo_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code>std::int32_t owner_cell(std::int32_t lo_a, std::int32_t lo_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The cell that owns a pair: the minimum corner of the overlap of their two cell ranges.</strong></p>
 <p>This is the duplicate fix, and it is worth the paragraph.</p>
 <p>Two proxies whose cell ranges overlap are both present in EVERY cell of the overlap, so a naive walk reports them once per shared cell — four times for two crates meeting at a cell corner, and far worse for large objects. The usual fixes are a <code>std::set</code> of pair keys (an allocation and a tree walk per pair) or sorting the pair list and running <code>unique</code> (O(p log p) on the thing you were trying to make cheap).</p>

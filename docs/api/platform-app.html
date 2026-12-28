@@ -58,7 +58,7 @@ on_stop()        once, before the window is destroyed</code></pre>
 <p>The only hook you must write is on_frame(). Everything else has a default that does the right nothing.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="app">app</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="platform-app.html#app">app</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> app</code></pre>
 <p>The base class a program derives from to be driven by the engine.</p>
 <p>Derive, override what you need, and hand the type to ENGINE_MAIN (see &lt;engine/platform/main.hpp&gt;):</p>
 <pre class="api-as-is"><code>class my_app final : public engine::app
@@ -78,11 +78,11 @@ public:
 
 ENGINE_MAIN(my_app)</code></pre>
 <p>That program has no <code>main</code>, no <code>SDL_Init</code>, no window handling, no event drain, no accumulator and no teardown — and it is a correct, fixed-timestep, interpolating, cross-platform SDL3 application.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="app-app"><a href="platform-app.html#app">app</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app-app">app()= <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="app-not-app"><span class="api-k">virtual</span> ~<a href="platform-app.html#app">app</a>()= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Virtual, because <a href="platform-app.html#app_runner"><code>app_runner</code></a> destroys derived instances through this type. A base with virtual functions and a non-virtual destructor is the classic silent leak: the derived destructor simply never runs.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="app-app-2"><a href="platform-app.html#app">app</a>(<span class="api-k">const</span> <a href="platform-app.html#app">app</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="app-app-2">app(<span class="api-k">const</span> app&amp;)= <span class="api-k">delete</span></span>
 <span id="app-op-eq"><a href="platform-app.html#app">app</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="platform-app.html#app">app</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="app-app-3"><a href="platform-app.html#app">app</a>(<a href="platform-app.html#app">app</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="app-app-3">app(app&amp;&amp;)= <span class="api-k">delete</span></span>
 <span id="app-op-eq-2"><a href="platform-app.html#app">app</a>&amp; <span class="api-k">operator</span>=(<a href="platform-app.html#app">app</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <h4>The hooks</h4>
 <div class="api-m"><pre class="api-sig"><code><span id="app-configure"><span class="api-k">virtual</span> <a href="platform-platform.html#app_config">app_config</a> configure(<span class="api-k">int</span> argc, <span class="api-k">char</span>* argv[])</span></code></pre><div class="api-doc"><p>Decide how this program starts. Called before SDL is initialised, so it may look at argv and nothing else — no window exists, no timer is running, and SDL_GetError() has nothing to say yet.</p>
@@ -111,7 +111,7 @@ ENGINE_MAIN(my_app)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="app-request_quit"><span class="api-k">void</span> request_quit(<span class="api-k">bool</span> success = <span class="api-k">true</span>)</span></code></pre><div class="api-doc"><p>Ask to stop at the end of this frame. <code>success = false</code> makes the process exit with a failure code.</p></div></div>
 </section>
 <section class="api-i"><h3 id="app_runner">app_runner</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="platform-app.html#app_runner">app_runner</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> app_runner</code></pre>
 <p>The four SDL callbacks, implemented once for every program in the project.</p>
 <p>This is a struct of static functions rather than four free functions because they are one mechanism, and grouping them says so. ENGINE_MAIN's whole body is four one-line forwards into here — which means the macro contains no logic, and a macro with no logic is a macro that cannot hide a bug.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="app_runner-init"><span class="api-k">static</span> SDL_AppResult init(
@@ -121,7 +121,7 @@ ENGINE_MAIN(my_app)</code></pre>
     <span class="api-k">char</span>* argv[],
     <span class="api-k">const</span> <a href="platform-platform.html#app_identity">app_identity</a>&amp; who = {})</span></code></pre><div class="api-doc"><p>SDL_AppInit. Takes ownership of <code>instance</code>, publishes it as SDL's <code>appstate</code>, configures and starts the platform, then calls on_start().</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="app_runner-iterate"><span class="api-k">static</span> SDL_AppResult iterate(<span class="api-k">void</span>* appstate)</span></code></pre><div class="api-doc"><p>SDL_AppIterate. One whole frame: begin, steps, draw, blit, overlay, present.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="app_runner-event"><span class="api-k">static</span> SDL_AppResult <a href="core-timeline.html#event">event</a>(<span class="api-k">void</span>* appstate, SDL_Event* <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>SDL_AppEvent. One event, into the platform and then into the app.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app_runner-event"><span class="api-k">static</span> SDL_AppResult event(<span class="api-k">void</span>* appstate, SDL_Event* event)</span></code></pre><div class="api-doc"><p>SDL_AppEvent. One event, into the platform and then into the app.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="app_runner-quit"><span class="api-k">static</span> <span class="api-k">void</span> quit(<span class="api-k">void</span>* appstate, SDL_AppResult result)</span></code></pre><div class="api-doc"><p>SDL_AppQuit. Runs on_stop() and destroys the instance: first what your class owns, and the platform after it, so that a member's destructor may still use SDL (Lesson <a href="../lessons/09-04-job-system.html">9.4</a>). Called by SDL in every exit path, including a failed init. After a failure, a program that is on its own says what was wrong in a window: there is nobody at a terminal to read it (Lesson <a href="../lessons/09-12-packaging.html">9.12</a>).</p></div></div>
 </section>
 </div>

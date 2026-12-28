@@ -51,23 +51,23 @@ if (jobs.finished(loading)) { ... }    // next frame, or the one after</code></p
 <ul><li>A PIECE WRITES ONLY ITS OWN. Its rows, its elements, its slot in an array. What it reads, nobody writes while the loop runs. The loop's body is <code>const</code>, so what it captures by value it cannot change; what it captures by reference is on your conscience, and ThreadSanitizer's.</li><li>THE RESULT DOES NOT SAY WHO DID WHAT. Pieces are cut by <code>grain</code> and never by the number of threads, and <code>parallel_reduce</code> combines them in order. So one thread and sixteen give the same answer to the last bit, and a golden picture (<a href="../lessons/09-02-testing-strategy.html">9.2</a>) holds on both.</li><li>EVERYTHING HAPPENS BEFORE <a href="core-jobs.html#parallel_for"><code>parallel_for</code></a> RETURNS, and before <code>finished</code> says true. You need no lock to look at the results.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="job_group">job_group</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-jobs.html#job_group">job_group</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> job_group</code></pre>
 <p>Some jobs that can be waited for together. Belongs to one <a href="core-jobs.html#job_system"><code>job_system</code></a> for its whole life, and must outlive its jobs.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="job_group-job_group"><a href="core-jobs.html#job_group">job_group</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="job_group-job_group">job_group()= <span class="api-k">default</span></span>
 <span id="job_group-not-job_group">~<a href="core-jobs.html#job_group">job_group</a>()</span>
-<span id="job_group-job_group-2"><a href="core-jobs.html#job_group">job_group</a>(<span class="api-k">const</span> <a href="core-jobs.html#job_group">job_group</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="job_group-job_group-2">job_group(<span class="api-k">const</span> job_group&amp;)= <span class="api-k">delete</span></span>
 <span id="job_group-op-eq"><a href="core-jobs.html#job_group">job_group</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-jobs.html#job_group">job_group</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="job_system">job_system</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-jobs.html#job_system">job_system</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> job_system</code></pre>
 <p>The other threads, and the work they are given. One for the whole program. See the top of this file.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="job_system-job_system"><span class="api-k">explicit</span> <a href="core-jobs.html#job_system">job_system</a>(<span class="api-k">int</span> threads = 0)</span></code></pre><div class="api-doc"><p><code>threads</code> is how many work on a <a href="core-jobs.html#parallel_for"><code>parallel_for</code></a>, the one that calls it included; so 1 starts none, and everything runs where it is called. 0 means one for each hardware thread.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="job_system-job_system"><span class="api-k">explicit</span> job_system(<span class="api-k">int</span> threads = 0)</span></code></pre><div class="api-doc"><p><code>threads</code> is how many work on a <a href="core-jobs.html#parallel_for"><code>parallel_for</code></a>, the one that calls it included; so 1 starts none, and everything runs where it is called. 0 means one for each hardware thread.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="job_system-not-job_system">~<a href="core-jobs.html#job_system">job_system</a>()</span></code></pre><div class="api-doc"><p>Finishes what has been submitted, and then stops. SDL must still be running, because its threads are SDL's: a member of an <a href="platform-app.html#app"><code>app</code></a> is safe, a global is not.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="job_system-job_system-2"><a href="core-jobs.html#job_system">job_system</a>(<span class="api-k">const</span> <a href="core-jobs.html#job_system">job_system</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="job_system-job_system-2">job_system(<span class="api-k">const</span> job_system&amp;)= <span class="api-k">delete</span></span>
 <span id="job_system-op-eq"><a href="core-jobs.html#job_system">job_system</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-jobs.html#job_system">job_system</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="job_system-threads"><span class="api-k">int</span> threads() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="job_system-this_thread"><span class="api-k">static</span> <span class="api-k">int</span> this_thread()</span></code></pre><div class="api-doc"><p>Which thread is this: 1 to <code>threads() - 1</code> for this system's own, 0 for any other. For giving each thread something of its own, such as scratch memory.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="job_system-parallel_for"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> <a href="core-jobs.html#parallel_for">parallel_for</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="job_system-parallel_for"><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> parallel_for(
     std::size_t count,
     std::size_t grain,
     <span class="api-k">const</span> Body&amp; body)</span></code></pre><div class="api-doc"><p>Call <code>body(first, last)</code> for pieces that together cover [0, count), each at most <code>grain</code> long, on all threads, and return when every piece is done.</p>
@@ -84,7 +84,7 @@ if (jobs.finished(loading)) { ... }    // next frame, or the one after</code></p
 <div class="api-m"><pre class="api-sig"><code><span id="job_system-wait"><span class="api-k">void</span> wait(<a href="core-jobs.html#job_group">job_group</a>&amp; group)</span></code></pre><div class="api-doc"><p>Wait until they have, and do some of them meanwhile. Only of this group: helping with somebody else's could mean loading a level in the middle of a frame.</p></div></div>
 </section>
 <section class="api-i"><h3 id="parallel_for">parallel_for</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> <a href="core-jobs.html#parallel_for">parallel_for</a>(
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> parallel_for(
     <a href="core-jobs.html#job_system">job_system</a>* jobs,
     std::size_t count,
     std::size_t grain,
@@ -92,7 +92,7 @@ if (jobs.finished(loading)) { ... }    // next frame, or the one after</code></p
 <p>The same loop with a job system or without one: for engine functions that take a pointer to one and work without. The pieces are the same pieces.</p>
 </section>
 <section class="api-i"><h3 id="parallel_each">parallel_each</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> <a href="core-jobs.html#parallel_each">parallel_each</a>(
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> Body&gt; <span class="api-k">void</span> parallel_each(
     <a href="core-jobs.html#job_system">job_system</a>* jobs,
     <span class="api-k">int</span> count,
     <span class="api-k">int</span> grain,

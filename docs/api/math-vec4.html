@@ -49,7 +49,7 @@ w = 0   a DIRECTION. Which way, how far — but not &quot;where&quot;.
 <p>A third case exists — w being neither 0 nor 1 — and it is what perspective projection produces. Lesson <a href="../lessons/02-10-perspective.html">2.10</a>.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="vec4">vec4</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-vec4.html#vec4">vec4</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> vec4</code></pre>
 <p>A 4-component vector.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="vec4-x"><span class="api-k">float</span> x = 0.0f</span>
 <span id="vec4-y"><span class="api-k">float</span> y = 0.0f</span>
@@ -59,28 +59,28 @@ w = 0   a DIRECTION. Which way, how far — but not &quot;where&quot;.
 <h2 id="part-1">Building and unpacking</h2>
 
 <section class="api-i"><h3 id="point">point</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#point">point</a>(<a href="math-vec3.html#vec3">vec3</a> p)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> point(<a href="math-vec3.html#vec3">vec3</a> p)</code></pre>
 <p>A <strong>position</strong>: somewhere in space. Carries <code>w = 1</code>, so translation moves it.</p>
 <p>Prefer this and <a href="math-vec4.html#direction"><code>direction()</code></a> over <a href="math-vec4.html#to_vec4"><code>to_vec4</code></a> at every call site. The whole point of Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> is that <code>w</code> is not a padding byte — it is the difference between "the lamp is at (3,0,4)" and "the light points that way" — and a call that says <a href="math-vec4.html#point"><code>point(p)</code></a> cannot be misread, where one that says <a href="math-vec4.html#to_vec4"><code>to_vec4(p, 1.0f)</code></a> invites somebody to change the 1 to a 0 to make a compile error go away.</p>
 </section>
 <section class="api-i"><h3 id="direction">direction</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#direction">direction</a>(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> direction(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
 <p>A <strong>direction</strong>: which way and how far, but not where. Carries <code>w = 0</code>, so translation leaves it alone — which is correct rather than a limitation.</p>
 <p>Surface normals, velocities, "the direction to the light", the axis a door swings about. Move the whole world two metres east and none of them change. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>'s lighting depends on this being right; a normal that has been translated is no longer a normal, and the resulting shading is wrong in a way that gets worse the further the object is from the origin.</p>
 </section>
 <section class="api-i"><h3 id="to_vec4">to_vec4</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> <a href="math-vec4.html#to_vec4">to_vec4</a>(<a href="math-vec3.html#vec3">vec3</a> v, <span class="api-k">float</span> w)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec4.html#vec4">vec4</a> to_vec4(<a href="math-vec3.html#vec3">vec3</a> v, <span class="api-k">float</span> w)</code></pre>
 <p>A vec3 with an arbitrary fourth component.</p>
 <p>Spelled out as a named function rather than an implicit conversion, because an implicit one would let a 3-D vector silently acquire a <code>w</code> nobody chose. Reach for <a href="math-vec4.html#point"><code>point()</code></a> or <a href="math-vec4.html#direction"><code>direction()</code></a> unless you genuinely mean some other value — which, before Lesson <a href="../lessons/02-10-perspective.html">2.10</a>'s projection, you almost certainly do not.</p>
 </section>
 <section class="api-i"><h3 id="xyz">xyz</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#xyz">xyz</a>(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> xyz(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
 <p>The first three components, with the fourth simply dropped.</p>
 <p><strong>Dropped, not divided by.</strong> Correct while <code>w</code> is 1: an affine transformation leaves <code>w</code> exactly as it found it (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> §3.3), so a position comes back with <code>w = 1</code> and dividing by it would be a no-op.</p>
 <p>It stops being correct the moment a projection matrix is in the chain, because those deliberately produce a <code>w</code> that is neither 0 nor 1 (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>). There, you want <a href="math-vec4.html#perspective_divide"><code>perspective_divide</code></a> below, not this — and the two are kept as separate named functions on purpose, so "drop <code>w</code>" and "divide by <code>w</code>" can never be confused for one another at a call site.</p>
 </section>
 <section class="api-i"><h3 id="perspective_divide">perspective_divide</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#perspective_divide">perspective_divide</a>(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> perspective_divide(<a href="math-vec4.html#vec4">vec4</a> v)</code></pre>
 <p>The first three components, each <strong>divided by</strong> the fourth — the perspective divide, the single most important operation in the projection pipeline.</p>
 <p>A projection matrix (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>) deliberately writes <code>-z</code> — the distance in front of the camera — into <code>w</code>. Dividing <code>x</code> and <code>y</code> by it is exactly the similar-triangles shrink that makes distant things smaller: at twice the depth, half the size. Dividing <code>z</code> by it lands depth in the <code>[0, 1]</code> range the GPU wants. Before this point in the course <code>w</code> was always 1 and this was a no-op; from here on it is where perspective actually happens.</p>
 <p>**No guard on <code>w</code>.** A <code>w</code> of zero means a point exactly on the plane through the eye (Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a>'s "point at infinity"), and a negative <code>w</code> means a point <em>behind</em> the camera — both are handled by clipping the geometry away <em>before</em> it reaches here, which is Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a>. Until then the demo keeps its vertices in front of the camera so <code>w</code> stays safely positive; dividing here is unconditional because the real fix is upstream, not a branch in an accessor.</p>

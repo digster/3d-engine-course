@@ -44,25 +44,25 @@
 <p>Three line routines live here, and only one of them is meant to be used. The other two are kept because Lesson <a href="../lessons/02-01-lines.html">2.1</a> is an argument, and an argument needs something to compare against.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="draw_line">draw_line</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#draw_line">draw_line</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> draw_line(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
 <p>Draw a line between two pixel centres. <strong>This is the one to call.</strong></p>
 <p>Integer Bresenham, valid in all eight octants. The pixels chosen are exactly those a midpoint decision would choose (Lesson <a href="../lessons/02-01-lines.html">2.1</a> §3.3), computed with no floating point at all: for a given four integers the output is exact, repeatable, and free of any accumulated drift.</p>
 <p>Endpoints are inclusive — both <code>(x0,y0)</code> and <code>(x1,y1)</code> are lit — so a line from a point to itself lights that one pixel. Coordinates outside the framebuffer are dropped by put_pixel rather than clipped away up front; see the note in raster.cpp about what that costs and when it will need fixing.</p>
 </section>
 <section class="api-i"><h3 id="draw_line_dda">draw_line_dda</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#draw_line_dda">draw_line_dda</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> draw_line_dda(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
 <p>The same line, by DDA: step the major axis by one and accumulate the minor axis in a float.</p>
 <p><strong>Kept for comparison, not for use.</strong> It is the algorithm most people write first, it is correct, and Lesson <a href="../lessons/02-01-lines.html">2.1</a> measures it against draw_line rather than asserting which is better. Its real defect is not speed but exactness: the position is a running float sum, so the pixels it picks depend on the order the additions happened in.</p>
 </section>
 <section class="api-i"><h3 id="draw_line_naive">draw_line_naive</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#draw_line_naive">draw_line_naive</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> draw_line_naive(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, Uint32 colour)</code></pre>
 <p>The broken one: walk x from x0 to x1 and evaluate y = mx + b at each step.</p>
 <p><strong>Kept so it can be seen failing.</strong> It is the most obvious possible reading of "a line is y = mx + b", and it produces a dotted line rather than a solid one whenever the line is steeper than 45°, because y then changes by more than one pixel per column. Lesson <a href="../lessons/02-01-lines.html">2.1</a> §1 shows the gaps before explaining them. Never call this for real work.</p>
 </section>
 <h2 id="part-1">Triangles</h2>
 
 <section class="api-i"><h3 id="edge_function">edge_function</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-raster.html#edge_function">edge_function</a>(<span class="api-k">int</span> ax, <span class="api-k">int</span> ay, <span class="api-k">int</span> bx, <span class="api-k">int</span> by, <span class="api-k">int</span> px, <span class="api-k">int</span> py)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> edge_function(<span class="api-k">int</span> ax, <span class="api-k">int</span> ay, <span class="api-k">int</span> bx, <span class="api-k">int</span> by, <span class="api-k">int</span> px, <span class="api-k">int</span> py)</code></pre>
 <p>Which side of the directed line A→B does P lie on?</p>
 <p>This is the z component of the 2-D cross product <code>(B−A) × (P−A)</code>, and it is the single most useful number in rasterization. Two readings, both exact:</p>
 <p><strong>Sign</strong> — which side. Zero means P is exactly on the line. <strong>Magnitude</strong> — twice the area of triangle ABP.</p>
@@ -71,7 +71,7 @@
 <p><strong>Range.</strong> The products overflow a 32-bit int if coordinates exceed roughly ±16000. Every framebuffer in this course is far inside that; a renderer that clips before rasterising, which Module 3 builds, keeps it that way.</p>
 </section>
 <section class="api-i"><h3 id="is_top_left">is_top_left</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="gfx-raster.html#is_top_left">is_top_left</a>(<span class="api-k">int</span> ax, <span class="api-k">int</span> ay, <span class="api-k">int</span> bx, <span class="api-k">int</span> by)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> is_top_left(<span class="api-k">int</span> ax, <span class="api-k">int</span> ay, <span class="api-k">int</span> bx, <span class="api-k">int</span> by)</code></pre>
 <p>Is the directed edge A→B a "top" or a "left" edge of its triangle?</p>
 <p>Assumes the triangle has already been oriented so that its signed area is <strong>positive</strong> — which in framebuffer coordinates (+y down) means its vertices run clockwise on screen. Under that orientation:</p>
 <ul><li>a <strong>top</strong> edge is horizontal and travels rightwards (<code>dy == 0, dx &gt; 0</code>);</li><li>a <strong>left</strong> edge is any edge travelling upwards (<code>dy &lt; 0</code>).</li></ul>
@@ -79,22 +79,22 @@
 <p>This was private to raster.cpp until Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a>. It is public now because the bias it produces is no longer only a coverage decision: 2.4 has to <em>undo</em> it before interpolating, and a rule you cannot inspect is a rule you cannot check. The demo reproduces the fill loop with and without the bias, and it must ask the same question the engine asks, not a re-typed approximation.</p>
 </section>
 <section class="api-i"><h3 id="barycentric">barycentric</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-raster.html#barycentric">barycentric</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> barycentric</code></pre>
 <p>Where a point sits inside a triangle, as three fractions that sum to 1.</p>
 <p>These are <strong>barycentric coordinates</strong>, and they are the triangle's own coordinate system: <code>w0</code> is 1 at vertex 0 and 0 along the opposite edge, and likewise for the other two. They say <em>where</em> in a triangle a point is without reference to x or y at all, which is what lets any quantity known at the corners be carried across the interior (Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> onwards: colour, then depth, then texture coordinates, then normals).</p>
-<div class="api-m"><pre class="api-sig"><code><span id="barycentric-w0"><span class="api-k">float</span> w0 = 0.0f</span>
-<span id="barycentric-w1"><span class="api-k">float</span> w1 = 0.0f</span>
-<span id="barycentric-w2"><span class="api-k">float</span> w2 = 0.0f</span></code></pre><div class="api-doc"><p>weight of vertex 0 — 1 at v0, 0 on the edge v1→v2</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="barycentric-w0"><span class="api-k">float</span> w0 = 0.0f</span></code></pre><div class="api-doc"><p>weight of vertex 0 — 1 at v0, 0 on the edge v1→v2</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="barycentric-w1"><span class="api-k">float</span> w1 = 0.0f</span>
+<span id="barycentric-w2"><span class="api-k">float</span> w2 = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="barycentric_at">barycentric_at</h3>
-<pre class="api-sig"><code><a href="gfx-raster.html#barycentric">barycentric</a> <a href="gfx-raster.html#barycentric_at">barycentric_at</a>(<span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, <span class="api-k">int</span> x2, <span class="api-k">int</span> y2, <span class="api-k">int</span> px, <span class="api-k">int</span> py)</code></pre>
+<pre class="api-sig"><code><a href="gfx-raster.html#barycentric">barycentric</a> barycentric_at(<span class="api-k">int</span> x0, <span class="api-k">int</span> y0, <span class="api-k">int</span> x1, <span class="api-k">int</span> y1, <span class="api-k">int</span> x2, <span class="api-k">int</span> y2, <span class="api-k">int</span> px, <span class="api-k">int</span> py)</code></pre>
 <p>The barycentric coordinates of <code>(px, py)</code> with respect to the triangle.</p>
 <p>Each weight is the area of the sub-triangle <strong>opposite</strong> its vertex, divided by the whole. That pairing is the one thing to get right and the easiest thing to get wrong: <code>w0</code> uses the edge <code>v1→v2</code>, which is the edge that does <em>not</em> touch <code>v0</code>. Pair them the other way and the weights still sum to 1 and still look plausible — they simply describe a different point. Lesson <a href="../lessons/02-03-barycentric.html">2.3</a> §3.5.</p>
 <p>Weights are <strong>negative outside</strong> the triangle, and that is useful rather than a failure: the same formula extends smoothly over the whole plane, which is exactly why it can be used to extrapolate as well as interpolate.</p>
 <p><strong>Degenerate triangles.</strong> Three collinear points have zero area and no interior, so there is no answer; this returns all zeros, which is the one case where the weights do not sum to 1. Check the area yourself if your geometry can produce slivers.</p>
 </section>
 <section class="api-i"><h3 id="fill_triangle">fill_triangle</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#fill_triangle">fill_triangle</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> fill_triangle(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">int</span> x0,
     <span class="api-k">int</span> y0,
@@ -110,7 +110,7 @@
 <h2 id="part-2">Attributes: things a vertex knows and the interior does not</h2>
 
 <section class="api-i"><h3 id="vertex">vertex</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-raster.html#vertex">vertex</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> vertex</code></pre>
 <p>A triangle corner as the rasterizer sees it: a pixel position, plus whatever that corner happens to know.</p>
 <p>Bundling the position with the attributes is not tidiness, it is correctness. <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a> reorients a backwards triangle by swapping two vertices, and every attribute must move with the position it belongs to. Six loose ints and three loose colours make it possible — easy, in fact — to swap the coordinates and forget the colours, which produces a triangle whose shading is rotated by one corner and whose geometry is perfect. One <code>struct</code> and one <code>std::swap</code> make that bug unwritable. Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> §4.2.</p>
 <p>Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> predicted that Module 3 would add depth, texture coordinates and normals here, "each one three more lines in the same loop". Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> collected on <code>z</code>; Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> collects on <code>u</code>, <code>v</code> — and on <code>inv_w</code>, which is the price of carrying them correctly.</p>
@@ -123,8 +123,8 @@
 <p>This is the one number that makes every <em>other</em> attribute interpolate correctly, and Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> derives why: <code>1/w</code> is affine in screen space (Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> §3.4), and so is <code>a/w</code> for any attribute <code>a</code> that is linear over the surface. Interpolate both, divide at the end, and you get <code>a</code>.</p>
 <p>Stored <strong>pre-divided</strong>, not as <code>w</code>, for two reasons. The inner loop wants <code>1/w</code> — it interpolates it directly — so storing <code>w</code> would mean a divide per vertex <em>and</em> the same divide again inside the loop. And the final "divide back" becomes a multiply by the reciprocal we already had to compute.</p>
 <p><strong>Defaults to 1</strong>, which is exactly right: <code>w = 1</code> is the orthographic / 2-D case, where the correction is the identity and affine interpolation is already correct. Nothing written before Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> needs updating, and nothing written before it was wrong.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="vertex-u"><span class="api-k">float</span> u = 0.0f</span>
-<span id="vertex-v"><span class="api-k">float</span> v = 0.0f</span></code></pre><div class="api-doc"><p>texture coordinate; 3.9 gives it texels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="vertex-u"><span class="api-k">float</span> u = 0.0f</span></code></pre><div class="api-doc"><p>texture coordinate; 3.9 gives it texels</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="vertex-v"><span class="api-k">float</span> v = 0.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="vertex-colour">Uint32 colour = 0xFFFFFFFFu</span></code></pre><div class="api-doc"><p>ARGB8888 as stored — i.e. sRGB-encoded</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="vertex-normal"><a href="math-vec3.html#vec3">vec3</a> normal{}</span></code></pre><div class="api-doc"><p>The world-space surface normal at this corner — Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>.</p>
 <p>**This is where <a href="gfx-raster.html#vertex"><code>vertex</code></a> stops being a position and becomes a position plus varyings.** Up to 3.7 every field here was either geometry (<code>x</code>, <code>y</code>, <code>z</code>, <code>inv_w</code>) or a final answer (<code>colour</code>, <code>u</code>, <code>v</code>); this one is an <em>input</em> to a calculation that has not happened yet, carried across the triangle so the fragment can do it. That is exactly what a GPU vertex shader's output is, and Module 4 gives it the name: a varying.</p>
@@ -139,7 +139,7 @@
 <p>Note the cost, because it is not small: these two fields take <a href="gfx-raster.html#vertex"><code>vertex</code></a> from 28 bytes to 52, and the fill interpolates six more floats per pixel. Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> §4.6 measures what that is worth.</p></div></div>
 </section>
 <section class="api-i"><h3 id="is_front_facing">is_front_facing</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="gfx-raster.html#is_front_facing">is_front_facing</a>(<span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; a, <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; b, <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; c)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> is_front_facing(<span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; a, <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; b, <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; c)</code></pre>
 <p>Is this triangle facing the camera?</p>
 <p>The whole of back-face culling, in one comparison — and the comparison is one the rasterizer was already making. <a href="gfx-raster.html#edge_function"><code>edge_function</code></a> returns twice the signed area, <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a> measures its sign to orient itself, and culling is nothing more than <em>reading</em> that sign instead of correcting for it.</p>
 <p><strong>Front-facing means a NEGATIVE edge function</strong>, and that is worth stating in full because it is the single easiest thing to get backwards. Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> §3.3 derives it; the short version is that our convention (<code>conventions.html</code> §7) is stated in <strong>NDC</strong>, where +y is up and counter-clockwise means front — and the viewport transform (Lesson <a href="../lessons/02-11-viewport.html">2.11</a>) flips y on the way to framebuffer coordinates. A mirror reverses orientation. So a triangle that is counter-clockwise in NDC arrives here with a negative signed area, and one that is clockwise arrives positive.</p>
@@ -148,7 +148,7 @@
 <p>A degenerate triangle (zero area) is neither front nor back; this reports it as back-facing, which is harmless because <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a> discards it either way.</p>
 </section>
 <section class="api-i"><h3 id="traversal">traversal</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-raster.html#traversal">traversal</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> traversal</code></pre>
 <p><strong>How the rasterizer walks a triangle</strong> — Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a>.</p>
 <p>This is the one piece of <em>hardware behaviour</em> the software rasterizer deliberately imitates rather than merely mirrors in its naming. Every other GPU-shaped decision in this file (pipeline state, cull modes, the depth attachment) was adopted because it produces the same picture more cleanly; this one produces the same picture and <strong>costs measurably more</strong>, which is exactly why it is worth being able to switch on.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="traversal-scanline">scanline</span></code></pre><div class="api-doc"><p>Row by row, pixel by pixel, shading only pixels the triangle covers. <strong>The default</strong>, because it is what a CPU rasterizer should do and what Lessons <a href="../lessons/02-02-triangle-edge-functions.html">2.2</a> through 3.10 measured.</p></div></div>
@@ -159,7 +159,7 @@
 <p>Not a rendering mode — a picture of one. The silhouette of every triangle lights up, and the width of that fringe is the whole argument.</p></div></div>
 </section>
 <section class="api-i"><h3 id="quad_stats">quad_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-raster.html#quad_stats">quad_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> quad_stats</code></pre>
 <p>What one draw's quad traversal did — Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a>.</p>
 <p><strong>An output, not pipeline state</strong>, which is why it is a separate parameter to <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a> rather than a field of <a href="gfx-raster.html#fill_style"><code>fill_style</code></a>. A pipeline object describes how to draw; this describes what happened. Mixing the two is how a "render state" struct ends up with a mutable counter in it that nobody can safely share between threads.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="quad_stats-quads"><span class="api-k">long</span> quads = 0</span></code></pre><div class="api-doc"><p>2×2 blocks with at least one covered lane</p></div></div>
@@ -171,15 +171,15 @@
 <div class="api-m"><pre class="api-sig"><code><span id="quad_stats-op-add-eq"><span class="api-k">void</span> <span class="api-k">operator</span>+=(<span class="api-k">const</span> <a href="gfx-raster.html#quad_stats">quad_stats</a>&amp; o)</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="interpolation">interpolation</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-raster.html#interpolation">interpolation</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> interpolation</code></pre>
 <p>Whether attributes are corrected for perspective.</p>
 <p>Like <a href="gfx-raster.html#blend_space"><code>blend_space</code></a> and <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a>, the wrong one is kept so it can be summoned rather than described. This is the fifth such bargain in the engine.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="interpolation-affine"><a href="math-mat4.html#affine">affine</a></span></code></pre><div class="api-doc"><p>Interpolate attributes directly from the barycentric weights, ignoring <code>w</code>. <strong>Wrong</strong> on any surface that is not parallel to the screen, and wrong in the specific, famous way Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> opens with: textures that swim and buckle, with the error largest along a triangle's longest run in depth and a visible break along the diagonal a quad is split on.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="interpolation-affine">affine</span></code></pre><div class="api-doc"><p>Interpolate attributes directly from the barycentric weights, ignoring <code>w</code>. <strong>Wrong</strong> on any surface that is not parallel to the screen, and wrong in the specific, famous way Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> opens with: textures that swim and buckle, with the error largest along a triangle's longest run in depth and a visible break along the diagonal a quad is split on.</p>
 <p>It is not <em>arbitrarily</em> wrong. It is exactly what you get if you believe <code>w = 1</code> everywhere — which is to say, it is a perspective renderer doing orthographic interpolation.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="interpolation-perspective"><a href="math-mat4.html#perspective">perspective</a></span></code></pre><div class="api-doc"><p>Interpolate <code>a/w</code> and <code>1/w</code>, then divide. <strong>The correct one</strong>, and the default. Costs one divide per pixel, which is the honest headline: depth came free in Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>, and this does not.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="interpolation-perspective">perspective</span></code></pre><div class="api-doc"><p>Interpolate <code>a/w</code> and <code>1/w</code>, then divide. <strong>The correct one</strong>, and the default. Costs one divide per pixel, which is the honest headline: depth came free in Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>, and this does not.</p></div></div>
 </section>
 <section class="api-i"><h3 id="shading">shading</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-raster.html#shading">shading</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> shading</code></pre>
 <p>How a covered pixel turns its interpolated attributes into a colour.</p>
 <p>This enum is a <strong>placeholder for a fragment shader</strong>, and saying so now is cheaper than pretending otherwise later. A real renderer lets the caller supply the function; Module 4 does exactly that, and calls it a fragment shader. Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> will add a lighting term and this enum will start to strain, which is the point at which the right structure will have earned itself.</p>
 <p><strong>Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> is where it strained.</strong> Adding <code>lit</code> made this header include <code>light.hpp</code>, so the rasterizer — which had no idea light existed for seven lessons — now depends on the lighting model. That is a real layering violation and it is being shipped deliberately, because the alternative (a callback the caller supplies) <em>is</em> the fragment shader, and inventing it here would be building Module 4's answer before the question is fully asked. Fixed-function hardware made exactly this trade, and lost exactly this way.</p>
@@ -197,19 +197,19 @@
 <p>And notice what that does to this enum, because it is the point: "textured AND lit" is not a value here. It is <code>lit</code> <em>plus a binding</em>, which means the enum no longer describes the fragment on its own. Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> split <code>shade_mode</code> in two when one enum tried to hold two questions; this is the same pressure arriving a second time, and this time the honest answer is not another enum. It is a fragment shader (Module 4).</p></div></div>
 </section>
 <section class="api-i"><h3 id="blend_space">blend_space</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-raster.html#blend_space">blend_space</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> blend_space</code></pre>
 <p>Which space three vertex colours are combined in.</p>
 <p>This is a real choice with a visibly different answer, not a tuning knob. See Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> §3.4: the centre of a red/green/blue triangle comes out as mid-grey 156 in linear light and as a murky 85 in encoded space, because averaging stored values does not average light.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="blend_space-linear">linear</span></code></pre><div class="api-doc"><p>Decode to light, interpolate, re-encode. <strong>The correct one</strong>, and the default. What Gouraud shading has always meant.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="blend_space-encoded">encoded</span></code></pre><div class="api-doc"><p>Interpolate the stored values directly. <strong>Wrong</strong>, and kept anyway — the same bargain as <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> and Pong's naive collision test. A failure you can summon with one keystroke teaches more than a paragraph describing it, and this particular failure is responsible for the muddy band down the middle of a great many gradients.</p></div></div>
 </section>
 <section class="api-i"><h3 id="fill_style">fill_style</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-raster.html#fill_style">fill_style</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> fill_style</code></pre>
 <p>The knobs a fill runs under, gathered into one object.</p>
 <p>Three booleans-worth of state used to be three trailing parameters, and a fourth was about to arrive. Gathering them is not only tidiness: it is the shape the hardware uses. A GPU does not take render state as call arguments — it bakes it into a <strong>pipeline object</strong> created once and bound before drawing, because validating and compiling that state per draw call would be ruinous. <code>SDL_GPUGraphicsPipelineCreateInfo</code> is exactly this struct, several times larger. Module 4 §2 makes the argument properly; this is a first taste, and it means adding a knob in 3.6 costs one field rather than one more parameter at every call site.</p>
 <p>Every field has the <em>correct</em> value as its default, so <a href="gfx-raster.html#fill_triangle"><code>fill_triangle(fb, a, b, c)</code></a> is right, and every deliberately-wrong mode has to be asked for by name.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-interp"><a href="gfx-raster.html#interpolation">interpolation</a> interp = <a href="math-mat4.html#perspective">interpolation::perspective</a></span>
-<span id="fill_style-shade"><a href="gfx-raster.html#shading">shading</a> <a href="gfx-light.html#shade">shade</a> = shading::vertex_colour</span>
+<span id="fill_style-shade"><a href="gfx-raster.html#shading">shading</a> shade = shading::vertex_colour</span>
 <span id="fill_style-space"><a href="gfx-raster.html#blend_space">blend_space</a> space = blend_space::linear</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-cull"><a href="gfx-cull.html#cull_mode">cull_mode</a> cull = cull_mode::none</span></code></pre><div class="api-doc"><p>Which faces to discard. **Defaults to <code>none</code>**, and this is the one field whose default is <em>safe</em> rather than <em>correct</em> — because there is no universally correct answer. <code>back</code> is right for a closed mesh and wrong for a ground plane, so the choice belongs to whoever knows which they have. SDL_GPU makes the same call: a zero-initialised <code>SDL_GPURasterizerState</code> has <code>SDL_GPU_CULLMODE_NONE</code>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-first_row"><span class="api-k">int</span> first_row = 0</span>
@@ -217,7 +217,7 @@
 <p>Lesson <a href="../lessons/09-04-job-system.html">9.4</a>. It is how the rasterizer is shared out: a thread that draws rows 32 to 47 of everything touches no pixel and no depth that another one does. A GPU has the same thing for other purposes and calls it the scissor rectangle. Start on an even row, so that no 2x2 quad (<a href="../lessons/06-10-mipmaps.html">6.10</a>) is cut in half.</p></div></div>
 <h4>Lesson 3.8: what `shading::lit` needs</h4><p>Four more fields, and they are a different KIND of thing from the four above. Those are pipeline state — how to rasterize. These are <em>uniforms</em>: values constant across a draw that the fragment calculation reads. A GPU keeps them in separate places for that reason, and Module 4 will too. They sit here because there is nowhere else yet, and that is worth noticing rather than tidying: <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> is now two structs wearing one name.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-lights"><span class="api-k">const</span> <a href="gfx-light.html#lighting">lighting</a>* lights = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>The scene's lighting, or <code>nullptr</code> for none. A <strong>non-owning</strong> pointer, and nullable because most fills have no lighting at all — the 2-D demos, the HUD, the checkered floor. Same argument <a href="gfx-raster.html#fill_triangle"><code>fill_triangle</code></a>'s <code>depth_buffer*</code> made in 3.1: what a reference cannot express here is optionality.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="fill_style-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>{}</span></code></pre><div class="api-doc"><p>The surface's reflectance parameters (Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>: roughness, metallic, F0 — replacing 3.7's highlight colour and shininess). Ignored unless <code>shade == shading::lit</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="fill_style-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> surface{}</span></code></pre><div class="api-doc"><p>The surface's reflectance parameters (Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>: roughness, metallic, F0 — replacing 3.7's highlight colour and shininess). Ignored unless <code>shade == shading::lit</code>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-model"><a href="gfx-light.html#specular_model">specular_model</a> model = specular_model::cook_torrance</span></code></pre><div class="api-doc"><p>Which specular approximation to evaluate — pipeline state proper, and in a real engine a compile-time shader choice rather than a runtime branch.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-eye"><a href="math-vec3.html#vec3">vec3</a> eye{}</span></code></pre><div class="api-doc"><p>The eye's world position, for the view-dependent term.</p>
 <p>One value for the whole draw, which is correct — the camera does not move between two pixels of the same triangle. Note that this is the <em>position</em>, not a direction: the direction is what varies per fragment, and computing it is the fragment's job.</p></div></div>
@@ -276,7 +276,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="fill_style-normal_scale"><span class="api-k">float</span> normal_scale = 1.0f</span></code></pre><div class="api-doc"><p>multiplies the normal map's x and y</p></div></div>
 </section>
 <section class="api-i"><h3 id="fill_triangle-2">fill_triangle</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#fill_triangle">fill_triangle</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> fill_triangle(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>* depth,
     <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; a,
@@ -295,7 +295,7 @@
 <dl class="api-params"><dt><code>depth</code></dt><dd>the depth attachment to test and write against, or <code>nullptr</code>.</dd><dt><code>style</code></dt><dd>interpolation, shading, blend space and cull mode.</dd><dt><code>stats</code></dt><dd>where to accumulate quad-traversal counts, or <code>nullptr</code>. Only written under <a href="gfx-raster.html#traversal"><code>traversal::quad</code></a> / <code>quad_debug</code>; <strong>accumulates</strong> rather than assigns, so one <a href="gfx-raster.html#quad_stats"><code>quad_stats</code></a> can total a whole draw.</dd></dl>
 </section>
 <section class="api-i"><h3 id="fill_triangle-3">fill_triangle</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#fill_triangle">fill_triangle</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> fill_triangle(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; a,
     <span class="api-k">const</span> <a href="gfx-raster.html#vertex">vertex</a>&amp; b,
@@ -305,7 +305,7 @@
 <p>Kept as its own name because two thirds of the calls in this engine are 2-D and should not have to say <code>nullptr</code> to mean "this is a flat picture".</p>
 </section>
 <section class="api-i"><h3 id="draw_triangle">draw_triangle</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-raster.html#draw_triangle">draw_triangle</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> draw_triangle(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">int</span> x0,
     <span class="api-k">int</span> y0,

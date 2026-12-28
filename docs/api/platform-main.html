@@ -59,7 +59,7 @@
 <p>SDL_APP_CONTINUE / SDL_APP_SUCCESS / SDL_APP_FAILURE   (SDL3/SDL_init.h)</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="ENGINE_MAIN">ENGINE_MAIN</h3>
-<pre class="api-sig"><code>#define <a href="platform-main.html#ENGINE_MAIN">ENGINE_MAIN</a>(AppType)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_MAIN(AppType)</code></pre>
 <p>Define a program's entry point in terms of an <a href="platform-app.html#app"><code>engine::app</code></a> subclass.</p>
 <pre class="api-as-is"><code>ENGINE_MAIN(my_app)</code></pre>
 <p>Write it at namespace scope, at the very bottom of the file, with no trailing semicolon needed (one is harmless). <code>AppType</code> must be default-constructible and derive from <a href="platform-app.html#app"><code>engine::app</code></a>.</p>

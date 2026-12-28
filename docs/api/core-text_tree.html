@@ -52,9 +52,9 @@ entity lamp {
 <p>The parser builds a tree in an arena (<a href="../lessons/09-07-allocators.html">9.7</a>) and knows nothing about scenes. It will not recurse and will not crash, whatever the file says; its tests throw damaged files at it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="text_node">text_node</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-text_tree.html#text_node">text_node</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> text_node</code></pre>
 <p>One line, and what stands in its braces.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="text_node-name">std::string_view <a href="ecs-name.html#name">name</a></span>
+<div class="api-m"><pre class="api-sig"><code><span id="text_node-name">std::string_view name</span>
 <span id="text_node-values">std::span&lt;<span class="api-k">const</span> std::string_view&gt; values</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="text_node-first"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* first = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>the first line inside</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="text_node-next"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* next = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>the next one beside it</p></div></div>
@@ -62,7 +62,7 @@ entity lamp {
 <div class="api-m"><pre class="api-sig"><code><span id="text_node-find"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* find(std::string_view child) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The first line inside with that name, or null.</p></div></div>
 </section>
 <section class="api-i"><h3 id="text_tree">text_tree</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-text_tree.html#text_tree">text_tree</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> text_tree</code></pre>
 <p>A text that has been read: its outermost lines, or what was wrong with it. The nodes lie in the arena that <a href="core-text_tree.html#parse_text"><code>parse_text</code></a> was given, and point into the text itself.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="text_tree-first"><span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>* first = <span class="api-k">nullptr</span></span>
 <span id="text_tree-error_line"><span class="api-k">int</span> error_line = 0</span></code></pre></div>
@@ -70,19 +70,19 @@ entity lamp {
 <div class="api-m"><pre class="api-sig"><code><span id="text_tree-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="k_text_depth">k_text_depth</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="core-text_tree.html#k_text_depth">k_text_depth</a> = 100</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_text_depth = 100</code></pre>
 <p>Braces inside braces, at most. Whoever walks the tree may recurse, because of this number.</p>
 </section>
 <section class="api-i"><h3 id="parse_text">parse_text</h3>
-<pre class="api-sig"><code><a href="core-text_tree.html#text_tree">text_tree</a> <a href="core-text_tree.html#parse_text">parse_text</a>(std::string_view text, <a href="core-arena.html#arena">arena</a>&amp; memory)</code></pre>
+<pre class="api-sig"><code><a href="core-text_tree.html#text_tree">text_tree</a> parse_text(std::string_view text, <a href="core-arena.html#arena">arena</a>&amp; memory)</code></pre>
 <p>Read <code>text</code>. Everything in the tree, the words too, lives in <code>memory</code>, and <code>text</code> may go.</p>
 </section>
 <section class="api-i"><h3 id="read_number">read_number</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-text_tree.html#read_number">read_number</a>(std::string_view word, <span class="api-k">double</span>&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> read_number(std::string_view word, <span class="api-k">double</span>&amp; out)</code></pre>
 <p>A number, all of the word and nothing else. No infinity, no "nan", and a point is a point whatever country the computer is set to.</p>
 </section>
 <section class="api-i"><h3 id="text_writer">text_writer</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-text_tree.html#text_writer">text_writer</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> text_writer</code></pre>
 <p>Writes what <a href="core-text_tree.html#parse_text"><code>parse_text</code></a> reads, always the same way: four spaces, one fact a line.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="text_writer-node"><a href="core-text_tree.html#text_writer">text_writer</a>&amp; node(std::string_view <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Begin a line.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="text_writer-word"><a href="core-text_tree.html#text_writer">text_writer</a>&amp; word(std::string_view w)</span></code></pre><div class="api-doc"><p>Add a value to it, in quotes if it needs them.</p></div></div>
@@ -93,7 +93,7 @@ entity lamp {
 <div class="api-m"><pre class="api-sig"><code><span id="text_writer-take">std::string take()</span></code></pre><div class="api-doc"><p>The text, and the writer is empty again.</p></div></div>
 </section>
 <section class="api-i"><h3 id="write_node">write_node</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-text_tree.html#write_node">write_node</a>(<a href="core-text_tree.html#text_writer">text_writer</a>&amp; to, <span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>&amp; n)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> write_node(<a href="core-text_tree.html#text_writer">text_writer</a>&amp; to, <span class="api-k">const</span> <a href="core-text_tree.html#text_node">text_node</a>&amp; n)</code></pre>
 <p>Write a node as it was read, with everything in it. Comments are not in the tree.</p>
 </section>
 </div>

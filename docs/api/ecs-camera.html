@@ -52,7 +52,7 @@ active_camera     …and it is the one in use  (a tag, this file)</code></pre>
 <h2 id="part-1">The components</h2>
 
 <section class="api-i"><h3 id="camera">camera</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-camera.html#camera">camera</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> camera</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>What a camera sees: a frustum, minus the aspect ratio.</p>
 <p><strong>Aspect is deliberately absent</strong>, and it is the one field people expect. A camera's aspect ratio is not a property of the camera — it is a property of the surface it is being drawn to, which is the window, which the user can resize. Storing it here would mean every camera in a scene file carries a number that was true on the machine that saved it. <a href="ecs-camera.html#projection_of"><code>projection_of()</code></a> takes it as a parameter instead, from whoever owns the framebuffer.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="camera-fovy"><span class="api-k">float</span> fovy = 50.0f * 3.14159265358979f / 180.0f</span></code></pre><div class="api-doc"><p>Vertical field of view, in radians. Radians internally, always (conventions.html); degrees appear only at a UI edge.</p></div></div>
@@ -60,7 +60,7 @@ active_camera     …and it is the one in use  (a tag, this file)</code></pre>
 <span id="camera-far_plane"><span class="api-k">float</span> far_plane = 100.0f</span></code></pre><div class="api-doc"><p>The near plane. Small, and not arbitrarily small — Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a> measured that depth precision falls off as the SQUARE of this distance, so moving it from 0.1 to 0.01 costs a hundredfold, not tenfold.</p></div></div>
 </section>
 <section class="api-i"><h3 id="active_camera">active_camera</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-camera.html#active_camera">active_camera</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> active_camera</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>"This is the camera to render from."</p>
 <p><strong>An empty struct, and that is the whole feature.</strong> A component with no data is a TAG: its presence is the information. <code>view&lt;camera, active_camera&gt;()</code> then finds the active camera with the same machinery as any other query, and switching cameras is <code>remove&lt;active_camera&gt;(a); add&lt;active_camera&gt;(b, {});</code> — two structural changes, each of which Lesson <a href="../lessons/05-07-ecs-storage.html">5.7</a> measured at ~4 ns.</p>
 <p><code>pool&lt;active_camera&gt;</code> stores a zero-byte value per row and its <code>data_</code> array is <code>sizeof(active_camera) == 1</code> per entity, because C++ has no zero-sized objects. One byte per tagged entity is a price worth the uniformity; an engine with hundreds of tag types would specialise the pool to store none, and would say so in a comment much like this one.</p>
@@ -68,7 +68,7 @@ active_camera     …and it is the one in use  (a tag, this file)</code></pre>
 <h2 id="part-2">Placing a camera</h2>
 
 <section class="api-i"><h3 id="look_along">look_along</h3>
-<pre class="api-sig"><code><a href="math-transform.html#transform">transform</a> <a href="ecs-camera.html#look_along">look_along</a>(<a href="math-vec3.html#vec3">vec3</a> eye, <a href="math-vec3.html#vec3">vec3</a> target, <a href="math-vec3.html#vec3">vec3</a> up_hint)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="math-transform.html#transform">transform</a> look_along(<a href="math-vec3.html#vec3">vec3</a> eye, <a href="math-vec3.html#vec3">vec3</a> target, <a href="math-vec3.html#vec3">vec3</a> up_hint)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>A transform that puts a camera at <code>eye</code> looking at <code>target</code>.</p>
 <p><strong>The inverse of Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a>'s question.</strong> <a href="math-mat4.html#look_at"><code>look_at</code></a> answers "what matrix takes the world into this camera's view?"; this answers "where does the camera have to BE?", which is what a <a href="math-transform.html#transform"><code>transform</code></a> component holds. The two are inverses, and the basis is built exactly once, here:</p>
 <pre class="api-as-is"><code>backward = normalised(eye − target)     the camera looks down its own −z
@@ -83,31 +83,31 @@ up       = cross(backward, right)        re-derived, so the three are
 <h2 id="part-3">Reading a camera</h2>
 
 <section class="api-i"><h3 id="view_from_camera">view_from_camera</h3>
-<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="ecs-camera.html#view_from_camera">view_from_camera</a>(<span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">world_transform</a>&amp; placement)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> view_from_camera(<span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">world_transform</a>&amp; placement)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The view matrix for a camera whose resolved placement is <code>placement</code>.</p>
 <p><strong>The whole of Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> in one line, now that a camera is an object</strong>: the view matrix is the inverse of the camera's model matrix, and because a camera's placement is rigid that inverse is written down rather than computed (<a href="math-mat4.html#rigid_inverse"><code>rigid_inverse</code></a>, math/mat4.hpp).</p>
 <p>The precondition — no scale — is asserted rather than checked, because it is a programmer error and not something the world can do to a correct program: a scaled camera is not a camera with a bug, it is a category mistake. Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>'s test, applied.</p>
 </section>
 <section class="api-i"><h3 id="eye_of">eye_of</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="ecs-camera.html#eye_of">eye_of</a>(<span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">world_transform</a>&amp; placement)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> eye_of(<span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">world_transform</a>&amp; placement)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Where the camera is, in world space — the fourth column of its placement.</p>
 <p>Needed separately from the view matrix because view-dependent shading asks a question about <em>places</em> rather than directions: a highlight has to know where the eye is relative to the point being shaded (Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>). Reading the translation straight out of the matrix is cheaper and less error-prone than inverting the view matrix back, which is what a renderer without this function ends up doing.</p>
 </section>
 <section class="api-i"><h3 id="projection_of">projection_of</h3>
-<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> <a href="ecs-camera.html#projection_of">projection_of</a>(<span class="api-k">const</span> <a href="ecs-camera.html#camera">camera</a>&amp; c, <span class="api-k">float</span> aspect)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="math-mat4.html#mat4">mat4</a> projection_of(<span class="api-k">const</span> <a href="ecs-camera.html#camera">camera</a>&amp; c, <span class="api-k">float</span> aspect)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The projection matrix for <code>c</code> at the given aspect ratio.</p>
 <p>A thin wrapper over Lesson <a href="../lessons/02-10-perspective.html">2.10</a>'s <a href="math-mat4.html#perspective"><code>perspective</code></a>, and it earns its place by being the one spot that decides which of the camera's fields go where. Aspect arrives from the caller for the reason given on <a href="ecs-camera.html#camera"><code>camera</code></a>: it belongs to the surface, not to the camera.</p>
 </section>
 <h2 id="part-4">Finding the camera</h2>
 
 <section class="api-i"><h3 id="find_active_camera">find_active_camera</h3>
-<pre class="api-sig"><code><a href="ecs-entity.html#entity">entity</a> <a href="ecs-camera.html#find_active_camera">find_active_camera</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="ecs-entity.html#entity">entity</a> find_active_camera(<a href="ecs-registry.html#registry">registry</a>&amp; world)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The entity tagged <a href="ecs-camera.html#active_camera"><code>active_camera</code></a>, or <a href="ecs-entity.html#null_entity"><code>null_entity</code></a>.</p>
 <p>If several are tagged, the first the query yields wins and a warning is logged — "more than one active camera" is a mistake a correct program does not make, but it is also a mistake a <em>scene file</em> can make, which puts it on the world's side of Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>'s line and therefore makes it an error rather than an assertion. Picking one deterministically-enough and complaining is better than either crashing or rendering from an arbitrary viewpoint in silence.</p>
 <p>Takes a non-const <code>registry&amp;</code> because <code>view&lt;&gt;</code> does; Lesson <a href="../lessons/05-08-ecs-runtime.html">5.8</a> ships no const view, and inventing one for this single caller would be designing an abstraction to fit an accident.</p>
 </section>
 <section class="api-i"><h3 id="set_active_camera">set_active_camera</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="ecs-camera.html#set_active_camera">set_active_camera</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">bool</span> set_active_camera(<a href="ecs-registry.html#registry">registry</a>&amp; world, <a href="ecs-entity.html#entity">entity</a> e)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Make <code>e</code> the active camera, removing the tag from whoever had it.</p>
 <p>The switch is two structural changes and no pointer anywhere. Note what does not have to happen: nothing is notified, nothing is invalidated, and if <code>e</code> is destroyed later the tag goes with it and <a href="ecs-camera.html#find_active_camera"><code>find_active_camera</code></a> returns null — a case the caller must already handle, because a scene can legitimately have no camera yet.</p>
 </section>

@@ -52,7 +52,7 @@
 <h2 id="part-1">What kind of transparency a surface has</h2>
 
 <section class="api-i"><h3 id="alpha_mode">alpha_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-blend.html#alpha_mode">alpha_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> alpha_mode</code></pre>
 <p>glTF 2.0's three alpha modes, which are also everybody else's three.</p>
 <p><strong>These three values are not three settings of one dial.</strong> They land on opposite sides of the line Lesson <a href="../lessons/06-05-material-system.html">6.5</a> drew through <a href="gfx-material.html#material"><code>material</code></a> — <em>which half can be a number in a buffer?</em> — and that is the most useful thing on this page:</p>
 <p><code>opaque</code>  no state at all. The z-buffer is the sort (<a href="../lessons/03-01-z-buffer.html">3.1</a>) and always was. <code>mask</code>    <strong>a number in a buffer.</strong> The fragment compares its alpha against a cutoff and discards itself. Nothing about the pipeline changes; <code>alpha_cutoff</code> is a uniform, like <code>roughness</code>. <code>blend</code>   <strong>pipeline state.</strong> Blend factors, a blend op, and depth-write turned off. Two objects that differ here cannot be drawn back to back without a pipeline change between them, which is exactly Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a>'s definition of the other side of that line.</p>
@@ -69,14 +69,14 @@
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="k_default_alpha_cutoff">k_default_alpha_cutoff</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-blend.html#k_default_alpha_cutoff">k_default_alpha_cutoff</a> = 0.5f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_default_alpha_cutoff = 0.5f</code></pre>
 <p>The cutoff glTF specifies when a material says <code>MASK</code> and nothing else.</p>
 <p>glTF 2.0 §5.19.2: <code>alphaCutoff</code> defaults to 0.5 and is ignored unless <code>alphaMode</code> is <code>MASK</code>. Named rather than typed inline because it appears in three places — the importer's default, <a href="gfx-material.html#material"><code>material</code></a>'s default, and the coverage-preserving mip rescale, which has to test against the same number the renderer will later test against or the whole exercise is pointless.</p>
 </section>
 <h2 id="part-2">How an image stores its colour beside its alpha</h2>
 
 <section class="api-i"><h3 id="alpha_storage">alpha_storage</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-blend.html#alpha_storage">alpha_storage</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> alpha_storage</code></pre>
 <p>Does a texel's RGB already have its own alpha multiplied into it?</p>
 <p><strong>This is a property of the DATA, not of how you read it</strong>, which is why it lives on <a href="gfx-texture.html#texture"><code>texture</code></a> beside <a href="gfx-texture.html#texel_space"><code>texel_space</code></a> rather than on <a href="gfx-texture.html#sampler"><code>sampler</code></a> beside the filters. Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> made exactly this call about colour space and <code>mipmap.cpp</code> states the rule it produced: <em>read the space from the data, not from a parameter — a caller who has to remember which of their textures is a normal map is a caller who will get the third one wrong.</em> A caller who has to remember which of their textures is premultiplied is the same caller.</p>
 <p>The difference only becomes visible when a texel is <strong>averaged with its neighbours</strong> — by a bilinear filter, or by a mip chain's downsample — and then it is glaring. See <a href="gfx-blend.html#over_premultiplied"><code>over_premultiplied</code></a> for the arithmetic and the lesson's §5 for the picture.</p>
@@ -91,7 +91,7 @@
 <h2 id="part-3">A sampled texel, colour and coverage kept apart</h2>
 
 <section class="api-i"><h3 id="texel_sample">texel_sample</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-blend.html#texel_sample">texel_sample</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> texel_sample</code></pre>
 <p>What <a href="gfx-texture.html#sample_rgba"><code>sample_rgba</code></a> returns: three quantities of light, and one fraction.</p>
 <p>**Deliberately not a <code>linear_rgba</code>**, and this is the type that makes the file's one sentence structural rather than a comment. A four-float colour type invites <code>a.r + b.r</code>, <code>a.a + b.a</code> and every other component-wise loop — and three of those four operations are arithmetic on light while the fourth is arithmetic on coverage. They are only accidentally the same instruction.</p>
 <p>Keeping them in separate members costs nothing at runtime (the struct is four floats either way) and makes the wrong operation something you have to <em>write out</em> rather than something you get for free from a loop bound.</p>
@@ -102,21 +102,21 @@
 <h2 id="part-4">Compositing</h2>
 
 <section class="api-i"><h3 id="over">over</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-blend.html#over">over</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> over(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
 <p>The <strong>over</strong> operator, in linear light, straight alpha.</p>
 <pre class="api-as-is"><code>result = src * a + dst * (1 - a)</code></pre>
 <p>Porter and Duff (1984) named it, and the name is worth keeping in mind because it is a statement about <em>coverage</em>: <code>a</code> is the fraction of the pixel the source covers, <code>1 - a</code> is the fraction it leaves showing, and the result is the area-weighted average of what is in each. It is a lerp — and knowing that it is a lerp is what tells you it must happen in linear light, because Lesson <a href="../lessons/02-04-attribute-interpolation.html">2.4</a> already established that lerping encoded values does not lerp the thing they encode.</p>
 <p><strong>A worked number, because this is the one to have at your fingertips.</strong> Half coverage of white over black is <code>1.0 * 0.5 + 0.0 * 0.5 = 0.5</code> of the light, which stores as <strong>code 188</strong> (<a href="../lessons/06-01-linear-and-srgb.html">6.1</a>'s second integer). Do the same lerp on the stored bytes and you get code 128, which emits 0.2159 — <strong>43% of the light the answer should have.</strong> That is <a href="gfx-blend.html#blend_over_encoded"><code>blend_over_encoded</code></a> below, and it is the single most common transparency bug there is.</p>
 </section>
 <section class="api-i"><h3 id="over_premultiplied">over_premultiplied</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-blend.html#over_premultiplied">over_premultiplied</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a> over_premultiplied(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> src, <span class="api-k">float</span> a, <a href="gfx-colour.html#linear_rgb">linear_rgb</a> dst)</code></pre>
 <p>The same operator when the source is <strong>premultiplied</strong>:</p>
 <pre class="api-as-is"><code>result = src + dst * (1 - a)</code></pre>
 <p>One multiply fewer, and that is not why anybody uses it. The reason is <strong>associativity</strong>: <a href="gfx-blend.html#over"><code>over</code></a> in this form composes — compositing A over B and then over C gives the same answer as compositing A over (B over C) — which is what makes it safe to <em>average premultiplied texels</em>. A bilinear filter, a mip downsample and an antialiasing resolve are all averages of already- composited fragments, and all three are correct on premultiplied data and wrong on straight data.</p>
 <p>The failure in the other direction is the halo: a straight-alpha PNG usually stores <code>(0, 0, 0, 0)</code> for "nothing here", and a bilinear filter that averages the colour channels independently drags that black into every edge texel. Premultiplied storage makes that same texel contribute <em>nothing</em> rather than contributing black, which is what "nothing here" was supposed to mean.</p>
 </section>
 <section class="api-i"><h3 id="blend_over">blend_over</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#blend_over">blend_over</a>(
+<pre class="api-sig"><code>Uint32 blend_over(
     Uint32 dst,
     Uint32 src,
     <span class="api-k">float</span> a,
@@ -128,18 +128,18 @@
 <p>The destination's own alpha is preserved rather than blended, because the framebuffer is opaque: nothing in this engine reads a colour target's alpha, and writing a blended coverage there would produce a window that is gradually less opaque than the window it is drawn in.</p>
 </section>
 <section class="api-i"><h3 id="blend_over_encoded">blend_over_encoded</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#blend_over_encoded">blend_over_encoded</a>(Uint32 dst, Uint32 src, <span class="api-k">float</span> a)</code></pre>
+<pre class="api-sig"><code>Uint32 blend_over_encoded(Uint32 dst, Uint32 src, <span class="api-k">float</span> a)</code></pre>
 <p>The same composite performed on the <strong>stored bytes</strong>, without decoding.</p>
 <p><strong>Wrong</strong>, and kept for exactly the reason <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> (<a href="../lessons/01-04-fixed-timestep.html">1.4</a>), <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>), <a href="gfx-raster.html#interpolation"><code>interpolation::affine</code></a> (<a href="../lessons/03-02-perspective-correct.html">3.2</a>) and <a href="gfx-colour.html#mix_encoded"><code>mix_encoded</code></a> (<a href="../lessons/01-06-colour.html">1.6</a>) are kept: a failure you can summon with one keystroke teaches more than a paragraph describing it. This is <a href="gfx-colour.html#mix_encoded"><code>mix_encoded</code></a>'s error arriving for the fourth time in this course and the first time it is somebody's <em>whole feature</em> — half-transparent white over black comes out at 43% of the light it should have, so every piece of glass in the scene is too dark and every fade-to-black finishes early.</p>
 <p>It is also, for the record, what a great many shipped renderers do, because blending on a non-sRGB target with a shader that encodes its own output is precisely this operation performed by the hardware. See §7.</p>
 </section>
 <section class="api-i"><h3 id="premultiply">premultiply</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#premultiply">premultiply</a>(Uint32 encoded)</code></pre>
+<pre class="api-sig"><code>Uint32 premultiply(Uint32 encoded)</code></pre>
 <p>Multiply a stored pixel's colour channels by its own alpha.</p>
 <p><strong>In LINEAR light</strong>, which is the part that is easy to get wrong: alpha is a coverage fraction, so multiplying by it is a physical scaling of the light leaving that texel, and scaling an sRGB byte scales nothing meaningful. So the operation is decode, multiply, re-encode — and it is lossy at the dark end, which is why premultiplication is properly done once at load time on data with more than eight bits, or not at all.</p>
 </section>
 <section class="api-i"><h3 id="unpremultiply">unpremultiply</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-blend.html#unpremultiply">unpremultiply</a>(Uint32 encoded)</code></pre>
+<pre class="api-sig"><code>Uint32 unpremultiply(Uint32 encoded)</code></pre>
 <p>The inverse, for the rare caller that must recover an artist's colour.</p>
 <p><strong>Lossy, and unavoidably so.</strong> At <code>a = 1/255</code> the division multiplies every rounding error by 255, so a nearly-transparent texel comes back as noise. Returns the texel unchanged when <code>a == 0</code>, because there is no colour in there to recover and inventing one would be worse than admitting it.</p>
 </section>

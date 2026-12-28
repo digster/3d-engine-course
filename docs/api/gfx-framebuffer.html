@@ -43,12 +43,12 @@
 <div class="api-about"><p>The first pixels the engine owns. Everything drawn from here to the end of Module 3 lands in one of these, one pixel at a time, by code we wrote.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="framebuffer">framebuffer</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> framebuffer</code></pre>
 <p>A CPU-side image: <code>width × height</code> 32-bit pixels, tightly packed, row-major.</p>
 <p>"Row-major" is the whole idea, and it is worth stating as a formula because every drawing routine in the next two modules is built on it:</p>
 <pre class="api-as-is"><code>index = y * width + x</code></pre>
 <p>Memory is one-dimensional. The two-dimensionality of an image is a <em>convention</em> about how to read that line of memory — we agree to treat the first <code>width</code> pixels as the top row, the next <code>width</code> as the row below it, and so on. Nothing in the hardware enforces it, which is precisely why an x-coordinate that strays past <code>width</code> does not produce an error: it produces a pixel on the <em>next row down</em>, and a rectangle drawn off the right edge reappears, shredded, on the left. See Lesson <a href="../lessons/01-05-framebuffer.html">1.5</a> §3.2.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="framebuffer-framebuffer"><a href="gfx-framebuffer.html#framebuffer">framebuffer</a>(<span class="api-k">int</span> width, <span class="api-k">int</span> height)</span></code></pre><div class="api-doc"><p>Allocates <code>width * height</code> pixels, zero-initialised (transparent black). Dimensions below 1 are clamped: a zero-sized buffer would make every index calculation degenerate rather than fail.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="framebuffer-framebuffer">framebuffer(<span class="api-k">int</span> width, <span class="api-k">int</span> height)</span></code></pre><div class="api-doc"><p>Allocates <code>width * height</code> pixels, zero-initialised (transparent black). Dimensions below 1 are clamped: a zero-sized buffer would make every index calculation degenerate rather than fail.</p></div></div>
 <h4>Drawing</h4>
 <div class="api-m"><pre class="api-sig"><code><span id="framebuffer-clear"><span class="api-k">void</span> clear(Uint32 colour)</span></code></pre><div class="api-doc"><p>Set every pixel to one colour.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="framebuffer-put_pixel"><span class="api-k">void</span> put_pixel(<span class="api-k">int</span> x, <span class="api-k">int</span> y, Uint32 colour)</span></code></pre><div class="api-doc"><p>Set one pixel. <strong>Bounds-checked</strong>: coordinates outside the buffer are silently ignored rather than corrupting a neighbouring row.</p>

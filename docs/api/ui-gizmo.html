@@ -44,7 +44,7 @@
 <p>Nothing in here knows a window. What the mouse does comes in, and lines go out.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="nearest_on_line">nearest_on_line</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ui-gizmo.html#nearest_on_line">nearest_on_line</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> nearest_on_line</code></pre>
 <p>The nearest points of a ray and an endless line, as one number for each. Lesson <a href="../lessons/09-11-gizmos.html">9.11</a> §4.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="nearest_on_line-along_ray"><span class="api-k">float</span> along_ray = 0.0f</span></code></pre><div class="api-doc"><p><a href="math-ray.html#ray"><code>ray::at</code></a> of this</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="nearest_on_line-along_line"><span class="api-k">float</span> along_line = 0.0f</span></code></pre><div class="api-doc"><p><code>origin + direction</code> times this</p></div></div>
@@ -55,45 +55,45 @@
 
 </section>
 <section class="api-i"><h3 id="meets_plane">meets_plane</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="ui-gizmo.html#meets_plane">meets_plane</a>(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <a href="math-vec3.html#vec3">vec3</a> on_it, <a href="math-vec3.html#vec3">vec3</a> normal, <a href="math-vec3.html#vec3">vec3</a>&amp; where)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> meets_plane(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r, <a href="math-vec3.html#vec3">vec3</a> on_it, <a href="math-vec3.html#vec3">vec3</a> normal, <a href="math-vec3.html#vec3">vec3</a>&amp; where)</code></pre>
 <p>Where a ray goes through a plane. False if it runs beside it, or meets it behind the eye.</p>
 </section>
 <section class="api-i"><h3 id="gizmo_mode">gizmo_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="ui-gizmo.html#gizmo_mode">gizmo_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gizmo_mode</code></pre>
 <p>What pulling does: arrows, rings, or boxes at the ends of lines.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo_mode-move">move</span>
 <span id="gizmo_mode-turn">turn</span>
 <span id="gizmo_mode-scale">scale</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gizmo_part">gizmo_part</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="ui-gizmo.html#gizmo_part">gizmo_part</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gizmo_part</code></pre>
 <p>What the mouse is over, or has hold of.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-none">none</span>
 <span id="gizmo_part-x">x</span>
 <span id="gizmo_part-y">y</span>
 <span id="gizmo_part-z">z</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-yz">yz</span>
-<span id="gizmo_part-zx">zx</span></code></pre><div class="api-doc"><p>the plane without x, and so on</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-xy">xy</span>
-<span id="gizmo_part-all">all</span></code></pre><div class="api-doc"><p>the middle: the plane of the screen, or all three directions at once</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-yz">yz</span></code></pre><div class="api-doc"><p>the plane without x, and so on</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-zx">zx</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-xy">xy</span></code></pre><div class="api-doc"><p>the middle: the plane of the screen, or all three directions at once</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_part-all">all</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gizmo_mouse">gizmo_mouse</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ui-gizmo.html#gizmo_mouse">gizmo_mouse</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gizmo_mouse</code></pre>
 <p>The mouse as <a href="ui-gizmo.html#gizmo"><code>gizmo::update</code></a> wants it: no window, so that a test can be the hand.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-at"><a href="math-vec2.html#vec2">vec2</a> at{}</span></code></pre><div class="api-doc"><p>in pixels, from the top left</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-pressed"><span class="api-k">bool</span> pressed = <span class="api-k">false</span></span>
-<span id="gizmo_mouse-held"><span class="api-k">bool</span> held = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>in this frame</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-pressed"><span class="api-k">bool</span> pressed = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>in this frame</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-held"><span class="api-k">bool</span> held = <span class="api-k">false</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-cancel"><span class="api-k">bool</span> cancel = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Esc, or the other button: put it back</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo_mouse-snap"><span class="api-k">bool</span> snap = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Ctrl: whole steps</p></div></div>
 </section>
 <section class="api-i"><h3 id="gizmo">gizmo</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="ui-gizmo.html#gizmo">gizmo</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gizmo</code></pre>
 <p>The handles on a thing in the picture. See the top of this file.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo-mode"><a href="ui-gizmo.html#gizmo_mode">gizmo_mode</a> mode = gizmo_mode::move</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo-own_axes"><span class="api-k">bool</span> own_axes = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>along the thing's own axes, and not the world's. To scale, always.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gizmo-step_metres"><span class="api-k">float</span> step_metres = 0.25f</span>
-<span id="gizmo-step_degrees"><span class="api-k">float</span> step_degrees = 15.0f</span>
-<span id="gizmo-step_scale"><span class="api-k">float</span> step_scale = 0.1f</span></code></pre><div class="api-doc"><p>with <code>snap</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo-step_metres"><span class="api-k">float</span> step_metres = 0.25f</span></code></pre><div class="api-doc"><p>with <code>snap</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gizmo-step_degrees"><span class="api-k">float</span> step_degrees = 15.0f</span>
+<span id="gizmo-step_scale"><span class="api-k">float</span> step_scale = 0.1f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gizmo-update"><span class="api-k">bool</span> update(
     <span class="api-k">const</span> <a href="gfx-lens.html#lens">lens</a>&amp; <a href="ecs-view.html#view">view</a>,
     <span class="api-k">const</span> <a href="ui-gizmo.html#gizmo_mouse">gizmo_mouse</a>&amp; mouse,

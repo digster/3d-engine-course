@@ -44,9 +44,9 @@
 <p>A file is reported when it has changed AND has then been left alone for a moment. A program that saves does it in steps, and whoever reads at the first sign of life reads half a file.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="file_watcher">file_watcher</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-file_watcher.html#file_watcher">file_watcher</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> file_watcher</code></pre>
 <p>Which of these files have changed? It asks the system about a few of them in each frame. See the top of this file.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-file_watcher"><span class="api-k">explicit</span> <a href="core-file_watcher.html#file_watcher">file_watcher</a>(Uint64 every = 250&#x27;000&#x27;000, Uint64 still = 100&#x27;000&#x27;000)</span></code></pre><div class="api-doc"><p>Look at each file once in <code>every</code> nanoseconds, and report a change when nothing has happened for <code>still</code>.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="file_watcher-file_watcher"><span class="api-k">explicit</span> file_watcher(Uint64 every = 250&#x27;000&#x27;000, Uint64 still = 100&#x27;000&#x27;000)</span></code></pre><div class="api-doc"><p>Look at each file once in <code>every</code> nanoseconds, and report a change when nothing has happened for <code>still</code>.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="file_watcher-watch"><span class="api-k">void</span> watch(std::string_view path)</span></code></pre><div class="api-doc"><p>From now on, this file too. As it is now is not a change. It need not exist yet.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="file_watcher-forget_all"><span class="api-k">void</span> forget_all()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="file_watcher-update">std::span&lt;<span class="api-k">const</span> std::string&gt; update(Uint64 now)</span></code></pre><div class="api-doc"><p>Once a frame, with a clock that does not run backwards. The files that have changed and come to rest since the last call; good until the next.</p></div></div>

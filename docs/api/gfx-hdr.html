@@ -59,7 +59,7 @@ polished metal,   roughness 0.05   59003.75     +15.8 stops</code></pre>
 <h2 id="part-1">Luminance</h2>
 
 <section class="api-i"><h3 id="luminance">luminance</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-hdr.html#luminance">luminance</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> c)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> luminance(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> c)</code></pre>
 <p>How bright a colour is, as one number — Rec. 709 / sRGB primaries.</p>
 <p><strong>The weights are not a taste</strong>: they are the Y row of the sRGB-to-XYZ matrix, which is to say they are how much each primary contributes to the perception of brightness. Green dominates because the eye's response peaks there, and blue is nearly negligible — which is why a pure blue at full intensity looks dark and a pure green looks glaring.</p>
 <p>It appears in three places below, all of them consequences of the same fact: deciding an exposure, tonemapping without shifting hue, and measuring how much of a frame is over the lid.</p>
@@ -68,7 +68,7 @@ polished metal,   roughness 0.05   59003.75     +15.8 stops</code></pre>
 <h2 id="part-2">Exposure</h2>
 
 <section class="api-i"><h3 id="exposure_from_ev100">exposure_from_ev100</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-hdr.html#exposure_from_ev100">exposure_from_ev100</a>(<span class="api-k">float</span> ev100)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> exposure_from_ev100(<span class="api-k">float</span> ev100)</code></pre>
 <p>Convert a photographic exposure value at ISO 100 into the multiplier a renderer applies before tonemapping.</p>
 <p><strong>EV is a logarithmic scale of light, and one EV is one stop</strong> — a factor of two. EV 0 is a very dim room; EV 15 is a sunny day; each step up halves the amount of light that reaches white. That is the whole intuition, and it is why artists and photographers can talk to each other about it.</p>
 <p>The constant is standardised rather than derived, and it is worth being honest about which:</p>
@@ -78,19 +78,19 @@ exposure      = 1 / max_luminance</code></pre>
 <p><strong>What it buys is the units debt.</strong> With this in place a light can be authored at 120,000 lux because it <em>is</em> 120,000 lux, and the exposure decides what maps to white — exactly as a camera does, and exactly as <a href="gfx-light.html#k_reference_irradiance"><code>k_reference_irradiance</code></a>'s doc comment promised in Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a>.</p>
 </section>
 <section class="api-i"><h3 id="ev100_from_luminance">ev100_from_luminance</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-hdr.html#ev100_from_luminance">ev100_from_luminance</a>(<span class="api-k">float</span> <a href="gfx-hdr.html#luminance">luminance</a>)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> ev100_from_luminance(<span class="api-k">float</span> <a href="gfx-hdr.html#luminance">luminance</a>)</code></pre>
 <p>The inverse: which EV makes this luminance the one that maps to white.</p>
 <p>Useful for the other direction of the same conversation — "the scene is this bright; what exposure is correct for it?" — and it is how an auto-exposure system turns a measured average into a setting.</p>
 </section>
 <section class="api-i"><h3 id="k_reference_ev100">k_reference_ev100</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-hdr.html#k_reference_ev100">k_reference_ev100</a> = -0.2630344f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_reference_ev100 = -0.2630344f</code></pre>
 <p>The EV that reproduces this engine's behaviour before Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a>.</p>
 <p><code>k_reference_irradiance = pi</code> was chosen so a white surface renders at exactly 1.0, which means "1.0 maps to white", which means an exposure of exactly 1 — and <a href="gfx-hdr.html#exposure_from_ev100"><code>exposure_from_ev100</code></a> returns 1 at <strong>EV 100 = log2(1/1.2) = -0.263</strong>. Naming it makes the old behaviour a <em>point on the new scale</em> rather than a special case, which is what turns a replacement into a generalisation.</p>
 </section>
 <h2 id="part-3">Tonemapping</h2>
 
 <section class="api-i"><h3 id="tonemap">tonemap</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-hdr.html#tonemap">tonemap</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> tonemap</code></pre>
 <p>How to bring an unbounded range down to [0, 1].</p>
 <p>Every one of these is a function from <code>[0, inf)</code> to <code>[0, 1]</code>, and the three properties that matter are the same for all of them: it must be <strong>monotonic</strong> (brighter input, brighter output — or the image is not a photograph of anything), it must be <strong>close to the identity near zero</strong> (or the dark end of every image is wrong), and it must <strong>not exceed 1</strong> (or it has not done its job). What separates them is what they do in between.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="tonemap-clamp">clamp</span></code></pre><div class="api-doc"><p><code>min(x, 1)</code>. What this engine has always done, and what <a href="gfx-colour.html#to_encoded"><code>to_encoded</code></a> does.</p>
@@ -108,7 +108,7 @@ exposure      = 1 / max_luminance</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="tonemap_settings">tonemap_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> tonemap_settings</code></pre>
 <p>Everything the resolve needs, gathered — the same bargain <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> made.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="tonemap_settings-op"><a href="gfx-hdr.html#tonemap">tonemap</a> op = tonemap::clamp</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="tonemap_settings-exposure"><span class="api-k">float</span> exposure = 1.0f</span></code></pre><div class="api-doc"><p>Multiplied into the colour <strong>before</strong> the curve. <a href="gfx-hdr.html#exposure_from_ev100"><code>exposure_from_ev100</code></a> is where this normally comes from; 1.0 reproduces the pre-6.12 engine.</p></div></div>
@@ -118,22 +118,22 @@ exposure      = 1 / max_luminance</code></pre>
 <p>This is a real choice with a visible difference, not a tuning knob. Per-channel compresses each primary separately, so a bright saturated colour <strong>desaturates toward white</strong> as it brightens — which is what film does and what most people expect a highlight to look like. Luminance-only preserves the hue exactly and can therefore leave individual channels <strong>above 1 after tonemapping</strong>, which then clip and shift the hue anyway, at a different threshold. §D of the harness measures both.</p></div></div>
 </section>
 <section class="api-i"><h3 id="apply_tonemap">apply_tonemap</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-hdr.html#apply_tonemap">apply_tonemap</a>(<span class="api-k">float</span> x, <a href="gfx-hdr.html#tonemap">tonemap</a> op, <span class="api-k">float</span> white = 4.0f)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> apply_tonemap(<span class="api-k">float</span> x, <a href="gfx-hdr.html#tonemap">tonemap</a> op, <span class="api-k">float</span> white = 4.0f)</code></pre>
 <p>Apply one operator to one value. The curve, and nothing else.</p>
 <p>Separate from the settings so the shape can be tabulated, plotted and tested on its own — the same argument <a href="gfx-texture.html#wrap_texel"><code>wrap_texel</code></a> (<a href="../lessons/03-09-textures.html">3.9</a>) and <a href="gfx-raster.html#is_top_left"><code>is_top_left</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>) made. Exposure is <em>not</em> applied here; it is a separate multiply, because it belongs to the frame and the curve belongs to the display.</p>
 </section>
 <section class="api-i"><h3 id="apply_tonemap-2">apply_tonemap</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-hdr.html#apply_tonemap">apply_tonemap</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> c, <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; s)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> apply_tonemap(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> c, <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; s)</code></pre>
 <p>Apply an operator to a colour, honouring <code>per_channel</code>.</p>
 </section>
 <h2 id="part-4">The buffer</h2>
 
 <section class="api-i"><h3 id="hdr_buffer">hdr_buffer</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-hdr.html#hdr_buffer">hdr_buffer</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> hdr_buffer</code></pre>
 <p>A CPU render target that can hold values above 1.</p>
 <p><strong>Three floats per pixel, and the memory is the point of the type.</strong> At 960x540 that is 6.22 MB against <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a>'s 2.07 MB — <strong>3x</strong>, and the GPU half pays 2x rather than 3x because it uses half floats. That multiplier is the honest price of the whole lesson, and it is why HDR arrived in games at the same time as the memory bandwidth to afford it.</p>
 <p><strong>No alpha</strong>, deliberately. Lesson <a href="../lessons/06-11-transparency.html">6.11</a> established that a colour target's alpha is read by nothing in this engine, and a float alpha would add 33% to the above in exchange for a channel with no consumer. <a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a> is therefore the pixel type, which also means the buffer's contents are <em>the same type the shading equation returns</em> — no conversion at the write at all, which is the second thing this type buys.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="hdr_buffer-hdr_buffer"><a href="gfx-hdr.html#hdr_buffer">hdr_buffer</a>(<span class="api-k">int</span> width, <span class="api-k">int</span> height)</span></code></pre><div class="api-doc"><p><code>width x height</code> pixels, zero-initialised (black). Dimensions below 1 are clamped, exactly as <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> does, so that every index calculation stays well-defined rather than failing.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="hdr_buffer-hdr_buffer">hdr_buffer(<span class="api-k">int</span> width, <span class="api-k">int</span> height)</span></code></pre><div class="api-doc"><p><code>width x height</code> pixels, zero-initialised (black). Dimensions below 1 are clamped, exactly as <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> does, so that every index calculation stays well-defined rather than failing.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_buffer-clear"><span class="api-k">void</span> clear(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> colour = {})</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_buffer-width"><span class="api-k">int</span> width() <span class="api-k">const</span></span>
 <span id="hdr_buffer-height"><span class="api-k">int</span> height() <span class="api-k">const</span></span></code></pre></div>
@@ -144,11 +144,11 @@ exposure      = 1 / max_luminance</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_buffer-pixels">std::span&lt;<span class="api-k">const</span> <a href="gfx-colour.html#linear_rgb">linear_rgb</a>&gt; pixels() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="hdr_stats">hdr_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-hdr.html#hdr_stats">hdr_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> hdr_stats</code></pre>
 <p>What is actually in an HDR buffer. Numbers, so a decision can be made from them rather than from a look at the screen.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-max_channel"><span class="api-k">float</span> max_channel = 0.0f</span></code></pre><div class="api-doc"><p>the largest single component anywhere</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-max_luminance"><span class="api-k">float</span> max_luminance = 0.0f</span>
-<span id="hdr_stats-mean_luminance"><span class="api-k">float</span> mean_luminance = 0.0f</span></code></pre><div class="api-doc"><p>the largest <a href="gfx-hdr.html#luminance"><code>luminance()</code></a></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-max_luminance"><span class="api-k">float</span> max_luminance = 0.0f</span></code></pre><div class="api-doc"><p>the largest <a href="gfx-hdr.html#luminance"><code>luminance()</code></a></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-mean_luminance"><span class="api-k">float</span> mean_luminance = 0.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-log_mean_luminance"><span class="api-k">float</span> log_mean_luminance = 0.0f</span></code></pre><div class="api-doc"><p>The <strong>geometric</strong> mean of luminance, which is what an auto-exposure wants and is not the same as the arithmetic mean. A single specular pixel at 59,000 drags an arithmetic mean anywhere it likes; a log-average barely notices it, because the log of a large number is a small number. That robustness is the entire reason exposure metering is done in log space.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="hdr_stats-over_one"><span class="api-k">int</span> over_one = 0</span>
 <span id="hdr_stats-pixels"><span class="api-k">int</span> pixels = 0</span></code></pre><div class="api-doc"><p>Pixels with any channel above 1 — the ones a clamp would flatten.</p></div></div>
@@ -159,7 +159,7 @@ exposure      = 1 / max_luminance</code></pre>
 <p>The statistics of one picture, from every pixel of it.</p>
 </section>
 <section class="api-i"><h3 id="resolve">resolve</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-hdr.html#resolve">resolve</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> resolve(
     <span class="api-k">const</span> <a href="gfx-hdr.html#hdr_buffer">hdr_buffer</a>&amp; src,
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; dst,
     <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; s,
@@ -181,7 +181,7 @@ exposure      = 1 / max_luminance</code></pre>
 <h2 id="part-5">Lesson 6.15 — half floats, because HDR data has to reach the device somehow</h2>
 
 <section class="api-i"><h3 id="float_to_half">float_to_half</h3>
-<pre class="api-sig"><code>Uint16 <a href="gfx-hdr.html#float_to_half">float_to_half</a>(<span class="api-k">float</span> value)</code></pre>
+<pre class="api-sig"><code>Uint16 float_to_half(<span class="api-k">float</span> value)</code></pre>
 <p>Encode a <code>float</code> as an IEEE 754 <strong>binary16</strong> bit pattern.</p>
 <p><strong>Why this function did not exist until Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>.</strong> Everything HDR in this engine so far has been PRODUCED on the GPU — <a href="gfx-gpu_post.html#gpu_post_stack"><code>gpu_post_stack</code></a> renders into a <a href="gfx-gpu_post.html#k_hdr_format"><code>k_hdr_format</code></a> target and reads it back through a sampler, and no half float ever crosses the CPU boundary. An environment map is the first HDR data that is computed on the CPU and has to be uploaded, and <code>SDL_UploadToGPUTexture</code> takes bytes in the texture's own format. There is no half type in C++20 and no SDL helper, so this is ours to write.</p>
 <p><strong>The format, which is worth knowing once</strong>: 1 sign bit, 5 exponent bits with a bias of 15, 10 mantissa bits. That gives a largest finite value of 65,504 and about 3 decimal digits of precision — and the precision is RELATIVE, which is exactly the property <code>gpu_post.hpp</code> argues makes half floats right for light. A sun disc at 6,000 stores with a relative error of about 0.05%; the sky at 0.4 stores with the same 0.05%.</p>
@@ -190,7 +190,7 @@ exposure      = 1 / max_luminance</code></pre>
 <dl class="api-params"><dt>returns</dt><dd>the 16 bits, in the low half of a <code>Uint16</code>. Negative inputs are encoded faithfully even though radiance cannot be negative, because a function that silently clamps its input is a function whose test cannot tell you it is working.</dd></dl>
 </section>
 <section class="api-i"><h3 id="half_to_float">half_to_float</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-hdr.html#half_to_float">half_to_float</a>(Uint16 bits)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> half_to_float(Uint16 bits)</code></pre>
 <p>Decode a binary16 bit pattern back to <code>float</code>. <strong>Exact</strong> — every half is representable as a float — which is what makes the round trip <a href="gfx-hdr.html#half_to_float"><code>half_to_float(float_to_half(x))</code></a> a measurable quantity rather than a hope. <code>verify_615</code> §I measures its worst relative error across five decades.</p>
 </section>
 </div>

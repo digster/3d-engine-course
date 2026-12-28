@@ -68,17 +68,17 @@ which the search never looks at.</code></pre>
 <p>THE POLYTOPE LIVES ON THE STACK AND NOTHING HERE ALLOCATES. A narrow phase runs thousands of times a frame, and <a href="../lessons/06-17-frame-graph.html">6.17</a> §9 made the same argument for the frame graph with a measurement: an allocation in a per-pair loop is a lock, a cache miss and a variance source, in exchange for a flexibility nothing wants.</p>
 <p>The two numbers are not independent. Every expansion adds exactly one vertex, and a triangulated convex polytope satisfies Euler's formula: with every face a triangle, <code>3F = 2E</code>, so <code>V − E + F = 2</code> collapses to **<code>F = 2V − 4</code>**. Sixty vertices therefore need 116 faces and never more, so <a href="phys-epa.html#k_epa_max_faces"><code>k_epa_max_faces</code></a> is not a guess — it is <code>2 * k_epa_max_vertices − 4</code>, rounded up to a round number. <a href="../lessons/08-06-epa.html">8.6</a> §10 measures what a real scene uses: the worst case over 200,000 pairs was well under a third of this.</p>
 <section class="api-i"><h3 id="k_epa_max_vertices">k_epa_max_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-epa.html#k_epa_max_vertices">k_epa_max_vertices</a> = 64</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_epa_max_vertices = 64</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The most vertices the expanding polytope may hold. One per iteration, plus the seed.</p>
 </section>
 <section class="api-i"><h3 id="k_epa_max_faces">k_epa_max_faces</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-epa.html#k_epa_max_faces">k_epa_max_faces</a> = 128</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_epa_max_faces = 128</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The most faces the expanding polytope may hold: <code>2V − 4</code> by Euler, rounded.</p>
 </section>
 <h2 id="part-2">The answer</h2>
 
 <section class="api-i"><h3 id="epa_status">epa_status</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-epa.html#epa_status">epa_status</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> epa_status</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>How EPA finished.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="epa_status-proven">proven</span></code></pre><div class="api-doc"><p>The bounds met: <code>depth</code> is proven to the configured tolerance.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="epa_status-touching">touching</span></code></pre><div class="api-doc"><p><strong>The shapes touch rather than overlap, and there is nothing to measure.</strong></p>
@@ -93,7 +93,7 @@ which the search never looks at.</code></pre>
 <p><code>&quot;proven&quot;</code>, <code>&quot;touching&quot;</code>, <code>&quot;stalled&quot;</code>, <code>&quot;iteration limit&quot;</code>, <code>&quot;capacity&quot;</code>, <code>&quot;degenerate&quot;</code>.</p>
 </section>
 <section class="api-i"><h3 id="epa_result">epa_result</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-epa.html#epa_result">epa_result</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> epa_result</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What EPA found.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="epa_result-status"><a href="phys-epa.html#epa_status">epa_status</a> status = epa_status::degenerate</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="epa_result-depth"><span class="api-k">float</span> depth = 0.0f</span></code></pre><div class="api-doc"><p>Metres, never negative. <strong>The minimum translation distance.</strong></p></div></div>
@@ -115,7 +115,7 @@ which the search never looks at.</code></pre>
 <p>It costs one comparison and it is computable from this struct ALONE, which is the property §7 is built on: the harness does not need to see inside EPA to know whether EPA built a polytope.</p></div></div>
 </section>
 <section class="api-i"><h3 id="epa_config">epa_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-epa.html#epa_config">epa_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> epa_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Knobs. The defaults are what §10 measured.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="epa_config-tolerance"><span class="api-k">float</span> tolerance = 1e-4f</span></code></pre><div class="api-doc"><p>The termination threshold, <strong>relative to the size of the shapes</strong>.</p>
 <p>Stop when <code>upper − lower ≤ tolerance * scale</code>, where <a href="math-mat2.html#scale"><code>scale</code></a> is the largest difference-set vertex the query has seen — on the order of the two shapes' sizes. It is relative for <a href="../lessons/08-05-gjk.html">8.5</a> §11's reason and not for tidiness: an absolute threshold here quits early on a kilometre-wide scene and spins to the cap on a millimetre-wide one.</p>
@@ -127,7 +127,7 @@ which the search never looks at.</code></pre>
 <h2 id="part-3">The queries</h2>
 
 <section class="api-i"><h3 id="epa_penetration">epa_penetration</h3>
-<pre class="api-sig"><code><a href="phys-epa.html#epa_result">epa_result</a> <a href="phys-epa.html#epa_penetration">epa_penetration</a>(
+<pre class="api-sig"><code><a href="phys-epa.html#epa_result">epa_result</a> epa_penetration(
     <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b,
     <span class="api-k">const</span> <a href="phys-gjk.html#simplex">simplex</a>&amp; <a href="core-timeline.html#start">start</a>,
@@ -137,7 +137,7 @@ which the search never looks at.</code></pre>
 <p>Call it only when GJK reported <code>intersecting</code> or <code>iteration_limit</code>. On a genuinely separated pair the origin is outside the difference set, there is no boundary point to walk to, and the honest answer is <code>touching</code> with a zero depth — which is what this returns, rather than a number that looks like a measurement.</p>
 </section>
 <section class="api-i"><h3 id="depth_along">depth_along</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-epa.html#depth_along">depth_along</a>(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> depth_along(<span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; a, <span class="api-k">const</span> <a href="phys-convex.html#convex">convex</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**How far <code>b</code> must move along <code>unit_axis</code> before it clears <code>a</code>.**</p>
 <p>One line, two support calls, and it is three things at once:</p>
 <ul><li>the support function of the difference set, <code>h_{A⊖B}(n)</code>, which is the quantity §3's definition minimises over all directions;</li><li>the generalisation of 8.4's <a href="phys-collide.html#gap_on_axis"><code>gap_on_axis</code></a> to any convex shape, with the sign flipped so that positive means overlapping — because 8.4's SAT and this lesson's EPA are minimising <strong>the same function</strong> over different candidate sets, which is §8's finding and the reason the two algorithms agree to six digits on boxes;</li><li>the CERTIFICATE. <code>depth ≤ depth_along(a, b, n)</code> for every unit <code>n</code>, by definition, so a claimed depth that EXCEEDS this for its own normal is provably wrong, and one that equals it is provably achievable. §9 runs it over every pair it generates and over ten thousand sampled directions per pair, which is a falsifier no second implementation could be.</li></ul>

@@ -45,14 +45,14 @@
 <p>ONE PRODUCER AND ONE CONSUMER, and nothing checks it but you (and ThreadSanitizer, in a test). Two producers would both write the same slot. Two consumers would both take it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_cache_line">k_cache_line</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="core-spsc_queue.html#k_cache_line">k_cache_line</a> = 128</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t k_cache_line = 128</code></pre>
 <p>What two threads write should be this far apart, or they pass one cache line back and forth and wait for it (Lesson <a href="../lessons/09-03-multithreading.html">9.3</a> §7: twenty times slower). 64 on x86-64 and most ARM; Apple's is 128. (<code>std::hardware_destructive_interference_size</code> is the standard's name for it, and GCC warns whoever uses it in a header, because it varies with -mtune.)</p>
 </section>
 <section class="api-i"><h3 id="spsc_queue">spsc_queue</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">class</span> <a href="core-spsc_queue.html#spsc_queue">spsc_queue</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">class</span> spsc_queue</code></pre>
 <p>A bounded queue from one thread to one other. Never allocates after construction, never waits: <code>push</code> and <code>pop</code> say no instead.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue"><span class="api-k">explicit</span> <a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>(std::size_t at_least)</span></code></pre><div class="api-doc"><p>Room for <code>at_least</code> items; rounded up to a power of two, so that wrapping is a mask.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue-2"><a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>(<span class="api-k">const</span> <a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue"><span class="api-k">explicit</span> spsc_queue(std::size_t at_least)</span></code></pre><div class="api-doc"><p>Room for <code>at_least</code> items; rounded up to a power of two, so that wrapping is a mask.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-spsc_queue-2">spsc_queue(<span class="api-k">const</span> spsc_queue&amp;)= <span class="api-k">delete</span></span>
 <span id="spsc_queue-op-eq"><a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-spsc_queue.html#spsc_queue">spsc_queue</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-capacity">std::size_t capacity() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="spsc_queue-push"><span class="api-k">bool</span> push(<span class="api-k">const</span> T&amp; item)</span></code></pre><div class="api-doc"><p>PRODUCER ONLY. False if it is full.</p></div></div>

@@ -51,13 +51,13 @@
 <h2 id="part-1">Lesson 6.2: the constants a BRDF needs</h2>
 
 <section class="api-i"><h3 id="k_inv_pi">k_inv_pi</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-light.html#k_inv_pi">k_inv_pi</a> = std::numbers::inv_pi_v&lt;<span class="api-k">float</span>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_inv_pi = std::numbers::inv_pi_v&lt;<span class="api-k">float</span>&gt;</code></pre>
 <p>One over pi, from C++20's <code>&lt;numbers&gt;</code>.</p>
 <p><strong>A C++ note, taught here because this is the first line that needs it.</strong> <code>std::numbers</code> is C++20's answer to <code>M_PI</code>, which was never standard C++ at all — it is a POSIX extension that MSVC hides behind <code>_USE_MATH_DEFINES</code>, which is why every cross-platform codebase eventually grows its own copy of the digits. The <code>_v&lt;float&gt;</code> suffix is a <strong>variable template</strong>: <code>pi_v&lt;T&gt;</code> is a family of constants, one per type, so <code>pi_v&lt;float&gt;</code> is correctly rounded to <code>float</code> rather than being a <code>double</code> that gets narrowed at the point of use. That distinction is not academic here — this constant is multiplied into every shaded pixel, and a narrowing conversion in a hot loop is a real cost as well as a rounding question.</p>
 <p>It lives in this header rather than a maths one because the BRDFs below are the only things in the engine that need it. The eleven <code>3.14159265358979f</code> literals still scattered through the camera and demo code are a separate, smaller debt, named here so it is not forgotten (Exercise 6.2.1).</p>
 </section>
 <section class="api-i"><h3 id="k_reference_irradiance">k_reference_irradiance</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-light.html#k_reference_irradiance">k_reference_irradiance</a> = std::numbers::pi_v&lt;<span class="api-k">float</span>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_reference_irradiance = std::numbers::pi_v&lt;<span class="api-k">float</span>&gt;</code></pre>
 <p><strong>This engine's exposure, named at last.</strong></p>
 <p>A renderer has to answer one question before any light value means anything: <em>what quantity of light corresponds to a fully-lit pixel?</em> Until this lesson the answer was implicit, and it was "whatever a light of <code>intensity = 1</code> produces", which is not an answer, it is a restatement of the question.</p>
 <p>Here is the answer, derived in Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> §5.2. A perfect white Lambertian surface (albedo 1) lit square-on reflects</p>
@@ -66,13 +66,13 @@
 <p>Checked, not assumed: <code>pi_v&lt;float&gt; * inv_pi_v&lt;float&gt;</code> is exactly <code>1.0f</code> in IEEE single precision, so a white surface under this light encodes to code 255 with no rounding slack at all (verify_62 §B).</p>
 </section>
 <section class="api-i"><h3 id="directional_light">directional_light</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-light.html#directional_light">directional_light</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> directional_light</code></pre>
 <p>A light infinitely far away, so every surface sees it arriving from the same direction: the sun, near enough.</p>
 <p>**<a href="math-vec4.html#direction"><code>direction</code></a> is the direction the light TRAVELS**, not the direction to the light. Sunlight at midday travels <em>downward</em>, so its direction is <code>(0, -1, 0)</code>. This is the single most common sign error in lighting code, and the reason the convention is stated here in capitals and <code>to_light()</code> exists at all: the cosine law needs the vector <em>toward</em> the source, and asking for it by name is harder to get wrong than remembering to negate.</p>
 <p>The colour is in <strong>linear light</strong> (Lesson <a href="../lessons/01-06-colour.html">1.6</a>), because it is going to be multiplied. Multiplying sRGB-encoded values is not "half as bright"; it is meaningless. <code>irradiance</code> is a separate scalar rather than baked into the colour so that a light's hue and its brightness can be adjusted independently — the same reason every DCC tool separates them.</p>
 <p>**LESSON <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> RENAMED <code>intensity</code> TO <code>irradiance</code>, AND THE RENAME IS THE POINT.** <code>intensity</code> meant nothing: it was a number you turned up until the picture looked right. <code>irradiance</code> is a measurable physical quantity — the light power landing on each square metre of a surface held <strong>square-on to the beam</strong> — and naming it that way settles three arguments at once. It says what unit the field is in; it says where the cosine goes (the beam is square-on, so a surface at an angle receives <code>irradiance * cos(theta)</code>, §2.3); and it makes every call site written before this lesson a <strong>compile error</strong> rather than a silent change of meaning. That last one is deliberate, and it is the same bargain Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> made when it gave <a href="gfx-light.html#shade"><code>shade()</code></a> a <code>to_eye</code> parameter with no default: the old value 1.0 is not merely stale, it is wrong by a factor of pi, and a rename is the only tool that reaches every caller.</p>
 <p>It defaults to <a href="gfx-light.html#k_reference_irradiance"><code>k_reference_irradiance</code></a> (= pi) rather than 1, so that a default-constructed light still means "a white surface facing me renders white". A default of 1.0 would compile everywhere and darken every defaulted scene by 3.14x, which is precisely the silent failure the rename exists to prevent.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="directional_light-direction"><a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>{0.0f, -1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>direction of TRAVEL, unit length</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="directional_light-direction"><a href="math-vec3.html#vec3">vec3</a> direction{0.0f, -1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>direction of TRAVEL, unit length</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="directional_light-colour"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> colour{1.0f, 1.0f, 1.0f}</span></code></pre><div class="api-doc"><p>in linear light</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="directional_light-irradiance"><span class="api-k">float</span> irradiance = <a href="gfx-light.html#k_reference_irradiance">k_reference_irradiance</a></span></code></pre><div class="api-doc"><p>Irradiance on a surface perpendicular to the beam — <code>E_perp</code> in §2.3.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="directional_light-to_light"><a href="math-vec3.html#vec3">vec3</a> to_light() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The unit vector from a surface <strong>toward</strong> the light — what the cosine law actually wants. Just the negation, given a name so the negation cannot be forgotten.</p></div></div>
@@ -80,7 +80,7 @@
 <p>This function exists to give the cosine a <em>place to live</em> that is on the light's side of the equation rather than the surface's, because that is where it belongs and where §2.3 derives it: the beam spreads over a larger patch, so less of it lands per square metre. The BRDF — what the surface does with the light once it has arrived — is a separate question, and the habit of writing <code>albedo * n_dot_l</code> as one expression is exactly what hides the fact that they are two.</p></div></div>
 </section>
 <section class="api-i"><h3 id="lighting">lighting</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-light.html#lighting">lighting</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> lighting</code></pre>
 <p>Everything illuminating the scene. One light and a constant, for now.</p>
 <p>**<code>ambient</code> is a fudge, and calling it anything else would be dishonest.** In a real room a surface facing away from the window is not black: light bounces off the walls, the floor and everything else and arrives from every direction. That bounced light is <em>global illumination</em>, it is expensive, and it is Module 6's subject. A constant added everywhere is the cheapest possible stand-in — it gets the "not black" right and everything else wrong, since real bounced light varies with where a surface is and which way it faces.</p>
 <p>It is kept here anyway, at a low value, for a specific reason: with pure Lambert and no ambient, the unlit half of an object is exactly the background colour and the silhouette disappears. That would make this lesson's pictures worse at teaching the thing the lesson is about.</p>
@@ -94,7 +94,7 @@
 <p>a cool fill, so shadows are not dead</p></div></div>
 </section>
 <section class="api-i"><h3 id="lambert">lambert</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#lambert">lambert</a>(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> lambert(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit)</code></pre>
 <p><strong>Lambert's cosine law</strong>: how much of a light's power lands on a unit of surface.</p>
 <p>Derived in Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> §3.1 from a picture rather than quoted. A beam of fixed cross-section striking a surface at an angle <code>theta</code> from the normal spreads over an area <code>1/cos(theta)</code> larger, so the power per unit area falls by <code>cos(theta)</code>. That is the whole law. Both vectors must be unit length, and then their dot product IS that cosine (Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>).</p>
 <p><strong>The clamp is not a detail.</strong> A negative dot product means the surface faces <em>away</em> from the light — it is in shadow by its own geometry, and the correct answer is zero, not a negative amount of light. Let it through and the far side of every object <em>subtracts</em> illumination, which shows up as a black rim eating into the lit region: a distinctive artifact, and one you will now recognise.</p>
@@ -104,7 +104,7 @@
 <p>Everything above is VIEW-INDEPENDENT. Lambert asks only where the surface faces and where the light is; move your head and the answer does not change by one bit, which Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a> measured rather than claimed. That is exactly right for chalk, unfinished wood and matte paint, and exactly wrong for almost everything else — because a real surface does not scatter light equally in all directions. It sends more of it in one PREFERRED direction, and a highlight is what you see when your eye happens to be near that direction.</p>
 <p>So this is where the shading finally has to know where the viewer is standing.</p>
 <section class="api-i"><h3 id="mirror_direction">mirror_direction</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="gfx-light.html#mirror_direction">mirror_direction</a>(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> mirror_direction(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit)</code></pre>
 <p>The direction a <strong>perfect mirror</strong> would send light arriving from <code>to_light_unit</code>.</p>
 <p>Both arguments point <em>away</em> from the surface: <code>n</code> out along the normal, <code>l</code> out toward the source. Split <code>l</code> into its shadow on the normal and the leftover running along the surface, keep the first and flip the second — Lesson <a href="../lessons/01-08-pong.html">1.8</a>'s bounce, and the same three lines of algebra:</p>
 <pre class="api-as-is"><code>mirror = 2 * dot(n, l) * n - l</code></pre>
@@ -112,14 +112,14 @@
 <p>Both inputs must be unit length; the result then is too (verified in Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> §3.1 — the algebra cancels to exactly 1).</p>
 </section>
 <section class="api-i"><h3 id="halfway">halfway</h3>
-<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> <a href="gfx-light.html#halfway">halfway</a>(<a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit)</code></pre>
+<pre class="api-sig"><code><a href="math-vec3.html#vec3">vec3</a> halfway(<a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit)</code></pre>
 <p>The <strong>halfway vector</strong>: the unit direction exactly between the light and the eye.</p>
 <p>This is not merely a cheap stand-in for the mirror direction, and Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> §3.3 derives what it actually is: <code>h</code> is <em>the normal this surface would need in order to bounce the light straight into the eye</em>. Demanding <a href="gfx-light.html#mirror_direction"><code>mirror_direction(h, l) == v</code></a> gives <code>2*dot(h,l)*h = l + v</code>, so <code>h</code> must lie along <code>l + v</code> — and being a unit normal fixes it to exactly <code>normalise(l + v)</code>.</p>
 <p>That reframing is the whole reason to prefer it. <a href="math-vec2.html#dot"><code>dot(n, h)</code></a> asks a question about the SURFACE ("how much of it is already oriented to send light at me?") rather than about a reflected ray, and that is the question microfacet theory answers properly in Module 6. Blinn-Phong is the first, crudest microfacet model, and it is worth knowing that before meeting the real ones.</p>
 <p>Returns the zero vector when the eye is exactly opposite the light (<code>v == -l</code>), where no normal could do the job. <a href="math-vec2.html#dot"><code>dot(n, 0) = 0</code></a> then kills the term, which is the right answer arriving for free — deliberately, rather than returning <code>n</code> and producing a maximal highlight in the one configuration that cannot have one.</p>
 </section>
 <section class="api-i"><h3 id="specular_model">specular_model</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-light.html#specular_model">specular_model</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> specular_model</code></pre>
 <p>Which approximation of the highlight to evaluate.</p>
 <p>This is <strong>pipeline state, not a material parameter</strong>: in a real engine the choice is baked into a shader at compile time, and a scene does not mix the two. It is a runtime knob here for exactly one reason — so the two can be rendered side by side and the difference measured (Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> §3.4). That difference is real, it is not only speed, and it is the honest reason Blinn's version won.</p>
 <p><strong>LESSON <a href="../lessons/06-04-cook-torrance.html">6.4</a> ADDED A FOURTH AND MADE IT THE DEFAULT.</strong> The first three are kept rather than deleted, and the reason is the same one that kept <a href="gfx-microfacet.html#ndf_model"><code>ndf_model::blinn</code></a> in Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>: an argument you can <em>run</em> beats one you can read. Being able to flip a scene between Blinn-Phong and Cook-Torrance, with the same material and the same light, is how the difference stops being a claim.</p>
@@ -137,18 +137,18 @@
 colour 0.85   -&gt;  f0 0.04          (an F0 of 0.85 is an IOR of 25.3, and
                                     there is no such material)</code></pre>
 <section class="api-i"><h3 id="phong_term">phong_term</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#phong_term">phong_term</a>(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit, <span class="api-k">float</span> shininess)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> phong_term(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit, <span class="api-k">float</span> shininess)</code></pre>
 <p>Phong's term: how nearly the eye lies along the mirrored ray, raised to a power.</p>
 <p>The literal reading of "a mirror, blurred". A perfect mirror returns light only when <code>v</code> equals the mirror direction exactly; a glossy surface returns some of it when <code>v</code> is merely <em>near</em>. <a href="math-vec2.html#dot"><code>dot(mirror, v)</code></a> is the cosine of how near, and the exponent is how quickly "near" stops counting.</p>
 <p><strong>Its failure, and it is not what the folklore says</strong> (Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a> §3.5). The usual account is that the mirror ray "dips below the surface at grazing angles". It never does: <code>R</code> makes the same angle with the normal that <code>l</code> does, so it is above the surface whenever the light is. What actually happens is that <code>cos^p</code> only answers over the hemisphere <em>around R</em>, and that is not the hemisphere you can see from. With the light <code>a</code> degrees off the normal, the visible directions the lobe fails to cover form a wedge exactly <code>a</code> degrees wide — and an eye anywhere in it gets zero, along a hard boundary. Measured: over all light/eye pairs above a surface, <a href="math-vec2.html#dot"><code>dot(R,v) &lt;= 0</code></a> for 50.4% of them and <a href="math-vec2.html#dot"><code>dot(n,h) &lt;= 0</code></a> for none. Real surfaces have no such edge, and this is what Blinn's version fixes.</p>
 </section>
 <section class="api-i"><h3 id="blinn_term">blinn_term</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#blinn_term">blinn_term</a>(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit, <span class="api-k">float</span> shininess)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> blinn_term(<a href="math-vec3.html#vec3">vec3</a> normal_unit, <a href="math-vec3.html#vec3">vec3</a> to_light_unit, <a href="math-vec3.html#vec3">vec3</a> to_eye_unit, <span class="api-k">float</span> shininess)</code></pre>
 <p>Blinn's term: how nearly the surface already faces the halfway direction.</p>
 <p>Same shape, different question — and the different question is the point, not the saved arithmetic. <code>h</code> lies <em>between</em> <code>l</code> and <code>v</code>, so if both are above the surface then so is <code>h</code>, so <a href="math-vec2.html#dot"><code>dot(n, h)</code></a> cannot be negative and the cut-off above simply cannot happen. One sentence, and it is the whole reason Blinn's version won.</p>
 </section>
 <section class="api-i"><h3 id="specular_term">specular_term</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#specular_term">specular_term</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> specular_term(
     <a href="gfx-light.html#specular_model">specular_model</a> model,
     <a href="math-vec3.html#vec3">vec3</a> normal_unit,
     <a href="math-vec3.html#vec3">vec3</a> to_light_unit,
@@ -157,7 +157,7 @@ colour 0.85   -&gt;  f0 0.04          (an F0 of 0.85 is an IOR of 25.3, and
 <p>Dispatch to whichever model is selected. Returns a scalar in [0,1].</p>
 </section>
 <section class="api-i"><h3 id="legacy_shininess_of">legacy_shininess_of</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#legacy_shininess_of">legacy_shininess_of</a>(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> legacy_shininess_of(<a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>)</code></pre>
 <p>The <code>shininess</code> a <a href="gfx-microfacet.html#microsurface"><code>microsurface</code></a> is asking for, when a LEGACY model runs.</p>
 <p>Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a> kept <code>phong</code> and <code>blinn</code> selectable but deleted the parameters they used to read, so the old lobes now run off the new surface description through Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a>'s own mapping. That is worth more than a compatibility shim: it is the demonstration that <strong>the old parameters were the new ones badly spelled.</strong> Roughness 0.49 comes back out as shininess 32, which is exactly where it came from, and the round trip is checked in verify_64 §G.</p>
 </section>
@@ -165,7 +165,7 @@ colour 0.85   -&gt;  f0 0.04          (an F0 of 0.85 is an IOR of 25.3, and
 <p>A <strong>BRDF</strong> is a ratio: the radiance a surface sends toward the eye, divided by the irradiance arriving from the light. Two directions in, one number out, and its unit is inverse steradians — which is the part worth sitting with, because it is why a BRDF may legitimately exceed 1 without any energy being invented. A mirror concentrates a whole hemisphere's worth of response into a sliver of solid angle; "per steradian" is large exactly when the sliver is small.</p>
 <p>Neither function below computes anything the engine was not already computing. They give the two halves of <a href="gfx-light.html#shade"><code>shade()</code></a>'s return statement names, units, and — for the diffuse half — the constant that makes it conserve energy.</p>
 <section class="api-i"><h3 id="lambert_brdf">lambert_brdf</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#lambert_brdf">lambert_brdf</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> lambert_brdf(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo)</code></pre>
 <p>**Lambert's BRDF: <code>albedo / pi</code>, and the pi is the whole lesson.**</p>
 <p>Derived in Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> §4.2 rather than quoted. A Lambertian surface scatters equally in every direction, so its BRDF is some constant <code>k</code> — and the value of <code>k</code> is fixed by refusing to let the surface emit more light than it received. Integrate a constant BRDF over the hemisphere, weighted by the cosine that converts radiance into what actually leaves per unit area:</p>
 <pre class="api-as-is"><code>integral over hemisphere of k * cos(theta) dw  =  k * pi</code></pre>
@@ -173,7 +173,7 @@ colour 0.85   -&gt;  f0 0.04          (an F0 of 0.85 is an IOR of 25.3, and
 <p>Verified numerically rather than trusted: <code>verify_62</code> §C integrates this BRDF over a 1024x2048 grid and gets 1.0000004 for a white surface.</p>
 </section>
 <section class="api-i"><h3 id="specular_brdf">specular_brdf</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#specular_brdf">specular_brdf</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> reflectance, <span class="api-k">float</span> lobe)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> specular_brdf(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> reflectance, <span class="api-k">float</span> lobe)</code></pre>
 <p>The LEGACY Blinn-Phong highlight as a BRDF — kept, and kept honest.</p>
 <p><code>lobe</code> is whatever <a href="gfx-light.html#specular_term"><code>specular_term()</code></a> returned: a bare <code>cos^shininess</code>, with no claim to be anything but a shape. Dividing by pi puts it on the same scale as <a href="gfx-light.html#lambert_brdf"><code>lambert_brdf</code></a> so one irradiance can multiply both, and that is all it does.</p>
 <p><strong>Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> measured exactly how wrong this constant is.</strong> <code>cos^s</code> is a microfacet distribution whose correct normalisation is <code>(s + 2) / 2pi</code>, so the <code>1/pi</code> here is short by a factor of <code>(s + 2) / 2</code> — <strong>17x at shininess 32</strong>, 257x at 512. The error was invisible for three modules because <code>specular::colour</code> absorbed it, and it only surfaced when Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> tried to author against physical values.</p>
@@ -181,7 +181,7 @@ colour 0.85   -&gt;  f0 0.04          (an F0 of 0.85 is an IOR of 25.3, and
 <p><code>reflectance</code> is what <code>specular::colour</code> used to supply and now comes from <a href="gfx-microfacet.html#f0_of"><code>f0_of()</code></a>. Note what that substitution does to the picture: the demo's 0.85 becomes 0.04, and 17x too large a constant meets 21x too large a parameter.</p>
 </section>
 <section class="api-i"><h3 id="cook_torrance_brdf">cook_torrance_brdf</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#cook_torrance_brdf">cook_torrance_brdf</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> cook_torrance_brdf(
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo,
     <a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>,
     <span class="api-k">float</span> n_dot_l,
@@ -199,7 +199,7 @@ so 1 - F is all that is left to go IN and scatter back out.</code></pre>
 <p>Returns the two lobes SUMMED, because they are added into the same product in the shading equation and separating them here would only invite a caller to forget one. <code>verify_64</code> reaches the halves through the functions they are built from.</p>
 </section>
 <section class="api-i"><h3 id="surface_brdf">surface_brdf</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#surface_brdf">surface_brdf</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> surface_brdf(
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo,
     <a href="math-vec3.html#vec3">vec3</a> n,
     <a href="math-vec3.html#vec3">vec3</a> l,
@@ -214,7 +214,7 @@ so 1 - F is all that is left to go IN and scatter back out.</code></pre>
 <p>All three vectors unit length; <code>n_dot_l</code> is <a href="gfx-light.html#lambert"><code>lambert(n, l)</code></a>, passed in because the caller has already paid for it and needs it again for <code>E</code>.</p>
 </section>
 <section class="api-i"><h3 id="shade">shade</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#shade">shade</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> shade(
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo,
     <a href="math-vec3.html#vec3">vec3</a> normal,
     <a href="math-vec3.html#vec3">vec3</a> to_eye,
@@ -238,13 +238,13 @@ so 1 - F is all that is left to go IN and scatter back out.</code></pre>
 <p>Defaults to 1 — fully lit — so every call site written before this lesson behaves identically. The same bargain <code>to_eye</code> did not get in 3.7 and for the opposite reason: there, silence was a bug worth a compile error; here, silence is the correct answer for a scene with no shadow map.</p>
 </section>
 <section class="api-i"><h3 id="ambient_only">ambient_only</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#ambient_only">ambient_only</a>(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo, <span class="api-k">const</span> <a href="gfx-light.html#lighting">lighting</a>&amp; lights, <a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>)</code></pre>
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> ambient_only(<a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo, <span class="api-k">const</span> <a href="gfx-light.html#lighting">lighting</a>&amp; lights, <a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>)</code></pre>
 <p>**Just the ambient term <a href="gfx-light.html#shade"><code>shade()</code></a> adds** — Lesson <a href="../lessons/06-15-skybox-ibl.html">6.15</a>, and it exists to be SUBTRACTED.</p>
 <p>A caller with an environment map wants the direct lighting <a href="gfx-light.html#shade"><code>shade()</code></a> computes and the image-based ambient in place of the constant one. It cannot ask <a href="gfx-light.html#shade"><code>shade()</code></a> for the first without the second, so it removes what was added. That is only honest if the removal is character-for-character the addition, which is why this is a function beside it rather than the expression written out a second time at the call site: two copies of <code>albedo * ambient</code> can drift, and this one is three lines from the line it mirrors.</p>
 <p>**<a href="platform-platform.html#surface"><code>surface</code></a> is unused, and that is the point of taking it.** The term multiplies the FULL albedo rather than the diffuse albedo — it predates the metallic workflow and Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a> deliberately left it alone — so a metal's ambient is currently wrong in a way <a href="gfx-cubemap.html#image_based_light"><code>image_based_light</code></a> fixes. Taking the parameter documents that this function knows, and makes the signature the same shape as its replacement's.</p>
 </section>
 <section class="api-i"><h3 id="shade_encoded">shade_encoded</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-light.html#shade_encoded">shade_encoded</a>(
+<pre class="api-sig"><code>Uint32 shade_encoded(
     Uint32 albedo_encoded,
     <a href="math-vec3.html#vec3">vec3</a> normal,
     <a href="math-vec3.html#vec3">vec3</a> to_eye,
@@ -262,31 +262,31 @@ so 1 - F is all that is left to go IN and scatter back out.</code></pre>
 <p>THE STRENGTH FALLS WITH DISTANCE. The light leaving the lamp spreads over a sphere whose area grows as the square of its radius, so the irradiance a surface receives is the lamp's INTENSITY over the distance squared. That is the inverse-square law, §3 of the lesson derives it from the sphere, and it is where the units Lesson <a href="../lessons/06-02-what-a-brdf-is.html">6.2</a> attached to the shading equation finally bite: a directional light's number was already an irradiance, W/m^2; a point light's is an intensity, W/sr, and only the division turns one into the other.</p>
 <p>The rest of this section is the three factors that multiply a local light's irradiance — distance, range and cone — and one function, <a href="gfx-light.html#shade_local"><code>shade_local</code></a>, that puts them in front of the same BRDF the sun uses.</p>
 <section class="api-i"><h3 id="local_light_kind">local_light_kind</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-light.html#local_light_kind">local_light_kind</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> local_light_kind</code></pre>
 <p>Which shape of emission.</p>
 <p>Two kinds and not two structs, because a spot light IS a point light with a mask in front of it: same position, same intensity, same inverse square, one extra factor. glTF's KHR_lights_punctual says the same thing in its units — both are specified in candela, the intensity INSIDE the cone — and Frostbite chose it deliberately ("act as if the spot reflector would absorb light, acting like a simple masking", Lagarde and de Rousiers 2014, §4.7.1).</p>
-<div class="api-m"><pre class="api-sig"><code><span id="local_light_kind-point"><a href="math-vec4.html#point">point</a></span>
-<span id="local_light_kind-spot">spot</span></code></pre><div class="api-doc"><p>emits equally in every direction a point light masked to a cone about <a href="math-vec4.html#direction"><code>direction</code></a></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light_kind-point">point</span></code></pre><div class="api-doc"><p>emits equally in every direction a point light masked to a cone about <a href="math-vec4.html#direction"><code>direction</code></a></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light_kind-spot">spot</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-light.html#local_light_kind">local_light_kind</a> k)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="k_light_min_distance">k_light_min_distance</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-light.html#k_light_min_distance">k_light_min_distance</a> = 0.01f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_light_min_distance = 0.01f</code></pre>
 <p><strong>The closest a surface is allowed to get to a local light: one centimetre.</strong></p>
 <p><code>I / d^2</code> is infinite at <code>d = 0</code>, and a surface can touch a lamp. The singularity is not physics — a real bulb has a size and nothing gets inside it — so the honest cure is to give the point a size. Frostbite's notes say exactly this: "we define punctual lights to have a size of 1 cm" (Lagarde and de Rousiers 2014, §4.7), and clamp <code>d^2</code> below at <code>0.01^2</code>.</p>
 <p>The ALTERNATIVE worth knowing is Unreal's <code>1 / (d^2 + 1)</code> (Karis 2013, eq. 9), which removes the singularity by changing the curve everywhere: at one metre it delivers HALF the inverse-square light, and at two metres 80%. <code>verify_617b</code> §B measures it. The clamp changes nothing beyond 1 cm.</p>
 </section>
 <section class="api-i"><h3 id="local_light">local_light</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-light.html#local_light">local_light</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> local_light</code></pre>
 <p>A light at a position — a point light, or a spot light pointed somewhere.</p>
 <p>**<code>intensity</code> IS THE IRRADIANCE IT DELIVERS AT ONE METRE**, square-on. That is what <code>I / d^2</code> means with <code>d = 1</code>, and it is chosen as the unit on purpose: it makes a local light directly comparable with a directional one. A point light of intensity <a href="gfx-light.html#k_reference_irradiance"><code>k_reference_irradiance</code></a> (pi, the default) lights a white surface one metre away, facing it, to exactly 1.0 — the same "correctly exposed" 6.2 defined for the sun. At two metres the same lamp gives a quarter of that. Physically the field is a radiant intensity in watts per steradian, and glTF's candela is its photometric twin.</p>
 <p>**<a href="math-vec4.html#direction"><code>direction</code></a> is the direction the light TRAVELS**, down the cone's axis — the same convention <a href="gfx-light.html#directional_light"><code>directional_light</code></a> pinned in capitals in Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>, for the same reason: a spot light hanging from a ceiling and pointing at the floor has direction <code>(0, -1, 0)</code>. Ignored for a point light.</p>
 <p><strong>The cone is two HALF-angles, in radians, measured from the axis</strong> — glTF's <code>innerConeAngle</code> and <code>outerConeAngle</code>, and glTF's defaults (0 and pi/4), so an imported light that carries no spot block means the same thing here that it meant to the tool that exported it. Inside <code>inner_angle</code> the light is at full intensity; outside <code>outer_angle</code> it is zero; between, it falls smoothly (<a href="gfx-light.html#spot_cone"><code>spot_cone</code></a>).</p>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-kind"><a href="gfx-light.html#local_light_kind">local_light_kind</a> kind = <a href="math-vec4.html#point">local_light_kind::point</a></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-position"><a href="math-vec3.html#vec3">vec3</a> position{0.0f, 0.0f, 0.0f}</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="local_light-direction"><a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>{0.0f, -1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>spot axis, direction of TRAVEL, unit length</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light-direction"><a href="math-vec3.html#vec3">vec3</a> direction{0.0f, -1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>spot axis, direction of TRAVEL, unit length</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-colour"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> colour{1.0f, 1.0f, 1.0f}</span></code></pre><div class="api-doc"><p>in linear light, as the sun's is</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-intensity"><span class="api-k">float</span> intensity = <a href="gfx-light.html#k_reference_irradiance">k_reference_irradiance</a></span></code></pre><div class="api-doc"><p>irradiance at 1 m, square-on</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-range"><span class="api-k">float</span> range = 10.0f</span></code></pre><div class="api-doc"><p>Where the light's influence is forced to zero. <strong>Not physics</strong> — the inverse square never reaches zero — and it exists because a light that touches every pixel of every frame costs every pixel of every frame. See <a href="gfx-light.html#range_window"><code>range_window</code></a> for how it is applied without leaving an edge. Zero or negative means "infinite": no window at all.</p></div></div>
@@ -296,18 +296,18 @@ so 1 - F is all that is left to go IN and scatter back out.</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="local_light-clear"><span class="api-k">float</span> clear = 0.0f</span></code></pre><div class="api-doc"><p>Nothing this close to the lamp casts a shadow from it, in metres. A lamp hangs in a lantern and shines through its glass, and to a shadow map glass is a wall (Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>).</p></div></div>
 </section>
 <section class="api-i"><h3 id="inverse_square">inverse_square</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#inverse_square">inverse_square</a>(<span class="api-k">float</span> distance_sq)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> inverse_square(<span class="api-k">float</span> distance_sq)</code></pre>
 <p><strong>The inverse-square law, with the 1 cm floor.</strong> <code>1 / max(d^2, 0.01^2)</code>.</p>
 <p>Takes the SQUARED distance because that is what the caller has: <code>d^2</code> is <a href="math-vec2.html#dot"><code>dot(to_light, to_light)</code></a>, one dot product, where <code>d</code> itself would cost a square root that this factor then squares straight back.</p>
 </section>
 <section class="api-i"><h3 id="range_window">range_window</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#range_window">range_window</a>(<span class="api-k">float</span> distance_sq, <span class="api-k">float</span> range)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> range_window(<span class="api-k">float</span> distance_sq, <span class="api-k">float</span> range)</code></pre>
 <p><strong>The range window</strong>: <code>saturate(1 - (d/r)^4)^2</code> — Karis's, which Frostbite adopted with <code>n = 4</code> (Lagarde and de Rousiers 2014, eq. 26).</p>
 <p>It multiplies the inverse square, which it must leave alone near the lamp and must take to exactly zero at the range. Three details, each a reason:</p>
 <ul><li><strong>The fourth power</strong> keeps it near 1 close to the lamp — 0.992 at a quarter of the range, 0.975 at a third — and spends its whole descent in the outer half: 0.879 at half the range, 0.577 at 70%, 0.118 at 90%. That is where the inverse square has already cut the light to a quarter of its half-range value, so the window bends the dimmest part of the curve, which is the only honest place to bend it. (<code>verify_617b</code> §B.)</li><li><strong>The outer square</strong> is what makes the edge INVISIBLE rather than merely zero. <code>1 - x^4</code> reaches zero with slope -4 — a crease the eye picks out as a ring, the same Mach-band machinery that makes a gradient step show — and squaring it makes the slope at the edge zero too. glTF's recommended form omits the square; §4 measures both.</li><li>**It is computed from <code>d^2</code>, never <code>d</code>**: <code>(d/r)^4 = (d^2/r^2)^2</code>, so the whole window costs one divide, two multiplies and no square root.</li></ul>
 </section>
 <section class="api-i"><h3 id="cone_terms">cone_terms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-light.html#cone_terms">cone_terms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cone_terms</code></pre>
 <p><strong>The spot cone's scale and offset</strong>, in the form glTF's reference code computes on the CPU and hands to the shader:</p>
 <pre class="api-as-is"><code>scale  = 1 / max(0.001, cos(inner) - cos(outer))
 offset = -cos(outer) * scale</code></pre>
@@ -316,27 +316,27 @@ offset = -cos(outer) * scale</code></pre>
 <span id="cone_terms-offset"><span class="api-k">float</span> offset = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="cone_terms_of">cone_terms_of</h3>
-<pre class="api-sig"><code><a href="gfx-light.html#cone_terms">cone_terms</a> <a href="gfx-light.html#cone_terms_of">cone_terms_of</a>(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light)</code></pre>
+<pre class="api-sig"><code><a href="gfx-light.html#cone_terms">cone_terms</a> cone_terms_of(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light)</code></pre>
 <p>The two numbers of this light's cone. Work them out once for each light, not for each pixel.</p>
 </section>
 <section class="api-i"><h3 id="spot_cone">spot_cone</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-light.html#spot_cone">spot_cone</a>(<span class="api-k">float</span> cos_theta, <a href="gfx-light.html#cone_terms">cone_terms</a> t)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> spot_cone(<span class="api-k">float</span> cos_theta, <a href="gfx-light.html#cone_terms">cone_terms</a> t)</code></pre>
 <p><strong>The spot cone</strong>: how much of the lamp a point at angle <code>theta</code> off the axis receives, given <code>cos(theta)</code>.</p>
 <p>Interpolated IN COSINE, not in angle, and the reason is cost: the dot product of two unit vectors already is the cosine, so the angle would need an <code>acos</code> per light per fragment to recover a quantity nobody wants. The price is that the ramp is not linear in angle — §5 plots it — and the SQUARE (glTF's "steeper decline in brightness before levelling off") is the same trick the range window plays: zero slope where the light vanishes, so the edge of the pool is soft rather than creased.</p>
 </section>
 <section class="api-i"><h3 id="local_light_sample">local_light_sample</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-light.html#local_light_sample">local_light_sample</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> local_light_sample</code></pre>
 <p>Everything about a local light that depends on WHERE the surface is and nothing about which way it faces. Split out because the shadow lookup wants <code>to_light</code> and the distance too, and computing them twice is how a shadow and the light it belongs to end up disagreeing about where the lamp is.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="local_light_sample-to_light"><a href="math-vec3.html#vec3">vec3</a> to_light{0.0f, 0.0f, 0.0f}</span>
-<span id="local_light_sample-distance_sq"><span class="api-k">float</span> distance_sq = 0.0f</span></code></pre><div class="api-doc"><p>unit vector from the surface toward the lamp</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="local_light_sample-attenuation"><span class="api-k">float</span> <a href="audio-spatial.html#attenuation">attenuation</a> = 0.0f</span></code></pre><div class="api-doc"><p>inverse square x window x cone, per unit intensity</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light_sample-to_light"><a href="math-vec3.html#vec3">vec3</a> to_light{0.0f, 0.0f, 0.0f}</span></code></pre><div class="api-doc"><p>unit vector from the surface toward the lamp</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light_sample-distance_sq"><span class="api-k">float</span> distance_sq = 0.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_light_sample-attenuation"><span class="api-k">float</span> attenuation = 0.0f</span></code></pre><div class="api-doc"><p>inverse square x window x cone, per unit intensity</p></div></div>
 </section>
 <section class="api-i"><h3 id="sample_local_light">sample_local_light</h3>
-<pre class="api-sig"><code><a href="gfx-light.html#local_light_sample">local_light_sample</a> <a href="gfx-light.html#sample_local_light">sample_local_light</a>(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light, <a href="math-vec3.html#vec3">vec3</a> surface_pos)</code></pre>
+<pre class="api-sig"><code><a href="gfx-light.html#local_light_sample">local_light_sample</a> sample_local_light(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light, <a href="math-vec3.html#vec3">vec3</a> surface_pos)</code></pre>
 <p>What this light is, seen from this place.</p>
 </section>
 <section class="api-i"><h3 id="shade_local">shade_local</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-light.html#shade_local">shade_local</a>(
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> shade_local(
     <a href="gfx-colour.html#linear_rgb">linear_rgb</a> albedo,
     <a href="math-vec3.html#vec3">vec3</a> surface_pos,
     <a href="math-vec3.html#vec3">vec3</a> normal,

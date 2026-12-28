@@ -45,11 +45,11 @@
 <p>THE SETTING BELONGS TO A THREAD. <a href="platform-platform.html#platform"><code>platform::start</code></a>, the job system's workers and the mixer's callback each make it for theirs. If you start a thread of your own that computes, call it there.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="flush_denormals">flush_denormals</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-denormals.html#flush_denormals">flush_denormals</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> flush_denormals()</code></pre>
 <p>From now on this thread takes a denormal operand for zero, and gives zero for a result that would be one. On a processor we do not know how to tell, nothing happens.</p>
 </section>
 <section class="api-i"><h3 id="denormals_are_flushed">denormals_are_flushed</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="core-denormals.html#denormals_are_flushed">denormals_are_flushed</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> denormals_are_flushed()</code></pre>
 <p>Does this thread? Asked by doing it, and not by reading the setting back.</p>
 </section>
 </div>

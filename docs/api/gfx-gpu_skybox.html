@@ -43,7 +43,7 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>. The shaders are 6.15's and have had no class until now: a triangle that covers the screen, at the far plane, asking a cube map what is in the direction of each pixel. Draw it AFTER the opaque surfaces, so that it is shaded only where nothing was drawn, and before the transparent ones, which blend over it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="gpu_skybox">gpu_skybox</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_skybox.html#gpu_skybox">gpu_skybox</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_skybox</code></pre>
 <p>Draws the sky behind everything else: one triangle over the whole picture, and only where nothing stands.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_skybox-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,

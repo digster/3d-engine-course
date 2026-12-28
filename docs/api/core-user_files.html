@@ -47,11 +47,11 @@ macOS      ~/Library/Application Support/World/</code></pre>
 <p>The directory has the name that <a href="platform-platform.html#app_config"><code>app_config::name</code></a> gives, so call these after <a href="platform-platform.html#platform"><code>platform::start</code></a>.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="user_directory">user_directory</h3>
-<pre class="api-sig"><code>std::string <a href="core-user_files.html#user_directory">user_directory</a>()</code></pre>
+<pre class="api-sig"><code>std::string user_directory()</code></pre>
 <p>With a separator at the end, and there when this returns. Empty if there is none: a program may run for somebody who has no home.</p>
 </section>
 <section class="api-i"><h3 id="user_file">user_file</h3>
-<pre class="api-sig"><code>std::string <a href="core-user_files.html#user_file">user_file</a>(std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
+<pre class="api-sig"><code>std::string user_file(std::string_view <a href="ecs-name.html#name">name</a>)</code></pre>
 <p>A file in it, or empty.</p>
 </section>
 </div>

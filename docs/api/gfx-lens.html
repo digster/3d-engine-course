@@ -43,7 +43,7 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>. The way there is the whole of Module 2. The way back is not a point but a ray: a pixel has two numbers and a place in the world has three.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="lens">lens</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-lens.html#lens">lens</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> lens</code></pre>
 <p>A camera, where it stands, and how large its picture is. Pixels count from the top left, as the mouse does.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="lens-eye"><a href="math-vec3.html#vec3">vec3</a> eye{}</span>
 <span id="lens-right"><a href="math-vec3.html#vec3">vec3</a> right{1.0f, 0.0f, 0.0f}</span>
@@ -55,11 +55,11 @@
 <div class="api-m"><pre class="api-sig"><code><span id="lens-aspect"><span class="api-k">float</span> aspect() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="lens-through"><a href="math-ray.html#ray">ray</a> through(<a href="math-vec2.html#vec2">vec2</a> pixel, <span class="api-k">float</span> range = 1000.0f) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Everything that lies behind this pixel, as far as <code>range</code>. Its direction is not of length one: <code>t</code> = 1 is at the end.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="lens-depth_of"><span class="api-k">float</span> depth_of(<a href="math-vec3.html#vec3">vec3</a> p) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How far in front of the eye, measured along the way it looks. Behind it: negative.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="lens-project"><span class="api-k">bool</span> <a href="phys-collide.html#project">project</a>(<a href="math-vec3.html#vec3">vec3</a> p, <a href="math-vec2.html#vec2">vec2</a>&amp; pixel) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which pixel shows <code>p</code>. False if it is behind the eye, and then <code>pixel</code> is not touched.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="lens-project"><span class="api-k">bool</span> project(<a href="math-vec3.html#vec3">vec3</a> p, <a href="math-vec2.html#vec2">vec2</a>&amp; pixel) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Which pixel shows <code>p</code>. False if it is behind the eye, and then <code>pixel</code> is not touched.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="lens-pixel_at"><span class="api-k">float</span> pixel_at(<a href="math-vec3.html#vec3">vec3</a> p) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How long something at <code>p</code> has to be in the world to be one pixel long on the screen. With this a handle can be as large in the distance as in front of us.</p></div></div>
 </section>
 <section class="api-i"><h3 id="lens_of">lens_of</h3>
-<pre class="api-sig"><code><a href="gfx-lens.html#lens">lens</a> <a href="gfx-lens.html#lens_of">lens_of</a>(
+<pre class="api-sig"><code><a href="gfx-lens.html#lens">lens</a> lens_of(
     <span class="api-k">const</span> <a href="ecs-hierarchy.html#world_transform">ecs::world_transform</a>&amp; at,
     <span class="api-k">const</span> <a href="ecs-camera.html#camera">ecs::camera</a>&amp; c,
     <span class="api-k">float</span> width,

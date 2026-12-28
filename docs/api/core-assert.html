@@ -63,20 +63,20 @@ SDL_ASSERT_LEVEL 1  otherwise (i.e. an optimised build) → assert_release only<
 <h2 id="part-1">The three macros, and the rule for choosing between them</h2>
 
 <section class="api-i"><h3 id="ENGINE_ASSERT">ENGINE_ASSERT</h3>
-<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_ASSERT">ENGINE_ASSERT</a>(condition)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_ASSERT(condition)</code></pre>
 <p>A claim that must hold, checked only in a debug build.</p>
 <p>The default. Use it for anything on a path that runs often enough for the check to cost something: bounds, invariants, "this was initialised".</p>
 <pre class="api-as-is"><code>ENGINE_ASSERT(x &gt;= 0 &amp;&amp; x &lt; width_);</code></pre>
 <p><strong>The condition must have no side effects.</strong> In a release build it is not evaluated — but it IS still compiled, because SDL's disabled form wraps it in <code>sizeof</code>. That is a genuinely nice property: the condition cannot rot, and <a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT(file = fopen(path, &quot;r&quot;))</code></a> — the classic mistake, an <code>=</code> where <code>==</code> was meant — still compiles in release and still does not open the file. Use ENGINE_VERIFY when you need the expression to run.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_CHECK">ENGINE_CHECK</h3>
-<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_CHECK">ENGINE_CHECK</a>(condition)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_CHECK(condition)</code></pre>
 <p>A claim that must hold, checked in <strong>every</strong> build, release included.</p>
 <p>Reserve it for the small set of conditions where continuing would be worse than stopping: a null device about to be dereferenced by the driver, an index about to address memory that is not ours, a state machine in a state that has no transitions out. The cost is a branch that ships; the benefit is a diagnosable stop instead of an undiagnosable corruption.</p>
 <p>If you find yourself reaching for this on a hot path, the honest answer is usually that the condition is not an assertion at all — it is an error, and the function should return one.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_VERIFY">ENGINE_VERIFY</h3>
-<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_VERIFY">ENGINE_VERIFY</a>(expression)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_VERIFY(expression)</code></pre>
 <p>Evaluate <code>expression</code> in every build, and assert that it was true in debug.</p>
 <p>For the case the other two cannot express: an operation whose <em>result</em> is an invariant but whose <em>execution</em> is required.</p>
 <pre class="api-as-is"><code>ENGINE_VERIFY(pool.release(handle));   // must run; must succeed</code></pre>
@@ -86,7 +86,7 @@ SDL_ASSERT_LEVEL 1  otherwise (i.e. an optimised build) → assert_release only<
 <p>So: evaluate ALWAYS, into a named value, and assert on the value only where debug assertions are live. Gate on <code>SDL_ASSERT_LEVEL</code>, because that is the thing that actually decides.</p>
 </section>
 <section class="api-i"><h3 id="ENGINE_ASSERT_MSG">ENGINE_ASSERT_MSG</h3>
-<pre class="api-sig"><code>#define <a href="core-assert.html#ENGINE_ASSERT_MSG">ENGINE_ASSERT_MSG</a>(condition, category, ...)</code></pre>
+<pre class="api-sig"><code>#define ENGINE_ASSERT_MSG(condition, category, ...)</code></pre>
 <p>An assertion that says something before it fires.</p>
 <p><a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT(i &lt; count_)</code></a> tells you the condition. This tells you the numbers, which is usually the question you were about to ask anyway:</p>
 <pre class="api-as-is"><code>ENGINE_ASSERT_MSG(i &lt; count_, engine::log_core,
@@ -94,15 +94,15 @@ SDL_ASSERT_LEVEL 1  otherwise (i.e. an optimised build) → assert_release only<
 <p>The log line goes out at CRITICAL and is emitted BEFORE the assertion, so it reaches a log file even if the handler chooses to abort. In a release build the whole thing vanishes, message included.</p>
 </section>
 <section class="api-i"><h3 id="debug_assertions_enabled">debug_assertions_enabled</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="core-assert.html#debug_assertions_enabled">debug_assertions_enabled</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> debug_assertions_enabled()</code></pre>
 <p>True when <a href="core-assert.html#ENGINE_ASSERT"><code>ENGINE_ASSERT</code></a> is compiled in — i.e. <code>SDL_ASSERT_LEVEL &gt;= 2</code>. Exposed so a harness can say which build it is testing rather than guess.</p>
 </section>
 <section class="api-i"><h3 id="release_assertions_enabled">release_assertions_enabled</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="core-assert.html#release_assertions_enabled">release_assertions_enabled</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> release_assertions_enabled()</code></pre>
 <p>True when <a href="core-assert.html#ENGINE_CHECK"><code>ENGINE_CHECK</code></a> is compiled in — <code>SDL_ASSERT_LEVEL &gt;= 1</code>, which is every build except one that explicitly asked for level 0.</p>
 </section>
 <section class="api-i"><h3 id="assert_level">assert_level</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="core-assert.html#assert_level">assert_level</a>()</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> assert_level()</code></pre>
 <p>The level SDL settled on for this translation unit. For logging at start-up, so a bug report says which assertions were live.</p>
 </section>
 </div>

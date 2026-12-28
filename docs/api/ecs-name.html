@@ -43,12 +43,12 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-08-scene-format.html">9.8</a>. An entity is a number, and the number is another one after every start. In a file, in an editor and in "open that door" we need something that stays.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="name">name</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-name.html#name">name</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> name</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Two may have the same. A file wants them to differ only where something refers to them.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="name-text">std::string text</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="find_named">find_named</h3>
-<pre class="api-sig"><code><a href="ecs-entity.html#entity">entity</a> <a href="ecs-name.html#find_named">find_named</a>(<a href="ecs-registry.html#registry">registry</a>&amp; world, std::string_view wanted)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><a href="ecs-entity.html#entity">entity</a> find_named(<a href="ecs-registry.html#registry">registry</a>&amp; world, std::string_view wanted)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The first entity called <code>wanted</code>, or null. It looks at every name: ask once and keep the entity.</p>
 </section>
 </div>

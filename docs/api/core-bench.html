@@ -47,30 +47,30 @@
 <h2 id="part-1">Keeping the optimiser honest</h2>
 
 <section class="api-i"><h3 id="g_bench_sink">g_bench_sink</h3>
-<pre class="api-sig"><code><span class="api-k">volatile</span> <span class="api-k">double</span> <a href="core-bench.html#g_bench_sink">g_bench_sink</a> = 0.0</code></pre>
+<pre class="api-sig"><code><span class="api-k">volatile</span> <span class="api-k">double</span> g_bench_sink = 0.0</code></pre>
 <p>A <code>volatile</code> sink, so that storing to it cannot be optimised away.</p>
 <p>One object across the whole program (<code>inline</code> variable, C++17), because it is never read and its value never matters — only the fact that the store must happen.</p>
 </section>
 <section class="api-i"><h3 id="bench_keep">bench_keep</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="core-bench.html#bench_keep">bench_keep</a>(<span class="api-k">double</span> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> bench_keep(<span class="api-k">double</span> v)</code></pre>
 <p>Force <code>v</code> to be computed. Call it with whatever your loop accumulated.</p>
 <p>The store is to a <code>volatile</code>, which the standard requires to happen — so every computation <code>v</code> depends on must happen too. That is a guarantee about the abstract machine and it is the strongest portable one available; a compiler doing whole-program optimisation across this header could in principle still see more than we would like, which is why the numbers in Lesson <a href="../lessons/05-06-data-oriented-design.html">5.6</a> are taken without LTO and why that is stated rather than assumed.</p>
 </section>
 <h2 id="part-2">What a run reports</h2>
 
 <section class="api-i"><h3 id="bench_result">bench_result</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-bench.html#bench_result">bench_result</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> bench_result</code></pre>
 <p>The outcome of timing one arm.</p>
 <p><strong>Per item, not per run</strong>, because the interesting comparisons in this course are between layouts at different N and a total is not comparable across them. <code>items</code> is carried so a caller can multiply back.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="bench_result-median_ns"><span class="api-k">double</span> median_ns = 0.0</span></code></pre><div class="api-doc"><p>the number to quote</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="bench_result-min_ns"><span class="api-k">double</span> min_ns = 0.0</span>
-<span id="bench_result-max_ns"><span class="api-k">double</span> max_ns = 0.0</span>
+<div class="api-m"><pre class="api-sig"><code><span id="bench_result-min_ns"><span class="api-k">double</span> min_ns = 0.0</span></code></pre><div class="api-doc"><p>…and the two that say whether to believe it</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="bench_result-max_ns"><span class="api-k">double</span> max_ns = 0.0</span>
 <span id="bench_result-samples"><span class="api-k">int</span> samples = 0</span>
-<span id="bench_result-items">std::size_t items = 0</span></code></pre><div class="api-doc"><p>…and the two that say whether to believe it</p></div></div>
+<span id="bench_result-items">std::size_t items = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="bench_result-spread"><span class="api-k">double</span> spread() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How far apart the extremes are, relative to the median. Above ~0.2 the machine was busy and the run is worth repeating.</p></div></div>
 </section>
 <section class="api-i"><h3 id="bench_ab">bench_ab</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="core-bench.html#bench_ab">bench_ab</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> bench_ab</code></pre>
 <p>Two arms, timed against each other, plus whether they agreed.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="bench_ab-a"><a href="core-bench.html#bench_result">bench_result</a> a</span>
 <span id="bench_ab-b"><a href="core-bench.html#bench_result">bench_result</a> b</span></code></pre></div>
@@ -82,12 +82,12 @@
 <h2 id="part-3">Running</h2>
 
 <section class="api-i"><h3 id="bench_run">bench_run</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> F&gt; <a href="core-bench.html#bench_result">bench_result</a> <a href="core-bench.html#bench_run">bench_run</a>(std::size_t items, <span class="api-k">int</span> reps, F&amp;&amp; body)</code></pre>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> F&gt; <a href="core-bench.html#bench_result">bench_result</a> bench_run(std::size_t items, <span class="api-k">int</span> reps, F&amp;&amp; body)</code></pre>
 <p>Time one arm. <code>body()</code> performs one full pass over <code>items</code> and returns the value it accumulated.</p>
 <p>A warm-up pass runs first and is discarded: the first execution pays for cold caches, lazy page faults and any one-time work the loop triggers, and none of those are the thing being measured.</p>
 </section>
 <section class="api-i"><h3 id="bench_compare">bench_compare</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> A, <span class="api-k">typename</span> B&gt; <a href="core-bench.html#bench_ab">bench_ab</a> <a href="core-bench.html#bench_compare">bench_compare</a>(
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> A, <span class="api-k">typename</span> B&gt; <a href="core-bench.html#bench_ab">bench_ab</a> bench_compare(
     std::size_t items,
     <span class="api-k">int</span> reps,
     A&amp;&amp; arm_a,

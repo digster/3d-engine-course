@@ -47,7 +47,7 @@
 <h2 id="part-1">The sampler&#x27;s two enums</h2>
 
 <section class="api-i"><h3 id="filter">filter</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-texture.html#filter">filter</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> filter</code></pre>
 <p>How to combine texels when the sample point falls between them.</p>
 <p>Enumerator order matches <code>SDL_GPUFilter</code> exactly — verified in <code>SDL3/SDL_gpu.h</code>, where it is <code>SDL_GPU_FILTER_NEAREST</code>, <code>SDL_GPU_FILTER_LINEAR</code> in that order — so Module 4's port is a rename.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="filter-nearest">nearest</span></code></pre><div class="api-doc"><p>Take the one texel the sample point lands in. Sharp, cheap, exact — and the reason a magnified texture looks like a mosaic of hard squares.</p></div></div>
@@ -55,7 +55,7 @@
 <p>Note the exact claim: <em>four texels whose CENTRES surround the point</em>. Not "the four texels nearest the point", which is the same thing said loosely and the sentence that produces the half-texel bug.</p></div></div>
 </section>
 <section class="api-i"><h3 id="address_mode">address_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-texture.html#address_mode">address_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> address_mode</code></pre>
 <p>What a texture coordinate outside <code>[0, 1]</code> means.</p>
 <p>Enumerator order matches <code>SDL_GPUSamplerAddressMode</code> exactly — <code>REPEAT</code>, <code>MIRRORED_REPEAT</code>, <code>CLAMP_TO_EDGE</code> — verified in <code>SDL3/SDL_gpu.h</code>.</p>
 <p><strong>This is a real choice with three right answers</strong>, not a default plus two curiosities. A tiled floor wants <code>repeat</code>; a decal or a skybox face wants <code>clamp_to_edge</code>, because repeating it would wrap the far edge into view; a pattern that must not show a seam and was not authored to tile wants <code>mirrored_repeat</code>, which makes every boundary a reflection and therefore continuous by construction.</p>
@@ -64,7 +64,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="address_mode-clamp_to_edge">clamp_to_edge</span></code></pre><div class="api-doc"><p>Clamp to the outermost texel. Outside the image, the edge row or column <strong>smears outward forever</strong> — which is exactly right for a decal and exactly wrong for a floor, where it turns everything past the first tile into a stretched streak.</p></div></div>
 </section>
 <section class="api-i"><h3 id="texel_origin">texel_origin</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-texture.html#texel_origin">texel_origin</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> texel_origin</code></pre>
 <p>Where in a texel its value is deemed to live. <strong>There is only one right answer</strong>; the other is kept so it can be switched on and seen failing.</p>
 <p>The ninth keep-the-wrong-thing bargain in this engine, after <a href="gfx-raster.html#draw_line_naive"><code>draw_line_naive</code></a> (<a href="../lessons/02-01-lines.html">2.1</a>), Pong's naive collision test (<a href="../lessons/01-08-pong.html">1.8</a>), <a href="gfx-raster.html#blend_space"><code>blend_space::encoded</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>), the <code>w</code> toggles (<a href="../lessons/02-07-homogeneous.html">2.7</a>), <a href="gfx-scene.html#trs_order"><code>trs_order</code></a> (<a href="../lessons/02-08-space-chain.html">2.8</a>), <a href="gfx-raster.html#interpolation"><code>interpolation::affine</code></a> (<a href="../lessons/03-02-perspective-correct.html">3.2</a>), <a href="gfx-projector.html#near_mode"><code>near_mode</code></a> (<a href="../lessons/03-03-near-plane-clipping.html">3.3</a>), <a href="gfx-soft_renderer.html#cull_choice"><code>cull_choice::back_by_forward</code></a> (<a href="../lessons/03-04-back-face-culling.html">3.4</a>) and Phong (<a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>).</p>
 <div class="api-m"><pre class="api-sig"><code><span id="texel_origin-centre">centre</span></code></pre><div class="api-doc"><p><strong>Correct.</strong> Texel <code>i</code> holds the value of the image at <code>(i + 0.5) / n</code>. A texel is a <em>sample of a continuous image</em>, and a sample has a position, not an extent — the little square you draw when you visualise a texture is a rendering convenience, not what the number means.</p></div></div>
@@ -73,7 +73,7 @@
 <h2 id="part-2">Lesson 6.7: what the numbers in a texture MEAN</h2>
 
 <section class="api-i"><h3 id="texel_space">texel_space</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-texture.html#texel_space">texel_space</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> texel_space</code></pre>
 <p>Is this image <strong>colour</strong>, or is it <strong>data</strong>?</p>
 <p>Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>, and this is the field whose absence Lesson <a href="../lessons/06-06-gltf.html">6.6</a> had to name and walk away from. Every texture in this engine until now was an albedo — an authored colour, sRGB-encoded like every stored colour since Lesson <a href="../lessons/01-06-colour.html">1.6</a> — so <a href="gfx-texture.html#sample"><code>sample</code></a> could decode unconditionally and be right every time. A normal map is not a colour. Its three channels are a <strong>direction</strong>, packed into bytes, and running them through the sRGB curve is arithmetic on numbers that were never a colour in the first place.</p>
 <p><strong>THE GPU HAS HAD THIS SINCE LESSON <a href="../lessons/04-07-textures-and-depth.html">4.7</a> AND THE CPU HAS NEVER HAD IT.</strong> <a href="gfx-gpu_texture.html#gpu_texture"><code>gpu_texture::create_sampled</code></a> takes an <code>srgb</code> flag and asks for an <code>SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB</code> format when it is set. That is the same gap 6.6 found between <a href="gfx-image.html#load_image"><code>load_image</code></a> and <a href="gfx-texture.html#sample"><code>sample</code></a> — two halves of a thing, one of them complete, and no code path crossing between them until a format arrived that needed both.</p>
@@ -84,7 +84,7 @@
 <p>Getting THIS one wrong is the invisible mistake, which is why the two are worth separating rather than documenting. A normal map read through an sRGB decode is wrong by the gamma curve everywhere except 0 and 1 — the flat value 0.5 comes back as <strong>0.2140</strong> — so every surface tilts toward its own steepest reading and the result looks like a normal map that was authored too strong. Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a> §3 measures it.</p></div></div>
 </section>
 <section class="api-i"><h3 id="sampler">sampler</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-texture.html#sampler">sampler</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> sampler</code></pre>
 <p>Everything about <em>how</em> to read a texture, gathered into one object.</p>
 <p>The shape is <code>SDL_GPUSamplerCreateInfo</code> with the fields we can honestly implement. That struct has thirteen members; three of them are ours today, and naming the gap is more useful than pretending there is none:</p>
 <ul><li><code>min_filter</code> / <code>mag_filter</code> / <code>mipmap_mode</code> are <strong>one</strong> field here, because without mipmaps there is nothing different for a minification filter to do. That is not a simplification being hidden — it is §7's entire subject. The sparkle on a floor running to the horizon <em>is</em> the missing minification filter, and Module 6's mipmaps are what fills the gap.</li><li><code>address_mode_w</code> is absent because we have no 3-D textures.</li><li>anisotropy, LOD clamping and comparison sampling are all Module 6.</li></ul>
@@ -102,7 +102,7 @@
 <h2 id="part-3">The image itself</h2>
 
 <section class="api-i"><h3 id="texture">texture</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-texture.html#texture">texture</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> texture</code></pre>
 <p>A 2-D array of texels, owned.</p>
 <p><strong>Row 0 is the TOP row</strong>, and that is the load-bearing sentence of this whole file. SDL3's <code>SDL_gpu.h</code> states the convention in its "Coordinate System" section, verbatim:</p>
 <p>&gt; <strong>Texture Coordinates:</strong> The top-left corner has an x,y coordinate of &gt; <code>(0, 0)</code> and extends to the bottom-right corner at <code>(1.0, 1.0)</code>. +Y is down.</p>
@@ -110,8 +110,8 @@
 <p><strong>It does not agree with an OBJ file.</strong> Wavefront writes <code>vt</code> with the origin at the <em>bottom</em> left, which is the older, mathematician's convention, and the disagreement is a straight vertical flip — see <a href="gfx-mesh.html#flip_uv_v"><code>flip_uv_v</code></a> in <code>mesh.hpp</code>.</p>
 <p>Texels are <code>Uint32</code> ARGB8888, byte-identical to a framebuffer pixel. That is not laziness: it means a texture drawn at 1:1 is a copy rather than a conversion, and §5.1 uses exactly that to check the sampler against the image it is sampling.</p>
 <p><strong>Texels are sRGB-ENCODED</strong>, like every other stored colour in this engine and like every PNG an artist will ever hand you. Decoding is the <em>sampler's</em> job (<a href="gfx-texture.html#sample"><code>sample</code></a> returns <a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a>), which is also what hardware does: an <code>SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB</code> texture is decoded in the sampler, before filtering, for free. Lesson <a href="../lessons/01-06-colour.html">1.6</a>'s argument, arriving for the third time.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="texture-texture"><a href="gfx-texture.html#texture">texture</a>()= <span class="api-k">default</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="texture-texture-2"><a href="gfx-texture.html#texture">texture</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="texture-texture">texture()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="texture-texture-2">texture(
     <span class="api-k">int</span> w,
     <span class="api-k">int</span> h,
     Uint32 fill = 0xFF000000u,
@@ -134,7 +134,7 @@
 <h2 id="part-4">Addressing</h2>
 
 <section class="api-i"><h3 id="wrap_texel">wrap_texel</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-texture.html#wrap_texel">wrap_texel</a>(<span class="api-k">int</span> i, <span class="api-k">int</span> n, <a href="gfx-texture.html#address_mode">address_mode</a> mode)</code></pre>
+<pre class="api-sig"><code><span class="api-k">int</span> wrap_texel(<span class="api-k">int</span> i, <span class="api-k">int</span> n, <a href="gfx-texture.html#address_mode">address_mode</a> mode)</code></pre>
 <p>Fold an out-of-range texel index into <code>[0, n)</code> according to <code>mode</code>.</p>
 <p>Exposed rather than hidden inside the sampler because it is the piece with the most arithmetic per line and the least visible failure, so it deserves to be testable on its own — the same argument <a href="gfx-raster.html#is_top_left"><code>is_top_left</code></a> (<a href="../lessons/02-04-attribute-interpolation.html">2.4</a>) and <a href="gfx-raster.html#is_front_facing"><code>is_front_facing</code></a> (<a href="../lessons/03-04-back-face-culling.html">3.4</a>) made. §5.2 tabulates its output.</p>
 <p><code>n &lt;= 0</code> returns 0, so an empty texture cannot produce an index.</p>
@@ -152,7 +152,7 @@
 <p><a href="gfx-texture.html#sample"><code>sample</code></a> with the <a href="math-vec2.html#vec2"><code>vec2</code></a> a mesh actually stores.</p>
 </section>
 <section class="api-i"><h3 id="sample_nearest">sample_nearest, sample_bilinear</h3>
-<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> <a href="gfx-texture.html#sample_nearest">sample_nearest</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)
+<pre class="api-sig"><code><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_nearest(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)
 <span id="sample_bilinear"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> sample_bilinear(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</span></code></pre>
 <p>The two halves of <a href="gfx-texture.html#sample"><code>sample</code></a>, separated so each can be measured against the other.</p>
 <p>Both take the sampler for its addressing and origin fields and ignore <code>texel_filter</code>, which is what selects between them.</p>
@@ -160,7 +160,7 @@
 <h2 id="part-6">Sampling, with the alpha kept (Lesson 6.11)</h2>
 
 <section class="api-i"><h3 id="sample_rgba">sample_rgba</h3>
-<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_rgba">sample_rgba</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</code></pre>
+<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> sample_rgba(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <span class="api-k">float</span> u, <span class="api-k">float</span> v)</code></pre>
 <p>The same sample, <strong>carrying the coverage out with the colour</strong>.</p>
 <p><a href="gfx-texture.html#sample"><code>sample</code></a> above has been throwing the alpha byte away since Lesson <a href="../lessons/03-09-textures.html">3.9</a>, and it was right to: <a href="gfx-colour.html#linear_rgb"><code>linear_rgb</code></a> has three channels, alpha is not one of them (<code>colour.hpp</code>: <em>"alpha is a coverage fraction rather than a quantity of light... carry it separately if you need it"</em>), and until this lesson nothing in the engine had a use for it. <code>fetch</code>'s own comment said so in as many words. Transparency is the use.</p>
 <p>**<a href="gfx-texture.html#sample"><code>sample</code></a> is now this function with the fourth number dropped**, rather than a second implementation of the same arithmetic — two copies of a filtering rule are two rules, and the day they disagree is the day a textured surface changes colour when somebody makes it transparent. The colour channels are bit-identical to what 3.9 returned, which is not a hope: <code>verify_611</code> §A asserts it texel by texel, and the reference render is byte-identical for the twentieth lesson running.</p>
@@ -168,16 +168,16 @@
 <p><strong>No transfer function is applied to it, ever</strong>, in either <a href="gfx-texture.html#texel_space"><code>texel_space</code></a>. A coverage fraction is already linear in the only thing it measures.</p>
 </section>
 <section class="api-i"><h3 id="sample_rgba-2">sample_rgba</h3>
-<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_rgba">sample_rgba</a>(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <a href="math-vec2.html#vec2">vec2</a> uv)</code></pre>
+<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> sample_rgba(<span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image, <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp, <a href="math-vec2.html#vec2">vec2</a> uv)</code></pre>
 <p><a href="gfx-texture.html#sample_rgba"><code>sample_rgba</code></a> with the <a href="math-vec2.html#vec2"><code>vec2</code></a> a mesh actually stores.</p>
 </section>
 <section class="api-i"><h3 id="sample_nearest_rgba">sample_nearest_rgba, sample_bilinear_rgba</h3>
-<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_nearest_rgba">sample_nearest_rgba</a>(
+<pre class="api-sig"><code><a href="gfx-blend.html#texel_sample">texel_sample</a> sample_nearest_rgba(
     <span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image,
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <span class="api-k">float</span> u,
     <span class="api-k">float</span> v)
-<span id="sample_bilinear_rgba"><a href="gfx-blend.html#texel_sample">texel_sample</a> <a href="gfx-texture.html#sample_bilinear_rgba">sample_bilinear_rgba</a>(
+<span id="sample_bilinear_rgba"><a href="gfx-blend.html#texel_sample">texel_sample</a> sample_bilinear_rgba(
     <span class="api-k">const</span> <a href="gfx-texture.html#texture">texture</a>&amp; image,
     <span class="api-k">const</span> <a href="gfx-texture.html#sampler">sampler</a>&amp; samp,
     <span class="api-k">float</span> u,
@@ -187,7 +187,7 @@
 <h2 id="part-7">Binding</h2>
 
 <section class="api-i"><h3 id="texture_binding">texture_binding</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-texture.html#texture_binding">texture_binding</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> texture_binding</code></pre>
 <p>An image and the rules for reading it, travelling together.</p>
 <p><code>SDL_GPUTextureSamplerBinding</code> is exactly this pair — <code>{ SDL_GPUTexture*, SDL_GPUSampler* }</code> — and it is a pair for a good reason: the same image is legitimately read two ways in one frame (clamped for a decal, repeated for a floor), and the same rules are legitimately applied to a hundred images. They are independent objects joined at the point of use.</p>
 <p><strong>Non-owning.</strong> The texture outlives the binding, exactly as <a href="gfx-raster.html#fill_style"><code>fill_style</code></a>'s <code>lighting*</code> does (<a href="../lessons/03-08-shading-models.html">3.8</a>).</p>
@@ -202,12 +202,12 @@
 <h2 id="part-8">Lesson 6.5: storing textures, as opposed to pointing at them</h2>
 
 <section class="api-i"><h3 id="texture_handle">texture_handle</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-texture.html#texture_handle">texture_handle</a> = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-texture.html#texture">texture</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> texture_handle = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-texture.html#texture">texture</a>&gt;</code></pre>
 <p>A reference to a texture held in a <a href="gfx-texture.html#texture_pool"><code>texture_pool</code></a>.</p>
 <p>**The same argument <a href="gfx-image.html#image_handle"><code>image_handle</code></a> made in Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>, arriving one layer further down.** <a href="gfx-image.html#image_data"><code>image_data</code></a> is what was <em>loaded</em>; <a href="gfx-texture.html#texture"><code>texture</code></a> is what was <em>derived</em> from it and is ready to sample. Both want stable, checkable references, and for the same reason: a raw <code>const texture*</code> stored in a material outlives nothing in particular, and the day the pool reallocates is the day every material in the scene points at freed memory.</p>
 </section>
 <section class="api-i"><h3 id="texture_pool">texture_pool</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-texture.html#texture_pool">texture_pool</a> = pool&lt;<a href="gfx-texture.html#texture">texture</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> texture_pool = pool&lt;<a href="gfx-texture.html#texture">texture</a>&gt;</code></pre>
 <p>Storage for the textures a scene samples.</p>
 <p>**Lesson <a href="../lessons/06-05-material-system.html">6.5</a> kept this out of <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> and Lesson <a href="../lessons/06-06-gltf.html">6.6</a> put it in.** The reasoning 6.5 gave was that the store is about <em>files</em> — a search path, a name, a cache, a load count (<a href="../lessons/05-05-asset-system.html">5.5</a>) — and every texture in the engine at that point was generated in memory. glTF is what expired that: a material now arrives naming an image on disk, two materials routinely name the same one, and "load it once and hand out the same reference" is precisely the store's job description.</p>
 <p>The pool itself did not move or change. What the store adds around it is the three things 5.5 named: a name -&gt; handle map, an unload, and — because a texture is MADE FROM an image rather than loaded directly — a derivation edge, so that unloading the image unloads the textures built from it. See <a href="asset-asset_store.html#asset_store"><code>asset_store::load_texture</code></a>.</p>
@@ -215,7 +215,7 @@
 <h2 id="part-9">Lesson 6.6: the bridge that had never been built</h2>
 
 <section class="api-i"><h3 id="to_texture">to_texture</h3>
-<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> <a href="gfx-texture.html#to_texture">to_texture</a>(<span class="api-k">const</span> <a href="gfx-image.html#image_data">image_data</a>&amp; src, <a href="gfx-texture.html#texel_space">texel_space</a> space = texel_space::srgb)</code></pre>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> to_texture(<span class="api-k">const</span> <a href="gfx-image.html#image_data">image_data</a>&amp; src, <a href="gfx-texture.html#texel_space">texel_space</a> space = texel_space::srgb)</code></pre>
 <p>Turn decoded file pixels into something <a href="gfx-texture.html#sample"><code>sample</code></a> can read.</p>
 <p><strong>This function should have existed since Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> and did not</strong>, and the reason it did not is worth more than the twelve lines it takes. The engine has been able to decode a PNG since 5.3 (<a href="gfx-image.html#load_image"><code>load_image</code></a> -&gt; <a href="gfx-image.html#image_data"><code>image_data</code></a>) and to sample a texture since 3.9 (<a href="gfx-texture.html#texture"><code>texture</code></a> -&gt; <a href="gfx-texture.html#sample"><code>sample</code></a>), and nothing ever joined them — because every CPU texture was <em>generated</em> (<a href="gfx-texture.html#make_checker"><code>make_checker</code></a>, <a href="gfx-texture.html#make_uv_grid"><code>make_uv_grid</code></a>) and every <em>loaded</em> image went straight to the GPU as bytes (<a href="gfx-gpu_texture.html#gpu_texture"><code>gpu_texture::create_sampled</code></a>). Two complete halves with no middle, and no test could see the gap because no code path crossed it.</p>
 <p>glTF is what forces the join: a material names an image file, and the software renderer has to be able to sample it. Lesson <a href="../lessons/06-06-gltf.html">6.6</a> §5.</p>
@@ -226,18 +226,18 @@
 <h2 id="part-10">Generated test images</h2>
 <p>No image DECODER this lesson, and that is a deliberate boundary rather than an omission. Decoding PNG or JPEG is a compression problem, not a graphics one: stb_image is the approved answer (course conventions §4) and it arrives with the asset pipeline. Everything in this file takes an array of texels and does not care where the array came from — which is precisely why generating it in memory costs the lesson nothing.</p>
 <section class="api-i"><h3 id="make_checker">make_checker</h3>
-<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> <a href="gfx-texture.html#make_checker">make_checker</a>(<span class="api-k">int</span> size, <span class="api-k">int</span> cells, Uint32 a, Uint32 b)</code></pre>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> make_checker(<span class="api-k">int</span> size, <span class="api-k">int</span> cells, Uint32 a, Uint32 b)</code></pre>
 <p>A checkerboard of <code>cells</code> x <code>cells</code> squares over a <code>size</code> x <code>size</code> image.</p>
 <p>The classic texture-debugging image, now as actual texels rather than 3.2's procedural rule. <code>size</code> should be a multiple of <code>cells</code> or the squares come out uneven — which is itself worth seeing once, so it is not forbidden.</p>
 </section>
 <section class="api-i"><h3 id="make_uv_grid">make_uv_grid</h3>
-<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> <a href="gfx-texture.html#make_uv_grid">make_uv_grid</a>(<span class="api-k">int</span> size)</code></pre>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> make_uv_grid(<span class="api-k">int</span> size)</code></pre>
 <p>An orientation chart: four differently-coloured quadrants, a grid, and a mark in the top-left corner.</p>
 <p>Its whole job is to make <strong>which way up</strong> unmistakable. A checkerboard is symmetric under every flip and rotation, so it cannot show you that your <code>v</code> is upside down; this can, at a glance, and §3.2 uses it to settle the OBJ-versus- SDL_GPU disagreement by looking at it rather than by arguing about it.</p>
 <p>Quadrant colours, which §5.4 asserts by sampling: top-left RED, top-right GREEN, bottom-left BLUE, bottom-right AMBER.</p>
 </section>
 <section class="api-i"><h3 id="make_normal_bumps">make_normal_bumps</h3>
-<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> <a href="gfx-texture.html#make_normal_bumps">make_normal_bumps</a>(<span class="api-k">int</span> size, <span class="api-k">int</span> cells, <span class="api-k">float</span> strength = 1.0f)</code></pre>
+<pre class="api-sig"><code><a href="gfx-texture.html#texture">texture</a> make_normal_bumps(<span class="api-k">int</span> size, <span class="api-k">int</span> cells, <span class="api-k">float</span> strength = 1.0f)</code></pre>
 <p>An <strong>egg-carton normal map</strong>: a grid of <code>cells</code> x <code>cells</code> smooth bumps.</p>
 <p>Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>'s test image, and it is generated rather than painted for the reason Lesson <a href="../lessons/03-09-textures.html">3.9</a> generated its checkerboard and 6.6 generated its glTF — the course ships no third-party assets, and every number a lesson quotes has to be reproducible from the repository alone.</p>
 <p><strong>The height field is analytic</strong>, which is what makes it a test rather than a picture:</p>

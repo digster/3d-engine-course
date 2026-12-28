@@ -50,7 +50,7 @@
 <p>This is the LIBRARY half of Lesson <a href="../lessons/05-02-platform-layer.html">5.2</a>'s fork. You construct a <a href="platform-platform.html#platform"><code>platform</code></a>, you write <code>while (plat.running())</code>, and you call into it. The FRAMEWORK half — where the engine calls you — is <a href="platform-app.html#app"><code>engine::app</code></a> in &lt;engine/platform/app.hpp&gt;, and it is built on top of this class rather than beside it. Nothing <a href="platform-app.html#app"><code>app</code></a> can do is unreachable from here, which is the property that makes the framework safe to offer: it is a convenience, never a second engine.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="surface">surface</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="platform-platform.html#surface">surface</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> surface</code></pre>
 <p>Where a program's pixels end up, decided before any window exists.</p>
 <p>This is the one configuration choice that cannot be changed later, and Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> is why: <strong>a window is claimed by an SDL_GPU device or driven by an SDL_Renderer, and there is no order of operations in which it is both.</strong> By the time you could regret the answer, the window already belongs to somebody.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="surface-renderer">renderer</span></code></pre><div class="api-doc"><p>An <code>SDL_Renderer</code> plus a streaming texture — Module 1's presentation path. The platform creates a <a href="gfx-framebuffer.html#framebuffer"><code>framebuffer</code></a> for you, uploads it every frame, and <code>SDL_RenderDebugText</code> still works, so a HUD is available.</p></div></div>
@@ -64,14 +64,14 @@
 <p>A human-readable name, for logs and HUDs.</p>
 </section>
 <section class="api-i"><h3 id="app_identity">app_identity</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="platform-platform.html#app_identity">app_identity</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> app_identity</code></pre>
 <p>Who a program is, for the system and for whoever has a question about it (Lesson <a href="../lessons/09-12-packaging.html">9.12</a>). A packed program gets this from <code>engine_package</code> in its CMakeLists.txt, and nobody has to fill it in.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="app_identity-name"><span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a> = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>"World". Also the directory of its files (<code>user_files.hpp</code>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="app_identity-name"><span class="api-k">const</span> <span class="api-k">char</span>* name = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>"World". Also the directory of its files (<code>user_files.hpp</code>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="app_identity-version"><span class="api-k">const</span> <span class="api-k">char</span>* version = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>"1.0.0"</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="app_identity-identifier"><span class="api-k">const</span> <span class="api-k">char</span>* identifier = <span class="api-k">nullptr</span></span></code></pre><div class="api-doc"><p>"org.engine-course.world"</p></div></div>
 </section>
 <section class="api-i"><h3 id="app_config">app_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="platform-platform.html#app_config">app_config</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> app_config</code></pre>
 <p>Everything a program decides before SDL is initialised.</p>
 <p>Designated initialisers (C++20) make a call site read as a list of the choices this program actually has an opinion about, and every default here is the answer a demo would have written anyway:</p>
 <pre class="api-as-is"><code>return {.title = &quot;pong&quot;, .fb_width = 320, .fb_height = 180};</code></pre>
@@ -95,7 +95,7 @@
 <p>Passing argv through the config rather than making every program remember a call is the same reasoning as every other default here: the flag exists whether or not the program thought about it.</p></div></div>
 </section>
 <section class="api-i"><h3 id="platform">platform</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="platform-platform.html#platform">platform</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> platform</code></pre>
 <p>The program's window, renderer, framebuffer, clock, input and step accumulator — created in the right order, destroyed in the reverse one.</p>
 <p>Two-phase construction, the same shape as <a href="gfx-gpu_device.html#gpu_device"><code>gpu_device</code></a> (Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>) and for the same reason: a constructor has no way to say "no", and every single call in start() can fail. The default constructor cannot fail; start() reports.</p>
 <p><strong>Usage, library-style — you own the loop:</strong></p>
@@ -119,22 +119,22 @@ while (plat.running())
     plat.present();
 }</code></pre>
 <p>The destructor calls stop(), so an early <code>return</code> on any error path unwinds correctly without a <code>goto cleanup</code> and without repeating the teardown at four exits — which is what the demos did until this lesson.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="platform-platform"><a href="platform-platform.html#platform">platform</a>()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="platform-platform">platform()= <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-not-platform">~<a href="platform-platform.html#platform">platform</a>()</span></code></pre><div class="api-doc"><p>Tears everything down, in reverse order of creation. Safe to run on a platform that was never started, or was already stopped.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="platform-platform-2"><a href="platform-platform.html#platform">platform</a>(<span class="api-k">const</span> <a href="platform-platform.html#platform">platform</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="platform-platform-2">platform(<span class="api-k">const</span> platform&amp;)= <span class="api-k">delete</span></span>
 <span id="platform-op-eq"><a href="platform-platform.html#platform">platform</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="platform-platform.html#platform">platform</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="platform-platform-3"><a href="platform-platform.html#platform">platform</a>(<a href="platform-platform.html#platform">platform</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="platform-platform-3">platform(platform&amp;&amp;)= <span class="api-k">delete</span></span>
 <span id="platform-op-eq-2"><a href="platform-platform.html#platform">platform</a>&amp; <span class="api-k">operator</span>=(<a href="platform-platform.html#platform">platform</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="platform-start"><span class="api-k">bool</span> <a href="core-timeline.html#start">start</a>(<span class="api-k">const</span> <a href="platform-platform.html#app_config">app_config</a>&amp; cfg)</span></code></pre><div class="api-doc"><p>Initialise SDL and create everything <code>cfg</code> asks for.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="platform-start"><span class="api-k">bool</span> start(<span class="api-k">const</span> <a href="platform-platform.html#app_config">app_config</a>&amp; cfg)</span></code></pre><div class="api-doc"><p>Initialise SDL and create everything <code>cfg</code> asks for.</p>
 <p>On failure, logs what went wrong, unwinds whatever it had already made, and returns false — so a caller never has to clean up after a failed start. Returns false immediately if called twice.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="platform-stop"><span class="api-k">void</span> <a href="core-timeline.html#stop">stop</a>()</span></code></pre><div class="api-doc"><p>Destroy everything and shut SDL down. Idempotent.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="platform-stop"><span class="api-k">void</span> stop()</span></code></pre><div class="api-doc"><p>Destroy everything and shut SDL down. Idempotent.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-started"><span class="api-k">bool</span> started() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-running"><span class="api-k">bool</span> running() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>False once a quit has been requested — by the window's close button, by SDL_EVENT_QUIT, or by request_quit(). This is the loop condition.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-failed"><span class="api-k">bool</span> failed() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>True when the reason we stopped was a failure rather than a normal exit. <a href="platform-app.html#app_runner"><code>app_runner</code></a> turns this into the process's exit code.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-request_quit"><span class="api-k">void</span> request_quit(<span class="api-k">bool</span> success = <span class="api-k">true</span>)</span></code></pre><div class="api-doc"><p>Ask the loop to stop at the end of this frame.</p>
 <p>It does not stop it <em>now</em>, and that is deliberate: a frame that is halfway through drawing should finish drawing. Every <code>--shot</code> in this repository relies on it — the frame is written to disk and only then does the program end.</p></div></div>
 <h4>Events</h4>
-<div class="api-m"><pre class="api-sig"><code><span id="platform-handle"><span class="api-k">void</span> <a href="core-handle.html#handle">handle</a>(<span class="api-k">const</span> SDL_Event&amp; <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>Give the platform one event.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="platform-handle"><span class="api-k">void</span> handle(<span class="api-k">const</span> SDL_Event&amp; <a href="core-timeline.html#event">event</a>)</span></code></pre><div class="api-doc"><p>Give the platform one event.</p>
 <p>Feeds <a href="core-input.html#input"><code>input</code></a> and notices the two events that end a program. It does NOT consume the event: call it from inside your own drain loop and then switch on the same event yourself.</p>
 <p><strong>This is the seam that makes both halves of Lesson <a href="../lessons/05-02-platform-layer.html">5.2</a> possible.</strong> In the library path your loop calls SDL_PollEvent and hands each event here. In the framework path SDL calls <code>SDL_AppEvent</code> and <em>that</em> hands it here. One implementation, two ways in.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="platform-pump"><span class="api-k">void</span> pump()</span></code></pre><div class="api-doc"><p>Drain the whole queue through handle(). For a program that has no per-event business of its own.</p>

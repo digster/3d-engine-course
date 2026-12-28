@@ -46,9 +46,9 @@
 <p>It costs one comparison in a debug build and nothing in others.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="thread_owner">thread_owner</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-thread_owner.html#thread_owner">thread_owner</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> thread_owner</code></pre>
 <p>Something that belongs to one thread, and can say whether this is the one.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="thread_owner-thread_owner"><a href="core-thread_owner.html#thread_owner">thread_owner</a>()</span></code></pre><div class="api-doc"><p>Owned by whoever constructs it.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="thread_owner-thread_owner">thread_owner()</span></code></pre><div class="api-doc"><p>Owned by whoever constructs it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="thread_owner-here"><span class="api-k">bool</span> here() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is this the thread it belongs to?</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="thread_owner-take"><span class="api-k">void</span> take()</span></code></pre><div class="api-doc"><p>Hand it over: from now on it belongs to the thread that calls this. The old owner must have finished with it, and something must have told you so: a join, a queue, a lock.</p></div></div>
 </section>

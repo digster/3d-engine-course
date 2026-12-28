@@ -47,7 +47,7 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <p>Triangles, not edges, even though we are still drawing wireframe. A triangle list is what a mesh actually is: Module 3 fills these same triangles, Module 3.4 culls them by winding, Module 4 uploads them. Drawing a wireframe from triangles means each shared edge is drawn twice — honest waste we name rather than hide, and which disappears the moment the triangles are filled.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="mesh">mesh</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mesh.html#mesh">mesh</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh</code></pre>
 <p>A non-owning view of some geometry: positions, and triples of indices into them.</p>
 <p>Both members are <code>std::span</code>, which is C++20's "pointer and a length" — a VIEW, not a container. A <a href="gfx-mesh.html#mesh"><code>mesh</code></a> owns nothing, copies in a few words, and cannot outlive the arrays it points at. That is exactly right here, where the geometry is static data with program lifetime; it will stop being right in Module 5, when meshes are loaded at runtime and something has to own them. The handle-based asset system there is the answer, and this is the "before" picture.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh-vertices">std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; vertices</span></code></pre><div class="api-doc"><p>positions, in MODEL space</p></div></div>
@@ -72,63 +72,63 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <h2 id="part-1">The unit cube</h2>
 
 <section class="api-i"><h3 id="k_cube_vertices">k_cube_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="gfx-mesh.html#k_cube_vertices">k_cube_vertices</a>[8] = { ... }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> k_cube_vertices[8] = { ... }</code></pre>
 <p>Eight corners, centred on the origin so rotation spins it in place (Lesson <a href="../lessons/02-05-matrices.html">2.5</a> §3.8), and twelve triangles — two per face. <code>inline</code> because these live in a header that more than one translation unit may include; without it each would be a separate object and the One Definition Rule would be violated.</p>
 </section>
 <section class="api-i"><h3 id="k_cube_indices">k_cube_indices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t <a href="gfx-mesh.html#k_cube_indices">k_cube_indices</a>[36] = { 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4, }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t k_cube_indices[36] = { 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4, }</code></pre>
 <p>Every triangle is wound COUNTER-CLOCKWISE as seen from OUTSIDE the cube, which is this course's front-face convention (conventions.html §7). Nothing enforces that today — a wireframe does not care which way a triangle faces — but Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s back-face culling will discard every triangle wound the other way, so getting it right now means the mesh does not have to be re-authored then.</p>
 </section>
 <section class="api-i"><h3 id="cube_mesh">cube_mesh</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> <a href="gfx-mesh.html#cube_mesh">cube_mesh</a>()</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> cube_mesh()</code></pre>
 <p>The unit cube, as a mesh.</p>
 <p>Designated initialisers, as of Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>: <a href="gfx-mesh.html#mesh"><code>mesh</code></a> has four members now and only two of them apply here. Listing them by name means adding a fifth attribute one day cannot silently shift a value into the wrong field — and it silences <code>-Wmissing-field-initializers</code>, which was right to complain.</p>
 </section>
 <h2 id="part-2">The unit quad</h2>
 
 <section class="api-i"><h3 id="k_quad_vertices">k_quad_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="gfx-mesh.html#k_quad_vertices">k_quad_vertices</a>[4] = { {-0.5f, -0.5f, 0.0f}, {+0.5f, -0.5f, 0.0f}, {+0.5f, +0.5f, 0.0f}, {-0.5f, +0.5f, 0.0f}, }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> k_quad_vertices[4] = { {-0.5f, -0.5f, 0.0f}, {+0.5f, -0.5f, 0.0f}, {+0.5f, +0.5f, 0.0f}, {-0.5f, +0.5f, 0.0f}, }</code></pre>
 <p>Four corners in the z = 0 plane, two triangles, wound counter-clockwise seen from +z — so its front face looks along +z, in the direction its own normal points. Added in Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>, where the failure scenes need flat panels that can be tilted independently: a cube cannot be arranged into a depth-sorting cycle, because a cycle needs surfaces that pass over and under one another.</p>
 <p>It will earn its keep again in 3.7 (a texture wants somewhere flat to live) and in Module 6 (a full-screen post-processing pass is one quad).</p>
 </section>
 <section class="api-i"><h3 id="k_quad_indices">k_quad_indices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t <a href="gfx-mesh.html#k_quad_indices">k_quad_indices</a>[6] = { 0, 1, 2, 0, 2, 3, }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t k_quad_indices[6] = { 0, 1, 2, 0, 2, 3, }</code></pre>
 <p>Two triangles for it.</p>
 </section>
 <section class="api-i"><h3 id="k_quad_uvs">k_quad_uvs</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> <a href="gfx-mesh.html#k_quad_uvs">k_quad_uvs</a>[4] = { {0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec2.html#vec2">vec2</a> k_quad_uvs[4] = { {0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, }</code></pre>
 <p>The unit square of texture space, laid on the quad so that +u runs with +x and +v runs with +y. Note that this is a MODEL-space convention, not a screen one: which way "up" ends up on screen depends entirely on where the quad is put.</p>
 </section>
 <section class="api-i"><h3 id="quad_mesh">quad_mesh</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> <a href="gfx-mesh.html#quad_mesh">quad_mesh</a>()</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> quad_mesh()</code></pre>
 <p>A 1x1 square in the z = 0 plane, centred on the origin, with uvs over [0,1].</p>
 </section>
 <h2 id="part-3">The icosahedron</h2>
 
 <section class="api-i"><h3 id="k_icos_a">k_icos_a</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-mesh.html#k_icos_a">k_icos_a</a> = 0.5257311121f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_icos_a = 0.5257311121f</code></pre>
 <p>1     / sqrt(1 + phi^2)</p>
 </section>
 <section class="api-i"><h3 id="k_icos_b">k_icos_b</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-mesh.html#k_icos_b">k_icos_b</a> = 0.8506508084f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_icos_b = 0.8506508084f</code></pre>
 <p>phi   / sqrt(1 + phi^2)</p>
 </section>
 <section class="api-i"><h3 id="k_icosahedron_vertices">k_icosahedron_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="gfx-mesh.html#k_icosahedron_vertices">k_icosahedron_vertices</a>[12] = { ... }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> k_icosahedron_vertices[12] = { ... }</code></pre>
 <p>The twelve corners of a regular icosahedron, each at distance 1 from the middle.</p>
 </section>
 <section class="api-i"><h3 id="k_icosahedron_indices">k_icosahedron_indices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t <a href="gfx-mesh.html#k_icosahedron_indices">k_icosahedron_indices</a>[60] = { ... }</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint16_t k_icosahedron_indices[60] = { ... }</code></pre>
 <p>Twenty faces, all wound counter-clockwise seen from outside. Grouped the way the solid is actually built: five triangles meeting at vertex 0, five more filling the gaps below them, then the same twice more around vertex 3. Every vertex belongs to exactly five triangles — that is what "regular" means here — and the whole list satisfies Euler's formula, 12 - 30 + 20 = 2.</p>
 </section>
 <section class="api-i"><h3 id="icosahedron_mesh">icosahedron_mesh</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> <a href="gfx-mesh.html#icosahedron_mesh">icosahedron_mesh</a>()</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh">mesh</a> icosahedron_mesh()</code></pre>
 <p>A regular icosahedron inscribed in the unit sphere, as a mesh.</p>
 </section>
 <h2 id="part-4">Geometry that owns itself</h2>
 <p>Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>. Every mesh above views <code>inline constexpr</code> arrays with program lifetime, so <a href="gfx-mesh.html#mesh"><code>mesh</code></a>'s spans can never dangle. Geometry read from a file has no such guarantee: somebody has to hold the arrays, and "somebody" has to be a type, because the alternative is a pile of <code>std::vector</code>s in whatever function happened to do the loading. Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a>'s <code>floor_geometry</code> was exactly that pile, and it was admitted at the time to be the pressure that produces this.</p>
 <section class="api-i"><h3 id="mesh_data">mesh_data</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-mesh.html#mesh_data">mesh_data</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mesh_data</code></pre>
 <p>Geometry that OWNS its arrays: the form a loaded mesh arrives in.</p>
 <p>The relationship to <a href="gfx-mesh.html#mesh"><code>mesh</code></a> is the one C++ draws everywhere and is worth naming once: <code>std::string</code> owns, <code>std::string_view</code> views; <code>std::vector</code> owns, <code>std::span</code> views. <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> owns, <a href="gfx-mesh.html#mesh"><code>mesh</code></a> views. Functions that merely <em>read</em> geometry take a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> and so work on both; only the loader needs the owner.</p>
 <p>The four arrays are <strong>parallel and index-aligned</strong>: <code>vertices[i]</code>, <code>uvs[i]</code> and <code>normals[i]</code> are the position, texture coordinate and normal of one vertex, and <code>indices</code> names vertices in triples. <code>uvs</code> and <code>normals</code> may be empty, meaning the geometry carries none; if non-empty they must be exactly as long as <code>vertices</code>, which <a href="ecs-view.html#view"><code>view()</code></a> quietly relies on and <a href="gfx-mesh.html#validate"><code>validate()</code></a> checks.</p>
@@ -138,7 +138,7 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <span id="mesh_data-normals">std::vector&lt;<a href="math-vec3.html#vec3">vec3</a>&gt; normals</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_data-tangents">std::vector&lt;<a href="math-vec4.html#vec4">vec4</a>&gt; tangents</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>. Empty unless the file carried <code>TANGENT</code> or <a href="gfx-mesh.html#with_tangents"><code>with_tangents</code></a> generated them — a fifth parallel array, and the point at which the parallel-array trade <a href="gfx-mesh.html#mesh"><code>mesh</code></a> documents starts to be felt: five arrays is five allocations and five cache streams, where an interleaved vertex is one. Module 4's GPU path already interleaves; this side stays parallel while its reader is a CPU loop that ignores whole attributes.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_data-indices">std::vector&lt;std::uint16_t&gt; indices</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="mesh_data-view"><a href="gfx-mesh.html#mesh">mesh</a> <a href="ecs-view.html#view">view</a>() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>A non-owning view of this data. <strong>The view dies with the owner</strong> — the usual span rule, and the reason <a href="ecs-view.html#view"><code>view()</code></a> is not called on a temporary anywhere in this codebase. Returning a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> from a function that built a <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> locally would compile and dangle; the loader therefore fills an out-parameter the caller owns, rather than returning geometry by value.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="mesh_data-view"><a href="gfx-mesh.html#mesh">mesh</a> view() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>A non-owning view of this data. <strong>The view dies with the owner</strong> — the usual span rule, and the reason <a href="ecs-view.html#view"><code>view()</code></a> is not called on a temporary anywhere in this codebase. Returning a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> from a function that built a <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> locally would compile and dangle; the loader therefore fills an out-parameter the caller owns, rather than returning geometry by value.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_data-clear"><span class="api-k">void</span> clear()</span></code></pre><div class="api-doc"><p>Drop everything, keeping the allocated capacity for the next load.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="mesh_data-triangle_count">std::size_t triangle_count() <span class="api-k">const</span></span></code></pre></div>
 </section>
@@ -146,22 +146,22 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <p><a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> owns and <a href="gfx-mesh.html#mesh"><code>mesh</code></a> views, and until this lesson the only way to name somebody else's geometry was to hold one of those views — which is a pointer, with all of a pointer's inability to notice that the thing it points at has gone. <code>model_state</code> in the demo said so explicitly: reloading on [L] clears the vectors, so any <a href="gfx-mesh.html#mesh"><code>mesh</code></a> taken before the reload points at freed memory, and the demo was safe only because of the order two things happened in.</p>
 <p>So the third form: a handle. It owns nothing, views nothing, and is four bytes that a pool can check.</p>
 <section class="api-i"><h3 id="mesh_handle">mesh_handle</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-mesh.html#mesh_handle">mesh_handle</a> = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-mesh.html#mesh_data">mesh_data</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> mesh_handle = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-mesh.html#mesh_data">mesh_data</a>&gt;</code></pre>
 <p>A reference to geometry stored in a <a href="gfx-mesh.html#mesh_pool"><code>mesh_pool</code></a>.</p>
 <p>The type a <a href="gfx-scene.html#scene_object"><code>scene_object</code></a> holds as of Lesson <a href="../lessons/05-04-handles.html">5.4</a>, replacing a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> — which is to say, replacing three pointers and three lengths with one integer that can be told it is out of date.</p>
 </section>
 <section class="api-i"><h3 id="mesh_pool">mesh_pool</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-mesh.html#mesh_pool">mesh_pool</a> = pool&lt;<a href="gfx-mesh.html#mesh_data">mesh_data</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> mesh_pool = pool&lt;<a href="gfx-mesh.html#mesh_data">mesh_data</a>&gt;</code></pre>
 <p>Storage for geometry the engine owns: hand it <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a>, get a <a href="gfx-mesh.html#mesh_handle"><code>mesh_handle</code></a>.</p>
 <p>No new container was needed for this, and that is worth noticing. <code>pool&lt;T&gt;</code> is entirely ignorant of geometry; meshes are simply the first resource converted to it (Lesson <a href="../lessons/05-04-handles.html">5.4</a>), and textures, materials and sounds follow in 5.5 with no change to the pool at all.</p>
 </section>
 <section class="api-i"><h3 id="to_mesh_data">to_mesh_data</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> <a href="gfx-mesh.html#to_mesh_data">to_mesh_data</a>(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> to_mesh_data(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m)</code></pre>
 <p>Copy a view's arrays into geometry that owns them.</p>
 <p>The bridge between the built-in shapes — <a href="gfx-mesh.html#cube_mesh"><code>cube_mesh()</code></a> and friends, which view <code>inline constexpr</code> arrays with program lifetime — and a pool, which owns everything it stores. It is a genuine copy and it costs what it costs: 8 positions and 36 indices for the cube, done once at startup. A pool that could hold views instead would be a pool that hands out handles to memory it does not control, which is the problem this lesson is solving rather than a clever way around it.</p>
 </section>
 <section class="api-i"><h3 id="flip_uv_v">flip_uv_v</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-mesh.html#flip_uv_v">flip_uv_v</a>(<a href="gfx-mesh.html#mesh_data">mesh_data</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> flip_uv_v(<a href="gfx-mesh.html#mesh_data">mesh_data</a>&amp; m)</code></pre>
 <p>Convert texture coordinates from <strong>OBJ's</strong> convention to <strong>the texture's</strong>: <code>v -&gt; 1 - v</code>. Lesson <a href="../lessons/03-09-textures.html">3.9</a>.</p>
 <p>Two conventions, both entirely reasonable, disagreeing about one axis:</p>
 <ul><li><strong>Wavefront OBJ</strong> puts <code>(0, 0)</code> at the <strong>bottom</strong> left of the image and <code>v</code> increases <strong>upwards</strong>. That is the mathematician's convention, and it is what every exporter writes.</li><li><strong>SDL_GPU</strong> puts <code>(0, 0)</code> at the <strong>top</strong> left and <code>v</code> increases <strong>downwards</strong>. <code>SDL3/SDL_gpu.h</code>, "Coordinate System": <em>"Texture Coordinates: The top-left corner has an x,y coordinate of (0, 0) and extends to the bottom-right corner at (1.0, 1.0). +Y is down."</em></li></ul>
@@ -176,7 +176,7 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <p><strong>A vertex shader cannot do that.</strong> It is handed one vertex. It does not know which triangle that vertex is part of, cannot see the other two corners, and has no way to compute a cross product of things it cannot see. (A geometry shader could; SDL_GPU has no geometry stage, and geometry shaders are slow enough on modern hardware that their absence is a feature.)</p>
 <p>So the fallback has to move: out of the renderer, and into the geometry. That is not a workaround, it is what every real engine does — normals are authored in the modelling package and written into the file, and an importer that finds none generates them once at import. This function is that step, and the fact that a port had to introduce it is one of the lesson's real findings.</p>
 <section class="api-i"><h3 id="normal_style">normal_style</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-mesh.html#normal_style">normal_style</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> normal_style</code></pre>
 <p>How to invent normals for geometry that has none — and note that this is a choice about the GEOMETRY, not about the shading.</p>
 <p>Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> put flat and smooth shading on a key, and could, because the CPU rasterizer evaluated a normal per triangle or per vertex as it pleased. Here the difference is baked into the vertex buffer before anything is drawn, and it changes the VERTEX COUNT. That is the honest cost of the port: a runtime toggle became a build-time decision, and the two options no longer share a buffer.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="normal_style-flat">flat</span></code></pre><div class="api-doc"><p>One normal per FACE, which forces one vertex per face-corner.</p>
@@ -185,14 +185,14 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <p>The vertex and index buffers keep their shape; only the normals array is added. Right for anything meant to look curved, and wrong for a cube — an averaged corner normal on a box rounds off every edge into a soft smear, which is Lesson <a href="../lessons/03-08-shading-models.html">3.8</a>'s picture from the other direction.</p></div></div>
 </section>
 <section class="api-i"><h3 id="with_normals">with_normals</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> <a href="gfx-mesh.html#with_normals">with_normals</a>(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, <a href="gfx-mesh.html#normal_style">normal_style</a> style)</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> with_normals(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, <a href="gfx-mesh.html#normal_style">normal_style</a> style)</code></pre>
 <p>Return <code>m</code> with normals, generating them in <code>style</code> if it has none.</p>
 <p><strong>Geometry that already has normals is returned unchanged</strong>, whatever <code>style</code> says, because a file's normals are authorship and inventing over them is the loader lie Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a> forbade. <code>torus.obj</code> keeps the normals it shipped with.</p>
 <p>The averaging is <strong>weighted by triangle area, for free</strong>. <a href="math-vec3.html#cross"><code>cross(b-a, c-a)</code></a> has magnitude twice the triangle's area, so accumulating the un-normalised cross products and normalising once at the end weights each face by its own area without a single extra multiply. That is the standard choice and the well-behaved one: it stops a mesh's dense, tiny triangles from outvoting its large ones, which un-weighted averaging does and which shows up as lighting that ripples along the seams of a badly tessellated model.</p>
 <p>A degenerate triangle contributes a zero cross product and therefore nothing, which is the right answer arriving for free rather than a case to handle.</p>
 </section>
 <section class="api-i"><h3 id="with_tangents">with_tangents</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> <a href="gfx-mesh.html#with_tangents">with_tangents</a>(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> with_tangents(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m)</code></pre>
 <p>Return <code>m</code> with a per-vertex tangent frame, generating one if it has none.</p>
 <p><strong>Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>, and this is the function the lesson derives.</strong> A normal map stores a direction <em>in the surface's own frame</em> — "tilted a bit toward +u" — and that sentence is meaningless until the surface has a +u direction in world space. <a href="gfx-mesh.html#with_normals"><code>with_normals</code></a> gave every vertex an N; this gives it the other two axes, and the derivation is the whole of §4:</p>
 <ul><li>a triangle's two edges span the surface locally: <code>e1 = p1 - p0</code>, <code>e2 = p2 - p0</code>;</li><li>the same two edges span the uv chart: <code>(du1, dv1)</code> and <code>(du2, dv2)</code>;</li><li>so <strong>T and B are whatever vectors make those two statements agree</strong>: <code>e1 = du1*T + dv1*B</code> and <code>e2 = du2*T + dv2*B</code>, two equations in two unknowns, solved by inverting a 2x2.</li></ul>
@@ -201,7 +201,7 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <p>The vertex count and index buffer are <strong>unchanged</strong>: unlike flat normals, this splits nothing. A vertex already carries one uv, so it already has one tangent frame; wherever an artist needed two, the uv seam had already forced two vertices.</p>
 </section>
 <section class="api-i"><h3 id="k_max_mesh_vertices">k_max_mesh_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-mesh.html#k_max_mesh_vertices">k_max_mesh_vertices</a> = 65536</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t k_max_mesh_vertices = 65536</code></pre>
 <p><strong>The index-space ceiling.</strong> <a href="gfx-mesh.html#mesh"><code>mesh::indices</code></a> is <code>std::uint16_t</code>, so a mesh can name at most 65,536 distinct vertices. That is not a limitation we invented: GPU index buffers come in exactly these two widths, and SDL_GPU spells them <code>SDL_GPU_INDEXELEMENTSIZE_16BIT</code> and <code>_32BIT</code> (Module 4). Sixteen bits halves the bandwidth of every index fetch, which is why it is still worth having.</p>
 <p>A loader's job is to <strong>notice</strong> when a file exceeds it. Silently wrapping at 65,536 produces triangles that connect unrelated corners — geometry that looks like a bag of glass shards and gives no clue why.</p>
 </section>
@@ -235,7 +235,7 @@ INDICES    an array of integers, in triples, each triple naming a triangle</code
 <h2 id="part-8">A procedural mesh worth loading</h2>
 
 <section class="api-i"><h3 id="make_torus">make_torus</h3>
-<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> <a href="gfx-mesh.html#make_torus">make_torus</a>(
+<pre class="api-sig"><code><a href="gfx-mesh.html#mesh_data">mesh_data</a> make_torus(
     <span class="api-k">int</span> major_segments,
     <span class="api-k">int</span> minor_segments,
     <span class="api-k">float</span> major_radius,

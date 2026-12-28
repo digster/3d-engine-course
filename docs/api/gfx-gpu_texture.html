@@ -49,13 +49,13 @@
 <p>A DEPTH TARGET IS ALSO A TEXTURE — same SDL type, different usage and format, never uploaded and (usually) never sampled. <code>create_depth</code> below is that path, and it lives here rather than in its own file because SDL models it as one type and pretending otherwise would be inventing a distinction to explain.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="gpu_texture">gpu_texture</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_texture</code></pre>
 <p>Owns an <code>SDL_GPUTexture</code>. Move-only, like every device resource here.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture">gpu_texture()= <span class="api-k">default</span></span>
 <span id="gpu_texture-not-gpu_texture">~<a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-2"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-2">gpu_texture(<span class="api-k">const</span> gpu_texture&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_texture-op-eq"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-3"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>(<a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-gpu_texture-3">gpu_texture(gpu_texture&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_texture-op-eq-2"><a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_texture.html#gpu_texture">gpu_texture</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-create_sampled"><span class="api-k">bool</span> create_sampled(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
@@ -149,7 +149,7 @@
 <p>A render pass writes ONE face of one cube, through the same <code>layer</code> field 6.9 used for cascades: all three backends build a per-layer view for cube and cube-array depth textures (checked in SDL's source at release-3.4.12), so a point light's shadow is six ordinary depth passes.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
-<span id="gpu_texture-handle">SDL_GPUTexture* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span>
+<span id="gpu_texture-handle">SDL_GPUTexture* handle() <span class="api-k">const</span></span>
 <span id="gpu_texture-width">Uint32 width() <span class="api-k">const</span></span>
 <span id="gpu_texture-height">Uint32 height() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-samples">SDL_GPUSampleCount samples() <span class="api-k">const</span></span>
@@ -158,13 +158,13 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_texture-uploaded_bytes">Uint32 uploaded_bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bytes the upload moved. Zero for a depth target, which is never written from the CPU at all.</p></div></div>
 </section>
 <section class="api-i"><h3 id="gpu_sampler">gpu_sampler</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_sampler</code></pre>
 <p>Owns an <code>SDL_GPUSampler</code> — the <em>how</em> of a texture read, frozen into an object.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler">gpu_sampler()= <span class="api-k">default</span></span>
 <span id="gpu_sampler-not-gpu_sampler">~<a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-2"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-2">gpu_sampler(<span class="api-k">const</span> gpu_sampler&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_sampler-op-eq"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-3"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>(<a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-gpu_sampler-3">gpu_sampler(gpu_sampler&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_sampler-op-eq-2"><a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_texture.html#gpu_sampler">gpu_sampler</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
@@ -180,10 +180,10 @@
 <p>Every field here is dictated by the job, which is why this is a named function rather than four more defaulted parameters: <code>LINEAR</code> because filtering the comparison results is the entire point, <code>CLAMP_TO_EDGE</code> because a lookup outside the map must not wrap round to the far side of the scene, and <code>LESS_OR_EQUAL</code> because our depth runs 0 at the near plane (conventions §4) and "nearer than or equal to what is stored" is what "lit" means.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_sampler-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
-<span id="gpu_sampler-handle">SDL_GPUSampler* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span></code></pre></div>
+<span id="gpu_sampler-handle">SDL_GPUSampler* handle() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="supported_depth_format">supported_depth_format</h3>
-<pre class="api-sig"><code>SDL_GPUTextureFormat <a href="gfx-gpu_texture.html#supported_depth_format">supported_depth_format</a>(
+<pre class="api-sig"><code>SDL_GPUTextureFormat supported_depth_format(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
     <span class="api-k">const</span> SDL_GPUTextureFormat* candidates,
     <span class="api-k">int</span> count)</code></pre>
@@ -191,7 +191,7 @@
 <p><strong>Ask, never assume.</strong> SDL guarantees exactly one depth format — <code>D16_UNORM</code> — and everything else is a query. Lesson <a href="../lessons/04-02-sdl-gpu-model.html">4.2</a> established the habit with the swapchain format and the present modes; this is the same discipline applied to the one piece of texture state that has a precision consequence.</p>
 </section>
 <section class="api-i"><h3 id="supported_shadow_format">supported_shadow_format</h3>
-<pre class="api-sig"><code>SDL_GPUTextureFormat <a href="gfx-gpu_texture.html#supported_shadow_format">supported_shadow_format</a>(
+<pre class="api-sig"><code>SDL_GPUTextureFormat supported_shadow_format(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
     <span class="api-k">const</span> SDL_GPUTextureFormat* candidates,
     <span class="api-k">int</span> count)</code></pre>
@@ -200,7 +200,7 @@
 <dl class="api-params"><dt>returns</dt><dd><code>INVALID</code> if none of them work, which the caller must treat as "this machine gets no shadows" rather than as an error.</dd></dl>
 </section>
 <section class="api-i"><h3 id="depth_bits">depth_bits</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-gpu_texture.html#depth_bits">depth_bits</a>(SDL_GPUTextureFormat format)</code></pre>
+<pre class="api-sig"><code><span class="api-k">int</span> depth_bits(SDL_GPUTextureFormat format)</code></pre>
 <p>Bits of depth precision <code>format</code> stores, or 0 if it is not a depth format.</p>
 <p>For the <code>_UNORM</code> formats this is exact — evenly spaced codes across [0, 1]. For <code>D32_FLOAT</code> it is a convenient lie: a float has 24 bits of mantissa but its precision is not uniform across the range, which turns out to matter in exactly the direction that helps. Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a> §3.2 measures what each format can actually separate.</p>
 </section>

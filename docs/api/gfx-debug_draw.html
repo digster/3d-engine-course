@@ -49,13 +49,13 @@
 <p>The reading order is: debug_lines.hpp says what to draw and can be included by anybody; this file draws it and may be included only by code that already owns a framebuffer.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="line3">line3</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-debug_draw.html#line3">line3</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b, Uint32 colour, <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> line3(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b, Uint32 colour, <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr)</code></pre>
 <p>Draw a line whose endpoints are in VIEW space.</p>
 <p>The one-dimensional case of the whole lesson, and the place the fix is easiest to read: build both endpoints in clip space, hand them to the clipper, and only then divide. Before Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> a line crossing the near plane simply vanished — which is why walking over a gridline used to make it disappear rather than run off the bottom of the screen.</p>
 <p>Returns whether the segment SURVIVED THE NEAR PLANE and reached the rasterizer. Deliberately not <code>[[nodiscard]]</code>: six lessons of call sites correctly ignore it, and the answer is only interesting in bulk — see <a href="gfx-debug_draw.html#draw_debug_lines"><code>draw_debug_lines</code></a>, where "queued 152, drawn 151" is the only way to notice that one line went behind the eye. It is NOT a promise that pixels changed; a segment fully off the side of the viewport still counts, because that is a rasterizer question and this function does not ask it (Lesson <a href="../lessons/05-11-imgui-debug-draw.html">5.11</a> §7).</p>
 </section>
 <section class="api-i"><h3 id="line3_world">line3_world</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-debug_draw.html#line3_world">line3_world</a>(
+<pre class="api-sig"><code><span class="api-k">bool</span> line3_world(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; <a href="ecs-view.html#view">view</a>,
     <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
@@ -68,7 +68,7 @@
 <p>The geometry itself now lives in gfx/mesh.hpp as vertices + triangle indices (Lesson <a href="../lessons/02-12-wireframe-mesh.html">2.12</a>). What has not changed since Lesson <a href="../lessons/02-08-space-chain.html">2.8</a> is the claim those coordinates make: a mesh is not ANYWHERE. It is not at the left of the screen, not two metres from the door, not big or small. It is a shape in ITS OWN coordinates — model space — and the model matrix says where that space goes.</p>
 <p>Which is why the same twelve-vertex icosahedron and the same eight-vertex cube serve every object in the scene below, at different sizes, orientations and places. That is what model space buys, and it is why a game ships one crate and places four hundred.</p>
 <section class="api-i"><h3 id="draw_mesh">draw_mesh</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-debug_draw.html#draw_mesh">draw_mesh</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> draw_mesh(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; geometry,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m,
@@ -80,7 +80,7 @@
 <dl class="api-params"><dt><code>point_w</code></dt><dd>the fourth component the vertices are sent with. 1 is correct; 0 reproduces Lesson <a href="../lessons/02-06-mat4.html">2.6</a>, where every translation is ignored.</dd></dl>
 </section>
 <section class="api-i"><h3 id="draw_axes3">draw_axes3</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-debug_draw.html#draw_axes3">draw_axes3</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> draw_axes3(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; m,
     <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,
@@ -91,7 +91,7 @@
 <dl class="api-params"><dt><code>dir_w</code></dt><dd>the fourth component the AXES are sent with. 0 is correct — they are directions. 1 translates them, which is the classic transform-a-normal-as-a-point bug, drawn.</dd></dl>
 </section>
 <section class="api-i"><h3 id="depth_range">depth_range</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-debug_draw.html#depth_range">depth_range</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> depth_range</code></pre>
 <p>Paint the depth buffer itself into the framebuffer, stretched to its own range.</p>
 <p>Two things are true at once and both are worth seeing. Raw, the buffer is very nearly uniform white: with near = 0.3 the entire visible scene occupies about two percent of the [0,1] range, because depth is distributed as 1/z (§3.6). Stretched between the minimum and maximum actually present, the same numbers show a perfectly readable depth image. The HUD prints the two endpoints, so the readable picture never lets you forget how narrow the band is.</p>
 <p>Returns the (min, max) actually found, for the HUD.</p>
@@ -99,16 +99,16 @@
 <span id="depth_range-hi"><span class="api-k">float</span> hi = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="show_depth">show_depth</h3>
-<pre class="api-sig"><code><a href="gfx-debug_draw.html#depth_range">depth_range</a> <a href="gfx-debug_draw.html#show_depth">show_depth</a>(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>&amp; db, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<pre class="api-sig"><code><a href="gfx-debug_draw.html#depth_range">depth_range</a> show_depth(<a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>&amp; db, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
 <p>Draw the depth buffer as a picture in grey, stretched between the nearest and the farthest depth in it.</p>
 </section>
 <section class="api-i"><h3 id="count_differences">count_differences</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#count_differences">count_differences</a>(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; a, <span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; b, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<pre class="api-sig"><code><span class="api-k">int</span> count_differences(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; a, <span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; b, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
 <p>How many pixels two framebuffers disagree on, inside the viewport rectangle.</p>
 <p>The lesson's headline number. The painter's algorithm and the z-buffer are run on identical geometry every frame and their outputs compared; the count is the size of the region where sorting gets the wrong answer. On the icosahedron it is zero and stays zero. On the cycle it is hundreds, and no amount of improving the sort will move it.</p>
 </section>
 <section class="api-i"><h3 id="brightest_channel">brightest_channel</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#brightest_channel">brightest_channel</a>(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<pre class="api-sig"><code><span class="api-k">int</span> brightest_channel(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
 <p>The brightest single channel anywhere in the viewport, 0..255.</p>
 <p>Lesson <a href="../lessons/03-07-specular-blinn-phong.html">3.7</a>'s cheapest honest instrument. A highlight is by definition the brightest thing on a surface, so one number tracks it: watch it climb as the camera swings into the mirror direction, and — on a coarse mesh — watch it COLLAPSE as the object turns and the peak falls between vertices. Reading the maximum rather than a named pixel means the measurement does not have to know where the highlight went, which is exactly the thing under investigation.</p>
 <p>The value is an <em>encoded</em> channel (Lesson <a href="../lessons/01-06-colour.html">1.6</a>), because that is what the screen shows and what the reader can compare against the picture.</p>
@@ -116,7 +116,7 @@
 <h2 id="part-2">The software backend for a debug-line queue — Lesson 5.11</h2>
 
 <section class="api-i"><h3 id="draw_debug_lines">draw_debug_lines</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-debug_draw.html#draw_debug_lines">draw_debug_lines</a>(
+<pre class="api-sig"><code><span class="api-k">int</span> draw_debug_lines(
     <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb,
     <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; <a href="ecs-view.html#view">view</a>,
     <span class="api-k">const</span> <a href="gfx-projector.html#projector">projector</a>&amp; pr,

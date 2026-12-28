@@ -50,11 +50,11 @@
 <ul><li><strong>No per-cascade resolution.</strong> Every cascade is the same square. Real engines often shrink the far ones; it is a memory decision, not an idea.</li><li><strong>No caching.</strong> Every cascade re-renders every frame. Distant cascades change slowly and can be updated every Nth frame, which is the single biggest performance win available here and is left as an exercise.</li><li><strong>Directional only</strong>, inherited from 6.8 for the same reason.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_max_cascades">k_max_cascades</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-cascade.html#k_max_cascades">k_max_cascades</a> = 4</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_cascades = 4</code></pre>
 <p>The most a cascade count may be. Four is the usual answer and the shader's uniform block is sized for it; see <a href="gfx-gpu_uniform.html#cascade_uniforms"><code>cascade_uniforms</code></a> in gpu_uniform.hpp.</p>
 </section>
 <section class="api-i"><h3 id="camera_frustum">camera_frustum</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-cascade.html#camera_frustum">camera_frustum</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> camera_frustum</code></pre>
 <p>The parameters of the CAMERA's frustum, as the fit needs them.</p>
 <p>Not a <a href="math-mat4.html#mat4"><code>mat4</code></a> projection, and that is deliberate. To fit a slice we need the eight world-space corners of the sub-frustum between two distances, which is an <em>inverse</em> projection — and <a href="math-mat4.html#mat4"><code>mat4</code></a> has no general <a href="math-complex.html#inverse"><code>inverse()</code></a>: 2.9's <a href="math-mat4.html#rigid_inverse"><code>rigid_inverse</code></a> handles a view matrix and nothing handles a perspective one.</p>
 <p>We could write that inverse (a perspective matrix's is closed-form and short). Building the corners straight from the field of view is fewer lines, has no matrix to get transposed, and is what most engines do — the frustum's shape is three numbers, and going through a matrix to recover them is a round trip that can only lose precision.</p>
@@ -63,13 +63,13 @@
 <div class="api-m"><pre class="api-sig"><code><span id="camera_frustum-aspect"><span class="api-k">float</span> aspect = 1.0f</span></code></pre><div class="api-doc"><p>Width over height.</p></div></div>
 </section>
 <section class="api-i"><h3 id="frustum_slice">frustum_slice</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-cascade.html#frustum_slice">frustum_slice</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> frustum_slice</code></pre>
 <p>The eight world-space corners of one sub-frustum.</p>
 <p>Ordering is the same bit pattern <a href="math-bounds.html#aabb"><code>aabb::corners</code></a> uses — bit 0 is +x, bit 1 is +y, bit 2 is the FAR plane — so a test can name a corner by index and mean the same thing in both places.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="frustum_slice-corners"><a href="math-vec3.html#vec3">vec3</a> corners[8]{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="practical_split">practical_split</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-cascade.html#practical_split">practical_split</a>(<span class="api-k">int</span> index, <span class="api-k">int</span> count, <span class="api-k">float</span> near_d, <span class="api-k">float</span> far_d, <span class="api-k">float</span> lambda)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> practical_split(<span class="api-k">int</span> index, <span class="api-k">int</span> count, <span class="api-k">float</span> near_d, <span class="api-k">float</span> far_d, <span class="api-k">float</span> lambda)</code></pre>
 <p>Where to cut the frustum between <code>near_d</code> and <code>far_d</code>, for cut <code>index</code> of <code>count</code>. Returns a distance from the eye, in world units.</p>
 <p><strong>The two obvious schemes are both wrong, in opposite directions.</strong></p>
 <p><em>Uniform</em> splits put the cuts at equal world distances: near + (far−near)·i/n. Every slice is the same depth, and since a slice's box scales with how WIDE the frustum is there, the far slices are enormous and the near ones tiny — which sounds right until you notice that the near slice, the one filling your screen, got the same map as the far one and did not need it.</p>
@@ -79,13 +79,13 @@
 <p>and <code>lambda</code> is the one number in this file chosen by eye rather than derived. 0.5 is the usual starting point. That it is a <em>blend of two principled schemes</em> rather than a magic curve is the point — each end is explicable, and lambda says how much you believe the near field matters.</p>
 </section>
 <section class="api-i"><h3 id="slice_corners">slice_corners</h3>
-<pre class="api-sig"><code><a href="gfx-cascade.html#frustum_slice">frustum_slice</a> <a href="gfx-cascade.html#slice_corners">slice_corners</a>(<span class="api-k">const</span> <a href="gfx-cascade.html#camera_frustum">camera_frustum</a>&amp; cam, <span class="api-k">float</span> near_d, <span class="api-k">float</span> far_d)</code></pre>
+<pre class="api-sig"><code><a href="gfx-cascade.html#frustum_slice">frustum_slice</a> slice_corners(<span class="api-k">const</span> <a href="gfx-cascade.html#camera_frustum">camera_frustum</a>&amp; cam, <span class="api-k">float</span> near_d, <span class="api-k">float</span> far_d)</code></pre>
 <p>The eight world-space corners of the sub-frustum between two eye distances.</p>
 <p>Straight from the field of view: at distance d the half-height is tan(fovy/2)·d and the half-width is that times the aspect ratio. Four corners at <code>near_d</code>, four at <code>far_d</code>, all in view space, all pushed through <code>world_from_view</code>.</p>
 <p>Note that −z is forward (conventions §2), so a corner at distance d sits at z = −d. Getting that sign wrong builds the frustum BEHIND the camera, and the symptom is a shadow map that is correct only when you turn around.</p>
 </section>
 <section class="api-i"><h3 id="fit_directional_slice">fit_directional_slice</h3>
-<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> <a href="gfx-cascade.html#fit_directional_slice">fit_directional_slice</a>(
+<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> fit_directional_slice(
     <span class="api-k">const</span> <a href="gfx-light.html#directional_light">directional_light</a>&amp; key,
     <span class="api-k">const</span> <a href="gfx-cascade.html#frustum_slice">frustum_slice</a>&amp; slice,
     <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; casters,
@@ -97,7 +97,7 @@
 <dl class="api-params"><dt><code>key</code></dt><dd>the light. Only its <a href="math-vec4.html#direction"><code>direction</code></a> is read.</dd><dt><code>slice</code></dt><dd>the sub-frustum to cover.</dd><dt><code>casters</code></dt><dd>world bounds of everything that CASTS. Used only for the near and far planes: an occluder BETWEEN the light and the slice is outside the slice but must still be drawn, so the depth range is pulled back to the casters' extent along the light axis. Miss this and objects stop casting the moment they leave the camera's view, which reads as shadows blinking out at the edge of the screen.</dd><dt><code>resolution</code></dt><dd>the map's side, in texels.</dd><dt><code>snap</code></dt><dd>apply texel snapping. Exposed so the demo can turn it off and show the crawl, per Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>'s rule.</dd></dl>
 </section>
 <section class="api-i"><h3 id="cascade_settings">cascade_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-cascade.html#cascade_settings">cascade_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cascade_settings</code></pre>
 <p>How the frustum is cut and how the seams are handled.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_settings-count"><span class="api-k">int</span> count = 4</span></code></pre><div class="api-doc"><p>How many cascades. Clamped to [1, <a href="gfx-cascade.html#k_max_cascades"><code>k_max_cascades</code></a>].</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_settings-lambda"><span class="api-k">float</span> lambda = 0.5f</span></code></pre><div class="api-doc"><p>Blend between logarithmic (1) and uniform (0) splits. See <a href="gfx-cascade.html#practical_split"><code>practical_split</code></a>.</p></div></div>
@@ -107,16 +107,16 @@
 <span id="cascade_settings-far_d"><span class="api-k">float</span> far_d = 60.0f</span></code></pre><div class="api-doc"><p>The camera distances the whole cascade set covers. <code>far_d</code> is usually SHORTER than the camera's own far plane: shadows at 500 m are not worth a cascade, and stopping early makes every other cascade denser.</p></div></div>
 </section>
 <section class="api-i"><h3 id="cascade_fit">cascade_fit</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-cascade.html#cascade_fit">cascade_fit</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cascade_fit</code></pre>
 <p>Where every cascade looks from, and how far each one reaches: all a renderer needs to draw the maps itself, and all a shader needs to read them.</p>
 <p>Lesson <a href="../lessons/09-05-renderer-assembled.html">9.5</a>. <a href="gfx-cascade.html#cascaded_shadow_map"><code>cascaded_shadow_map::render</code></a> works this out too, on its way to rasterizing the maps on the CPU, and until there was a second renderer nobody needed one without the other.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_fit-count"><span class="api-k">int</span> count = 0</span>
 <span id="cascade_fit-cams"><a href="gfx-shadow.html#light_camera">light_camera</a> cams[<a href="gfx-cascade.html#k_max_cascades">k_max_cascades</a>]{}</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cascade_fit-splits"><span class="api-k">float</span> splits[<a href="gfx-cascade.html#k_max_cascades">k_max_cascades</a>]{}</span>
-<span id="cascade_fit-blend_fraction"><span class="api-k">float</span> blend_fraction = 0.0f</span></code></pre><div class="api-doc"><p>the view distance at which each one ends</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cascade_fit-splits"><span class="api-k">float</span> splits[<a href="gfx-cascade.html#k_max_cascades">k_max_cascades</a>]{}</span></code></pre><div class="api-doc"><p>the view distance at which each one ends</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cascade_fit-blend_fraction"><span class="api-k">float</span> blend_fraction = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fit_cascades">fit_cascades</h3>
-<pre class="api-sig"><code><a href="gfx-cascade.html#cascade_fit">cascade_fit</a> <a href="gfx-cascade.html#fit_cascades">fit_cascades</a>(
+<pre class="api-sig"><code><a href="gfx-cascade.html#cascade_fit">cascade_fit</a> fit_cascades(
     <span class="api-k">const</span> <a href="gfx-cascade.html#cascade_settings">cascade_settings</a>&amp; set,
     <span class="api-k">const</span> <a href="gfx-light.html#directional_light">directional_light</a>&amp; key,
     <span class="api-k">const</span> <a href="gfx-cascade.html#camera_frustum">camera_frustum</a>&amp; cam,
@@ -125,20 +125,20 @@
 <p>Fit <code>set.count</code> cascades to what the camera sees and what can cast a shadow into it.</p>
 </section>
 <section class="api-i"><h3 id="cascade_choice">cascade_choice</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-cascade.html#cascade_choice">cascade_choice</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cascade_choice</code></pre>
 <p>Which cascade a view-space depth falls in, and how far through its blend band it is.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_choice-index"><span class="api-k">int</span> index = 0</span></code></pre><div class="api-doc"><p>the cascade to read</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_choice-next"><span class="api-k">int</span> next = 0</span></code></pre><div class="api-doc"><p>the one after it, or <code>index</code> in the last cascade</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_choice-blend"><span class="api-k">float</span> blend = 0.0f</span></code></pre><div class="api-doc"><p>0 = use <code>index</code> alone, 1 = use <code>next</code> alone</p></div></div>
 </section>
 <section class="api-i"><h3 id="cascaded_shadow_map">cascaded_shadow_map</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> cascaded_shadow_map</code></pre>
 <p>A set of shadow maps, one per frustum slice.</p>
 <p>Each cascade is an ordinary 6.8 <a href="gfx-shadow.html#shadow_map"><code>shadow_map</code></a> with a different camera — which is the strongest statement this file makes. Nothing about the rasterisation, the depth compare, the PCF kernel or the bias needed to change; a cascade is a fit, not a feature.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-cascaded_shadow_map"><a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>()= <span class="api-k">default</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-cascaded_shadow_map-2"><a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>(<span class="api-k">const</span> <a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-cascaded_shadow_map">cascaded_shadow_map()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-cascaded_shadow_map-2">cascaded_shadow_map(<span class="api-k">const</span> cascaded_shadow_map&amp;)= <span class="api-k">delete</span></span>
 <span id="cascaded_shadow_map-op-eq"><a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="cascaded_shadow_map-cascaded_shadow_map-3"><a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>(<a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
+<span id="cascaded_shadow_map-cascaded_shadow_map-3">cascaded_shadow_map(cascaded_shadow_map&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
 <span id="cascaded_shadow_map-op-eq-2"><a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-cascade.html#cascaded_shadow_map">cascaded_shadow_map</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-create"><span class="api-k">bool</span> create(<span class="api-k">int</span> count, <span class="api-k">int</span> resolution, <a href="gfx-depth_buffer.html#depth_format">depth_format</a> format = depth_format::f32)</span></code></pre><div class="api-doc"><p>Allocate <code>count</code> maps of <code>resolution</code> square.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
@@ -151,7 +151,7 @@
     <span class="api-k">const</span> <a href="gfx-cascade.html#camera_frustum">camera_frustum</a>&amp; cam,
     <a href="gfx-shadow.html#shadow_stats">shadow_stats</a>* stats = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Fit every cascade to the camera and render each one.</p>
 <p>The caster bounds are computed once, here, from the same meshes about to be drawn — 6.8's rule, for 6.8's reason: a fit that disagrees with the contents is a bug that only shows on some frames.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-visibility"><span class="api-k">float</span> <a href="gfx-frustum.html#visibility">visibility</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="cascaded_shadow_map-visibility"><span class="api-k">float</span> visibility(
     <a href="math-vec3.html#vec3">vec3</a> world_pos,
     <a href="math-vec3.html#vec3">vec3</a> geometric_normal,
     <span class="api-k">float</span> n_dot_l,

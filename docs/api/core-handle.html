@@ -66,31 +66,31 @@ recycled once a second          -&gt;  4,095 / 1       =  68 minutes</code></pre
 <p>We take the 32-bit split, and <a href="core-pool.html#pool"><code>pool</code></a> COUNTS ITS WRAPS so the assumption is monitored rather than believed. The alternative doubles the size of every handle in every component of every entity, which in Module 5's ECS is a real number of cache lines, and buys safety against a case we can measure and see coming. This is the same shape of argument as the 16-bit index buffers in gfx/mesh.hpp: pick the small one, write down the ceiling, and check it.</p>
 <p>(For reference, EnTT — the most widely used C++ ECS — makes exactly this split for its default <code>entt::entity</code>: 20 bits of index, 12 bits of version, in 32.)</p>
 <section class="api-i"><h3 id="k_handle_index_bits">k_handle_index_bits, k_handle_generation_bits</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_index_bits">k_handle_index_bits</a> = 20
-<span id="k_handle_generation_bits"><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_generation_bits">k_handle_generation_bits</a> = 12</span></code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_index_bits = 20
+<span id="k_handle_generation_bits"><span class="api-k">constexpr</span> std::uint32_t k_handle_generation_bits = 12</span></code></pre>
 <p>How the 32 bits of a handle are divided: which slot, and which occupant of it.</p>
 </section>
 <section class="api-i"><h3 id="k_handle_index_mask">k_handle_index_mask</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_index_mask">k_handle_index_mask</a> =(1u &lt;&lt; <a href="core-handle.html#k_handle_index_bits">k_handle_index_bits</a>)- 1u</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_index_mask =(1u &lt;&lt; <a href="core-handle.html#k_handle_index_bits">k_handle_index_bits</a>)- 1u</code></pre>
 <p>Mask covering the index field: 0x000FFFFF.</p>
 </section>
 <section class="api-i"><h3 id="k_handle_max_index">k_handle_max_index</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_max_index">k_handle_max_index</a> = <a href="core-handle.html#k_handle_index_mask">k_handle_index_mask</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_max_index = <a href="core-handle.html#k_handle_index_mask">k_handle_index_mask</a></code></pre>
 <p>Largest index a handle can name — so 1,048,576 slots, counting zero.</p>
 </section>
 <section class="api-i"><h3 id="k_handle_max_generation">k_handle_max_generation</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_max_generation">k_handle_max_generation</a> =(1u &lt;&lt; <a href="core-handle.html#k_handle_generation_bits">k_handle_generation_bits</a>)- 1u</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_max_generation =(1u &lt;&lt; <a href="core-handle.html#k_handle_generation_bits">k_handle_generation_bits</a>)- 1u</code></pre>
 <p>Largest generation a handle can carry: 4,095.</p>
 </section>
 <section class="api-i"><h3 id="k_handle_first_generation">k_handle_first_generation</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t <a href="core-handle.html#k_handle_first_generation">k_handle_first_generation</a> = 1</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::uint32_t k_handle_first_generation = 1</code></pre>
 <p>The first generation a live slot ever has.</p>
 <p><strong>Generation 0 is reserved</strong>, and reserving it is what makes the null handle free. A value-initialised <code>handle&lt;T&gt;</code> has all 32 bits zero, which decodes as index 0, generation 0 — and since no live slot ever carries generation 0, that value can never accidentally name a real object. So <code>handle&lt;T&gt; h{};</code> is null, <code>std::vector&lt;handle&lt;T&gt;&gt; v(100)</code> is a hundred nulls, and a <code>memset</code> to zero leaves a struct full of nulls. Every one of those is the answer you wanted, and none of them cost an instruction.</p>
 </section>
 <h2 id="part-2">The handle</h2>
 
 <section class="api-i"><h3 id="handle">handle</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">struct</span> <a href="core-handle.html#handle">handle</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">struct</span> handle</code></pre>
 <p>A typed reference to something living in a <code>pool&lt;T&gt;</code>: index + generation.</p>
 <p>**<code>T</code> is a PHANTOM parameter.** No <code>T</code> is stored here — <code>sizeof(handle&lt;T&gt;)</code> is 4 for every <code>T</code>, and <code>T</code> may even be an incomplete type, so a header can declare <code>handle&lt;material&gt;</code> without ever seeing what a material is. What the parameter buys is that <code>handle&lt;mesh_data&gt;</code> and <code>handle&lt;texture&gt;</code> are DIFFERENT TYPES, so passing one where the other is wanted is a compile error rather than a lookup that succeeds and returns a triangle mesh dressed as an image.</p>
 <p>That is the same argument <code>engine::engine</code> made in Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a> — a distinction the compiler can see costs nothing at runtime and catches a whole category of mistake before it can run. Bare <code>std::uint32_t</code> handles look identical in a debugger and are interchangeable in a function call; these are not.</p>
@@ -104,7 +104,7 @@ recycled once a second          -&gt;  4,095 / 1       =  68 minutes</code></pre
 <div class="api-m"><pre class="api-sig"><code><span id="handle-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="core-handle.html#handle">handle</a>, <a href="core-handle.html#handle">handle</a>)= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Two handles are equal when they name the same occupant of the same slot. Defaulted, so it is a single 32-bit compare — which is the whole reason Lesson <a href="../lessons/05-04-handles.html">5.4</a> can delete a five-field cache key.</p></div></div>
 </section>
 <section class="api-i"><h3 id="make_handle">make_handle</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">constexpr</span> <a href="core-handle.html#handle">handle</a>&lt;T&gt; <a href="core-handle.html#make_handle">make_handle</a>(
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">typename</span> T&gt; <span class="api-k">constexpr</span> <a href="core-handle.html#handle">handle</a>&lt;T&gt; make_handle(
     std::uint32_t index,
     std::uint32_t generation)</code></pre>
 <p>Assemble a handle from its two fields. Normally only a <a href="core-pool.html#pool"><code>pool</code></a> calls this; tests call it to fabricate stale handles on purpose.</p>

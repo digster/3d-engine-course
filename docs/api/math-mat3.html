@@ -46,7 +46,7 @@
 <p>If this file feels like it is repeating mat2.hpp, that is the lesson.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="mat3">mat3</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-mat3.html#mat3">mat3</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mat3</code></pre>
 <p>A 3x3 matrix, stored as its three columns.</p>
 <p>Same shape as <a href="math-mat2.html#mat2"><code>mat2</code></a> and for the same reasons: the columns are the images of the basis vectors, so naming them as vectors makes the idea structural and makes column-major storage a consequence rather than a rule to enforce. The nine floats sit in memory in the order <code>c0.x, c0.y, c0.z, c1.x, …</code> — the left column first, read downwards.</p>
 <p>Written on paper this is</p>
@@ -79,16 +79,16 @@
 <p>Scale along each axis independently.</p>
 </section>
 <section class="api-i"><h3 id="rotation_x">rotation_x</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#rotation_x">rotation_x</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_x(<span class="api-k">float</span> radians)</code></pre>
 <p>Rotate about the x axis — turns y toward z, leaves x alone.</p>
 </section>
 <section class="api-i"><h3 id="rotation_y">rotation_y</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#rotation_y">rotation_y</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_y(<span class="api-k">float</span> radians)</code></pre>
 <p>Rotate about the y axis — turns z toward x, leaves y alone.</p>
 <p><strong>This is the one where the signs look wrong, and they are not.</strong> Going around the axes in the cyclic order x -&gt; y -&gt; z -&gt; x, the plane that y's rotation acts in is the z-x plane <em>in that order</em> — so the "first" axis is z and the "second" is x, and the minus sign lands in the column you do not expect. Every graphics programmer has typed this one transposed at least once; the fix is to derive it from the cycle rather than to recall the layout.</p>
 </section>
 <section class="api-i"><h3 id="rotation_z">rotation_z</h3>
-<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#rotation_z">rotation_z</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-mat3.html#mat3">mat3</a> rotation_z(<span class="api-k">float</span> radians)</code></pre>
 <p>Rotate about the z axis — turns x toward y, leaves z alone.</p>
 <p>Identical to Lesson <a href="../lessons/02-05-matrices.html">2.5</a>'s 2-D rotation with a third row and column of the identity bolted on, which is what "the z axis points out of the 2-D page" means made concrete.</p>
 </section>
@@ -151,7 +151,7 @@
 
 </section>
 <section class="api-i"><h3 id="outer">outer</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#outer">outer</a>(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> outer(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
 <p>The <strong>outer product</strong> <code>a ⊗ b</code>: the matrix whose action is <code>v ↦ a (b · v)</code>.</p>
 <p>The dot product of two vectors is a number. The outer product is the other thing you can do with a pair of vectors, and it is a matrix — which sounds like trivia until you meet the one place in this engine that needs it.</p>
 <p>Read the definition rather than the formula. <code>(a ⊗ b) v</code> measures how much of <code>v</code> lies along <code>b</code> (that is the dot product) and hands back that much of <code>a</code>. Two consequences follow immediately and are worth having in your hands before Lesson <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §4 uses them:</p>
@@ -159,24 +159,24 @@
 <p>Columns, as always, are the images of the basis vectors: <code>(a ⊗ b) x̂</code> keeps <code>b.x</code> of <code>a</code>.</p>
 </section>
 <section class="api-i"><h3 id="skew">skew</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#skew">skew</a>(<a href="math-vec3.html#vec3">vec3</a> w)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> skew(<a href="math-vec3.html#vec3">vec3</a> w)</code></pre>
 <p>The <strong>cross-product matrix</strong> <code>[w]ₓ</code>, whose action is <code>v ↦ w × v</code>.</p>
 <p>Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a>'s cross product, written as a matrix so it can be composed with other matrices instead of only applied to vectors. Two uses, one in this lesson and one waiting:</p>
 <ul><li><a href="../lessons/08-03-angular-dynamics.html">8.3</a> §4 checks its own derivation with the identity <code>−[r]ₓ[r]ₓ = |r|²·1 − r ⊗ r</code>, which is the inertia tensor's integrand arriving by a completely different route. Two expressions built from different operators agreeing to the bit is worth more than either one re-read carefully.</li><li>8.9's contact Jacobian is written in terms of <code>[r]ₓ</code>, because the velocity of a point on a body is <code>v + ω × r</code> and that <code>×</code> has to become a matrix before it can be a row of anything.</li></ul>
 <p>It is <strong>antisymmetric</strong>: <a href="math-mat2.html#transpose"><code>transpose(skew(w)) == -skew(w)</code></a>, which is the matrix way of saying <code>w × v = −v × w</code>, and its diagonal is therefore zero.</p>
 </section>
 <section class="api-i"><h3 id="trace">trace</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="math-mat3.html#trace">trace</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> trace(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
 <p>The sum of the diagonal.</p>
 <p>For an inertia tensor this is not decoration: <a href="math-mat3.html#trace"><code>trace(I) = 2 Σ m|r|²</code></a>, which is twice the body's mass-weighted mean-square radius and is <strong>invariant under any rotation of the axes</strong>. <a href="../lessons/08-03-angular-dynamics.html">8.3</a> §6 uses it as the cheapest possible check that a basis change <code>R I Rᵀ</code> moved a tensor without changing what it is.</p>
 </section>
 <section class="api-i"><h3 id="diagonal">diagonal</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <a href="math-mat3.html#diagonal">diagonal</a>(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> diagonal(<a href="math-vec3.html#vec3">vec3</a> d)</code></pre>
 <p>A diagonal matrix from a vector of diagonal entries.</p>
 <p>Numerically identical to <a href="math-mat2.html#scale"><code>scale(d.x, d.y, d.z)</code></a> and deliberately a separate name: a diagonal inertia tensor is not a scale, it is a body whose principal axes happen to be the coordinate axes, and code that reads <a href="math-mat3.html#diagonal"><code>diagonal(moments)</code></a> says which of the two it meant.</p>
 </section>
 <section class="api-i"><h3 id="asymmetry">asymmetry</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="math-mat3.html#asymmetry">asymmetry</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> asymmetry(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
 <p>The largest absolute difference between <code>m</code> and its own transpose.</p>
 <p>Zero exactly when <code>m</code> is symmetric. An inertia tensor is symmetric by construction — <code>|r|²·1 − r ⊗ r</code> is, and sums of symmetric matrices are — so any nonzero value here is arithmetic error or a bug, and 8.3's harness prints it beside every tensor it builds.</p>
 </section>

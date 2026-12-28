@@ -47,7 +47,7 @@
 <p>The struct mirrors SDL_GPU's own <code>SDL_GPUViewport</code> field-for-field (x, y, w, h, min_depth, max_depth), verified against SDL3/SDL_gpu.h, so Module 4 configures the GPU's viewport with the same numbers this one uses — the transform moves from our code onto the hardware without a translation step.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="viewport">viewport</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-viewport.html#viewport">viewport</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> viewport</code></pre>
 <p>A rectangle of the framebuffer, and the depth range mapped onto it.</p>
 <p>Field names and meanings match <code>SDL_GPUViewport</code> exactly:</p>
 <ul><li><code>x</code>, <code>y</code>         the TOP-LEFT offset of the rectangle, in pixels</li><li><code>w</code>, <code>h</code>         its width and height, in pixels</li><li><code>min_depth</code>,     the depth range NDC's z (which is [0, 1]) maps onto — <code>max_depth</code>      almost always [0, 1], but the GPU lets you narrow it, e.g. to pin a HUD in front of the scene without a separate pass.</li></ul>

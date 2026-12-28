@@ -59,7 +59,7 @@
 <p>EVERYTHING IN THIS FILE IS IN PIXELS, ORIGIN TOP-LEFT, +Y DOWN. That is the framebuffer's convention (row 0 is the top row — <code>image.hpp</code> says so about decoded images and <code>framebuffer.hpp</code> about ours), it is the window's, and it is what <code>stb_truetype</code>'s bitmap boxes use. It is NOT the 3D convention: the course's world space is right-handed with +y up (conventions §2), and clip space has +y up as well.</p>
 <p>The flip therefore has to happen exactly once, and this file is deliberately not where it happens. <a href="gfx-gpu_overlay.html#gpu_overlay"><code>gpu_overlay</code></a>'s vertex shader turns pixel space into clip space in one line, and the software compositor writes rows directly. Put the flip in two places and text is upside down on one renderer only.</p>
 <section class="api-i"><h3 id="glyph">glyph</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#glyph">glyph</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> glyph</code></pre>
 <p>Where one glyph lives in the atlas, and where it sits relative to the pen.</p>
 <p><strong>Two rectangles, and confusing them is the classic first bug.</strong> <code>x0..y1</code> is a rectangle in the ATLAS, in texels. <code>offset_x/offset_y</code> plus the bitmap's size is a rectangle on the SCREEN, relative to the pen position. They have the same width and height (we blit 1:1 at the baked size) and nothing else in common.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="glyph-x0">std::uint16_t x0 = 0</span>
@@ -77,7 +77,7 @@
 <span id="glyph-has_ink"><span class="api-k">bool</span> has_ink() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="kern_pair">kern_pair</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#kern_pair">kern_pair</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> kern_pair</code></pre>
 <p>One kerning adjustment, in pixels, for an ordered pair of codepoints.</p>
 <p><strong>Sparse, and the sparsity was measured rather than assumed.</strong> Over printable ASCII there are 95 x 95 = 9,025 ordered pairs. The font this engine ships has <strong>186</strong> non-zero ones — 2.06%, so a dense table would be 97.9% zeros. At two pairs per entry that is 1.5 kB sparse against 36 kB dense, and the dense form grows as the square of the character set the moment anybody wants Cyrillic.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="kern_pair-first">char32_t first = 0</span>
@@ -85,21 +85,21 @@
 <div class="api-m"><pre class="api-sig"><code><span id="kern_pair-advance"><span class="api-k">float</span> advance = 0.0f</span></code></pre><div class="api-doc"><p>added to <code>first</code>'s advance, usually negative</p></div></div>
 </section>
 <section class="api-i"><h3 id="font_status">font_status</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-font.html#font_status">font_status</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> font_status</code></pre>
 <p>What went wrong, if anything. Error handling by return value: the engine core has exceptions off (Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>), and a font that fails to load is an ordinary event a shipping game must survive.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="font_status-ok">ok</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="font_status-cannot_open">cannot_open</span></code></pre><div class="api-doc"><p>the file is missing or unreadable</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="font_status-not_a_font">not_a_font</span></code></pre><div class="api-doc"><p>present, but <code>stb_truetype</code> could not find a font in it</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="font_status-bad_options">bad_options</span></code></pre><div class="api-doc"><p>a pixel height &lt;= 0, an empty codepoint range, …</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="font_status-atlas_too_small">atlas_too_small</span>
-<span id="font_status-no_glyphs">no_glyphs</span></code></pre><div class="api-doc"><p>the glyphs do not fit in <code>max_atlas_width</code> squared the font resolved none of the requested codepoints</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="font_status-atlas_too_small">atlas_too_small</span></code></pre><div class="api-doc"><p>the glyphs do not fit in <code>max_atlas_width</code> squared the font resolved none of the requested codepoints</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="font_status-no_glyphs">no_glyphs</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-font.html#font_status">font_status</a> s)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="font_bake_options">font_bake_options</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#font_bake_options">font_bake_options</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> font_bake_options</code></pre>
 <p>How to bake. Every field is a decision the lesson argues; none is a magic number.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="font_bake_options-pixel_height"><span class="api-k">float</span> pixel_height = 16.0f</span></code></pre><div class="api-doc"><p>Pixels from the ascender to the descender — <strong>not the em square.</strong></p>
 <p>This is <code>stb_truetype</code>'s <code>ScaleForPixelHeight</code>, and the distinction is worth a measurement because it is why "the same 16 px font" looks bigger in one typeface than another. Karla's <code>hhea</code> ascent is 917 and its descent is -252 in a 1000-unit em, so ascent-descent is <strong>1.169 em</strong>, and asking for 16 px here gives an em square of <strong>13.69 px</strong>. A font whose ascent+descent happened to be 1.0 em would give 16 px for the same request and look noticeably larger.</p></div></div>
@@ -111,7 +111,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="font_bake_options-kerning"><span class="api-k">bool</span> kerning = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Bake a kerning table. Costs one <code>stb_truetype</code> query per ordered pair — 9,025 of them for the default range, which is milliseconds — and is the difference between "AV" and "A V".</p></div></div>
 </section>
 <section class="api-i"><h3 id="font_atlas">font_atlas</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#font_atlas">font_atlas</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> font_atlas</code></pre>
 <p>A font, rasterized at one size into one grid of coverage bytes.</p>
 <p><strong>This is an immutable, renderer-agnostic artefact</strong>, and that is deliberate: the GPU overlay uploads <code>coverage</code> to a texture, the software compositor indexes it directly, and neither one is mentioned here. A type that knew about <code>SDL_GPUTexture</code> could not be used by the software rasterizer, and this course keeps two renderers honest by making them consume the same data.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="font_atlas-coverage">std::vector&lt;std::uint8_t&gt; coverage</span></code></pre><div class="api-doc"><p><code>width * height</code> bytes, one per texel, row-major, top row first. <strong>Coverage, in [0, 255], linear in area.</strong> Not a colour, not encoded.</p></div></div>
@@ -145,7 +145,7 @@
 <h2 id="part-2">Baking</h2>
 
 <section class="api-i"><h3 id="bake_font">bake_font</h3>
-<pre class="api-sig"><code><a href="gfx-font.html#font_status">font_status</a> <a href="gfx-font.html#bake_font">bake_font</a>(
+<pre class="api-sig"><code><a href="gfx-font.html#font_status">font_status</a> bake_font(
     <span class="api-k">const</span> std::uint8_t* ttf,
     std::size_t bytes,
     <span class="api-k">const</span> <a href="gfx-font.html#font_bake_options">font_bake_options</a>&amp; options,
@@ -154,25 +154,25 @@
 <p>Takes the bytes rather than a path for the reason <code>image.hpp</code> gives: the engine has exactly one notion of where a file lives (<a href="asset-search_path.html#search_path"><code>search_path</code></a>, Lesson <a href="../lessons/05-05-asset-system.html">5.5</a>), and a second loader with its own idea of the working directory is how an asset resolves differently in the editor and in the shipped game.</p>
 </section>
 <section class="api-i"><h3 id="load_font">load_font</h3>
-<pre class="api-sig"><code><a href="gfx-font.html#font_status">font_status</a> <a href="gfx-font.html#load_font">load_font</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path, <span class="api-k">const</span> <a href="gfx-font.html#font_bake_options">font_bake_options</a>&amp; options, <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><a href="gfx-font.html#font_status">font_status</a> load_font(<span class="api-k">const</span> <span class="api-k">char</span>* path, <span class="api-k">const</span> <a href="gfx-font.html#font_bake_options">font_bake_options</a>&amp; options, <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; out)</code></pre>
 <p>Read a file and bake it. <code>path</code> is a real path — resolve a NAME first.</p>
 </section>
 <h2 id="part-3">Text, decoded</h2>
 
 <section class="api-i"><h3 id="next_codepoint">next_codepoint</h3>
-<pre class="api-sig"><code>char32_t <a href="gfx-font.html#next_codepoint">next_codepoint</a>(<span class="api-k">const</span> <span class="api-k">char</span>*&amp; p, <span class="api-k">const</span> <span class="api-k">char</span>* end)</code></pre>
+<pre class="api-sig"><code>char32_t next_codepoint(<span class="api-k">const</span> <span class="api-k">char</span>*&amp; p, <span class="api-k">const</span> <span class="api-k">char</span>* end)</code></pre>
 <p>Decode one UTF-8 sequence, advancing <code>p</code>. Returns U+FFFD on anything malformed and still advances by one byte, so a decoder loop always terminates.</p>
 <p><strong>Written out rather than assumed</strong>, because the failure mode of a sloppy decoder is a security bug rather than a rendering one: an over-long encoding of <code>/</code> (0xC0 0xAF) that decodes to U+002F is the classic path-traversal vector, and the rule that forbids it — a codepoint must use the shortest form that can hold it — is three lines of arithmetic that most hand-rolled decoders omit.</p>
 </section>
 <section class="api-i"><h3 id="glyph_quad">glyph_quad</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#glyph_quad">glyph_quad</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> glyph_quad</code></pre>
 <p>One glyph, placed. Pixel-space rectangle and atlas texture coordinates.</p>
 <p><code>u0..v1</code> are <strong>normalized</strong> (0..1), because that is what a sampler wants, and the division happens once here rather than per vertex.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="glyph_quad-x0"><span class="api-k">float</span> x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f</span>
 <span id="glyph_quad-u0"><span class="api-k">float</span> u0 = 0.0f, v0 = 0.0f, u1 = 0.0f, v1 = 0.0f</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="text_layout_options">text_layout_options</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#text_layout_options">text_layout_options</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> text_layout_options</code></pre>
 <p>How to lay a string out.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="text_layout_options-snap_to_pixel"><span class="api-k">bool</span> snap_to_pixel = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>Round each glyph's quad onto the pixel grid.</p>
 <p><strong>On by default, and §4.4 measures why it is the right default and what it costs.</strong> A glyph blitted at a fractional position is resampled by the bilinear filter, which is a low-pass over an image whose whole value is its high frequencies — the text goes soft. Snapping keeps it crisp at a cost of at most half a pixel of placement error per glyph.</p>
@@ -184,7 +184,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="text_layout_options-tab_stop"><span class="api-k">float</span> tab_stop = 4.0f * 8.0f</span></code></pre><div class="api-doc"><p>Pixels per tab stop. Tabs advance to the next multiple of this from the line's start x, which is what makes columns line up.</p></div></div>
 </section>
 <section class="api-i"><h3 id="text_metrics">text_metrics</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-font.html#text_metrics">text_metrics</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> text_metrics</code></pre>
 <p>What a laid-out string occupies.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="text_metrics-width"><span class="api-k">float</span> width = 0.0f</span></code></pre><div class="api-doc"><p>Advance width: where the pen ends up, relative to where it started. <strong>Not the ink's extent</strong> — see <code>ink_x0</code>/<code>ink_x1</code>, which differ for any glyph with a negative side bearing.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="text_metrics-ink_x0"><span class="api-k">float</span> ink_x0 = 0.0f, ink_y0 = 0.0f, ink_x1 = 0.0f, ink_y1 = 0.0f</span></code></pre><div class="api-doc"><p>Baseline-relative extremes of the drawn pixels, +y down. <code>ink_y0</code> is negative for anything with ink above the baseline, which is nearly everything.</p></div></div>
@@ -196,7 +196,7 @@
 <span id="text_metrics-ink_height"><span class="api-k">float</span> ink_height() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="layout_text">layout_text</h3>
-<pre class="api-sig"><code><a href="gfx-font.html#text_metrics">text_metrics</a> <a href="gfx-font.html#layout_text">layout_text</a>(
+<pre class="api-sig"><code><a href="gfx-font.html#text_metrics">text_metrics</a> layout_text(
     <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
     std::string_view utf8,
     <a href="math-vec2.html#vec2">vec2</a> pen,
@@ -206,7 +206,7 @@
 <dl class="api-params"><dt><code>pen</code></dt><dd>the BASELINE ORIGIN of the first line, in pixels. Not the top-left corner of the text — that is <code>pen.y - atlas.ascent</code>, and getting this wrong shifts every string up by an ascender, which looks like a margin bug and is a coordinate-convention bug.</dd><dt><code>out</code></dt><dd>appended to, never cleared. The caller owns the storage and the overlay reuses one vector across frames, so a steady-state frame performs no allocation at all.</dd></dl>
 </section>
 <section class="api-i"><h3 id="measure_text">measure_text</h3>
-<pre class="api-sig"><code><a href="gfx-font.html#text_metrics">text_metrics</a> <a href="gfx-font.html#measure_text">measure_text</a>(
+<pre class="api-sig"><code><a href="gfx-font.html#text_metrics">text_metrics</a> measure_text(
     <span class="api-k">const</span> <a href="gfx-font.html#font_atlas">font_atlas</a>&amp; atlas,
     std::string_view utf8,
     <span class="api-k">const</span> <a href="gfx-font.html#text_layout_options">text_layout_options</a>&amp; options = {})</code></pre>

@@ -43,7 +43,7 @@
 <div class="api-about"><p>Lesson <a href="../lessons/09-11-gizmos.html">9.11</a>. Over the finished picture and not hidden by anything in it: for what one wants to see in any case, the handles of an editor and the box round what is selected.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="gpu_line">gpu_line</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_lines.html#gpu_line">gpu_line</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gpu_line</code></pre>
 <p>One line, as the card gets it. <code>lines.vert.hlsl</code> reads it once for six corners.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_line-a"><a href="math-vec3.html#vec3">vec3</a> a</span>
 <span id="gpu_line-pixels"><span class="api-k">float</span> pixels = 1.5f</span>
@@ -51,14 +51,14 @@
 <span id="gpu_line-rgba">std::uint8_t rgba[4]{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="line_uniforms">line_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_lines.html#line_uniforms">line_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> line_uniforms</code></pre>
 <p>b0 of <code>lines.vert.hlsl</code>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="line_uniforms-clip_from_world"><a href="math-mat4.html#mat4">mat4</a> clip_from_world</span>
 <span id="line_uniforms-half_viewport"><span class="api-k">float</span> half_viewport[2]{}</span>
 <span id="line_uniforms-pad0"><span class="api-k">float</span> pad0[2]{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gpu_lines">gpu_lines</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_lines.html#gpu_lines">gpu_lines</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_lines</code></pre>
 <p>Draws a <a href="gfx-debug_lines.html#debug_lines"><code>debug_lines</code></a> with the card, each line as wide as it wants to be. See the top of this file.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_lines-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,

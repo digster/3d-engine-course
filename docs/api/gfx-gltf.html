@@ -55,7 +55,7 @@
 <h2 id="part-1">How a load ended</h2>
 
 <section class="api-i"><h3 id="gltf_status">gltf_status</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gltf.html#gltf_status">gltf_status</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gltf_status</code></pre>
 <p>The outcome of a glTF load. <code>ok</code> is the only success.</p>
 <p>The same shape as <a href="gfx-obj.html#obj_status"><code>obj_status</code></a> (<a href="../lessons/03-05-obj-loader.html">3.5</a>) and <a href="gfx-image.html#image_status"><code>image_status</code></a> (<a href="../lessons/05-03-logging-and-errors.html">5.3</a>), and by now the repetition is the point: an enum plus a report is this engine's answer to "how did that go", and a fourth loader inventing a fourth answer would be the mistake. The engine core does not throw (CLAUDE.md §4), so the caller writes the branch.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_status-ok">ok</span></code></pre><div class="api-doc"><p>parsed, and produced at least one drawable primitive</p></div></div>
@@ -66,8 +66,8 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_status-no_primitives">no_primitives</span></code></pre><div class="api-doc"><p>valid, but contains nothing to draw</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_status-unsupported_primitive">unsupported_primitive</span></code></pre><div class="api-doc"><p>a mode we do not draw (points, lines, strips, fans)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_status-missing_positions">missing_positions</span></code></pre><div class="api-doc"><p>a primitive with no POSITION attribute</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_status-too_many_vertices">too_many_vertices</span>
-<span id="gltf_status-unsupported_extension">unsupported_extension</span></code></pre><div class="api-doc"><p>more vertices in one primitive than a uint16 can name <code>extensionsRequired</code> names one we do not implement</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_status-too_many_vertices">too_many_vertices</span></code></pre><div class="api-doc"><p>more vertices in one primitive than a uint16 can name <code>extensionsRequired</code> names one we do not implement</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_status-unsupported_extension">unsupported_extension</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-gltf.html#gltf_status">gltf_status</a> s)</code></pre>
@@ -76,21 +76,21 @@
 <h2 id="part-2">What a material said about itself</h2>
 
 <section class="api-i"><h3 id="gltf_image_desc">gltf_image_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_image_desc">gltf_image_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_image_desc</code></pre>
 <p>A material <strong>as the file described it</strong> — names for images, not handles.</p>
 <p>This is the type that keeps the layering honest, and it is worth being precise about why it is not just <a href="gfx-material.html#material"><code>engine::material</code></a>. A <a href="gfx-material.html#material"><code>material</code></a> holds a <a href="gfx-texture.html#texture_handle"><code>texture_handle</code></a>, which is meaningless without the pool that issued it; a file holds a URI, which is meaningless without a search path. Neither of those belongs to a parser. So the parser produces THIS — a description, with every reference still a string — and <a href="asset-asset_store.html#asset_store"><code>asset_store::load_model</code></a> is what turns descriptions into materials.</p>
 <p>The same split every real pipeline makes, and the reason it survives contact with reality: the importer runs once, offline in Module 9, and its output has to be serializable. A handle is not. <strong>An image the file uses: named by a path, or carried inside the file.</strong></p>
 <p>Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>. glTF lets an image be any of three things, and a loader that reads only the first draws most downloaded models untextured:</p>
 <ul><li>a <code>uri</code> that is a path, relative to the model's own directory;</li><li>a <code>uri</code> that is a <code>data:</code> URI, the encoded picture in base64;</li><li>a <code>bufferView</code>: the encoded picture, byte for byte, inside the <code>.glb</code>.</li></ul>
 <p>The last two arrive here the same way, as <code>bytes</code>. They are still a PNG or a JPEG: nothing is decoded in this file, because decoding is <code>image.cpp</code>'s job and because an asset store may decide it already has the picture.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>as written, or <code>&quot;image_3&quot;</code>; never empty</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-name">std::string name</span></code></pre><div class="api-doc"><p>as written, or <code>&quot;image_3&quot;</code>; never empty</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-uri">std::string uri</span></code></pre><div class="api-doc"><p>percent-decoded path, or empty when embedded</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-mime">std::string mime</span></code></pre><div class="api-doc"><p><code>&quot;image/png&quot;</code>, <code>&quot;image/jpeg&quot;</code>, or empty if unsaid</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-bytes">std::vector&lt;std::byte&gt; bytes</span></code></pre><div class="api-doc"><p>the encoded file, when it was inside this one</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_image_desc-embedded"><span class="api-k">bool</span> embedded() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gltf_texture_ref">gltf_texture_ref</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_texture_ref">gltf_texture_ref</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_texture_ref</code></pre>
 <p><strong>One of a material's texture slots.</strong> Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_texture_ref-image"><span class="api-k">int</span> image = -1</span></code></pre><div class="api-doc"><p>index into <a href="gfx-gltf.html#gltf_scene_data"><code>gltf_scene_data::images</code></a>, or -1 for none</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_texture_ref-samp"><a href="gfx-texture.html#sampler">sampler</a> samp{}</span></code></pre><div class="api-doc"><p>filters and wrapping, as for <code>base_colour_uri</code></p></div></div>
@@ -99,9 +99,9 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_texture_ref-present"><span class="api-k">bool</span> present() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gltf_material_desc">gltf_material_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_material_desc">gltf_material_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_material_desc</code></pre>
 <p>A material as the file has it: numbers, and indices of images. <a href="gfx-material.html#material"><code>material</code></a> (material.hpp) is what we make of it.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>The material's name in the file, or a generated <code>&quot;material_3&quot;</code> when it had none. <strong>Never empty</strong>, because this string is the cache key <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> stores it under and an unnamed material still needs to be findable — and still needs two references to it to resolve to one material rather than two.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-name">std::string name</span></code></pre><div class="api-doc"><p>The material's name in the file, or a generated <code>&quot;material_3&quot;</code> when it had none. <strong>Never empty</strong>, because this string is the cache key <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> stores it under and an unnamed material still needs to be findable — and still needs two references to it to resolve to one material rather than two.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-base_colour"><a href="gfx-colour.html#linear_rgb">linear_rgb</a> base_colour{1.0f, 1.0f, 1.0f}</span></code></pre><div class="api-doc"><p><code>pbrMetallicRoughness.baseColorFactor</code>, <strong>already linear</strong>.</p>
 <p>This is the single most commonly mishandled number in a glTF importer, so it is worth stating flatly: <strong>the FACTOR is linear and the TEXTURE is sRGB-encoded.</strong> The spec is explicit that base colour factors are linear values, while the base colour texture is stored with the sRGB transfer function. They are multiplied together in linear space after the texture is decoded. Lesson <a href="../lessons/06-01-linear-and-srgb.html">6.1</a> built the whole vocabulary for this sentence; here is where it earns its keep.</p>
 <p>So there is no <a href="gfx-colour.html#to_linear"><code>to_linear</code></a> call anywhere near this field, and adding one "for consistency with <a href="gfx-material.html#material"><code>material::tint</code></a>" would darken every imported asset by the gamma curve — the classic importer bug, and one that looks plausible enough to survive review.</p></div></div>
@@ -111,7 +111,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-mode"><a href="gfx-blend.html#alpha_mode">alpha_mode</a> mode = alpha_mode::opaque</span></code></pre><div class="api-doc"><p><code>alphaMode</code> — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</p>
 <p>**Defaults to <code>opaque</code>, which is also what the spec defaults it to**, so a file that says nothing and a file that says <code>&quot;OPAQUE&quot;</code> import identically, and both import exactly as they did before this lesson.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-alpha_cutoff"><span class="api-k">float</span> alpha_cutoff = <a href="gfx-blend.html#k_default_alpha_cutoff">k_default_alpha_cutoff</a></span></code></pre><div class="api-doc"><p><code>alphaCutoff</code> — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>. glTF §5.19.2 defaults it to 0.5 and ignores it unless <code>alphaMode</code> is <code>MASK</code>; cgltf applies that default for us, so this field carries 0.5 even for a <code>BLEND</code> material and the renderer is what declines to read it.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> <a href="platform-platform.html#surface">surface</a>{}</span></code></pre><div class="api-doc"><p><code>metallicFactor</code> and <code>roughnessFactor</code>, straight into Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>'s type.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-surface"><a href="gfx-microfacet.html#microsurface">microsurface</a> surface{}</span></code></pre><div class="api-doc"><p><code>metallicFactor</code> and <code>roughnessFactor</code>, straight into Lesson <a href="../lessons/06-04-cook-torrance.html">6.4</a>'s type.</p>
 <p><strong>No remapping, no rescaling, no tweaking</strong>, and that is the reward for 6.3 and 6.4 having derived rather than tuned. glTF's roughness is perceptual roughness with <code>alpha = roughness^2</code> (spec, Appendix B), which is exactly <a href="gfx-microfacet.html#alpha_from_roughness"><code>alpha_from_roughness</code></a>; its metallic is the same switch <a href="gfx-microfacet.html#microsurface"><code>microsurface::metallic</code></a> is; and its dielectric F0 is fixed at 0.04 from an IOR of 1.5, which is exactly <a href="gfx-microfacet.html#k_dielectric_f0"><code>k_dielectric_f0</code></a>. An engine that had invented its own gloss parameter would need a conversion here, and the conversion would be a guess.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_material_desc-base_colour_uri">std::string base_colour_uri</span></code></pre><div class="api-doc"><p>The URI of <code>baseColorTexture</code>'s image, or empty for none.</p>
 <p>A <strong>relative path as written in the file</strong>, percent-decoded (since 6.19: this comment promised it from 6.6 on, and nothing did it). Resolving it is the asset store's job, against its own search path — which is the difference between a loader and an asset system, and the reason a <code>.gltf</code> referencing <code>&quot;../shared/wood.png&quot;</code> cannot reach outside the search root.</p></div></div>
@@ -138,14 +138,14 @@
 <h2 id="part-3">What a primitive is</h2>
 
 <section class="api-i"><h3 id="gltf_primitive">gltf_primitive</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_primitive">gltf_primitive</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_primitive</code></pre>
 <p>One drawable piece: geometry, where it sits, and which material it wants.</p>
 <p><strong>A glTF mesh is a LIST of primitives, and each one has its own material.</strong> That is the structural difference from OBJ that costs the most to ignore: a car body and its windscreen are one "mesh" in the file and must be two draws, because they cannot share a material. Flattening them into one <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> would produce geometry that is correct and unpaintable.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-geometry"><a href="gfx-mesh.html#mesh_data">mesh_data</a> geometry</span></code></pre><div class="api-doc"><p>The geometry, in the node's LOCAL space — <strong>not</strong> baked into world space.</p>
 <p>A loader that bakes transforms produces a scene that can never be animated, re-parented or instanced, and Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a> built a transform hierarchy precisely so that placement stays data. So the vertices are what the file said and <code>world_from_local</code> is what the node tree said, kept apart.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-world_from_local"><a href="math-mat4.html#mat4">mat4</a> world_from_local{}</span></code></pre><div class="api-doc"><p>The accumulated transform from this primitive's node to the scene root.</p>
 <p>Flattened, which IS a simplification and is named as one: the node tree's shape is lost and only the product survives. That is right for a static prop and wrong for anything with a skeleton, and Module 7's skinning is where the tree has to be kept. The 90% picture; the missing 10% is joints.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-material"><span class="api-k">int</span> <a href="gfx-material.html#material">material</a> = -1</span></code></pre><div class="api-doc"><p>Index into <a href="gfx-gltf.html#gltf_scene_data"><code>gltf_scene_data::materials</code></a>, or <strong>-1</strong> for "the file gave this primitive no material".</p>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-material"><span class="api-k">int</span> material = -1</span></code></pre><div class="api-doc"><p>Index into <a href="gfx-gltf.html#gltf_scene_data"><code>gltf_scene_data::materials</code></a>, or <strong>-1</strong> for "the file gave this primitive no material".</p>
 <p>-1 is not an error and must not be turned into one. The spec says a primitive without a material uses the default material — base colour white, metallic 1, roughness 1 — and that default is a real, specified appearance rather than a missing value. <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> supplies it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-node_name">std::string node_name</span></code></pre><div class="api-doc"><p>The node's name in the file, or <code>&quot;node_7&quot;</code>. Diagnostic, and worth having: "primitive 4 is wrong" is a much worse bug report than <code>&quot;windscreen&quot;</code>.</p></div></div>
 <h4>Lesson 7.7b: what makes a primitive skinnable</h4>
@@ -157,7 +157,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_primitive-weights">std::vector&lt;<span class="api-k">float</span>&gt; weights</span></code></pre><div class="api-doc"><p>The weights, decoded to floats (a normalised byte or short becomes <code>c / 255</code> or <code>c / 65535</code>, the spec's rule), same layout as <code>joints</code>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="quat_from_xyzw">quat_from_xyzw</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="gfx-gltf.html#quat_from_xyzw">quat_from_xyzw</a>(<span class="api-k">float</span> x, <span class="api-k">float</span> y, <span class="api-k">float</span> z, <span class="api-k">float</span> w)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_from_xyzw(<span class="api-k">float</span> x, <span class="api-k">float</span> y, <span class="api-k">float</span> z, <span class="api-k">float</span> w)</code></pre>
 <p>glTF writes a rotation x, y, z, w; this engine stores w first.</p>
 <p>The spec (§3.5.3): "rotation is a unit quaternion value, XYZW, in the local coordinate system, where W is the scalar." Our <a href="math-quat.html#quat"><code>quat</code></a> is <code>{w, v}</code> (conventions: quat). <strong>One function, used by every reader of a file rotation</strong> — node rotations here and animation keys in <code>anim/import.cpp</code> — so the swizzle exists in exactly one place.</p>
 <p>What a blind copy costs is measured in Lesson <a href="../lessons/07-07b-gltf-characters.html">7.7b</a>, and it is not the tidy "180° about a diagonal axis" Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a>'s exercise predicted: shifting four components one place is an odd permutation, so it is not one fixed rotation applied to every key, and the error depends on the key. At the identity it is 180° about z; at <code>(½, ½, ½, ½)</code> it is zero, because that quaternion is its own shift.</p>
@@ -165,74 +165,74 @@
 <h2 id="part-4">Lesson 7.7b: the node tree, skins and animations</h2>
 
 <section class="api-i"><h3 id="gltf_node_desc">gltf_node_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_node_desc">gltf_node_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_node_desc</code></pre>
 <p>One node of the file's tree, <strong>as the file wrote it</strong>.</p>
 <p>Every node in the file, not only the ones a scene reaches, in the file's own order — which the importer must not assume is parent-before-child. Blender writes children first.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>as written, or <code>&quot;node_7&quot;</code></p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-parent"><span class="api-k">int</span> <a href="ecs-hierarchy.html#parent">parent</a> = -1</span></code></pre><div class="api-doc"><p>index into <code>nodes</code>, or -1 for a root</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-name">std::string name</span></code></pre><div class="api-doc"><p>as written, or <code>&quot;node_7&quot;</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-parent"><span class="api-k">int</span> parent = -1</span></code></pre><div class="api-doc"><p>index into <code>nodes</code>, or -1 for a root</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-local"><a href="math-transform.html#transform">transform</a> local{}</span>
 <span id="gltf_node_desc-from_matrix"><span class="api-k">bool</span> from_matrix = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>The node's local transform. Read from <a href="math-mat4.html#translation"><code>translation</code></a> / <a href="math-mat2.html#rotation"><code>rotation</code></a> / <a href="math-mat2.html#scale"><code>scale</code></a> (absent ones take the spec's defaults, which cgltf fills in), or — for a node that wrote a <code>matrix</code> instead — decomposed by <a href="math-transform.html#transform_from_affine"><code>transform_from_affine</code></a>.</p>
 <p>The spec says a matrix "MUST be decomposable to TRS properties", so a conforming file never loses anything here. <code>out_of_square</code> below is the check that it was conforming.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-out_of_square"><span class="api-k">float</span> out_of_square = 0.0f</span></code></pre><div class="api-doc"><p><a href="math-transform.html#transform_extraction"><code>transform_extraction::out_of_square</code></a>; 0 for TRS</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-mesh"><span class="api-k">int</span> <a href="gfx-mesh.html#mesh">mesh</a> = -1</span></code></pre><div class="api-doc"><p><code>meshes</code> index, or -1</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-mesh"><span class="api-k">int</span> mesh = -1</span></code></pre><div class="api-doc"><p><code>meshes</code> index, or -1</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_node_desc-skin"><span class="api-k">int</span> skin = -1</span></code></pre><div class="api-doc"><p><code>skins</code> index, or -1</p></div></div>
 </section>
 <section class="api-i"><h3 id="gltf_skin_desc">gltf_skin_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_skin_desc">gltf_skin_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_skin_desc</code></pre>
 <p>One skin: which nodes are its joints, and the matrices that bind a mesh to them.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>as written, or <code>&quot;skin_0&quot;</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-name">std::string name</span></code></pre><div class="api-doc"><p>as written, or <code>&quot;skin_0&quot;</code></p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-joints">std::vector&lt;<span class="api-k">int</span>&gt; joints</span></code></pre><div class="api-doc"><p>The joints, as NODE indices, <strong>in the skin's own order</strong> — the order <code>JOINTS_n</code> indexes and <code>inverse_bind</code> is parallel to. The spec imposes no order at all, and Blender happens to write one that is parent-first.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-inverse_bind">std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt; inverse_bind</span></code></pre><div class="api-doc"><p>One matrix per joint, parallel to <code>joints</code>, column-major as written.</p>
 <p><strong>EMPTY WHEN THE FILE GAVE NONE, and empty does not mean "compute them".</strong> The spec (§5.28.1): "When undefined, each matrix is a 4x4 identity matrix." An importer that bakes inverse binds from the node pose when the accessor is absent is inventing data the file explicitly declined to give.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-skeleton"><span class="api-k">int</span> <a href="anim-skeleton.html#skeleton">skeleton</a> = -1</span></code></pre><div class="api-doc"><p>The optional <a href="anim-skeleton.html#skeleton"><code>skeleton</code></a> hint, or -1. The spec calls it a "pivot point" and says it "is not needed for computing skinning transforms"; it is carried for diagnostics only.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_skin_desc-skeleton"><span class="api-k">int</span> skeleton = -1</span></code></pre><div class="api-doc"><p>The optional <a href="anim-skeleton.html#skeleton"><code>skeleton</code></a> hint, or -1. The spec calls it a "pivot point" and says it "is not needed for computing skinning transforms"; it is carried for diagnostics only.</p></div></div>
 </section>
 <section class="api-i"><h3 id="gltf_path">gltf_path</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gltf.html#gltf_path">gltf_path</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gltf_path</code></pre>
 <p>Which property a channel animates.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_path-translation"><a href="math-mat4.html#translation">translation</a></span>
-<span id="gltf_path-rotation"><a href="math-mat2.html#rotation">rotation</a></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_path-scale">scale</span>
-<span id="gltf_path-weights">weights</span></code></pre><div class="api-doc"><p>morph-target weights: read, counted, and not played (no morphs yet)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_path-translation">translation</span>
+<span id="gltf_path-rotation">rotation</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_path-scale">scale</span></code></pre><div class="api-doc"><p>morph-target weights: read, counted, and not played (no morphs yet)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_path-weights">weights</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gltf_interpolation">gltf_interpolation</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gltf.html#gltf_interpolation">gltf_interpolation</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gltf_interpolation</code></pre>
 <p>How a sampler reconstructs values between its keys (spec Appendix C).</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_interpolation-linear">linear</span></code></pre><div class="api-doc"><p>lerp — and SLERP for a rotation (§C.4)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_interpolation-step">step</span>
-<span id="gltf_interpolation-cubic_spline">cubic_spline</span></code></pre><div class="api-doc"><p>hold each key until the next Hermite, with an in-tangent, a value and an out-tangent per key</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_interpolation-step">step</span></code></pre><div class="api-doc"><p>hold each key until the next Hermite, with an in-tangent, a value and an out-tangent per key</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_interpolation-cubic_spline">cubic_spline</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gltf_sampler_desc">gltf_sampler_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_sampler_desc">gltf_sampler_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_sampler_desc</code></pre>
 <p>Keys: times, and the values at them, exactly as the accessors held them.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_sampler_desc-interpolation"><a href="gfx-gltf.html#gltf_interpolation">gltf_interpolation</a> <a href="gfx-raster.html#interpolation">interpolation</a> = gltf_interpolation::linear</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_sampler_desc-interpolation"><a href="gfx-gltf.html#gltf_interpolation">gltf_interpolation</a> interpolation = gltf_interpolation::linear</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_sampler_desc-times">std::vector&lt;<span class="api-k">float</span>&gt; times</span></code></pre><div class="api-doc"><p>Seconds from the start of the animation. The spec requires them strictly increasing; nothing here checks that — <a href="anim-clip.html#validate"><code>anim::validate(clip)</code></a> counts it.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_sampler_desc-values">std::vector&lt;<span class="api-k">float</span>&gt; values</span></code></pre><div class="api-doc"><p><code>components</code> floats per value, <code>times.size()</code> values — or THREE values per key for <code>cubic_spline</code>, in the order in-tangent, value, out-tangent. Rotations are x, y, z, w as written; <a href="gfx-gltf.html#quat_from_xyzw"><code>quat_from_xyzw</code></a> is how to read one.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_sampler_desc-components"><span class="api-k">int</span> components = 0</span></code></pre><div class="api-doc"><p>3 for a translation or scale, 4 for a rotation, 1 per morph target.</p></div></div>
 </section>
 <section class="api-i"><h3 id="gltf_channel_desc">gltf_channel_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_channel_desc">gltf_channel_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_channel_desc</code></pre>
 <p>A channel: one property of one node, driven by one sampler.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_channel_desc-node"><span class="api-k">int</span> node = -1</span>
-<span id="gltf_channel_desc-path"><a href="gfx-gltf.html#gltf_path">gltf_path</a> path = <a href="math-mat4.html#translation">gltf_path::translation</a></span></code></pre><div class="api-doc"><p>the target node; -1 = none ("SHOULD be ignored", §3.11)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_channel_desc-sampler"><span class="api-k">int</span> <a href="gfx-texture.html#sampler">sampler</a> = -1</span></code></pre><div class="api-doc"><p>index into the animation's <code>samplers</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_channel_desc-node"><span class="api-k">int</span> node = -1</span></code></pre><div class="api-doc"><p>the target node; -1 = none ("SHOULD be ignored", §3.11)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_channel_desc-path"><a href="gfx-gltf.html#gltf_path">gltf_path</a> path = <a href="math-mat4.html#translation">gltf_path::translation</a></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_channel_desc-sampler"><span class="api-k">int</span> sampler = -1</span></code></pre><div class="api-doc"><p>index into the animation's <code>samplers</code></p></div></div>
 </section>
 <section class="api-i"><h3 id="gltf_animation_desc">gltf_animation_desc</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_animation_desc">gltf_animation_desc</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_animation_desc</code></pre>
 <p>One animation: a set of channels, and the samplers they read.</p>
 <p>Note what is NOT here: a duration, a loop flag or a frame rate. The spec (§3.11) "doesn't define any runtime behavior, such as: order of playing, auto-start, loops, mapping of timelines". An importer that wants a clip has to decide those — <code>anim/import.hpp</code> says how it does.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_animation_desc-name">std::string <a href="ecs-name.html#name">name</a></span>
-<span id="gltf_animation_desc-samplers">std::vector&lt;<a href="gfx-gltf.html#gltf_sampler_desc">gltf_sampler_desc</a>&gt; samplers</span>
-<span id="gltf_animation_desc-channels">std::vector&lt;<a href="gfx-gltf.html#gltf_channel_desc">gltf_channel_desc</a>&gt; channels</span></code></pre><div class="api-doc"><p>as written, or <code>&quot;animation_0&quot;</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_animation_desc-name">std::string name</span></code></pre><div class="api-doc"><p>as written, or <code>&quot;animation_0&quot;</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_animation_desc-samplers">std::vector&lt;<a href="gfx-gltf.html#gltf_sampler_desc">gltf_sampler_desc</a>&gt; samplers</span>
+<span id="gltf_animation_desc-channels">std::vector&lt;<a href="gfx-gltf.html#gltf_channel_desc">gltf_channel_desc</a>&gt; channels</span></code></pre></div>
 </section>
 <h2 id="part-5">Everything a file contained</h2>
 
 <section class="api-i"><h3 id="gltf_scene_data">gltf_scene_data</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_scene_data">gltf_scene_data</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_scene_data</code></pre>
 <p>The parsed contents of one glTF file: primitives, and the materials they point at.</p>
 <p>Owning, movable, and cheap to move — four vectors, so the compiler's special members are all correct and RAII does the rest (Lesson <a href="../lessons/00-06-headers-and-debugger.html">0.6</a>). Note it is returned through an out-parameter like <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a>, for the same reason: the caller keeps its capacity across loads.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_scene_data-images">std::vector&lt;<a href="gfx-gltf.html#gltf_image_desc">gltf_image_desc</a>&gt; images</span>
-<span id="gltf_scene_data-primitives">std::vector&lt;<a href="gfx-gltf.html#gltf_primitive">gltf_primitive</a>&gt; primitives</span>
-<span id="gltf_scene_data-materials">std::vector&lt;<a href="gfx-gltf.html#gltf_material_desc">gltf_material_desc</a>&gt; materials</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>; materials name them by index</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_scene_data-images">std::vector&lt;<a href="gfx-gltf.html#gltf_image_desc">gltf_image_desc</a>&gt; images</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>; materials name them by index</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_scene_data-primitives">std::vector&lt;<a href="gfx-gltf.html#gltf_primitive">gltf_primitive</a>&gt; primitives</span>
+<span id="gltf_scene_data-materials">std::vector&lt;<a href="gfx-gltf.html#gltf_material_desc">gltf_material_desc</a>&gt; materials</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_scene_data-nodes">std::vector&lt;<a href="gfx-gltf.html#gltf_node_desc">gltf_node_desc</a>&gt; nodes</span>
 <span id="gltf_scene_data-skins">std::vector&lt;<a href="gfx-gltf.html#gltf_skin_desc">gltf_skin_desc</a>&gt; skins</span>
 <span id="gltf_scene_data-animations">std::vector&lt;<a href="gfx-gltf.html#gltf_animation_desc">gltf_animation_desc</a>&gt; animations</span></code></pre></div>
@@ -241,7 +241,7 @@
 <h2 id="part-6">What the loader learned</h2>
 
 <section class="api-i"><h3 id="gltf_report">gltf_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gltf.html#gltf_report">gltf_report</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gltf_report</code></pre>
 <p>Facts about the load, whether or not it succeeded.</p>
 <p>Same argument as <a href="gfx-obj.html#obj_report"><code>obj_report</code></a>: a bool answers "did it work", and these answer the question you ask next. The three <code>skipped_*</code> counters are the important ones — they are how a file that loads and looks wrong tells you why.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-status"><a href="gfx-gltf.html#gltf_status">gltf_status</a> status = gltf_status::cannot_open</span></code></pre></div>
@@ -253,12 +253,12 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-generator">std::string generator</span></code></pre><div class="api-doc"><p><code>asset.generator</code>, for when an exporter is the suspect</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-missing_extension">std::string missing_extension</span></code></pre><div class="api-doc"><p>The first entry of <code>extensionsRequired</code> we do not implement, when that is why the load was refused; empty otherwise. Name it in the bug report: it is usually an exporter checkbox ("compression") somebody can untick.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-primitives"><span class="api-k">int</span> primitives = 0</span></code></pre><div class="api-doc"><p>drawable primitives produced</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-vertices"><span class="api-k">int</span> vertices = 0</span>
-<span id="gltf_report-triangles"><span class="api-k">int</span> triangles = 0</span></code></pre><div class="api-doc"><p>summed over those primitives</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-vertices"><span class="api-k">int</span> vertices = 0</span></code></pre><div class="api-doc"><p>summed over those primitives</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-triangles"><span class="api-k">int</span> triangles = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-with_uvs"><span class="api-k">int</span> with_uvs = 0</span></code></pre><div class="api-doc"><p>primitives that carried TEXCOORD_0</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-with_normals"><span class="api-k">int</span> <a href="gfx-mesh.html#with_normals">with_normals</a> = 0</span></code></pre><div class="api-doc"><p>…that carried NORMAL</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-with_normals"><span class="api-k">int</span> with_normals = 0</span></code></pre><div class="api-doc"><p>…that carried NORMAL</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-generated_normals"><span class="api-k">int</span> generated_normals = 0</span></code></pre><div class="api-doc"><p>…that did not, and had them computed</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-with_tangents"><span class="api-k">int</span> <a href="gfx-mesh.html#with_tangents">with_tangents</a> = 0</span></code></pre><div class="api-doc"><p>…that carried TANGENT (<a href="../lessons/06-07-normal-mapping.html">6.7</a>)</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gltf_report-with_tangents"><span class="api-k">int</span> with_tangents = 0</span></code></pre><div class="api-doc"><p>…that carried TANGENT (<a href="../lessons/06-07-normal-mapping.html">6.7</a>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-generated_tangents"><span class="api-k">int</span> generated_tangents = 0</span></code></pre><div class="api-doc"><p>…that did not, and had a frame derived (<a href="../lessons/06-07-normal-mapping.html">6.7</a>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gltf_report-masked_materials"><span class="api-k">int</span> masked_materials = 0</span>
 <span id="gltf_report-blended_materials"><span class="api-k">int</span> blended_materials = 0</span></code></pre><div class="api-doc"><p>Materials the file marked <code>MASK</code> and <code>BLEND</code> — Lesson <a href="../lessons/06-11-transparency.html">6.11</a>.</p>
@@ -284,14 +284,14 @@
 <h2 id="part-7">The two entry points</h2>
 
 <section class="api-i"><h3 id="k_max_primitive_vertices">k_max_primitive_vertices</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="gfx-gltf.html#k_max_primitive_vertices">k_max_primitive_vertices</a> = 65536</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_primitive_vertices = 65536</code></pre>
 <p>The most vertices one primitive may have, and <strong>why the ceiling exists</strong>.</p>
 <p><a href="gfx-mesh.html#mesh_data"><code>mesh_data::indices</code></a> is <code>std::uint16_t</code> (Lesson <a href="../lessons/02-12-wireframe-mesh.html">2.12</a>), so an index can name 65,536 distinct vertices and no more. OBJ never made this fire because the files this course ships are small; glTF will, because real exported assets routinely exceed it and a <code>.glb</code> from Blender may hold a single 200k-vertex primitive.</p>
 <p><strong>A primitive over it is CUT INTO PIECES that fit</strong> (Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>; until then it was refused, and counted in <code>skipped_too_large</code>). A file's indices may be 32-bit and all of them are honoured: what is limited to sixteen bits is a DRAW, not a model. The other answer is to widen the engine's index type, which costs every mesh twice the index memory for the sake of the few that need it; cutting costs the vertices on the cut, and <a href="../lessons/06-19-rest-of-a-material.html">6.19</a> §9 measures both.</p>
 <p>What must never happen is the third thing, wrapping the index round. That produces geometry that renders, as a spray of triangles between the wrong corners of the model, with no message anywhere saying what happened.</p>
 </section>
 <section class="api-i"><h3 id="parse_gltf">parse_gltf</h3>
-<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_report">gltf_report</a> <a href="gfx-gltf.html#parse_gltf">parse_gltf</a>(
+<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_report">gltf_report</a> parse_gltf(
     std::span&lt;<span class="api-k">const</span> std::byte&gt; bytes,
     <span class="api-k">const</span> <span class="api-k">char</span>* base_dir,
     <a href="gfx-gltf.html#gltf_scene_data">gltf_scene_data</a>&amp; out)</code></pre>
@@ -301,14 +301,14 @@
 <p>**Separate from <a href="gfx-gltf.html#load_gltf"><code>load_gltf</code></a> for the same reason <a href="gfx-obj.html#parse_obj"><code>parse_obj</code></a> was**: bytes can come from a string literal in a test, or from a pack file in Module 9. A parser that can only be handed a path is a parser that can only be tested with a filesystem.</p>
 </section>
 <section class="api-i"><h3 id="load_gltf">load_gltf</h3>
-<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_report">gltf_report</a> <a href="gfx-gltf.html#load_gltf">load_gltf</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path, <a href="gfx-gltf.html#gltf_scene_data">gltf_scene_data</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_report">gltf_report</a> load_gltf(<span class="api-k">const</span> <span class="api-k">char</span>* path, <a href="gfx-gltf.html#gltf_scene_data">gltf_scene_data</a>&amp; out)</code></pre>
 <p>Read a <code>.gltf</code> or <code>.glb</code> from disk and parse it.</p>
 <p><code>base_dir</code> is derived from <code>path</code>, so a file's sibling <code>.bin</code> and its textures resolve the way an exporter meant them to.</p>
 </section>
 <h2 id="part-8">The default material</h2>
 
 <section class="api-i"><h3 id="gltf_default_material">gltf_default_material</h3>
-<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_material_desc">gltf_material_desc</a> <a href="gfx-gltf.html#gltf_default_material">gltf_default_material</a>()</code></pre>
+<pre class="api-sig"><code><a href="gfx-gltf.html#gltf_material_desc">gltf_material_desc</a> gltf_default_material()</code></pre>
 <p>The material the spec prescribes for a primitive that names none.</p>
 <p>White, fully metallic, fully rough. It is worth knowing that this is a deliberately conspicuous choice on the specification's part rather than a neutral one: a fully-rough metal is dark and colourless under a single light, so a primitive that lost its material LOOKS like it lost its material. Lesson <a href="../lessons/06-03-microfacet-theory.html">6.3</a> measured why it is dark — a rough conductor loses 69% of its energy to single-scattering masking — which makes this the one place in the course where that loss is the desired behaviour.</p>
 </section>

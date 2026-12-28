@@ -51,7 +51,7 @@
 <p><code>keep</code> — "my output depends on what was already in this target" — because an alpha blend has the destination as an operand. From that one word the graph derives the ordering edge (this pass follows the resolve), the LOAD op, and the resolve's STORE op. <strong>This is the first use of that API by somebody other than the lesson that wrote it</strong>, and §6 reports honestly what it cost, including the one thing that had never been exercised: <code>keep</code> against an IMPORTED resource.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="overlay_viewport_uniforms">overlay_viewport_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_overlay.html#overlay_viewport_uniforms">overlay_viewport_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> overlay_viewport_uniforms</code></pre>
 <p>The vertex-stage uniform block. **Must match <code>overlay.vert.hlsl</code>'s <code>cbuffer Viewport</code> field for field**, which is the standing hazard of this whole API: nothing checks it, and a mismatch reads adjacent memory as a float.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_viewport_uniforms-inv_half_width"><span class="api-k">float</span> inv_half_width = 0.0f</span></code></pre><div class="api-doc"><p>0 — 2 / viewport width</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_viewport_uniforms-inv_half_height"><span class="api-k">float</span> inv_half_height = 0.0f</span></code></pre><div class="api-doc"><p>4 — 2 / viewport height</p></div></div>
@@ -59,7 +59,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_viewport_uniforms-pad1"><span class="api-k">float</span> pad1 = 0.0f</span></code></pre><div class="api-doc"><p>12 — 16-byte block, as SDL requires</p></div></div>
 </section>
 <section class="api-i"><h3 id="overlay_shading_uniforms">overlay_shading_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_overlay.html#overlay_shading_uniforms">overlay_shading_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> overlay_shading_uniforms</code></pre>
 <p>The fragment-stage uniform block. Matches <code>overlay.frag.hlsl</code>'s <code>cbuffer Overlay</code>.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_shading_uniforms-encode"><span class="api-k">float</span> encode = 0.0f</span></code></pre><div class="api-doc"><p>0 — 1 when the target is plain UNORM</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_shading_uniforms-stem_darken"><span class="api-k">float</span> stem_darken = 0.0f</span></code></pre><div class="api-doc"><p>4 — k in coverage^(1-k); 0 disables</p></div></div>
@@ -67,12 +67,12 @@
 <div class="api-m"><pre class="api-sig"><code><span id="overlay_shading_uniforms-pad1"><span class="api-k">float</span> pad1 = 0.0f</span></code></pre><div class="api-doc"><p>12</p></div></div>
 </section>
 <section class="api-i"><h3 id="gpu_overlay">gpu_overlay</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_overlay</code></pre>
 <p>Draws an <a href="gfx-overlay.html#overlay_batch"><code>overlay_batch</code></a> into a render pass somebody else began.</p>
 <p><strong>It is handed a pass rather than beginning one</strong>, the same split <a href="gfx-gpu_post.html#gpu_post_stack"><code>gpu_post_stack::resolve_into</code></a> makes and for the same reason: the target is the swapchain, and the swapchain's pass belongs to the frame. Under the frame graph it is handed one by <code>execute</code>, which is the arrangement this class was shaped for.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_overlay-gpu_overlay"><a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_overlay-gpu_overlay">gpu_overlay()= <span class="api-k">default</span></span>
 <span id="gpu_overlay-not-gpu_overlay">~<a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_overlay-gpu_overlay-2"><a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>(<span class="api-k">const</span> <a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_overlay-gpu_overlay-2">gpu_overlay(<span class="api-k">const</span> gpu_overlay&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_overlay-op-eq"><a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_overlay.html#gpu_overlay">gpu_overlay</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_overlay-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,

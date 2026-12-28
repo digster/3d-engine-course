@@ -44,7 +44,7 @@
 <p>The one genuinely 3-D operation is the CROSS PRODUCT, at the bottom of this file. It waited until Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> to be added, because that is where the engine first NEEDED it: building a camera's orthonormal frame from a look direction and an up hint is exactly the question "give me a vector perpendicular to these two", and the cross product is its answer. Lesson <a href="../lessons/03-04-back-face-culling.html">3.4</a> meets it again from the other side — a triangle's surface normal for back-face culling — and connects it to the signed area and the determinant. Introduced where used, deepened where it recurs: the course's spiral, on a single function.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="vec3">vec3</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-vec3.html#vec3">vec3</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> vec3</code></pre>
 <p>A 3-D vector: an arrow with components along x, y and z.</p>
 <p>Twelve bytes, passed and returned <strong>by value</strong> for the same reason <a href="math-vec2.html#vec2"><code>vec2</code></a> is (Lesson <a href="../lessons/01-07-vectors-2d.html">1.7</a>): it still fits comfortably in registers, so a reference would mean handing over an address the callee has to chase.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="vec3-x"><span class="api-k">float</span> x = 0.0f</span>
@@ -111,7 +111,7 @@
 <h2 id="part-4">The cross product</h2>
 
 <section class="api-i"><h3 id="cross">cross</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-vec3.html#cross">cross</a>(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> cross(<a href="math-vec3.html#vec3">vec3</a> a, <a href="math-vec3.html#vec3">vec3</a> b)</code></pre>
 <p>The vector perpendicular to both <code>a</code> and <code>b</code>, with the side fixed by the right-hand rule — which IS this course's handedness convention.</p>
 <p>Two readings, both worth carrying (Lesson <a href="../lessons/02-09-view-matrix.html">2.9</a> §3.3):</p>
 <ul><li>DIRECTION: perpendicular to the plane the two arrows span. Which of the two perpendicular directions you get is the right-hand rule: point the fingers along <code>a</code>, curl them toward <code>b</code>, and the thumb is <a href="math-vec3.html#cross"><code>cross(a, b)</code></a>. This is why <a href="math-vec3.html#cross"><code>cross(x, y) = z</code></a> exactly — it is the same right-handedness the world-space axes use (see conventions.html).</li><li>MAGNITUDE: <code>|a||b|sin(theta)</code>, the AREA of the parallelogram they span — the perpendicular sibling of the dot product's <code>|a||b|cos(theta)</code>. So the cross of two parallel vectors is zero (no area, no unique perpendicular), and the cross of two unit vectors at right angles is a unit vector.</li></ul>

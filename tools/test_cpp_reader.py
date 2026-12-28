@@ -43,6 +43,10 @@ class Reader(unittest.TestCase):
         s = read("struct s {\n  int a = 0;   ///< one\n               ///< two\n  int b = 0;   ///< three\n};")[0]
         self.assertEqual([m.doc for m in s.inside], ["one\ntwo", "three"])
 
+    def test_a_comment_behind_something_is_not_for_the_next(self):
+        s = read("struct s {\n  float t = 1;   ///< along the ray\n  bool hit() const;\n};")[0]
+        self.assertEqual([(m.doc, m.shares) for m in s.inside], [("along the ray", False), ("", False)])
+
     def test_a_comment_above_a_forward_declaration_belongs_to_nobody(self):   # as it was in texture.hpp
         t, = read("/// About b.\nclass later;\n\nstruct b { int x; };")
         self.assertEqual((t.name, t.doc, t.shares), ("b", "", False))

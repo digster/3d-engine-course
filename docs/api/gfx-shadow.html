@@ -47,7 +47,7 @@
 <ul><li><strong>One light.</strong> <a href="gfx-light.html#lighting"><code>lighting</code></a> has one key and this has one map. Two lights are two maps and two lookups, which is a linear cost and no new ideas.</li><li><strong>Directional only.</strong> A spot light needs a perspective projection here instead of an orthographic one, and inherits <a href="math-mat4.html#perspective"><code>perspective</code></a>'s non-uniform depth distribution along with it — see §4.6. (Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a> does exactly that: <a href="gfx-shadow.html#fit_spot"><code>fit_spot</code></a>, <a href="gfx-shadow.html#fit_cube_face"><code>fit_cube_face</code></a> and <a href="gfx-shadow.html#local_shadow_set"><code>local_shadow_set</code></a> at the bottom of this file, and a perspective branch in <a href="gfx-frustum.html#visibility"><code>visibility</code></a>.)</li><li><strong>One cascade.</strong> A single map stretched over a whole outdoor scene gives the near field far too few texels. Splitting the camera frustum into ranges and giving each its own map is <em>cascaded</em> shadow mapping, and it is an extension of this file rather than a replacement for it.</li><li><strong>No texel snapping.</strong> The fit below depends on the SCENE's bounds and not on the camera's, so the light's box does not move when the camera does and the shimmer that snapping exists to cure cannot occur. A camera-fitted box — which is what cascades need — must snap, and that is where it belongs.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="light_camera">light_camera</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-shadow.html#light_camera">light_camera</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> light_camera</code></pre>
 <p>The camera a directional light gets, and the three numbers derived from it that the bias arithmetic needs.</p>
 <p><strong>A DIRECTIONAL LIGHT HAS NO POSITION</strong>, which is the whole difficulty. The sun is modelled as parallel rays with no origin (<a href="gfx-light.html#directional_light"><code>directional_light</code></a> carries a direction and an irradiance and nothing else, Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>), so there is no eye to put a <a href="math-mat4.html#perspective"><code>perspective</code></a> frustum on. What replaces the pyramid is a BOX — an <a href="math-mat4.html#orthographic"><code>orthographic</code></a> projection, derived in <code>mat4.hpp</code> — and a box has to be fitted to something. It is fitted to the scene's bounds.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="light_camera-view_from_world"><a href="math-mat4.html#mat4">mat4</a> view_from_world = mat4::identity()</span></code></pre><div class="api-doc"><p>World -&gt; light view space. A pure rotation-and-translation, from <a href="math-mat4.html#look_at"><code>look_at</code></a> with the light's direction as the forward axis.</p></div></div>
@@ -56,10 +56,10 @@
 <p>Kept beside the composed matrix because the two consumers want different halves: <a href="gfx-soft_renderer.html#collect_triangles"><code>collect_triangles</code></a> takes a <a href="gfx-projector.html#projector"><code>projector</code></a>, which is view -&gt; clip by definition, while <a href="gfx-frustum.html#visibility"><code>visibility</code></a> wants world -&gt; clip in one hop and must not pay for two multiplies per fragment.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="light_camera-vp"><a href="gfx-viewport.html#viewport">viewport</a> vp{}</span></code></pre><div class="api-doc"><p>The map's pixel grid, including the y-flip. Shared with the pass that WROTE the map, so a lookup lands on the texel the write landed on.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="light_camera-world_per_texel"><span class="api-k">float</span> world_per_texel = 0.0f</span></code></pre><div class="api-doc"><p><strong>The side of one shadow texel, in world units.</strong> The single most useful number in this file: the map's resolving power, in metres. Everything the bias derivation needs is this times a trigonometric factor.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="light_camera-depth_range"><span class="api-k">float</span> <a href="gfx-debug_draw.html#depth_range">depth_range</a> = 1.0f</span></code></pre><div class="api-doc"><p><code>far - near</code>, in world units — how many metres one unit of DEVICE depth is worth. The bias is derived in world units and applied in device units, and this is the conversion between them.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="light_camera-depth_range"><span class="api-k">float</span> depth_range = 1.0f</span></code></pre><div class="api-doc"><p><code>far - near</code>, in world units — how many metres one unit of DEVICE depth is worth. The bias is derived in world units and applied in device units, and this is the conversion between them.</p>
 <p>It is a single number, and that is a property of <a href="math-mat4.html#orthographic"><code>orthographic</code></a> rather than a convenience: an orthographic projection makes device depth an AFFINE function of view-space depth, so one device unit is worth the same number of metres everywhere in the box. <a href="math-mat4.html#perspective"><code>perspective</code></a> cannot say that — §4.6, and Lesson <a href="../lessons/04-09-renderdoc.html">4.9</a> measured what it costs.</p></div></div>
 <h4>Lesson 6.17b: a camera with a position</h4><p>A spot light and each face of a point light's cube are PERSPECTIVE cameras, and that changes the meaning of the two numbers above. Both were single numbers because an orthographic box resolves every depth equally; a pyramid does not. Rather than invent a second struct that every consumer of this one would need a second overload for, the struct says which kind it is and <code>world_per_texel</code> is REDEFINED under perspective:</p>
-<div class="api-m"><pre class="api-sig"><code><span id="light_camera-perspective"><span class="api-k">bool</span> <a href="math-mat4.html#perspective">perspective</a> = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>True for a spot light or a cube face. Defaults to false, so every camera built before 6.17b — <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a>, the cascades — is unchanged.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="light_camera-perspective"><span class="api-k">bool</span> perspective = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>True for a spot light or a cube face. Defaults to false, so every camera built before 6.17b — <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a>, the cascades — is unchanged.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="light_camera-near_plane"><span class="api-k">float</span> near_plane = 0.0f</span>
 <span id="light_camera-far_plane"><span class="api-k">float</span> far_plane = 0.0f</span></code></pre><div class="api-doc"><p>Under perspective, <code>world_per_texel</code> is the footprint of one texel <strong>at one metre</strong> of axial distance, and a fragment at axial distance <code>d</code> sees texels <code>d</code> times that size: the pyramid widens linearly. So the ortho case's constant becomes a slope, and the bias derivation of <a href="../lessons/06-08-shadow-mapping.html">6.8</a> §4.4 needs the fragment's own distance before it can be evaluated.</p>
 <p>The near and far planes the projection was built with, in world units. Needed because perspective device depth is NOT affine in distance — see <a href="gfx-shadow.html#perspective_depth"><code>perspective_depth</code></a> — so converting a bias measured in metres into device units needs the curve itself, not a single <a href="gfx-debug_draw.html#depth_range"><code>depth_range</code></a>.</p></div></div>
@@ -68,7 +68,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="light_camera-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Is this a real fit, or the default?</p></div></div>
 </section>
 <section class="api-i"><h3 id="perspective_slope">perspective_slope</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#perspective_slope">perspective_slope</a>(<span class="api-k">float</span> n_dot_axis, <span class="api-k">float</span> cos_phi, <span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> max_slope)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> perspective_slope(<span class="api-k">float</span> n_dot_axis, <span class="api-k">float</span> cos_phi, <span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> max_slope)</code></pre>
 <p><strong>The slope term under a perspective light camera</strong> — Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>, and the place where 6.8's derivation stopped being enough.</p>
 <p><a href="../lessons/06-08-shadow-mapping.html">6.8</a> §4.4 sized the bias by <code>tan(theta)</code>, theta between the normal and the light's direction, and for an orthographic map that is exact: every ray IS the axis. A perspective map stores AXIAL depth <code>w</code>, and its rays diverge. Differentiate <code>w</code> across one texel of a plane with normal <code>n</code> and the answer is (§6.4 of the lesson):</p>
 <pre class="api-as-is"><code>dw per texel  =  texel * sin(alpha) * cos(phi) / cos(theta)</code></pre>
@@ -77,19 +77,19 @@
 <p>Clamped at <code>max_slope</code> for 6.8's reason; 0 for a surface facing away.</p>
 </section>
 <section class="api-i"><h3 id="k_perspective_depth_floor">k_perspective_depth_floor</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-shadow.html#k_perspective_depth_floor">k_perspective_depth_floor</a> = 2.384185791e-7f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_perspective_depth_floor = 2.384185791e-7f</code></pre>
 <p><strong>The rounding floor under a perspective bias: four float ULPs near 1.</strong></p>
 <p><a href="gfx-shadow.html#perspective_slope"><code>perspective_slope</code></a> can be exactly zero where 6.8's <code>tan(theta)</code> never was: the floor under a point light's -Y face has the SAME axial depth everywhere (every point is exactly the lamp's height below it), so the derivation rightly asks for no geometric bias at all. And then the comparison sits on a knife edge that float rounding decides — <code>verify_617b</code> measured the stored and recomputed depths there disagreeing by one ULP either way, and 90 points of acne appeared out of nothing.</p>
 <p>Device depth near 1 is spaced 2^-24 apart in a float, and both values can be half a spacing off before they meet; four spacings (2^-22) covers both with room to spare, and is 0.03 mm at 2.5 m on verify_617b's spot. It is the term 6.8 called quantisation and set to zero for f32, because an orthographic bias with the sun at an angle never reached zero to expose it.</p>
 </section>
 <section class="api-i"><h3 id="perspective_depth">perspective_depth</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#perspective_depth">perspective_depth</a>(<span class="api-k">float</span> d, <span class="api-k">float</span> near_plane, <span class="api-k">float</span> far_plane)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> perspective_depth(<span class="api-k">float</span> d, <span class="api-k">float</span> near_plane, <span class="api-k">float</span> far_plane)</code></pre>
 <p>**Device depth at axial distance <code>d</code>, for this engine's <a href="math-mat4.html#perspective"><code>perspective()</code></a>.**</p>
 <p><code>far * (d - near) / ((far - near) * d)</code> — Lesson <a href="../lessons/02-10-perspective.html">2.10</a>'s <code>z_ndc</code>, written as a function of distance. 0 at the near plane, 1 at the far one, and a hyperbola between: half the depth codes are spent before <code>d = 2 * near</code>.</p>
 <p>Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a> needs it for one job. A bias derived in metres (<a href="../lessons/06-08-shadow-mapping.html">6.8</a> §4.4, with a texel that now grows with distance) has to become a bias in the units the comparison runs in, and under perspective no single scale factor does that. The exact conversion is the DIFFERENCE of two values of this curve — <a href="gfx-shadow.html#perspective_depth"><code>perspective_depth(d) - perspective_depth(d - bias)</code></a> — which is what <a href="gfx-shadow.html#shadow_map"><code>shadow_map::visibility</code></a> and <code>scene.frag.hlsl</code> both compute.</p>
 </section>
 <section class="api-i"><h3 id="fit_directional">fit_directional</h3>
-<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> <a href="gfx-shadow.html#fit_directional">fit_directional</a>(
+<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> fit_directional(
     <span class="api-k">const</span> <a href="gfx-light.html#directional_light">directional_light</a>&amp; key,
     <span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; scene,
     <span class="api-k">int</span> resolution)</code></pre>
@@ -99,21 +99,21 @@
 <dl class="api-params"><dt><code>key</code></dt><dd>the light. Only its <a href="math-vec4.html#direction"><code>direction</code></a> is read.</dd><dt><code>scene</code></dt><dd>world-space bounds of everything that CASTS a shadow.</dd><dt><code>resolution</code></dt><dd>the map's side, in texels. Must be &gt; 0.</dd></dl>
 </section>
 <section class="api-i"><h3 id="k_local_shadow_near">k_local_shadow_near</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-shadow.html#k_local_shadow_near">k_local_shadow_near</a> = 0.05f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_local_shadow_near = 0.05f</code></pre>
 <p>The near plane every local light's shadow camera uses unless told otherwise: <strong>5 cm</strong>. Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</p>
 <p>A perspective near plane is the master precision knob (<a href="../lessons/02-10-perspective.html">2.10</a>'s finding, and 4.9 measured it), so the temptation is to push it out. Here it cannot go far: anything closer to the lamp than the near plane is CLIPPED from the shadow pass, casts no shadow at all, and lets light through — a moth on a bulb, a hand on a torch. 5 cm keeps half of a D32 map's codes inside the first 10 cm and still lets a caster sit a hand's width from the lamp.</p>
 </section>
 <section class="api-i"><h3 id="k_max_spot_shadow_angle">k_max_spot_shadow_angle</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-shadow.html#k_max_spot_shadow_angle">k_max_spot_shadow_angle</a> = 1.3962634f</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_max_spot_shadow_angle = 1.3962634f</code></pre>
 <p>The widest cone a spot shadow is fitted to: <strong>80 degrees from the axis</strong>, a 160-degree frustum. Past it the texels at the edge of the map stretch by <code>1 / cos^2</code>, 33x at 80 degrees and unbounded at 90, and a cube (six 90-degree faces) is the right tool instead — which is what a point light is.</p>
 </section>
 <section class="api-i"><h3 id="shadows_through_cube">shadows_through_cube</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-shadow.html#shadows_through_cube">shadows_through_cube</a>(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> shadows_through_cube(<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light)</code></pre>
 <p><strong>Is this light's shadow a CUBE?</strong> Every point light's is; so is a spot's whose outer cone is wider than <a href="gfx-shadow.html#k_max_spot_shadow_angle"><code>k_max_spot_shadow_angle</code></a>, because no spot map can hold it. Such a spot is shadowed exactly as a point light is — six faces, looked up by direction — and its cone still does the masking, so the light is unchanged and only the shadow's container is.</p>
 <p>Until the fix after 6.17b a wide spot got a spot map clamped to 80 degrees, and the ring beyond it had no shadow at all: the GPU's lookup called it lit, the CPU's read the map's edge texel. <code>verify_617b</code> §M measured 304 ground points lit that the ray says are behind the box, and 69 pixels on which the renderers disagreed away from any edge; through a cube, none of either. Both renderers ask this one function, so they cannot choose differently.</p>
 </section>
 <section class="api-i"><h3 id="fit_spot">fit_spot</h3>
-<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> <a href="gfx-shadow.html#fit_spot">fit_spot</a>(
+<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> fit_spot(
     <span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light,
     <span class="api-k">int</span> resolution,
     <span class="api-k">float</span> near_plane = <a href="gfx-shadow.html#k_local_shadow_near">k_local_shadow_near</a>)</code></pre>
@@ -121,7 +121,7 @@
 <p>Square, with half-angle <code>outer_angle</code>, so the cone's circular cross-section is INSCRIBED in the map: the four corners are wasted texels (21.5% of the map, <code>1 - pi/4</code>) and that is the price of a square texture holding a round pool of light. Far is the light's <code>range</code> — nothing beyond it is lit, so nothing beyond it can matter — or 50 m for an infinite one.</p>
 </section>
 <section class="api-i"><h3 id="fit_cube_face">fit_cube_face</h3>
-<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> <a href="gfx-shadow.html#fit_cube_face">fit_cube_face</a>(
+<pre class="api-sig"><code><a href="gfx-shadow.html#light_camera">light_camera</a> fit_cube_face(
     <span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&amp; light,
     <a href="gfx-cubemap.html#cube_face">cube_face</a> face,
     <span class="api-k">int</span> resolution,
@@ -130,7 +130,7 @@
 <p>Built from <a href="gfx-cubemap.html#cube_face_axes"><code>cube_face_axes</code></a> and NOT from <a href="math-mat4.html#look_at"><code>look_at</code></a>, and that is the lesson's sharpest trap. The camera's right is the face's <code>u</code>, its up is <code>-v</code> (the face's v grows down the image) and it looks along <code>major</code> — a frame whose determinant is -1, a MIRROR, which is exactly what makes its image land on the face the way the hardware's cube lookup reads it. <a href="math-mat4.html#look_at"><code>look_at</code></a> would build the rotation instead and every face would come out left-right flipped. (Winding reverses too; the shadow pass culls nothing, so it does not care.)</p>
 </section>
 <section class="api-i"><h3 id="shadow_bias">shadow_bias</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-shadow.html#shadow_bias">shadow_bias</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> shadow_bias</code></pre>
 <p>Which bias policy to apply. [B] cycles in the demo, and every one of them is reachable <strong>because the failures are the lesson</strong> (Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>'s rule).</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_bias-none">none</span></code></pre><div class="api-doc"><p>No bias at all. <strong>This is the acne</strong>, and it is the first picture the lesson shows: a moiré of dark stripes across every lit surface, at the shadow map's texel frequency, because half of every texel's footprint is downhill of the point the map sampled.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_bias-constant">constant</span></code></pre><div class="api-doc"><p>A single constant subtracted everywhere, in device-depth units.</p>
@@ -145,7 +145,7 @@
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="shadow_settings">shadow_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-shadow.html#shadow_settings">shadow_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> shadow_settings</code></pre>
 <p>The knobs, gathered — the same argument <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> (<a href="../lessons/03-02-perspective-correct.html">3.2</a>) and <a href="gfx-projector.html#projector"><code>projector</code></a> (<a href="../lessons/03-03-near-plane-clipping.html">3.3</a>) made, arriving for state that always travels together.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_settings-bias"><a href="gfx-shadow.html#shadow_bias">shadow_bias</a> bias = shadow_bias::slope_scaled</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_settings-constant_bias"><span class="api-k">float</span> constant_bias = 0.0f</span></code></pre><div class="api-doc"><p>The constant term, in DEVICE depth units, under <code>constant</code> and <code>slope_scaled</code>. Defaults to zero under <code>slope_scaled</code> because the derived term already covers the geometry; what a constant is genuinely for is the map's <em>quantisation</em>, which <a href="gfx-shadow.html#quantisation_bias"><code>quantisation_bias()</code></a> computes exactly.</p></div></div>
@@ -159,7 +159,7 @@
 <p>**<code>front</code> is the third acne cure**, and it is free: store only the BACK faces of casters, and every front face being shaded is then compared against a surface that is genuinely behind it. It works perfectly on closed geometry and fails completely on a ground plane, which has no back face to store — so the default is <code>none</code> and the demo puts it on a key.</p></div></div>
 </section>
 <section class="api-i"><h3 id="shadow_stats">shadow_stats</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-shadow.html#shadow_stats">shadow_stats</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> shadow_stats</code></pre>
 <p>What one shadow pass did. The HUD's numbers, and the evidence in §7.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_stats-objects"><span class="api-k">int</span> objects = 0</span></code></pre><div class="api-doc"><p>submitted</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_stats-triangles"><span class="api-k">int</span> triangles = 0</span></code></pre><div class="api-doc"><p>after clipping, before culling</p></div></div>
@@ -167,19 +167,19 @@
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_stats-render_ms"><span class="api-k">double</span> render_ms = 0.0</span></code></pre><div class="api-doc"><p>wall time of the depth pass</p></div></div>
 </section>
 <section class="api-i"><h3 id="slope_from_cosine">slope_from_cosine</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#slope_from_cosine">slope_from_cosine</a>(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> max_slope)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> slope_from_cosine(<span class="api-k">float</span> n_dot_l, <span class="api-k">float</span> max_slope)</code></pre>
 <p>**<code>tan(theta)</code> from a cosine, clamped** — the whole of the slope term.</p>
 <p><code>n_dot_l</code> is <code>cos(theta)</code>, the angle between the surface normal and the direction to the light, and <code>tan = sqrt(1 - c^2) / c</code>. It is written out here rather than inlined at the two call sites because the CPU and the GPU must agree on it to the bit, and a formula that exists twice eventually exists in two versions.</p>
 <p>Returns 0 for a surface facing away from the light: it is in shadow by its own geometry (Lesson <a href="../lessons/03-06-normals-and-lambert.html">3.6</a>'s clamp) and no shadow map is consulted.</p>
 </section>
 <section class="api-i"><h3 id="pcf_reach_texels">pcf_reach_texels</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#pcf_reach_texels">pcf_reach_texels</a>(<span class="api-k">int</span> radius)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> pcf_reach_texels(<span class="api-k">int</span> radius)</code></pre>
 <p><strong>How far the furthest tap can be from the fragment, in texels</strong> — the lateral reach the bias has to cover.</p>
 <p>For a single tap (<code>radius == 0</code>) the answer is half a texel diagonal, <code>sqrt(2)/2 = 0.7071</code>: the fragment sits somewhere inside its texel and the stored depth was measured at that texel's centre.</p>
 <p><strong>AND FOR PCF IT IS MUCH LARGER, WHICH IS THE FINDING §6.3 IS BUILT ON.</strong> A 3x3 kernel reads a texel one step away in each direction, so its furthest tap is <code>1.5</code> texels away in each axis — <code>1.5 * sqrt(2) = 2.12</code> texels along the diagonal, THREE TIMES the single-tap reach. Sizing the bias for one tap and then turning PCF on puts the acne straight back, and it comes back looking like a filtering bug rather than a bias one. Measured: on this course's <code>shapes.glb</code> scene a correctly biased single-tap render has 78 stray pixels and the same bias under a 3x3 kernel has <strong>10,348</strong>.</p>
 </section>
 <section class="api-i"><h3 id="slope_scaled_bias">slope_scaled_bias</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#slope_scaled_bias">slope_scaled_bias</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> slope_scaled_bias(
     <span class="api-k">float</span> world_per_texel,
     <span class="api-k">float</span> slope,
     <span class="api-k">float</span> <a href="gfx-debug_draw.html#depth_range">depth_range</a>,
@@ -189,18 +189,18 @@
 <p>Worked example (§4.4): a 1024-texel map fitted to a 20-metre box gives <code>world_per_texel = 0.01953</code>; a surface at 60 degrees to the light has <code>tan = 1.7321</code>; with a 24-metre depth range and a single tap the bias is <code>0.7071 * 0.01953 * 1.7321 / 24 = 9.966e-4</code> — about a thousandth of the depth range. The same surface at 84 degrees needs ten times that, and under a 3x3 kernel three times again.</p>
 </section>
 <section class="api-i"><h3 id="quantisation_bias">quantisation_bias</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-shadow.html#quantisation_bias">quantisation_bias</a>(<a href="gfx-depth_buffer.html#depth_format">depth_format</a> format)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> quantisation_bias(<a href="gfx-depth_buffer.html#depth_format">depth_format</a> format)</code></pre>
 <p>Half of one depth code, in device units — the bias the FORMAT requires, independent of any geometry.</p>
 <p>The stored value was rounded to the nearest code the depth buffer can hold (<a href="gfx-depth_buffer.html#depth_buffer"><code>depth_buffer::quantise</code></a>), so it can be wrong by half a code in either direction before any geometry is involved. This is exactly that, and it is a CONSTANT across the whole map — which is a property of the orthographic projection, not a simplification. Under <a href="math-mat4.html#perspective"><code>perspective</code></a> the same half-code is worth wildly different amounts of world depth at different distances, which is what Lesson <a href="../lessons/04-09-renderdoc.html">4.9</a> measured and what makes spot-light shadow maps harder than this one.</p>
 </section>
 <section class="api-i"><h3 id="shadow_map">shadow_map</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-shadow.html#shadow_map">shadow_map</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> shadow_map</code></pre>
 <p>A depth buffer rendered from a light, plus everything needed to read it back.</p>
 <p><strong>Move-only and heap-backed</strong>, because it owns two full-resolution buffers and a scratch list; copying one by accident would be an invisible megabyte.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-shadow_map"><a href="gfx-shadow.html#shadow_map">shadow_map</a>()= <span class="api-k">default</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-shadow_map-2"><a href="gfx-shadow.html#shadow_map">shadow_map</a>(<span class="api-k">const</span> <a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-shadow_map">shadow_map()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-shadow_map-2">shadow_map(<span class="api-k">const</span> shadow_map&amp;)= <span class="api-k">delete</span></span>
 <span id="shadow_map-op-eq"><a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="shadow_map-shadow_map-3"><a href="gfx-shadow.html#shadow_map">shadow_map</a>(<a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
+<span id="shadow_map-shadow_map-3">shadow_map(shadow_map&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
 <span id="shadow_map-op-eq-2"><a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-shadow.html#shadow_map">shadow_map</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_map-create"><span class="api-k">bool</span> create(<span class="api-k">int</span> resolution, <a href="gfx-depth_buffer.html#depth_format">depth_format</a> format = depth_format::f32)</span></code></pre><div class="api-doc"><p>Allocate a <code>resolution</code> x <code>resolution</code> map.</p>
 <dl class="api-params"><dt><code>format</code></dt><dd>the depth format to imitate. <code>f32</code> is exact and is what a CPU buffer naturally is; <code>unorm16</code> and <code>unorm24</code> round on write (Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a>) and are here so that §4.3's quantisation term can be <em>seen</em> rather than only computed.</dd></dl></div></div>
@@ -220,9 +220,9 @@
     <a href="gfx-shadow.html#shadow_stats">shadow_stats</a>* stats = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Render with a camera someone else fitted.</p>
 <p>Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a>. A cascade is a <a href="gfx-shadow.html#shadow_map"><code>shadow_map</code></a> whose box was fitted to a slice of the CAMERA's frustum rather than to the scene, and that is the only difference — so the fit is the one thing it has to be able to replace. The overload above is this one with <a href="gfx-shadow.html#fit_directional"><code>fit_directional</code></a> called first.</p>
 <p><code>bounds</code> is recorded for <code>scene_bounds()</code> and is not re-fitted; pass the caster bounds the camera was built against, or the two will disagree.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-visibility"><span class="api-k">float</span> <a href="gfx-frustum.html#visibility">visibility</a>(<a href="math-vec3.html#vec3">vec3</a> world_pos, <a href="math-vec3.html#vec3">vec3</a> geometric_normal, <span class="api-k">float</span> n_dot_l) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><strong>Is this point lit?</strong> 1 for fully lit, 0 for fully shadowed, and the values between are what PCF produces.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-visibility"><span class="api-k">float</span> visibility(<a href="math-vec3.html#vec3">vec3</a> world_pos, <a href="math-vec3.html#vec3">vec3</a> geometric_normal, <span class="api-k">float</span> n_dot_l) <span class="api-k">const</span></span></code></pre><div class="api-doc"><p><strong>Is this point lit?</strong> 1 for fully lit, 0 for fully shadowed, and the values between are what PCF produces.</p>
 <dl class="api-params"><dt><code>world_pos</code></dt><dd>the fragment's world-space position.</dd><dt><code>geometric_normal</code></dt><dd>the normal the GEOMETRY has, unit length. Under <code>normal_offset</code> this is the direction the sample is moved along, and it must be the geometric normal rather than Lesson <a href="../lessons/06-07-normal-mapping.html">6.7</a>'s mapped one — the artefact being cured is a fact about where the triangles are, and a normal map does not move a triangle.</dd><dt><code>n_dot_l</code></dt><dd>the cosine the shading equation already computed. Passed in rather than recomputed, because two spellings of one cosine is how a bias ends up disagreeing with the term it biases.</dd></dl></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-camera"><span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; <a href="ecs-camera.html#camera">camera</a>() <span class="api-k">const</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="shadow_map-camera"><span class="api-k">const</span> <a href="gfx-shadow.html#light_camera">light_camera</a>&amp; camera() <span class="api-k">const</span></span>
 <span id="shadow_map-depth"><span class="api-k">const</span> <a href="gfx-depth_buffer.html#depth_buffer">depth_buffer</a>* depth() <span class="api-k">const</span></span>
 <span id="shadow_map-scene_bounds"><span class="api-k">const</span> <a href="math-bounds.html#aabb">aabb</a>&amp; scene_bounds() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shadow_map-settings"><a href="gfx-shadow.html#shadow_settings">shadow_settings</a>&amp; settings()</span>
@@ -233,7 +233,7 @@
 <h2 id="part-1">Lesson 6.17b — shadows for lights that are somewhere</h2>
 
 <section class="api-i"><h3 id="local_shadow_settings">local_shadow_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> local_shadow_settings</code></pre>
 <p>How big the maps are and how they are biased. One block for every local light in a set, the same argument <a href="gfx-shadow.html#shadow_settings"><code>shadow_settings</code></a> made: the knobs travel together, and a per-light copy would be seven floats per lamp that nobody would ever set differently.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="local_shadow_settings-spot_resolution"><span class="api-k">int</span> spot_resolution = 512</span></code></pre><div class="api-doc"><p>Side of a spot light's map. 512: a spot covers less of the scene than the sun's box does, so it needs fewer texels for the same footprint.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_shadow_settings-point_resolution"><span class="api-k">int</span> point_resolution = 256</span></code></pre><div class="api-doc"><p>Side of EACH of a point light's six faces. 256, because it is paid six times — a 256 cube is 393,216 texels, three quarters of a 1024 map.</p></div></div>
@@ -242,14 +242,14 @@
 <p>**<code>pcf_radius</code> defaults to 0 here**, where 6.8's default is 1: a point light's lookup goes through a CUBE, and a wider kernel has to walk across face edges, which the GPU does seamlessly and this CPU implementation cannot (it would read past the edge of one face's map). One tap is 2x2 PCF in hardware already. Spot lights honour a wider radius on both renderers; Exercise 6.17b.4 widens the cube's.</p></div></div>
 </section>
 <section class="api-i"><h3 id="local_shadow_set">local_shadow_set</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> local_shadow_set</code></pre>
 <p><strong>The shadow maps for a list of local lights</strong> — one per shadowed spot, six per shadowed point. Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>.</p>
 <p>Built on <a href="gfx-shadow.html#shadow_map"><code>shadow_map</code></a> rather than beside it, and that is the evidence for 6.9's design: <code>render(objects, meshes, cam, bounds)</code> already takes a camera somebody else fitted, so a spot light is <a href="gfx-shadow.html#fit_spot"><code>fit_spot</code></a> plus a map and a cube face is <a href="gfx-shadow.html#fit_cube_face"><code>fit_cube_face</code></a> plus a map. The rasterizer, the depth format, the PCF loop and the bias policy are all 6.8's, unmodified — what 6.17b added to <a href="gfx-shadow.html#shadow_map"><code>shadow_map</code></a> itself is only the perspective branch of the bias.</p>
 <p><strong>Indexed by LIGHT</strong>, parallel to the span <code>render</code> was given, because that is the question the shading asks: "is this point lit by lamp k?". A light with <code>casts_shadow == false</code> has no maps and is always visible.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-local_shadow_set"><a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>()= <span class="api-k">default</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-local_shadow_set-2"><a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>(<span class="api-k">const</span> <a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-local_shadow_set">local_shadow_set()= <span class="api-k">default</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-local_shadow_set-2">local_shadow_set(<span class="api-k">const</span> local_shadow_set&amp;)= <span class="api-k">delete</span></span>
 <span id="local_shadow_set-op-eq"><a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="local_shadow_set-local_shadow_set-3"><a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>(<a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
+<span id="local_shadow_set-local_shadow_set-3">local_shadow_set(local_shadow_set&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span>
 <span id="local_shadow_set-op-eq-2"><a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-shadow.html#local_shadow_set">local_shadow_set</a>&amp;&amp;) <span class="api-k">noexcept</span> = <span class="api-k">default</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-settings"><a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a>&amp; settings()</span>
 <span id="local_shadow_set-settings-2"><span class="api-k">const</span> <a href="gfx-shadow.html#local_shadow_settings">local_shadow_settings</a>&amp; settings() <span class="api-k">const</span></span></code></pre></div>
@@ -259,7 +259,7 @@
     std::span&lt;<span class="api-k">const</span> <a href="gfx-light.html#local_light">local_light</a>&gt; lights,
     <a href="gfx-shadow.html#shadow_stats">shadow_stats</a>* stats = <span class="api-k">nullptr</span>)</span></code></pre><div class="api-doc"><p>Render every shadow map <code>lights</code> asks for.</p>
 <p>Maps are kept across calls and only re-allocated when the lights' shadow needs change shape, so a steady scene allocates nothing. Every map is re-RENDERED every call — which is the honest cost, and the one real engines avoid by caching static lights (the GPU half of this lesson imports its maps into the frame graph precisely so it can skip them).</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-visibility"><span class="api-k">float</span> <a href="gfx-frustum.html#visibility">visibility</a>(
+<div class="api-m"><pre class="api-sig"><code><span id="local_shadow_set-visibility"><span class="api-k">float</span> visibility(
     std::size_t light_index,
     <a href="math-vec3.html#vec3">vec3</a> world_pos,
     <a href="math-vec3.html#vec3">vec3</a> geometric_normal,

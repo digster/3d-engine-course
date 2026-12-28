@@ -46,7 +46,7 @@
 <p>THE ONE SUBTLETY IS THE TRANSFER FUNCTION, and it is not optional. Our framebuffer holds sRGB-ENCODED bytes (Lesson <a href="../lessons/01-06-colour.html">1.6</a>). A swapchain may be a plain <code>_UNORM</code> format, which applies no transfer function at all, or a <code>_UNORM_SRGB</code> one, which DECODES on read and ENCODES on write. Copy encoded bytes into an sRGB target without thinking and they are encoded twice, which looks exactly like a washed-out, foggy image — the Module 6 artifact, arriving three modules early. The fix is to give the source texture the same sRGB-ness as the destination, so a decode on read cancels the encode on write. <code>create</code> does this from the device's reported swapchain format; §5 of the lesson measures it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="blit_rect">blit_rect</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_present.html#blit_rect">blit_rect</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> blit_rect</code></pre>
 <p>A rectangle in swapchain pixels — where the image lands inside the window.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="blit_rect-x">Uint32 x = 0</span>
 <span id="blit_rect-y">Uint32 y = 0</span>
@@ -54,20 +54,20 @@
 <span id="blit_rect-h">Uint32 h = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="fit_centred">fit_centred</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_present.html#blit_rect">blit_rect</a> <a href="gfx-gpu_present.html#fit_centred">fit_centred</a>(Uint32 src_w, Uint32 src_h, Uint32 dst_w, Uint32 dst_h)</code></pre>
+<pre class="api-sig"><code><a href="gfx-gpu_present.html#blit_rect">blit_rect</a> fit_centred(Uint32 src_w, Uint32 src_h, Uint32 dst_w, Uint32 dst_h)</code></pre>
 <p>The largest centred rectangle of <code>src_w</code> x <code>src_h</code>'s aspect ratio that fits inside <code>dst_w</code> x <code>dst_h</code>. Letterboxing, in one function.</p>
 <p>Needed because the swapchain is <em>not</em> our framebuffer's size and never was: the window is resizable, and on a HiDPI display the swapchain is measured in physical pixels, so a 1280x720 window can hand back a 2560x1440 texture. Stretching to fill would distort every circle in the scene; this keeps the shape and pays for it with bars.</p>
 </section>
 <section class="api-i"><h3 id="gpu_present_target">gpu_present_target</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_present_target</code></pre>
 <p>Owns the device-side copy of a CPU framebuffer, and the staging memory that feeds it.</p>
 <p><strong>Movable, not copyable</strong>, like every resource type in this engine — a copy would mean a second owner releasing the same texture.</p>
 <p>Two objects live in here and they are easy to confuse, so: the TEXTURE lives in memory only the GPU reads efficiently, and cannot be written by the CPU at all. The TRANSFER BUFFER lives in memory <em>both</em> can see, which is why it exists and why it is slower. Every pixel we upload takes both hops, and no API in this class can hide that, because it is the shape of the machine.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target"><a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target">gpu_present_target()= <span class="api-k">default</span></span>
 <span id="gpu_present_target-not-gpu_present_target">~<a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target-2"><a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>(<span class="api-k">const</span> <a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target-2">gpu_present_target(<span class="api-k">const</span> gpu_present_target&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_present_target-op-eq"><a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target-3"><a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>(<a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-gpu_present_target-3">gpu_present_target(gpu_present_target&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_present_target-op-eq-2"><a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_present.html#gpu_present_target">gpu_present_target</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_present_target-create"><span class="api-k">bool</span> create(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">int</span> width, <span class="api-k">int</span> height)</span></code></pre><div class="api-doc"><p>Allocate a <code>width</code> x <code>height</code> device texture and the staging buffer for it.</p>
 <p>The texture's format is chosen to match the device's swapchain in sRGB-ness, for the reason in this file's header comment.</p>

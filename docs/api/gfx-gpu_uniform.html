@@ -54,20 +54,20 @@ Scalars and the space after a vector are packed tightly.</code></pre>
 <p>So every block below states its offsets and asserts them, using <a href="gfx-gpu_uniform.html#packed_offset"><code>packed_offset</code></a> rather than a comment, because a rule you can execute is a rule that cannot drift away from the code it describes.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="packed_offset">packed_offset</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-gpu_uniform.html#packed_offset">packed_offset</a>(std::size_t cursor, std::size_t components)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t packed_offset(std::size_t cursor, std::size_t components)</code></pre>
 <p>Where a field of <code>components</code> floats lands, given a cursor in bytes.</p>
 <p>HLSL's constant-buffer packing rule, executable. A vector (2, 3 or 4 components) may not straddle a 16-byte register boundary; if placing it at the cursor would, it starts at the next boundary instead. A scalar is never moved.</p>
 <p>This is a <code>constexpr</code> function and not a comment on purpose: every block in this file asserts its offsets against it, so a field inserted in the middle breaks the build rather than the picture.</p>
 </section>
 <section class="api-i"><h3 id="camera_uniforms">camera_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#camera_uniforms">camera_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> camera_uniforms</code></pre>
 <p>Per-frame data for the vertex stage: the camera, and nothing else.</p>
 <p>Bound at <strong>vertex slot 0</strong>, which the shader declares as <code>register(b0, space1)</code> — the space is fixed by SDL per stage (Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a>) and is not a choice.</p>
 <p><strong>The matrix crosses untouched, and this is measured rather than hoped.</strong> Lesson <a href="../lessons/02-06-mat4.html">2.6</a> chose column-major storage for <a href="math-mat4.html#mat4"><code>mat4</code></a> and claimed it was what HLSL constant buffers expect. <code>verify_46</code> §C finally checks: element (row, col) of our matrix arrives as <code>m[row][col]</code> in the shader, all sixteen of them, with no transpose anywhere. A <code>memcpy</code> is the whole conversion.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="camera_uniforms-clip_from_world"><a href="math-mat4.html#mat4">mat4</a> clip_from_world</span></code></pre><div class="api-doc"><p>projection * view — 2.9 and 2.10, multiplied once per frame</p></div></div>
 </section>
 <section class="api-i"><h3 id="light_uniforms">light_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#light_uniforms">light_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> light_uniforms</code></pre>
 <p>Per-frame data for the fragment stage: the lighting environment.</p>
 <p>Bound at <strong>fragment slot 0</strong>, which the shader declares as <code>register(b0, space3)</code>.</p>
 <p>**Note the shape: every <code>float3</code> is followed by a <code>float</code>.** That is not decoration — it is what makes the block satisfy std140 as well as HLSL packing, so the two rules agree and nothing depends on which one the compiler used. Two 16-byte registers, exactly filled, no padding to explain to anyone.</p>
@@ -88,7 +88,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <p>The middle row did not exist while the demo drew one instanced torus, because every instance of a torus shares a material and its placement fits in 28 bytes of vertex buffer. Module 3's scene has objects with DIFFERENT SHAPES, different materials and a general <a href="math-transform.html#transform"><code>transform</code></a> each, and none of that fits the instance trick — so it arrives the way the camera does, one push per draw.</p>
 <p>SDL's header is explicit that this works: "Subsequent draw calls in this command buffer will use this uniform data." A push is not bound to a pass and not bound to a pipeline; it is a value written into the command stream at the point you write it.</p>
 <section class="api-i"><h3 id="object_uniforms">object_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#object_uniforms">object_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> object_uniforms</code></pre>
 <p>Per-DRAW data for the vertex stage: where this object is, and how its normals have to be carried.</p>
 <p>Bound at <strong>vertex slot 1</strong> — <code>register(b1, space1)</code> — beside 4.6's camera at slot 0, which does not move and is not re-pushed.</p>
 <p>**Why the normal matrix is three <a href="math-vec4.html#vec4"><code>vec4</code></a> and not a <a href="math-mat3.html#mat3"><code>mat3</code></a>.** HLSL will happily accept <code>float3x3</code> in a constant buffer, and it costs exactly what this does: each column is padded out to a 16-byte register, so a 3x3 occupies 48 bytes and wastes 12 of them. Writing the padding out is not a saving, it is a removal of one thing to be sure about — the packing of a matrix type in a constant buffer depends on a compiler default (<code>column_major</code> for DXC, and <code>row_major</code> if a <code>#pragma pack_matrix</code> upstream says so), and a silently transposed normal matrix is a lighting bug that looks like a modelling bug. <code>verify_48</code> §C measures both spellings and reports whether they agree.</p>
@@ -97,7 +97,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="object_uniforms-normal_from_model"><a href="math-vec4.html#vec4">vec4</a> normal_from_model[3]</span></code></pre><div class="api-doc"><p>the inverse transpose's three columns, w unused</p></div></div>
 </section>
 <section class="api-i"><h3 id="scene_light_uniforms">scene_light_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#scene_light_uniforms">scene_light_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> scene_light_uniforms</code></pre>
 <p>Per-FRAME data for the fragment stage, once the shading is Module 3's.</p>
 <p>Bound at <strong>fragment slot 0</strong> — <code>register(b0, space3)</code>. It replaces <a href="gfx-gpu_uniform.html#light_uniforms"><code>light_uniforms</code></a> for the scene pipelines rather than extending it, because the two describe different shading models and a block that serves both would carry fields one of them ignores. The probe's block stays exactly as 4.7 left it; nothing that worked stops working.</p>
 <p>**<code>key</code> is colour times IRRADIANCE, multiplied on the CPU.** <a href="gfx-light.html#directional_light"><code>directional_light</code></a> keeps them apart so a lamp's hue and its brightness can be authored separately (light.hpp says why); nothing downstream of authoring needs them apart, so they arrive here as one product. That is the same reasoning as decoding the tint to linear before it is pushed: work that is constant over a draw belongs on the side that runs once.</p>
@@ -119,7 +119,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_strength"><span class="api-k">float</span> shadow_strength</span></code></pre><div class="api-doc"><p>128 — 0 disables the lookup entirely</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_texel"><span class="api-k">float</span> shadow_texel</span></code></pre><div class="api-doc"><p>132 — world units per shadow texel</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_depth_range"><span class="api-k">float</span> shadow_depth_range</span></code></pre><div class="api-doc"><p>136 — far - near, in world units</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_bias"><span class="api-k">float</span> <a href="gfx-shadow.html#shadow_bias">shadow_bias</a></span></code></pre><div class="api-doc"><p>140 — the constant term, in device depth</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_bias"><span class="api-k">float</span> shadow_bias</span></code></pre><div class="api-doc"><p>140 — the constant term, in device depth</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_slope_scale"><span class="api-k">float</span> shadow_slope_scale</span></code></pre><div class="api-doc"><p>144 — a multiplier on the derived slope term</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_max_slope"><span class="api-k">float</span> shadow_max_slope</span></code></pre><div class="api-doc"><p>148 — the clamp on tan(theta)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-shadow_reach"><span class="api-k">float</span> shadow_reach</span></code></pre><div class="api-doc"><p>152 — <a href="gfx-gpu_shadow.html#gpu_pcf_reach_texels"><code>gpu_pcf_reach_texels(radius)</code></a> (was the CPU's before the 6.17b fix)</p></div></div>
@@ -141,7 +141,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="scene_light_uniforms-ibl_pad2"><span class="api-k">float</span> ibl_pad2</span></code></pre><div class="api-doc"><p>188 — fills the twelfth register</p></div></div>
 </section>
 <section class="api-i"><h3 id="cascade_uniforms">cascade_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#cascade_uniforms">cascade_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> cascade_uniforms</code></pre>
 <p>The per-cascade half of the shadow contract. Lesson <a href="../lessons/06-09-cascaded-shadows.html">6.9</a>, <strong>fragment slot 2</strong>.</p>
 <p>A SEPARATE BLOCK RATHER THAN A BIGGER <a href="gfx-gpu_uniform.html#scene_light_uniforms"><code>scene_light_uniforms</code></a>, for the reason 6.7 gave when it refused to grow the per-draw block: pushes are billed by how often they happen. This is per-FRAME data pushed once, beside a per-frame light block and a per-draw material block, and keeping the three separate is what lets the biggest one be pushed the fewest times.</p>
 <p>**Everything here is <code>float4</code>-aligned on purpose.** Four floats that logically form an array of four scalars are written as one <code>float4</code> because HLSL packs a <code>float[4]</code> into four SEPARATE registers — sixteen bytes each, twelve of them padding. Lesson <a href="../lessons/04-06-uniforms.html">4.6</a> met the same rule from the other side; here it is the difference between 320 bytes and 704.</p>
@@ -151,7 +151,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <p>256</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_uniforms-world_per_texel"><a href="math-vec4.html#vec4">vec4</a> world_per_texel</span></code></pre><div class="api-doc"><p><code>world_per_texel</code> per cascade. The only per-cascade term in 6.8's bias, which is why nothing else in the bias had to change.</p>
 <p>272</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="cascade_uniforms-depth_range"><a href="math-vec4.html#vec4">vec4</a> <a href="gfx-debug_draw.html#depth_range">depth_range</a></span></code></pre><div class="api-doc"><p><a href="gfx-debug_draw.html#depth_range"><code>depth_range</code></a> per cascade.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="cascade_uniforms-depth_range"><a href="math-vec4.html#vec4">vec4</a> depth_range</span></code></pre><div class="api-doc"><p><a href="gfx-debug_draw.html#depth_range"><code>depth_range</code></a> per cascade.</p>
 <p>288</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_uniforms-cascade_count"><span class="api-k">float</span> cascade_count</span></code></pre><div class="api-doc"><p>304 — as a float; the shader compares it</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="cascade_uniforms-blend_fraction"><span class="api-k">float</span> blend_fraction</span></code></pre><div class="api-doc"><p>308 — 0 shows the seam, which is the point</p></div></div>
@@ -162,7 +162,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <p>320 — xyz used, w spare</p></div></div>
 </section>
 <section class="api-i"><h3 id="gpu_local_light">gpu_local_light</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#gpu_local_light">gpu_local_light</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gpu_local_light</code></pre>
 <p><strong>One local light, as the fragment shader's storage buffer holds it</strong> — Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>, <code>StructuredBuffer&lt;LocalLight&gt;</code> at <code>register(t11, space2)</code> (t8 until 6.19).</p>
 <p><strong>A STORAGE BUFFER AND NOT A UNIFORM PUSH</strong>, and the reason is a number Lesson <a href="../lessons/04-06-uniforms.html">4.6</a> measured (and corrected after Module 8): SDL copies every push into a 32 KiB block and the Vulkan backend binds 4 KiB of it, so a light list whose length is decided by the SCENE cannot live in a push. Twenty-five of these would already exceed Vulkan's window. A storage buffer's size is the size of the allocation, it is read with an index the shader computes, and it is the first one this engine's fragment stage has had.</p>
 <p>**Eleven <code>float4</code>s and nothing else**, and that is a portability decision: <code>StructuredBuffer</code> packing is a C-like layout under DXC, std430 under SPIR-V and a plain struct under MSL, and the three agree on exactly one thing — a struct made only of 16-byte vectors has the same offsets in all of them. A <code>float3</code> followed by a <code>float</code> would be fine in two and a question in the third.</p>
@@ -172,12 +172,12 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-axis_cone"><a href="math-vec4.html#vec4">vec4</a> axis_cone</span></code></pre><div class="api-doc"><p>32 — xyz spot axis (direction of travel); w cone scale</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-cone_shadow"><a href="math-vec4.html#vec4">vec4</a> cone_shadow</span></code></pre><div class="api-doc"><p>48 — x cone offset; y shadow slot (-1 none); z shadow near; w shadow far</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-shadow_texel"><a href="math-vec4.html#vec4">vec4</a> shadow_texel</span></code></pre><div class="api-doc"><p>64 — x world per texel at 1 m; y one texel in uv (1/resolution); z pcf radius; w strength</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-shadow_bias"><a href="math-vec4.html#vec4">vec4</a> <a href="gfx-shadow.html#shadow_bias">shadow_bias</a></span></code></pre><div class="api-doc"><p>80 — x constant bias (device); y mode (0 none, 1 constant, 2 slope, 3 normal); z slope scale; w max slope</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-shadow_bias"><a href="math-vec4.html#vec4">vec4</a> shadow_bias</span></code></pre><div class="api-doc"><p>80 — x constant bias (device); y mode (0 none, 1 constant, 2 slope, 3 normal); z slope scale; w max slope</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-shadow_normal"><a href="math-vec4.html#vec4">vec4</a> shadow_normal</span></code></pre><div class="api-doc"><p>96 — x normal-offset scale; y 1 = the shadow is a CUBE (points, and spots wider than 80°); zw spare</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_local_light-shadow_row"><a href="math-vec4.html#vec4">vec4</a> shadow_row[4]</span></code></pre><div class="api-doc"><p>112 — the spot map's clip_from_world, by ROWS</p></div></div>
 </section>
 <section class="api-i"><h3 id="material_uniforms">material_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> material_uniforms</code></pre>
 <p>Per-DRAW data for the fragment stage: the surface.</p>
 <p>Bound at <strong>fragment slot 1</strong> — <code>register(b1, space3)</code>.</p>
 <p>This struct is the material that Lessons <a href="../lessons/03-04-back-face-culling.html">3.4</a>, 3.7 and 3.8 each said was the missing idea. What it is NOT is the cull mode or the fill mode — those are pipeline state, they cannot be a number in a buffer, and that is exactly why Lesson <a href="../lessons/04-08-porting-the-scene.html">4.8</a> ends up with three pipelines and a sort. Lesson <a href="../lessons/06-05-material-system.html">6.5</a> builds the material that owns both halves.</p>
@@ -206,7 +206,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="material_uniforms-normal_scale"><span class="api-k">float</span> normal_scale = 1.0f</span></code></pre><div class="api-doc"><p>76</p></div></div>
 </section>
 <section class="api-i"><h3 id="tonemap_uniforms">tonemap_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#tonemap_uniforms">tonemap_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> tonemap_uniforms</code></pre>
 <p>What the resolve pass reads — Lesson <a href="../lessons/06-12-hdr-tonemapping.html">6.12</a>.</p>
 <p><strong>One register of payload and one of padding</strong>, and the padding is honest: a constant buffer is allocated in 16-byte registers, and five floats need two of them whatever order they go in. Naming the pads rather than leaving the tail of the struct undefined is the rule this file has followed since 6.4 — and the names are unique across the whole shader, because HLSL cbuffer members share ONE namespace and a second <code>pad0</code> is a redefinition.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="tonemap_uniforms-exposure"><span class="api-k">float</span> exposure = 1.0f</span></code></pre><div class="api-doc"><p>0 — multiplied BEFORE the curve</p></div></div>
@@ -221,7 +221,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="tonemap_uniforms-pad_t2"><span class="api-k">float</span> pad_t2 = 0.0f</span></code></pre><div class="api-doc"><p>28</p></div></div>
 </section>
 <section class="api-i"><h3 id="uniforms_of">uniforms_of</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#tonemap_uniforms">tonemap_uniforms</a> <a href="gfx-gpu_uniform.html#uniforms_of">uniforms_of</a>(
+<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#tonemap_uniforms">tonemap_uniforms</a> uniforms_of(
     <span class="api-k">const</span> <a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a>&amp; s,
     <span class="api-k">bool</span> shader_encodes,
     <span class="api-k">float</span> bloom_intensity = 0.0f)</code></pre>
@@ -231,7 +231,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <h2 id="part-2">Lesson 6.13: the bloom&#x27;s two blocks</h2>
 
 <section class="api-i"><h3 id="bloom_bright_uniforms">bloom_bright_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#bloom_bright_uniforms">bloom_bright_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> bloom_bright_uniforms</code></pre>
 <p>What <code>bloom_bright.frag.hlsl</code> reads.</p>
 <p>**<code>texel_size</code> is the SOURCE's, not the destination's**, at every stage of the chain, and it is the single most common way to get a pyramid subtly wrong. The offsets these shaders compute are positions in the texture being READ; using the destination's texel size makes every tap land at twice (or half) the intended spacing, and because the error scales with the level the symptom is a bloom that is too tight at one end of the pyramid and too loose at the other — which reads as "the blur radius is wrong" rather than as an addressing bug.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="bloom_bright_uniforms-texel_w"><span class="api-k">float</span> texel_w = 0.0f</span></code></pre><div class="api-doc"><p>0 — 1 / source width</p></div></div>
@@ -244,7 +244,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="bloom_bright_uniforms-pad_b1"><span class="api-k">float</span> pad_b1 = 0.0f</span></code></pre><div class="api-doc"><p>28</p></div></div>
 </section>
 <section class="api-i"><h3 id="bloom_filter_uniforms">bloom_filter_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_uniform.html#bloom_filter_uniforms">bloom_filter_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> bloom_filter_uniforms</code></pre>
 <p>What <code>bloom_down.frag.hlsl</code> and <code>bloom_up.frag.hlsl</code> read.</p>
 <p>One block for two shaders, because the downsample's needs are a strict subset of the upsample's — and <code>radius</code> being present-but-unread by the downsample is cheaper than a second sixteen-byte block and a second <a href="gfx-gpu_uniform.html#uniforms_of"><code>uniforms_of</code></a>. Sixteen bytes is the minimum a uniform push costs anyway.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="bloom_filter_uniforms-texel_w"><span class="api-k">float</span> texel_w = 0.0f</span></code></pre><div class="api-doc"><p>0 — 1 / SOURCE width</p></div></div>
@@ -253,7 +253,7 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="bloom_filter_uniforms-pad_f0"><span class="api-k">float</span> pad_f0 = 0.0f</span></code></pre><div class="api-doc"><p>12</p></div></div>
 </section>
 <section class="api-i"><h3 id="uniforms_of-2">uniforms_of</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#bloom_bright_uniforms">bloom_bright_uniforms</a> <a href="gfx-gpu_uniform.html#uniforms_of">uniforms_of</a>(
+<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#bloom_bright_uniforms">bloom_bright_uniforms</a> uniforms_of(
     <span class="api-k">const</span> <a href="gfx-bloom.html#bloom_settings">bloom_settings</a>&amp; s,
     <span class="api-k">float</span> exposure,
     <span class="api-k">int</span> src_w,
@@ -261,11 +261,11 @@ per vertex   position, normal, uv            a vertex buffer (4.5)</code></pre>
 <p>Pack the bright pass's block. <code>src_w/src_h</code> are the SCENE's dimensions.</p>
 </section>
 <section class="api-i"><h3 id="filter_uniforms_of">filter_uniforms_of</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#bloom_filter_uniforms">bloom_filter_uniforms</a> <a href="gfx-gpu_uniform.html#filter_uniforms_of">filter_uniforms_of</a>(<span class="api-k">int</span> src_w, <span class="api-k">int</span> src_h, <span class="api-k">float</span> radius)</code></pre>
+<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#bloom_filter_uniforms">bloom_filter_uniforms</a> filter_uniforms_of(<span class="api-k">int</span> src_w, <span class="api-k">int</span> src_h, <span class="api-k">float</span> radius)</code></pre>
 <p>Pack a filter block. <code>src_w/src_h</code> are the dimensions of the level being READ.</p>
 </section>
 <section class="api-i"><h3 id="uniforms_of-3">uniforms_of</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a> <a href="gfx-gpu_uniform.html#uniforms_of">uniforms_of</a>(<span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m, <span class="api-k">bool</span> specular_aa = <span class="api-k">false</span>)</code></pre>
+<pre class="api-sig"><code><a href="gfx-gpu_uniform.html#material_uniforms">material_uniforms</a> uniforms_of(<span class="api-k">const</span> <a href="gfx-material.html#material">material</a>&amp; m, <span class="api-k">bool</span> specular_aa = <span class="api-k">false</span>)</code></pre>
 <p>Pack a <a href="gfx-material.html#material"><code>material</code></a> into the block the fragment shader reads — Lesson <a href="../lessons/06-05-material-system.html">6.5</a>.</p>
 <p><strong>The one place the CPU-side material becomes GPU-side numbers</strong>, and having exactly one of them is the point. Before this lesson every call site assembled the block by hand: five assignments, repeated in the sandbox, in <code>verify_48</code> and in <code>verify_49</code>, each free to get the fifth one wrong.</p>
 <p>That fifth one is <code>textured</code>, and it is the reason this function exists rather than being a constructor. It is <strong>derived</strong>, from the only field that knows — so a material with an albedo map always pushes 1, and one without always pushes 0, and the two can no longer disagree. A hand-assembled block with <code>textured = 1</code> and no texture bound draws the sampler's debug magenta; with <code>textured = 0</code> and a texture bound it silently ignores the image. Neither fails at the point of the mistake.</p>

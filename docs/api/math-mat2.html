@@ -46,7 +46,7 @@
 <p>Header-only for the same reason vec2 is: small, hot, stable code that every caller wants inlined.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="mat2">mat2</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-mat2.html#mat2">mat2</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> mat2</code></pre>
 <p>A 2x2 matrix: a linear transformation of the plane, stored as its two columns.</p>
 <p><strong>The columns are where the basis vectors land.</strong> <code>c0</code> is the image of <code>(1,0)</code>, <code>c1</code> is the image of <code>(0,1)</code>. Storing it this way is not an implementation detail chosen for speed — it is the definition, made structural, so that reading a <a href="math-mat2.html#mat2"><code>mat2</code></a> in a debugger tells you what it does.</p>
 <p>Written on paper, this matrix is</p>
@@ -83,7 +83,7 @@
 <h2 id="part-2">The three primitives</h2>
 <p>Each one is built by answering the same question and reading off the answer. No trigonometric identities are needed anywhere below.</p>
 <section class="api-i"><h3 id="rotation">rotation</h3>
-<pre class="api-sig"><code><a href="math-mat2.html#mat2">mat2</a> <a href="math-mat2.html#rotation">rotation</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-mat2.html#mat2">mat2</a> rotation(<span class="api-k">float</span> radians)</code></pre>
 <p>Rotation by <code>radians</code>.</p>
 <p>Derived, not looked up. Put <code>(1,0)</code> on the unit circle and turn it by theta: it lands at <code>(cos, sin)</code> — that is what sine and cosine <em>mean</em>. Now turn <code>(0,1)</code>, which is a quarter turn ahead, so it lands a quarter turn ahead of the first: at <code>(-sin, cos)</code>. Those two answers are the two columns, and the rotation matrix is finished.</p>
 <p><strong>Which way it turns depends on which way y points.</strong> These numbers describe a counter-clockwise turn in a y-up space, which is the mathematical convention and the one this file uses. In <strong>framebuffer coordinates, where +y points down</strong>, the identical numbers appear to turn <em>clockwise</em> on screen — not because the matrix changed, but because the picture is flipped. Same situation as <a href="gfx-raster.html#edge_function"><code>edge_function</code></a>'s sign (raster.hpp), and the same advice: pin the space down before arguing about the direction.</p>
@@ -94,7 +94,7 @@
 <p><code>(1,0)</code> stretches to <code>(sx, 0)</code>; <code>(0,1)</code> stretches to <code>(0, sy)</code>. A negative factor is a reflection, and it is worth noticing that the machinery does not treat it as a special case — it simply sends a basis vector backwards.</p>
 </section>
 <section class="api-i"><h3 id="shear">shear</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> <a href="math-mat2.html#shear">shear</a>(<span class="api-k">float</span> kx, <span class="api-k">float</span> ky)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat2.html#mat2">mat2</a> shear(<span class="api-k">float</span> kx, <span class="api-k">float</span> ky)</code></pre>
 <p>Shear: slide x by <code>kx</code> per unit of y, and y by <code>ky</code> per unit of x.</p>
 <p><code>(1,0)</code> tilts to <code>(1, ky)</code> and <code>(0,1)</code> tilts to <code>(kx, 1)</code>. The picture is a deck of cards pushed sideways: horizontal lines stay horizontal and keep their spacing, but slide. Shear is the transformation that makes "parallel lines stay parallel, evenly spaced" feel like a real constraint rather than an obvious one, because the shape changes completely while it holds.</p>
 </section>

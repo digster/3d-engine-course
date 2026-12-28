@@ -58,7 +58,7 @@ entity              names a row ACROSS every pool there is. No container
 <h2 id="part-1">The id</h2>
 
 <section class="api-i"><h3 id="entity">entity</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="ecs-entity.html#entity">entity</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> entity</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>A thing in the world: an index, a generation, and no data whatsoever.</p>
 <p>Four bytes. Trivially copyable, comparable, hashable by its <code>bits</code>, and meaningful only in the <a href="ecs-registry.html#registry"><code>registry</code></a> that minted it. An entity is not an object and does not own its components — it is the <em>key</em> under which components are filed, and a world in which nothing has been added to it is a perfectly legitimate live entity with nothing in it.</p>
 <p>The bit layout is <code>handle&lt;T&gt;</code>'s, from <code>core/handle.hpp</code>, for the reasons argued there and not restated here: 20 bits of index (1,048,576 slots), 12 of generation (4,095 usable, generation 0 reserved so a value-initialised <a href="ecs-entity.html#entity"><code>entity</code></a> is null for free).</p>
@@ -71,18 +71,18 @@ entity              names a row ACROSS every pool there is. No container
 <div class="api-m"><pre class="api-sig"><code><span id="entity-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">constexpr</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<a href="ecs-entity.html#entity">entity</a>, <a href="ecs-entity.html#entity">entity</a>)= <span class="api-k">default</span></span></code></pre><div class="api-doc"><p>Two entities are equal when they are the same occupant of the same slot. One 32-bit compare, which is what makes the pool's staleness check free.</p></div></div>
 </section>
 <section class="api-i"><h3 id="null_entity">null_entity</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> <a href="ecs-entity.html#null_entity">null_entity</a>{}</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> null_entity{}</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>The entity that names nothing. All bits zero, so this is also what you get from <code>entity{}</code>, from a default-constructed vector element, and from a <code>memset</code> — see <a href="core-handle.html#k_handle_first_generation"><code>k_handle_first_generation</code></a> for why that is free.</p>
 </section>
 <section class="api-i"><h3 id="make_entity">make_entity</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> <a href="ecs-entity.html#make_entity">make_entity</a>(std::uint32_t index, std::uint32_t generation)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="ecs-entity.html#entity">entity</a> make_entity(std::uint32_t index, std::uint32_t generation)</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Assemble an entity from its two fields.</p>
 <p>Normally only <a href="ecs-entity.html#entity_allocator"><code>entity_allocator</code></a> calls this. Tests call it to fabricate stale or foreign ids on purpose, which is the only honest way to check that the staleness machinery works — a test that cannot construct a bad id cannot prove the good ones are being told apart.</p>
 </section>
 <h2 id="part-2">The allocator</h2>
 
 <section class="api-i"><h3 id="entity_allocator">entity_allocator</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="ecs-entity.html#entity_allocator">entity_allocator</a></code></pre><p class="api-space">in <code>engine::ecs</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> entity_allocator</code></pre><p class="api-space">in <code>engine::ecs</code></p>
 <p>Mints entity ids, retires them, and answers "is this one still live?".</p>
 <p>This is <code>core/pool.hpp</code>'s slot machinery with the payload removed. There is no <code>items_</code> here and no <code>owners_</code>, because an entity has no value — the value is spread across however many component pools happen to hold a row for it, and this class deliberately knows about none of them. <a href="ecs-registry.html#registry"><code>registry</code></a> is what ties the two halves together; keeping them apart is what makes each testable on its own.</p>
 <p>Complexity: <code>create</code>, <code>destroy</code> and <code>alive</code> are O(1) with no allocation once the slot vector has reached its high-water mark.</p>

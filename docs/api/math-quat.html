@@ -53,7 +53,7 @@
 <h2 id="part-1">The type</h2>
 
 <section class="api-i"><h3 id="quat">quat</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="math-quat.html#quat">quat</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> quat</code></pre>
 <p>A quaternion <code>w + x·i + y·j + z·k</code>, stored as a scalar and a vector.</p>
 <p><strong>The storage is the derivation.</strong> Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> §4 multiplies two quaternions out and finds that the answer collects into</p>
 <pre class="api-as-is"><code>(w₁ + v₁)(w₂ + v₂) = (w₁w₂ − v₁·v₂,  w₁v₂ + w₂v₁ + v₁×v₂)</code></pre>
@@ -153,7 +153,7 @@
 <h2 id="part-4">Reflections: where the quaternion comes from</h2>
 <p>Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> §5. This block is the derivation, not a utility, and it is short because Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7 did the hard half in the plane where it could be drawn. The claim there was that two mirrors φ apart generate a rotation of 2φ, so the object built from them carries HALF the angle. The claim here is that the same sentence is true in space with "line" replaced by "plane", and that carrying it out produces the quaternion with no further choices.</p>
 <section class="api-i"><h3 id="reflect_in_plane">reflect_in_plane</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-quat.html#reflect_in_plane">reflect_in_plane</a>(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> unit_normal)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> reflect_in_plane(<a href="math-vec3.html#vec3">vec3</a> v, <a href="math-vec3.html#vec3">vec3</a> unit_normal)</code></pre>
 <p>Reflect <code>v</code> in the plane through the origin whose <strong>unit</strong> normal is <code>n</code>, written as a quaternion product.</p>
 <p>**This function is <a href="math-vec3.html#vec3"><code>vec3::reflect(v, n)</code></a>**, which this engine has had since Lesson <a href="../lessons/01-08-pong.html">1.8</a>, where it was derived for a bouncing ball and has been used for mirror directions in <code>gfx/light.hpp</code> ever since. It is here in this spelling because the spelling is the derivation: expand <code>n v n</code> for pure <code>n</code> and <code>v</code> using §4's product formula twice and the terms collapse to</p>
 <pre class="api-as-is"><code>n v n = v − 2(n·v)n</code></pre>
@@ -177,7 +177,7 @@
 <h2 id="part-5">Applying a rotation: the sandwich</h2>
 
 <section class="api-i"><h3 id="rotate">rotate</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> <a href="math-quat.html#rotate">rotate</a>(<a href="math-quat.html#quat">quat</a> q, <a href="math-vec3.html#vec3">vec3</a> v)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-vec3.html#vec3">vec3</a> rotate(<a href="math-quat.html#quat">quat</a> q, <a href="math-vec3.html#vec3">vec3</a> v)</code></pre>
 <p>Rotate <code>v</code> by the <strong>unit</strong> quaternion <code>q</code>: <code>q v conj(q)</code>, read back as a vector.</p>
 <p><strong>Why two-sided, in one sentence, because Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §12.3 gave the long version.</strong> The plane can rotate one-sidedly precisely BECAUSE its algebra commutes, which is also what makes <code>z v conj(z)</code> collapse to the useless <code>|z|² v</code> there. Space does not commute, so the two factors do not cancel — and what they do instead is rotate by twice the half-angle each of them carries. The plane was the special case; this is the general one.</p>
 <p><strong>Written out rather than as three products</strong>, and the algebra is §6.1's. Expanding <code>q v conj(q)</code> for unit <code>q</code> and collecting gives</p>
@@ -195,35 +195,35 @@
 <h2 id="part-6">Axes and angles: in and out</h2>
 
 <section class="api-i"><h3 id="quat_from_axis_angle">quat_from_axis_angle</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_from_axis_angle">quat_from_axis_angle</a>(<a href="math-vec3.html#vec3">vec3</a> unit_axis, <span class="api-k">float</span> angle)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_from_axis_angle(<a href="math-vec3.html#vec3">vec3</a> unit_axis, <span class="api-k">float</span> angle)</code></pre>
 <p>The unit quaternion for a turn of <code>angle</code> about <code>unit_axis</code>.</p>
 <p>**<code>cos(θ/2) + sin(θ/2)·n̂</code>, and the halving is derived** — see <a href="math-complex.html#rotor_from_mirrors"><code>rotor_from_mirrors</code></a> above, or Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §7 for the same fact in a space you can draw. It is not a normalisation convention and it is not an efficiency trick; it is what "a rotation is two reflections" means once you write the reflections down.</p>
 <p><strong>This is the only trigonometry in the file</strong>, together with its inverse below and the Euler bridge that calls it, and noticing that is the point. Trig appears exactly at the boundary where a human angle enters or leaves; composing, inverting, applying and (in 7.5) interpolating are arithmetic. Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> measured 82% of an axis-angle <code>slerp</code> call going on trig, and that number is what this file exists to delete.</p>
 <p><code>unit_axis</code> must be unit — nothing here normalises it, on exactly the grounds <a href="math-axis_angle.html#axis_angle"><code>axis_angle</code></a> gives at length: a non-unit axis does not give a slightly-wrong rotation, it gives something that is not a rotation at all, and hiding a <a href="gfx-frustum.html#normalised"><code>normalised()</code></a> in here would move the surprise somewhere the reader cannot see it.</p>
 </section>
 <section class="api-i"><h3 id="quat_from_axis_angle-2">quat_from_axis_angle</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_from_axis_angle">quat_from_axis_angle</a>(<a href="math-axis_angle.html#axis_angle">axis_angle</a> r)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_from_axis_angle(<a href="math-axis_angle.html#axis_angle">axis_angle</a> r)</code></pre>
 <p>The same, taking Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a>'s struct.</p>
 </section>
 <section class="api-i"><h3 id="quat_x">quat_x</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_x">quat_x</a>(<span class="api-k">float</span> radians)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_x(<span class="api-k">float</span> radians)</code></pre>
 <p>Turns about the three coordinate axes — the twins of <a href="math-mat3.html#mat3"><code>mat3</code></a>'s <a href="math-mat3.html#rotation_x"><code>rotation_x</code></a>, <a href="math-mat3.html#rotation_y"><code>rotation_y</code></a> and <a href="math-mat3.html#rotation_z"><code>rotation_z</code></a>, and the reason most call sites can move to quaternions without getting longer.</p>
 <p><a href="math-quat.html#quat_y"><code>quat_y(a) * quat_x(b)</code></a> is the same orientation as <a href="math-mat3.html#rotation_y"><code>rotation_y(a) * rotation_x(b)</code></a> and costs 16 multiplies instead of 27. The spellings were kept deliberately parallel so that the diff at a call site is four characters and the reader can see that nothing else moved.</p>
 <p>Each is written out rather than delegating to <a href="math-quat.html#quat_from_axis_angle"><code>quat_from_axis_angle</code></a>, for the same reason <a href="math-mat3.html#mat3"><code>mat3</code></a>'s three are written out: a literal basis vector multiplied by a sine is two zeros the compiler must then be trusted to fold, and the explicit form is both shorter to read and obviously free of them.</p>
 </section>
 <section class="api-i"><h3 id="quat_y">quat_y, quat_z</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_y">quat_y</a>(<span class="api-k">float</span> radians)
-<span id="quat_z"><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_z">quat_z</a>(<span class="api-k">float</span> radians)</span></code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_y(<span class="api-k">float</span> radians)
+<span id="quat_z"><a href="math-quat.html#quat">quat</a> quat_z(<span class="api-k">float</span> radians)</span></code></pre>
 <p>The same about y, and about z.</p>
 </section>
 <section class="api-i"><h3 id="quat_from_euler">quat_from_euler</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_from_euler">quat_from_euler</a>(<a href="math-euler.html#euler_angles">euler_angles</a> e)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_from_euler(<a href="math-euler.html#euler_angles">euler_angles</a> e)</code></pre>
 <p>The engine's Euler convention, as a quaternion.</p>
 <p><strong>Intrinsic y-x-z, active, right-handed, radians</strong> — Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>'s convention, unchanged, and this function is <a href="math-euler.html#rotation_from_euler"><code>rotation_from_euler</code></a> with <code>rotation_*</code> replaced by <code>quat_*</code> and nothing else touched. The two agree to float precision (§C.4 measures it), which is the check that this file's product and <a href="math-mat3.html#mat3"><code>mat3</code></a>'s product describe the same composition.</p>
 <p>Euler angles remain an INTERFACE, exactly as 7.1 insisted: something a human types or a file format stores, converted at the boundary and never kept. Nothing in the engine stores a <a href="math-euler.html#euler_angles"><code>euler_angles</code></a>, and nothing should start.</p>
 </section>
 <section class="api-i"><h3 id="axis_angle_from_quat">axis_angle_from_quat</h3>
-<pre class="api-sig"><code><a href="math-axis_angle.html#axis_angle_extraction">axis_angle_extraction</a> <a href="math-quat.html#axis_angle_from_quat">axis_angle_from_quat</a>(<a href="math-quat.html#quat">quat</a> q)</code></pre>
+<pre class="api-sig"><code><a href="math-axis_angle.html#axis_angle_extraction">axis_angle_extraction</a> axis_angle_from_quat(<a href="math-quat.html#quat">quat</a> q)</code></pre>
 <p>Recover the axis and angle <code>q</code> performs. The inverse of <a href="math-quat.html#quat_from_axis_angle"><code>quat_from_axis_angle</code></a>, up to the two genuine ambiguities Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a> named.</p>
 <p>**<code>w = cos(θ/2)</code> and <code>|v| = sin(θ/2)</code>, so the angle is one <code>atan2</code>** — and taking it that way rather than as <code>2·acos(w)</code> is the same argument <a href="math-rotation.html#angle_between_rotations"><code>angle_between_rotations</code></a> makes in <code>math/rotation.hpp</code>, one representation removed. Near θ = 0, <code>w</code> is <code>1 − θ²/8</code> and a <code>float</code> cannot hold the change; <code>|v|</code> is <code>θ/2</code> and holds it perfectly. Near θ = π it is the other way round, and <code>atan2</code> is accurate at both ends because it is given both halves. §C.6 measures the two forms against a known answer and finds <code>acos</code> losing four decimal places below a hundredth of a degree.</p>
 <p>**The angle is returned in <code>[0, 2π)</code>, not <code>[0, π]</code>, and that is not a mistake.** <code>atan2(|v|, w)</code> gives a half-angle in <code>[0, π]</code> because <code>|v| ≥ 0</code>, so doubling covers a full turn — and a quaternion genuinely distinguishes "turn 350° about n̂" from "turn 10° about −n̂", which a rotation matrix cannot. That is the double cover being useful rather than annoying: it is exactly the information an animation system needs in order to take the long way round on purpose. Callers that want the canonical short form should negate <code>q</code> when <code>q.w &lt; 0</code> first, and §8.3 shows what that costs and what it buys.</p>
@@ -241,14 +241,14 @@
 <p>The cost is the honest part. <code>conj(a)·b</code>'s vector part is <code>a.w·b.v − b.w·a.v − a.v×b.v</code>, so this is about twelve multiplies where the old form was four. For a metric — called in tests, editors and path integrals, and not per vertex — that is the right side of the trade, and <a href="math-quat.html#angle_between_by_cosine"><code>angle_between_by_cosine</code></a> below is kept so the two can be measured against each other rather than argued about.</p>
 </section>
 <section class="api-i"><h3 id="angle_between_by_cosine">angle_between_by_cosine</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="math-quat.html#angle_between_by_cosine">angle_between_by_cosine</a>(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> angle_between_by_cosine(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b)</code></pre>
 <p>The same distance, computed the way every reference states it.</p>
 <p>Kept <strong>only</strong> so that Lesson <a href="../lessons/07-05-slerp.html">7.5</a> §7.3 can measure the two against each other, and kept in the engine rather than in a harness so that the comparison is against the real thing. It is the right formula to have in your head and the wrong one to call, exactly as <a href="math-rotation.html#angle_between_rotations_by_trace"><code>angle_between_rotations_by_trace</code></a> is for matrices (<code>math/rotation.hpp</code>, Lesson <a href="../lessons/07-01-euler-angles.html">7.1</a>). Nothing in the engine calls it.</p>
 </section>
 <h2 id="part-7">The bridge to mat3</h2>
 
 <section class="api-i"><h3 id="mat3_from_quat">mat3_from_quat</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> <a href="math-quat.html#mat3_from_quat">mat3_from_quat</a>(<a href="math-quat.html#quat">quat</a> q)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="math-mat3.html#mat3">mat3</a> mat3_from_quat(<a href="math-quat.html#quat">quat</a> q)</code></pre>
 <p>The rotation matrix <code>q</code> performs.</p>
 <p><strong>Built by asking where the three basis vectors land</strong>, which is the definition of a matrix this course has used since Lesson <a href="../lessons/02-05-matrices.html">2.5</a> and is the same construction <a href="math-axis_angle.html#rotation_from_axis_angle"><code>rotation_from_axis_angle</code></a> uses. Column 0 is <a href="math-quat.html#rotate"><code>rotate(q, x̂)</code></a>, column 1 is <a href="math-quat.html#rotate"><code>rotate(q, ŷ)</code></a>, column 2 is <a href="math-quat.html#rotate"><code>rotate(q, ẑ)</code></a>, and <a href="math-mat3.html#mat3"><code>mat3</code></a> stores columns, so the three results are the matrix with no rearrangement.</p>
 <p>The closed form every reference gives — nine entries in <code>w</code>, <code>x</code>, <code>y</code>, <code>z</code>, each a sum of two products — is the same nine floats and is written out below in the comment rather than in the code:</p>
@@ -259,7 +259,7 @@
 <p>**Requires a unit <code>q</code>.** A quaternion of norm <code>s</code> produces a matrix scaled by <code>s²</code>, which is <code>determinant = s⁶</code> and not a rotation.</p>
 </section>
 <section class="api-i"><h3 id="quat_from_rotation">quat_from_rotation</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_from_rotation">quat_from_rotation</a>(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_from_rotation(<span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; m)</code></pre>
 <p>The quaternion a rotation matrix performs — <strong>Shepperd's method</strong>.</p>
 <p><strong>The naive route, and why it is not what is written here.</strong> The trace of a rotation matrix is <code>4w² − 1</code>, so <code>w = √(1 + tr)/2</code> and the other three components fall out of the antisymmetric part divided by <code>4w</code>. That is four lines and it is correct — until <code>w</code> is small, which is to say until the rotation approaches a half-turn, where it divides by nearly nothing and then loses the sign entirely at exactly θ = π. §9.2 measures it: at 179.99° the naive route's round trip is off by <strong>4.4°</strong> while the one below is off by 6.6e-05°, and at exactly 180° it returns the identity.</p>
 <p><strong>The fix is Lesson <a href="../lessons/07-02-axis-angle.html">7.2</a>'s fix, and that is the point of teaching them in this order.</strong> That lesson pivoted on the largest of the axis's three squared components so that it never divided by something near zero. Here there are FOUR squared components to pivot on:</p>
@@ -285,7 +285,7 @@
 <p>Both arguments should be unit; the comparison only cares about the sign, so a positive scale on either cannot change the answer.</p>
 </section>
 <section class="api-i"><h3 id="quat_pow_unit">quat_pow_unit</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_pow_unit">quat_pow_unit</a>(<a href="math-quat.html#quat">quat</a> q, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_pow_unit(<a href="math-quat.html#quat">quat</a> q, <span class="api-k">float</span> t)</code></pre>
 <p>A <strong>unit</strong> quaternion raised to a real power: the rotation <code>q</code> performs, scaled by <code>t</code>.</p>
 <p><code>t = 0.5</code> is the halfway rotation, <code>t = 2</code> the doubled one, <code>t = −1</code> the inverse. The twin of <a href="math-complex.html#complex_pow_unit"><code>complex_pow_unit</code></a>, and the function <a href="math-quat.html#quat_slerp"><code>quat_slerp</code></a> is built out of.</p>
 <p><strong>Derivation, in one line each.</strong> A unit <code>q</code> is <code>cos(θ/2) + sin(θ/2) n̂</code> (Lesson <a href="../lessons/07-04-quaternions.html">7.4</a> §5, from two reflections). Scaling the rotation by <code>t</code> means scaling its angle, so the answer is <code>cos(tθ/2) + sin(tθ/2) n̂</code> — the same axis, a fraction of the turn. Everything below is recovering <code>θ/2</code> and <code>n̂</code> from the four floats and putting them back:</p>
@@ -297,7 +297,7 @@ n̂        = v / |v|                the axis</code></pre>
 <p><strong>The exact identity and its negative are the two inputs with no axis.</strong> For <code>q = 1</code> every axis is right, <code>θ = 0</code>, and the identity is the answer for every <code>t</code>. For <code>q = −1</code> — a full turn about <em>something</em> — <code>θ = 2π</code>, and <code>q^t</code> is a rotation of <code>2πt</code> about an axis nobody recorded; there is no continuous answer and this returns the identity, which is correct only at <code>t = 0</code> and <code>t = 1</code>. That is a placeholder on the same terms as <a href="gfx-frustum.html#normalised"><code>normalised(0)</code></a>, and the caller who can produce it is the caller who has to say what it wants. <a href="math-quat.html#quat_slerp"><code>quat_slerp</code></a> cannot reach either case with a <code>b</code> it has already passed through <a href="math-quat.html#nearest"><code>nearest</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="quat_slerp">quat_slerp</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_slerp">quat_slerp</a>(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_slerp(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b, <span class="api-k">float</span> t)</code></pre>
 <p>Spherical linear interpolation between two <strong>unit</strong> orientations: the shortest path, at constant angular speed.</p>
 <p><strong>Three lines, and they are Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a>'s three lines.</strong> <code>conj(a)·b</code> is the single turn carrying <code>a</code> onto <code>b</code>; <a href="math-quat.html#quat_pow_unit"><code>quat_pow_unit(·, t)</code></a> is a fraction of it; multiplying back onto <code>a</code> starts the journey where it should start. Read aloud: <em>undo a, take t of the difference, redo a.</em></p>
 <pre class="api-as-is"><code>slerp(a, b, t) = a · (a⁻¹ b)^t</code></pre>
@@ -309,7 +309,7 @@ n̂        = v / |v|                the axis</code></pre>
 <p>Both inputs must be unit. Non-unit inputs do not fail loudly — <a href="math-quat.html#quat_pow_unit"><code>quat_pow_unit</code></a> reads an angle off a direction and ignores the modulus, so the answer is a rotation, just not between the two you meant.</p>
 </section>
 <section class="api-i"><h3 id="quat_nlerp">quat_nlerp</h3>
-<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> <a href="math-quat.html#quat_nlerp">quat_nlerp</a>(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b, <span class="api-k">float</span> t)</code></pre>
+<pre class="api-sig"><code><a href="math-quat.html#quat">quat</a> quat_nlerp(<a href="math-quat.html#quat">quat</a> a, <a href="math-quat.html#quat">quat</a> b, <span class="api-k">float</span> t)</code></pre>
 <p>Normalised linear interpolation: the straight chord between them, pushed back onto the sphere.</p>
 <p><strong>The right path on the wrong schedule, and both halves of that were proved in the plane</strong> (Lesson <a href="../lessons/07-03-complex-numbers.html">7.3</a> §10.3) by an argument that never mentions dimension.</p>
 <p>THE PATH IS EXACT. The chord from <code>a</code> to <code>b</code> lies in the 2-plane those two points span, normalising moves a point along its own radius, and a radius through a point of that 2-plane stays in it. So every point this function returns is on the great circle through <code>a</code> and <code>b</code> — the same curve <a href="math-quat.html#quat_slerp"><code>quat_slerp</code></a> walks. Excess turning: 0.00%, measured in §7.3 on the same pairs and with the same instrument as the slerp row.</p>

@@ -50,7 +50,7 @@
 <p>The vertex shader reads a whole vertex. Interleaved, that is one cache line and one memory transaction; separate, it is three lines from three distant addresses, and Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a> measured what that costs on a CPU. SDL_GPU supports both — a separate layout is three <code>vertex_buffer</code> slots with one attribute each — and interleaved is what this engine uses, for exactly one exception's worth of nuance recorded in the lesson.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="gpu_vertex_pnu">gpu_vertex_pnu</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_mesh.html#gpu_vertex_pnu">gpu_vertex_pnu</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gpu_vertex_pnu</code></pre>
 <p>One vertex, interleaved: position, normal, texture coordinate. <strong>32 bytes.</strong></p>
 <p>The size is not an accident and it is not a coincidence either — it is the result of choosing three attributes that a surface actually needs and then checking the arithmetic (12 + 12 + 8). Thirty-two bytes is half of the sixty-four-byte cache line Lesson <a href="../lessons/04-01-how-gpus-work.html">4.1</a> measured, so two consecutive vertices share one line exactly, with nothing wasted at either end.</p>
 <p><strong>Declared here, next to the layout that describes it</strong> — <a href="gfx-gpu_mesh.html#gpu_mesh"><code>gpu_mesh::describe</code></a> is four lines below — because Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>'s hard-won lesson was that the vertex gets declared twice and nothing checks the halves. We cannot do anything about the HLSL half living in another language, but we can refuse to let the two C++ halves drift apart by putting them in the same screen.</p>
@@ -63,32 +63,32 @@
 <p>32 -&gt; 48 bytes a vertex, which is a real 50% cost on every mesh in the engine whether or not it is normal mapped — and it is the honest one, because a vertex layout is pipeline state and cannot vary per draw without a second pipeline. §9 of the lesson prices the alternatives.</p></div></div>
 </section>
 <section class="api-i"><h3 id="index_mode">index_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_mesh.html#index_mode">index_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> index_mode</code></pre>
 <p>Whether the device-side copy keeps the index buffer or throws it away.</p>
 <p><code>expanded</code> exists to be MEASURED, not to be used: it writes three vertices per triangle with no index buffer, which is what a renderer without index buffers would have to do. Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> §5 draws the same mesh both ways and compares the byte counts and the vertex-shader invocations, because "indices save memory" is a claim, and a claim about your own mesh is a number.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="index_mode-indexed">indexed</span>
 <span id="index_mode-expanded">expanded</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="interleave">interleave</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-gpu_mesh.html#interleave">interleave</a>(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, std::vector&lt;<a href="gfx-gpu_mesh.html#gpu_vertex_pnu">gpu_vertex_pnu</a>&gt;&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> interleave(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, std::vector&lt;<a href="gfx-gpu_mesh.html#gpu_vertex_pnu">gpu_vertex_pnu</a>&gt;&amp; out)</code></pre>
 <p>Convert Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>'s parallel arrays into one interleaved array.</p>
 <p>Normals are normalised on the way through — the loader stores what the file said (Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>'s rule) and a file may contain anything — and a mesh with no normals or no uvs gets zeros, which <a href="gfx-mesh.html#mesh"><code>mesh::normal_at</code></a> and <a href="gfx-mesh.html#mesh"><code>mesh::uv_at</code></a> already define as the meaning of "absent".</p>
 <p><code>out</code> is an out-parameter rather than a return value for the reason <a href="gfx-obj.html#load_obj"><code>load_obj</code></a> is: the caller owns the storage, and a <a href="gfx-mesh.html#mesh"><code>mesh</code></a> view built on a local vector is a dangling span waiting to happen.</p>
 </section>
 <section class="api-i"><h3 id="expand">expand</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-gpu_mesh.html#expand">expand</a>(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, std::vector&lt;<a href="gfx-gpu_mesh.html#gpu_vertex_pnu">gpu_vertex_pnu</a>&gt;&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> expand(<span class="api-k">const</span> <a href="gfx-mesh.html#mesh">mesh</a>&amp; m, std::vector&lt;<a href="gfx-gpu_mesh.html#gpu_vertex_pnu">gpu_vertex_pnu</a>&gt;&amp; out)</code></pre>
 <p>Expand an indexed mesh into a flat triangle list — three vertices per triangle, every shared vertex duplicated once per triangle that uses it.</p>
 <p>The "before" picture for Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> §5, and a thing you occasionally really do want: flat shading without a geometry shader needs per-face data, and per-face data cannot live on a shared vertex. Lesson <a href="../lessons/03-08-shading-models.html">3.8</a> hit exactly this problem on the CPU and solved it by shading per triangle instead.</p>
 </section>
 <section class="api-i"><h3 id="gpu_mesh">gpu_mesh</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_mesh</code></pre>
 <p>A mesh living on the device: one interleaved vertex buffer, and (in <code>indexed</code> mode) one 16-bit index buffer.</p>
 <p>Move-only, like every device resource in this engine.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh"><a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh">gpu_mesh()= <span class="api-k">default</span></span>
 <span id="gpu_mesh-not-gpu_mesh">~<a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh-2"><a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>(<span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh-2">gpu_mesh(<span class="api-k">const</span> gpu_mesh&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_mesh-op-eq"><a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh-3"><a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>(<a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-gpu_mesh-3">gpu_mesh(gpu_mesh&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_mesh-op-eq-2"><a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_mesh.html#gpu_mesh">gpu_mesh</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_mesh-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,

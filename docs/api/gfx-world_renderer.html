@@ -54,26 +54,26 @@ camera         and `active_camera` on one of them             (5.10)</code></pre
 <p>WHAT IT DOES NOT DO: decide anything about the world. It reads components and writes none.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="world_renderer_config">world_renderer_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-world_renderer.html#world_renderer_config">world_renderer_config</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> world_renderer_config</code></pre>
 <p>What is decided once, because pipelines and targets are made for it.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-samples"><span class="api-k">int</span> samples = 4</span></code></pre><div class="api-doc"><p>for each pixel (<a href="../lessons/06-14-antialiasing.html">6.14</a>): 1, 2, 4 or 8, or what the card can do</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-shadow_resolution"><span class="api-k">int</span> shadow_resolution = 2048</span></code></pre><div class="api-doc"><p>of each cascade (<a href="../lessons/06-09-cascaded-shadows.html">6.9</a>)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-spot_shadows"><span class="api-k">int</span> spot_shadows = 4</span></code></pre><div class="api-doc"><p>how many spots, and how many points, may cast one (<a href="../lessons/06-17b-local-lights.html">6.17b</a>).</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-point_shadows"><span class="api-k">int</span> point_shadows = 2</span></code></pre><div class="api-doc"><p>A point costs six passes; <code>create</code> refuses more than fit.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-sparks">Uint32 sparks = 0</span></code></pre><div class="api-doc"><p>room for this many particles (<a href="../lessons/06-18b-compute-particles.html">6.18b</a>)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-width"><span class="api-k">int</span> width = 1280</span>
-<span id="world_renderer_config-height"><span class="api-k">int</span> height = 720</span></code></pre><div class="api-doc"><p>of the picture, when there is no window</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-width"><span class="api-k">int</span> width = 1280</span></code></pre><div class="api-doc"><p>of the picture, when there is no window</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-height"><span class="api-k">int</span> height = 720</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer_config-debug"><span class="api-k">bool</span> debug = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>the graphics driver's own checks (<a href="../lessons/04-09-renderdoc.html">4.9</a>)</p></div></div>
 </section>
 <section class="api-i"><h3 id="frame_settings">frame_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-world_renderer.html#frame_settings">frame_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> frame_settings</code></pre>
 <p>What may change from one frame to the next.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-sun"><a href="gfx-light.html#lighting">lighting</a> sun</span>
-<span id="frame_settings-sky_intensity"><span class="api-k">float</span> sky_intensity = 1.0f</span>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-sun"><a href="gfx-light.html#lighting">lighting</a> sun</span></code></pre><div class="api-doc"><p><code>sun.ambient</code> counts only while there is no sky</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_settings-sky_intensity"><span class="api-k">float</span> sky_intensity = 1.0f</span>
 <span id="frame_settings-cascades"><a href="gfx-cascade.html#cascade_settings">cascade_settings</a> cascades{.count = 3, .lambda = 0.6f, .blend_fraction = 0.1f, .near_d = 0.1f, .far_d = 40.0f}</span>
 <span id="frame_settings-shadows"><a href="gfx-shadow.html#shadow_settings">shadow_settings</a> shadows</span>
 <span id="frame_settings-tone"><a href="gfx-hdr.html#tonemap_settings">tonemap_settings</a> tone{.op = tonemap::aces}</span>
-<span id="frame_settings-bloom"><a href="gfx-bloom.html#bloom_settings">bloom_settings</a> bloom{.enabled = <span class="api-k">true</span>}</span></code></pre><div class="api-doc"><p><code>sun.ambient</code> counts only while there is no sky</p></div></div>
+<span id="frame_settings-bloom"><a href="gfx-bloom.html#bloom_settings">bloom_settings</a> bloom{.enabled = <span class="api-k">true</span>}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_settings-specular_aa"><span class="api-k">bool</span> specular_aa = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>6.14's roughness filter</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_settings-culling"><span class="api-k">bool</span> culling = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>off, to see what it saves</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_settings-instancing"><span class="api-k">bool</span> instancing = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p>the same</p></div></div>
@@ -83,21 +83,21 @@ camera         and `active_camera` on one of them             (5.10)</code></pre
 <p>What the last <code>draw</code> did. For a corner of the screen, and for tests.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-renderables"><span class="api-k">int</span> renderables = 0</span></code></pre><div class="api-doc"><p>entities with a mesh and a place</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-missing"><span class="api-k">int</span> missing = 0</span></code></pre><div class="api-doc"><p>of which the mesh is gone</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_report-visible"><span class="api-k">int</span> <a href="phys-query.html#visible">visible</a> = 0</span></code></pre><div class="api-doc"><p>in front of the camera</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-visible"><span class="api-k">int</span> visible = 0</span></code></pre><div class="api-doc"><p>in front of the camera</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-draw_calls"><span class="api-k">int</span> draw_calls = 0</span></code></pre><div class="api-doc"><p>for the picture itself</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_report-shadow_calls"><span class="api-k">int</span> shadow_calls = 0</span>
-<span id="frame_report-lamps"><span class="api-k">int</span> lamps = 0</span></code></pre><div class="api-doc"><p>and for all the shadow maps together</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-shadow_calls"><span class="api-k">int</span> shadow_calls = 0</span></code></pre><div class="api-doc"><p>and for all the shadow maps together</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_report-lamps"><span class="api-k">int</span> lamps = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-passes"><span class="api-k">int</span> passes = 0</span></code></pre><div class="api-doc"><p>that the frame graph kept</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-uploads"><span class="api-k">int</span> uploads = 0</span></code></pre><div class="api-doc"><p>meshes and textures sent to the card this frame</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-triangles">Uint32 triangles = 0</span></code></pre><div class="api-doc"><p>in the picture</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_report-drawn"><span class="api-k">bool</span> drawn = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>false when there was nothing to draw to: a minimised window</p></div></div>
 </section>
 <section class="api-i"><h3 id="world_renderer">world_renderer</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> world_renderer</code></pre>
 <p>Draws an ECS world with everything from Module 6 in it. See the top of this file for how little it wants.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-world_renderer"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>()</span>
+<div class="api-m"><pre class="api-sig"><code><span id="world_renderer-world_renderer">world_renderer()</span>
 <span id="world_renderer-not-world_renderer">~<a href="gfx-world_renderer.html#world_renderer">world_renderer</a>()</span>
-<span id="world_renderer-world_renderer-2"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>(<span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="world_renderer-world_renderer-2">world_renderer(<span class="api-k">const</span> world_renderer&amp;)= <span class="api-k">delete</span></span>
 <span id="world_renderer-op-eq"><a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer">world_renderer</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="world_renderer-create"><span class="api-k">bool</span> create(SDL_Window* window, <span class="api-k">const</span> <a href="gfx-world_renderer.html#world_renderer_config">world_renderer_config</a>&amp; config = {})</span></code></pre><div class="api-doc"><p>Open the graphics card and make everything. <code>window</code> may be null: then it draws to a picture of <code>config.width</code> by <code>config.height</code>, for <code>read_back</code>.</p>
 <p>False if there is no card that will do, or the shaders were not found next to the program; the log says which. Nothing is left half made.</p></div></div>

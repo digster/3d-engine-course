@@ -49,13 +49,13 @@
 <p>THE FIX EVERY RIGGER ALREADY KNOWS, with the number attached. Split the twist across <code>n</code> segments and each pair carries <code>theta/n</code>, so the radius goes to <code>cos(theta/2n)</code>: 0.000 at one segment, 0.707 at two, 0.924 at four. That is what forearm twist bones ARE — not a modelling nicety but a direct attack on a half-angle — and it is why rigs have more joints than a skeleton does. Dual-quaternion skinning attacks the same cosine algebraically and is named in §11 with a reference, not implemented here.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_max_influences">k_max_influences</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="anim-skin.html#k_max_influences">k_max_influences</a> = 4</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_influences = 4</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>How many joints may move one vertex.</p>
 <p><strong>Four, which is a hardware number rather than an artistic one.</strong> It is the width of a GPU vector register, so four indices pack into one <code>uint8x4</code>/ <code>uint16x4</code> attribute and four weights into one <code>float4</code>, and the vertex shader's blend is four multiply-adds with no loop and no branch. Engines that allow eight do it as two such attributes and pay for it everywhere.</p>
 <p>It is also enough. A vertex genuinely influenced by five joints is nearly always a weighting mistake or a rig that wants another joint; the standard import step is to keep the four largest weights and renormalise, and the error that introduces is bounded by the fifth weight, which on real content is a couple of percent.</p>
 </section>
 <section class="api-i"><h3 id="skin_influence">skin_influence</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-skin.html#skin_influence">skin_influence</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> skin_influence</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>Which joints move this vertex, and how much.</p>
 <p>Twelve bytes at <a href="anim-skeleton.html#joint_index"><code>joint_index</code></a> = 16 bits, one per vertex, parallel to the mesh's positions — the same parallel-array arrangement <a href="gfx-mesh.html#mesh_data"><code>mesh_data</code></a> uses for uvs and normals and for the same reason: geometry that is not skinned pays nothing for the concept.</p>
 <p><strong>A zero weight must still carry a VALID joint index</strong>, and defaulting all four to joint 0 is what makes that true by construction. A weight of zero multiplies the matrix away, but the index is read before the weight is applied, so garbage in an unused slot is an out-of-bounds read on the hot path — the classic skinning crash, and it only fires on the one asset whose exporter padded with 0xFFFF.</p>
@@ -63,7 +63,7 @@
 <span id="skin_influence-weights"><span class="api-k">float</span> weights[<a href="anim-skin.html#k_max_influences">k_max_influences</a>]{1.0f, 0.0f, 0.0f, 0.0f}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="skinned_mesh">skinned_mesh</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-skin.html#skinned_mesh">skinned_mesh</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> skinned_mesh</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>A mesh as modelled, plus the weighting that makes it follow a skeleton.</p>
 <p><code>bind</code> is the geometry in MODEL space, exactly as the artist built it and exactly as <code>gfx/mesh.hpp</code> stores any other mesh — it is not special, and that is the point. What makes it skinnable is the second array.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="skinned_mesh-bind"><a href="gfx-mesh.html#mesh_data">mesh_data</a> bind</span></code></pre><div class="api-doc"><p>The mesh in its bind pose. <strong>Never modified</strong>: skinning reads it every frame and writes somewhere else, because deforming in place would destroy the only copy of the pose the weights are relative to. That is the most common first bug in a hand-written skinning path, and it presents as a character that melts a little more each frame.</p></div></div>
@@ -71,7 +71,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="skinned_mesh-vertex_count">std::size_t vertex_count() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="skin_report">skin_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-skin.html#skin_report">skin_report</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> skin_report</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>What <a href="gfx-mesh.html#validate"><code>validate</code></a> found about a weighting.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="skin_report-vertices">std::size_t vertices = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="skin_report-unnormalised">std::size_t unnormalised = 0</span></code></pre><div class="api-doc"><p>Vertices whose weights do not sum to 1 within <a href="anim-skin.html#k_weight_tolerance"><code>k_weight_tolerance</code></a>.</p></div></div>
@@ -84,7 +84,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="skin_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="k_weight_tolerance">k_weight_tolerance</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="anim-skin.html#k_weight_tolerance">k_weight_tolerance</a> = 1.0e-5f</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_weight_tolerance = 1.0e-5f</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>How far a weight sum may stray from 1 before it is worth reporting.</p>
 <p><strong>* CHANGED IN LESSON <a href="../lessons/07-07b-gltf-characters.html">7.7b</a>, from 0.02, because the argument for 0.02 was wrong. </strong>* It said weights stored as normalised bytes, 1/255 per step, "can miss by up to 4/255 = 0.0157 before anyone has done anything wrong". The glTF specification says otherwise, and in capitals: for normalised unsigned bytes and shorts "their linear sum before normalization MUST be 255 or 65535" — an exporter quantises and then fixes the sum, so a conforming file misses by exactly nothing. A byte-weighted vertex one step short IS somebody's mistake, and it moves the vertex toward the model origin by 1/255 of its distance: 7 mm at the top of a 1.8 m character. 0.02 let that through without a word.</p>
 <p>So the tolerance now sits between the two things a sum can be off by. Above float noise — the spec's own validator allows 2e-7 per non-zero weight, and Blender's float weights miss by 8.6e-8 at worst — and below the smallest step a quantised file can miss by, 1/65535 = 1.5e-5. Anything outside it is a real error in the weighting; nothing inside it is.</p>
@@ -95,12 +95,12 @@
 <p>Load-time, O(vertices). <code>joint_count</code> is the palette's length rather than a skeleton reference, because the question is about indices and a palette is what the indices will be used against.</p>
 </section>
 <section class="api-i"><h3 id="normalise_weights">normalise_weights</h3>
-<pre class="api-sig"><code>std::size_t <a href="anim-skin.html#normalise_weights">normalise_weights</a>(<a href="anim-skin.html#skinned_mesh">skinned_mesh</a>&amp; m, std::size_t joint_count)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code>std::size_t normalise_weights(<a href="anim-skin.html#skinned_mesh">skinned_mesh</a>&amp; m, std::size_t joint_count)</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>Scale each vertex's weights so they sum to 1, and clamp out-of-range joints to zero weight. Returns how many vertices it had to change.</p>
 <p><strong>An import-time repair, deliberately not done inside the skinning loop.</strong> It is one divide per vertex; doing it per frame would be paying, forever, for a property the data could simply have. A vertex with no weight at all is given full weight on its first joint, which keeps it attached to something instead of collapsing it to the origin — and <a href="gfx-mesh.html#validate"><code>validate</code></a> has already counted it, so the repair is not silent.</p>
 </section>
 <section class="api-i"><h3 id="skin_positions">skin_positions</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skin.html#skin_positions">skin_positions</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> skin_positions(
     std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; bind,
     std::span&lt;<span class="api-k">const</span> <a href="anim-skin.html#skin_influence">skin_influence</a>&gt; influences,
     std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; palette,
@@ -109,7 +109,7 @@
 <p><code>out</code> must be at least as long as <code>bind</code>. Positions are treated as POINTS — the translation column applies — which is the whole difference from <a href="anim-skin.html#skin_directions"><code>skin_directions</code></a> below and is Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a>'s <code>w</code> doing its job.</p>
 </section>
 <section class="api-i"><h3 id="skin_directions">skin_directions</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skin.html#skin_directions">skin_directions</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> skin_directions(
     std::span&lt;<span class="api-k">const</span> <a href="math-vec3.html#vec3">vec3</a>&gt; bind,
     std::span&lt;<span class="api-k">const</span> <a href="anim-skin.html#skin_influence">skin_influence</a>&gt; influences,
     std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; palette,
@@ -120,7 +120,7 @@
 <p>The result is renormalised, because a weighted sum of unit vectors is not one.</p>
 </section>
 <section class="api-i"><h3 id="skin_into">skin_into</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skin.html#skin_into">skin_into</a>(<span class="api-k">const</span> <a href="anim-skin.html#skinned_mesh">skinned_mesh</a>&amp; src, std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; palette, <a href="gfx-mesh.html#mesh_data">mesh_data</a>&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> skin_into(<span class="api-k">const</span> <a href="anim-skin.html#skinned_mesh">skinned_mesh</a>&amp; src, std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; palette, <a href="gfx-mesh.html#mesh_data">mesh_data</a>&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>Deform a whole skinned mesh into <code>out</code>, ready to draw.</p>
 <p><strong>ONLY POSITIONS AND NORMALS CHANGE.</strong> Uvs, tangents and indices are copied exactly once, when <code>out</code> is the wrong shape, and never again — a texture coordinate does not care where the elbow is, and a triangle list does not change when a character moves. That is not a micro-optimisation, it is the observation the GPU path is built on: the static arrays live in a vertex buffer that is uploaded once and the pose arrives as a hundred matrices, so animating a 50,000-vertex character costs 6 KB of bus traffic per frame rather than 1.2 MB.</p>
 <p>Tangents are deliberately NOT skinned here even though they are directions: nothing in Module 7 draws a normal-mapped skinned mesh, and a transformed tangent that no shader reads is work done to be wrong quietly. §12's third exercise is to add it, which is one more <a href="anim-skin.html#skin_directions"><code>skin_directions</code></a> call and a re-orthogonalisation.</p>

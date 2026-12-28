@@ -57,21 +57,21 @@
 <p>So the creation property is not the shader's consolation prize for being immutable; it is <strong>the recommended path for all three</strong>, and the setters are the older API that SDL now steers you away from. <code>SDL_SetGPUBufferName</code> is documented "not thread safe: you must make sure the buffer is not simultaneously used by any other thread" — which for a name is an absurd precondition to accept when a create-time property costs three lines.</p>
 <p>The general lesson is worth more than the fix: <strong>a confident explanation of an API asymmetry is a hypothesis, and the documentation of the function you are already calling is the cheapest place to check it.</strong> Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a>'s comment was written by somebody who had just read <code>SDL_CreateGPUShader</code>'s docs carefully and had not read <code>SDL_SetGPUBufferName</code>'s at all.</p>
 <section class="api-i"><h3 id="scoped_properties">scoped_properties</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> scoped_properties</code></pre>
 <p>An <code>SDL_PropertiesID</code> that releases itself — RAII for a C handle.</p>
 <p>Three lines of ceremony are needed to attach a name at creation (create the properties, set the string, destroy them), and the destroy is the one you forget on the early-return path. Same reasoning as every other resource type in this engine: if a thing must be released, do not rely on remembering.</p>
 <p><strong>Movable, not copyable</strong>, and a moved-from object releases nothing.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties"><a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>()</span>
+<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties">scoped_properties()</span>
 <span id="scoped_properties-not-scoped_properties">~<a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties-2"><a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>(<span class="api-k">const</span> <a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties-2">scoped_properties(<span class="api-k">const</span> scoped_properties&amp;)= <span class="api-k">delete</span></span>
 <span id="scoped_properties-op-eq"><a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties-3"><a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>(<a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-scoped_properties-3">scoped_properties(scoped_properties&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="scoped_properties-op-eq-2"><a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_debug.html#scoped_properties">scoped_properties</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-id">SDL_PropertiesID id() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Zero on failure, which every SDL create-info accepts as "no properties" — so a failed allocation costs a name, never a resource.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="scoped_properties-set_name"><span class="api-k">void</span> set_name(<span class="api-k">const</span> <span class="api-k">char</span>* key, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</span></code></pre><div class="api-doc"><p>Set the standard name property. <code>key</code> is one of SDL's <code>SDL_PROP_GPU_*_CREATE_NAME_STRING</code> constants.</p></div></div>
 </section>
 <section class="api-i"><h3 id="create_named_buffer">create_named_buffer</h3>
-<pre class="api-sig"><code>SDL_GPUBuffer* <a href="gfx-gpu_debug.html#create_named_buffer">create_named_buffer</a>(
+<pre class="api-sig"><code>SDL_GPUBuffer* create_named_buffer(
     SDL_GPUDevice* device,
     SDL_GPUBufferCreateInfo info,
     <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre>
@@ -79,14 +79,14 @@
 <p>A thin wrapper rather than a leaky one: it takes the create-info the caller already built and only supplies <code>props</code>. A <code>nullptr</code> name is not an error — it means "unnamed", and the call is then exactly <code>SDL_CreateGPUBuffer</code>.</p>
 </section>
 <section class="api-i"><h3 id="create_named_texture">create_named_texture</h3>
-<pre class="api-sig"><code>SDL_GPUTexture* <a href="gfx-gpu_debug.html#create_named_texture">create_named_texture</a>(
+<pre class="api-sig"><code>SDL_GPUTexture* create_named_texture(
     SDL_GPUDevice* device,
     SDL_GPUTextureCreateInfo info,
     <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre>
 <p><code>SDL_CreateGPUTexture</code>, likewise.</p>
 </section>
 <section class="api-i"><h3 id="create_named_transfer_buffer">create_named_transfer_buffer</h3>
-<pre class="api-sig"><code>SDL_GPUTransferBuffer* <a href="gfx-gpu_debug.html#create_named_transfer_buffer">create_named_transfer_buffer</a>(
+<pre class="api-sig"><code>SDL_GPUTransferBuffer* create_named_transfer_buffer(
     SDL_GPUDevice* device,
     SDL_GPUTransferBufferCreateInfo info,
     <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</code></pre>
@@ -95,7 +95,7 @@
 <h2 id="part-2">2. Debug groups</h2>
 
 <section class="api-i"><h3 id="debug_group">debug_group</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_debug.html#debug_group">debug_group</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> debug_group</code></pre>
 <p>A named region of the command stream, opened and closed by scope.</p>
 <p>In a capture this becomes a collapsible heading over the events inside it, so a frame reads as "upload → clear → blit → scene → 3 draws" instead of as two hundred undifferentiated calls. It costs nothing at runtime worth measuring (§3.5 puts a number on it) and it is the difference between a capture you can navigate and one you scroll.</p>
 <p><strong>The scope is not decoration — it is how the Metal rule is obeyed.</strong> SDL_gpu.h says:</p>
@@ -104,22 +104,22 @@
  native pass rather than the command buffer. For best results, if you
  push a debug group during a pass, always pop it in the same pass.&quot;</code></pre>
 <p>A C++ block gives you that for free, provided the block does not straddle a pass boundary — so this type is <strong>neither copyable nor movable</strong>, which makes it impossible to stash one somewhere it would outlive its pass. An unbalanced push/pop is not a crash; it is a capture whose tree is wrong in a way that wastes your time precisely when you have least of it.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="debug_group-debug_group"><a href="gfx-gpu_debug.html#debug_group">debug_group</a>(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>)</span>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_group-debug_group">debug_group(SDL_GPUCommandBuffer* cb, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, <a href="gfx-gpu_debug.html#frame_log">frame_log</a>* log = <span class="api-k">nullptr</span>)</span>
 <span id="debug_group-not-debug_group">~<a href="gfx-gpu_debug.html#debug_group">debug_group</a>()</span></code></pre><div class="api-doc"><p>A null <code>cb</code> is legal and does nothing, so a caller need not branch on whether it has a command buffer this frame.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="debug_group-debug_group-2"><a href="gfx-gpu_debug.html#debug_group">debug_group</a>(<span class="api-k">const</span> <a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="debug_group-debug_group-2">debug_group(<span class="api-k">const</span> debug_group&amp;)= <span class="api-k">delete</span></span>
 <span id="debug_group-op-eq"><a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp;)= <span class="api-k">delete</span></span>
-<span id="debug_group-debug_group-3"><a href="gfx-gpu_debug.html#debug_group">debug_group</a>(<a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp;&amp;)= <span class="api-k">delete</span></span>
+<span id="debug_group-debug_group-3">debug_group(debug_group&amp;&amp;)= <span class="api-k">delete</span></span>
 <span id="debug_group-op-eq-2"><a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_debug.html#debug_group">debug_group</a>&amp;&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 </section>
 <h2 id="part-3">3. The frame log</h2>
 
 <section class="api-i"><h3 id="gpu_event_kind">gpu_event_kind</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_debug.html#gpu_event_kind">gpu_event_kind</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> gpu_event_kind</code></pre>
 <p>What kind of thing happened. Deliberately the same vocabulary a capture's event browser uses, so that the two can be read against each other.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event_kind-group_begin">group_begin</span>
 <span id="gpu_event_kind-group_end">group_end</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_event_kind-label">label</span>
-<span id="gpu_event_kind-pass_begin">pass_begin</span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_event_kind-label">label</span></code></pre><div class="api-doc"><p>a one-off marker: <code>SDL_InsertGPUDebugLabel</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_event_kind-pass_begin">pass_begin</span>
 <span id="gpu_event_kind-pass_end">pass_end</span>
 <span id="gpu_event_kind-bind_pipeline">bind_pipeline</span>
 <span id="gpu_event_kind-bind_vertex">bind_vertex</span>
@@ -128,7 +128,7 @@
 <span id="gpu_event_kind-push_uniform">push_uniform</span>
 <span id="gpu_event_kind-draw">draw</span>
 <span id="gpu_event_kind-copy">copy</span>
-<span id="gpu_event_kind-blit">blit</span></code></pre><div class="api-doc"><p>a one-off marker: <code>SDL_InsertGPUDebugLabel</code></p></div></div>
+<span id="gpu_event_kind-blit">blit</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event_kind-bind_storage">bind_storage</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/06-17b-local-lights.html">6.17b</a>: a storage buffer bound for a shader to index — the local light list. The first binding in the engine that is neither a vertex stream nor a texture, so it gets its own kind rather than borrowing one.</p></div></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
@@ -136,18 +136,18 @@
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="gpu_event">gpu_event</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_debug.html#gpu_event">gpu_event</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> gpu_event</code></pre>
 <p>One recorded event: what happened, how deep in the group tree, and up to three numbers whose meaning depends on the kind.</p>
 <p>The name is a fixed buffer rather than a <code>std::string</code> for a reason that is not premature optimisation: this is instrumentation, it runs inside the frame it is measuring, and an allocation per event would make the thing being measured different from the thing that ships. Forty-eight bytes holds every name this engine actually uses; longer ones are truncated, which is the right failure for a debugging aid.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event-kind"><a href="gfx-gpu_debug.html#gpu_event_kind">gpu_event_kind</a> kind = gpu_event_kind::label</span>
 <span id="gpu_event-depth"><span class="api-k">int</span> depth = 0</span>
-<span id="gpu_event-name"><span class="api-k">char</span> <a href="ecs-name.html#name">name</a>[48] = {}</span></code></pre></div>
+<span id="gpu_event-name"><span class="api-k">char</span> name[48] = {}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event-a">Uint32 a = 0</span></code></pre><div class="api-doc"><p>draw: index/vertex count · push: slot · bind: slot</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event-b">Uint32 b = 0</span></code></pre><div class="api-doc"><p>draw: instances          · push: bytes</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_event-c">Uint32 c = 0</span></code></pre><div class="api-doc"><p>draw: triangles</p></div></div>
 </section>
 <section class="api-i"><h3 id="frame_log">frame_log</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_debug.html#frame_log">frame_log</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> frame_log</code></pre>
 <p>A frame's command stream, as text.</p>
 <p><strong>This is the ten percent of a frame debugger you can write yourself</strong>, and writing it is worth doing even though the real tools exist, for three reasons. It works on every platform, including the one RenderDoc does not support. It runs in CI, where a GUI cannot. And it makes the <em>shape</em> of a frame something you can assert on — <code>verify_49</code> §D checks that the log and the renderer's own <a href="gfx-gpu_scene.html#draw_stats"><code>draw_stats</code></a> agree, which is a test that a real capture cannot give you.</p>
 <p>What it cannot do is §3.6's subject and the reason the tools exist: it cannot show you the <em>contents</em> of a resource at an event, replay the frame stopped at a draw, tell you which pipeline state was live, or measure anything on the GPU's side of the fence.</p>
@@ -155,7 +155,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="frame_log-k_max_events"><span class="api-k">static</span> <span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_events = 512</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_log-begin"><span class="api-k">void</span> begin()</span></code></pre><div class="api-doc"><p>Start recording a new frame. Cheap: it resets two integers.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_log-end"><span class="api-k">void</span> end()</span></code></pre><div class="api-doc"><p>Stop recording, so the events survive to be printed after submission.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="frame_log-recording"><span class="api-k">bool</span> <a href="core-timeline.html#recording">recording</a>() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="frame_log-recording"><span class="api-k">bool</span> recording() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_log-record"><span class="api-k">void</span> record(<a href="gfx-gpu_debug.html#gpu_event_kind">gpu_event_kind</a> kind, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, Uint32 a = 0, Uint32 b = 0, Uint32 c = 0)</span></code></pre><div class="api-doc"><p>Record one event. Ignored unless <code>begin()</code> has been called and there is room, so every call site can be unconditional.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="frame_log-push_group"><span class="api-k">void</span> push_group(<span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>)</span>
 <span id="frame_log-pop_group"><span class="api-k">void</span> pop_group()</span></code></pre><div class="api-doc"><p>Group nesting is tracked here rather than by the caller, so the tree in the printout cannot disagree with the pushes that produced it.</p></div></div>

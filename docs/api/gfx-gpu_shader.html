@@ -45,40 +45,40 @@
 <p>Nothing here draws. Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> binds these objects into a pipeline; this file is about getting them onto the device correctly, which is a separate problem and the one that actually goes wrong.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="shader_stage">shader_stage</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_shader.html#shader_stage">shader_stage</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> shader_stage</code></pre>
 <p>Which stage a shader is. Enumerator order matches <code>SDL_GPUShaderStage</code> exactly — <code>VERTEX</code>, <code>FRAGMENT</code> — the same discipline Lesson <a href="../lessons/03-09-textures.html">3.9</a> applied to the sampler enums, and <code>verify_43</code> checks it.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="shader_stage-vertex"><a href="gfx-raster.html#vertex">vertex</a></span>
+<div class="api-m"><pre class="api-sig"><code><span id="shader_stage-vertex">vertex</span>
 <span id="shader_stage-fragment">fragment</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="shader_resources">shader_resources</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> shader_resources</code></pre>
 <p>The four counts <code>SDL_GPUShaderCreateInfo</code> asks for, and nothing else.</p>
 <p>This struct is deliberately a subset of that create-info rather than a mirror of it: the other fields (code, size, format, entry point, stage) are things <em>we</em> know, and these four are things only the compiled shader knows. Keeping the boundary at "what must be discovered" is what makes reading them from a file the obvious move rather than a workaround.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_resources-samplers">Uint32 samplers = 0</span>
 <span id="shader_resources-storage_textures">Uint32 storage_textures = 0</span>
 <span id="shader_resources-storage_buffers">Uint32 storage_buffers = 0</span>
 <span id="shader_resources-uniform_buffers">Uint32 uniform_buffers = 0</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="shader_resources-total">Uint32 <a href="core-timeline.html#total">total</a>() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shader_resources-total">Uint32 total() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_resources-op-eq-eq"><span class="api-k">friend</span> <span class="api-k">bool</span> <span class="api-k">operator</span>==(<span class="api-k">const</span> <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a>&amp;, <span class="api-k">const</span> <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a>&amp;)= <span class="api-k">default</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="shader_input">shader_input</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_shader.html#shader_input">shader_input</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> shader_input</code></pre>
 <p>One vertex input a shader declares, exactly as shadercross reports it.</p>
 <p>Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a>. Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> ended with the vertex layout declared <strong>twice, in two languages, with nothing checking that the halves agree</strong> — HLSL says <code>float3 position : TEXCOORD0</code>, C++ says <code>FLOAT3 at offset 0</code> — and left the cross-check as an exercise. This is that exercise, promoted to a feature, because the same JSON file that already saves us from guessing the resource counts has been carrying the answer since Lesson <a href="../lessons/04-03-shader-toolchain.html">4.3</a>:</p>
 <pre class="api-as-is"><code>&quot;inputs&quot;: [{ &quot;name&quot;: &quot;input.position&quot;, &quot;type&quot;: &quot;float3&quot;, &quot;location&quot;: 0 },
            { &quot;name&quot;: &quot;input.colour&quot;,   &quot;type&quot;: &quot;float4&quot;, &quot;location&quot;: 1 }]</code></pre>
 <p><code>location</code> is the semantic index — <code>TEXCOORD0</code> is location 0 — and it is the only field SDL matches on. The name is for humans and for error messages.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="shader_input-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>"input.position" — SPIRV-Cross's spelling, struct prefix and all</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="shader_input-name">std::string name</span></code></pre><div class="api-doc"><p>"input.position" — SPIRV-Cross's spelling, struct prefix and all</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_input-type">std::string type</span></code></pre><div class="api-doc"><p>"float3", "float4", "uint" — what the SHADER receives</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_input-location">Uint32 location = 0</span></code></pre><div class="api-doc"><p>the TEXCOORD index</p></div></div>
 </section>
 <section class="api-i"><h3 id="shader_inputs">shader_inputs</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-gpu_shader.html#shader_inputs">shader_inputs</a> = std::vector&lt;<a href="gfx-gpu_shader.html#shader_input">shader_input</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> shader_inputs = std::vector&lt;<a href="gfx-gpu_shader.html#shader_input">shader_input</a>&gt;</code></pre>
 <p>Every vertex input one shader declares, in the order the reflection lists them.</p>
 <p>A <code>std::vector</code> rather than the fixed array <a href="gfx-gpu_pipeline.html#pipeline_desc"><code>pipeline_desc</code></a> uses, and the asymmetry is deliberate: the pipeline's arrays are pointed at by a create-info and must never reallocate (Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>'s dangling-pointer trap), while this one is read once at load time and never handed to SDL at all.</p>
 </section>
 <section class="api-i"><h3 id="shader_target">shader_target</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_shader.html#shader_target">shader_target</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> shader_target</code></pre>
 <p>Which compiled artefact to load on this device, and what its entry point is called once it gets there.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_target-format">SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="shader_target-extension"><span class="api-k">const</span> <span class="api-k">char</span>* extension = &quot;&quot;</span></code></pre><div class="api-doc"><p>The file extension our build produces for this format — "msl", "spv", "dxil". Not owned; a string literal.</p></div></div>
@@ -86,23 +86,23 @@
 <div class="api-m"><pre class="api-sig"><code><span id="shader_target-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="choose_shader_target">choose_shader_target</h3>
-<pre class="api-sig"><code><a href="gfx-gpu_shader.html#shader_target">shader_target</a> <a href="gfx-gpu_shader.html#choose_shader_target">choose_shader_target</a>(SDL_GPUShaderFormat granted)</code></pre>
+<pre class="api-sig"><code><a href="gfx-gpu_shader.html#shader_target">shader_target</a> choose_shader_target(SDL_GPUShaderFormat granted)</code></pre>
 <p>Pick a shader format this device accepts, preferring the ones our build actually emits.</p>
 <dl class="api-params"><dt><code>granted</code></dt><dd>the mask from <code>SDL_GetGPUShaderFormats</code> — what the DEVICE accepts, which is not the mask passed to device creation.</dd></dl>
 </section>
 <section class="api-i"><h3 id="shader_path">shader_path</h3>
-<pre class="api-sig"><code>std::string <a href="gfx-gpu_shader.html#shader_path">shader_path</a>(<span class="api-k">const</span> <span class="api-k">char</span>* relative)</code></pre>
+<pre class="api-sig"><code>std::string shader_path(<span class="api-k">const</span> <span class="api-k">char</span>* relative)</code></pre>
 <p>Where compiled shaders live: beside the executable, exactly like assets.</p>
 <p>A near-twin of <a href="gfx-obj.html#asset_path"><code>asset_path</code></a> in <code>gfx/obj.cpp</code>, and the duplication is left visible on purpose. Two functions that both prepend <code>SDL_GetBasePath()</code> are one function too many, and Module 5's asset system is where that gets its answer — inventing a general resource-path abstraction now, for two callers, would be building a system to avoid three lines.</p>
 </section>
 <section class="api-i"><h3 id="parse_shader_reflection">parse_shader_reflection</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-gpu_shader.html#parse_shader_reflection">parse_shader_reflection</a>(std::string_view json, <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> parse_shader_reflection(std::string_view json, <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a>&amp; out)</code></pre>
 <p>Read the four counts out of shadercross's JSON reflection output.</p>
 <p><strong>This is not a JSON parser and does not pretend to be one.</strong> It scans for four known keys and reads the integer after each. That is acceptable here for a reason worth being explicit about: this file is a <em>build artefact we produced ourselves</em>, three seconds ago, from a compiler we invoked. It is not a trust boundary. <a href="gfx-obj.html#parse_obj"><code>parse_obj</code></a> in Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a> <em>is</em> one — it reads files a user supplies — and that is why it validates everything and this does not.</p>
 <dl class="api-params"><dt>returns</dt><dd>false if any key is missing, which means the file is not what we think it is, and guessing would be worse than failing.</dd></dl>
 </section>
 <section class="api-i"><h3 id="compute_resources">compute_resources</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-gpu_shader.html#compute_resources">compute_resources</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> compute_resources</code></pre>
 <p>The counts <code>SDL_GPUComputePipelineCreateInfo</code> asks for — six where a graphics stage has four, plus the thread-group size.</p>
 <p>Lesson <a href="../lessons/06-18b-compute-particles.html">6.18b</a>. The two extra counts are not decoration. A compute shader is the only stage in SDL_GPU that may WRITE a buffer or a texture, and SDL binds the two kinds differently: read-only storage through <code>SDL_BindGPUComputeStorageBuffers</code>, read-write storage at <code>SDL_BeginGPUComputePass</code> itself. So the pipeline must know how many of each the shader declares, and shadercross's reflection says, under different keys — which is why <a href="gfx-gpu_shader.html#parse_shader_reflection"><code>parse_shader_reflection</code></a> REFUSES a compute shader's JSON rather than misreading it: <code>&quot;storage_buffers&quot;</code>, quotes included, never matches <code>&quot;readonly_storage_buffers&quot;</code>.</p>
 <p>The thread counts are the <code>[numthreads(x, y, z)]</code> attribute, read back out of the compiled code. SDL wants them repeated in the create-info ("This should match the value in the shader"), and Metal is the backend that actually uses them: a Metal dispatch is sized in threads per group at encode time, so the pipeline must carry the number the HLSL attribute declared.</p>
@@ -118,36 +118,36 @@
 <div class="api-m"><pre class="api-sig"><code><span id="compute_resources-threads_per_group">Uint32 threads_per_group() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Threads in one group: x·y·z.</p></div></div>
 </section>
 <section class="api-i"><h3 id="parse_compute_reflection">parse_compute_reflection</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-gpu_shader.html#parse_compute_reflection">parse_compute_reflection</a>(std::string_view json, <a href="gfx-gpu_shader.html#compute_resources">compute_resources</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> parse_compute_reflection(std::string_view json, <a href="gfx-gpu_shader.html#compute_resources">compute_resources</a>&amp; out)</code></pre>
 <p>Read the six counts and three thread dimensions out of a COMPUTE shader's reflection. All nine, or false — the same all-or-nothing rule as <a href="gfx-gpu_shader.html#parse_shader_reflection"><code>parse_shader_reflection</code></a>, for the same reason.</p>
 </section>
 <section class="api-i"><h3 id="parse_shader_inputs">parse_shader_inputs</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-gpu_shader.html#parse_shader_inputs">parse_shader_inputs</a>(std::string_view json, <a href="gfx-gpu_shader.html#shader_inputs">shader_inputs</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> parse_shader_inputs(std::string_view json, <a href="gfx-gpu_shader.html#shader_inputs">shader_inputs</a>&amp; out)</code></pre>
 <p>Read the <code>inputs</code> array out of the same JSON.</p>
 <p>Separate from <a href="gfx-gpu_shader.html#parse_shader_reflection"><code>parse_shader_reflection</code></a> because the two have different contracts. The four counts are <strong>mandatory</strong> — a shader created without them is a shader that reads garbage — so a missing key there is a hard failure. The input list is <em>diagnostic</em>: a shader with no inputs at all is perfectly legal (Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a>'s fragment stage is one), so an absent or empty array is an answer, not an error.</p>
 <dl class="api-params"><dt>returns</dt><dd>false only if the array is present and malformed.</dd></dl>
 </section>
 <section class="api-i"><h3 id="gpu_shader">gpu_shader</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_shader</code></pre>
 <p>Owns one <code>SDL_GPUShader</code>.</p>
 <p>Move-only, like every device resource in this engine. A shader is <em>immutable once created</em> and is consumed by pipeline creation; Lesson <a href="../lessons/04-04-first-triangle.html">4.4</a> will show that the pipeline holds its own reference, so a shader may be released as soon as every pipeline using it exists.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader"><a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader">gpu_shader()= <span class="api-k">default</span></span>
 <span id="gpu_shader-not-gpu_shader">~<a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader-2"><a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>(<span class="api-k">const</span> <a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader-2">gpu_shader(<span class="api-k">const</span> gpu_shader&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_shader-op-eq"><a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader-3"><a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>(<a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp;&amp; other) <span class="api-k">noexcept</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-gpu_shader-3">gpu_shader(gpu_shader&amp;&amp; other) <span class="api-k">noexcept</span></span>
 <span id="gpu_shader-op-eq-2"><a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp; <span class="api-k">operator</span>=(<a href="gfx-gpu_shader.html#gpu_shader">gpu_shader</a>&amp;&amp; other) <span class="api-k">noexcept</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-load"><span class="api-k">bool</span> load(<span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev, <span class="api-k">const</span> <span class="api-k">char</span>* <a href="ecs-name.html#name">name</a>, <a href="gfx-gpu_shader.html#shader_stage">shader_stage</a> stage)</span></code></pre><div class="api-doc"><p>Load <code>shaders/&lt;name&gt;.&lt;ext&gt;</code> and <code>shaders/&lt;name&gt;.json</code>, and create the shader object.</p>
 <dl class="api-params"><dt><code>name</code></dt><dd>"triangle.vert" — the stem our build emits, without extension.</dd><dt>returns</dt><dd>false on any failure, with the reason logged. Both files must exist: a shader whose reflection is missing would have to be created with guessed counts, and a guessed count is the bug this class exists to prevent.</dd></dl></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-destroy"><span class="api-k">void</span> destroy()</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span>
-<span id="gpu_shader-handle">SDL_GPUShader* <a href="core-handle.html#handle">handle</a>() <span class="api-k">const</span></span>
+<span id="gpu_shader-handle">SDL_GPUShader* handle() <span class="api-k">const</span></span>
 <span id="gpu_shader-resources"><span class="api-k">const</span> <a href="gfx-gpu_shader.html#shader_resources">shader_resources</a>&amp; resources() <span class="api-k">const</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-inputs"><span class="api-k">const</span> <a href="gfx-gpu_shader.html#shader_inputs">shader_inputs</a>&amp; inputs() <span class="api-k">const</span></span>
 <span id="gpu_shader-target"><span class="api-k">const</span> <a href="gfx-gpu_shader.html#shader_target">shader_target</a>&amp; target() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>The vertex inputs this shader declares — empty for a fragment stage that takes none, and for any stage whose reflection did not list them.</p>
 <p>Lesson <a href="../lessons/04-05-vertex-buffers.html">4.5</a> feeds this straight to <a href="gfx-gpu_pipeline.html#pipeline_desc"><code>pipeline_desc::check_layout</code></a>, which is the only place in the engine where the two halves of the vertex declaration are ever compared.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-code_bytes">std::size_t code_bytes() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>Bytes of compiled code loaded — the interesting half of "what did that HLSL become", and it differs by an order of magnitude between formats.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-name"><span class="api-k">const</span> std::string&amp; <a href="ecs-name.html#name">name</a>() <span class="api-k">const</span></span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_shader-name"><span class="api-k">const</span> std::string&amp; name() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(SDL_GPUShaderFormat single_format)</code></pre>

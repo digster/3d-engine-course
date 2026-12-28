@@ -54,21 +54,21 @@
 <p>AT THE BIND POSE EVERY SKINNING MATRIX IS THE IDENTITY, exactly, because the two factors are inverses of each other. That is not a nicety — it is the cheapest true test of an entire rig, it needs no reference image, and <a href="anim-skeleton.html#skeleton_report"><code>skeleton_report::worst_bind_residual</code></a> is it.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="joint_index">joint_index</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="anim-skeleton.html#joint_index">joint_index</a> = std::uint16_t</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">using</span> joint_index = std::uint16_t</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>How a joint names its parent, and how a vertex names a joint.</p>
 <p>16 bits, so a skeleton may hold 65,534 joints and a per-vertex influence costs two bytes rather than four. The size is chosen by the CONSUMER rather than by the skeleton: <a href="anim-skin.html#skin_influence"><code>skin_influence</code></a> stores four of these per vertex and a million-vertex character is 8 MB at 16 bits and 16 MB at 32. Real rigs run to a few hundred joints — a film-grade one with facial controls reaches low thousands — so the ceiling is three orders above the need, which is the right place for a ceiling to be.</p>
 </section>
 <section class="api-i"><h3 id="k_no_parent">k_no_parent</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="anim-skeleton.html#joint_index">joint_index</a> <a href="anim-skeleton.html#k_no_parent">k_no_parent</a> = 0xFFFFu</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <a href="anim-skeleton.html#joint_index">joint_index</a> k_no_parent = 0xFFFFu</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>"This joint has no parent" — it is a root, and its <code>local_bind</code> is already in model space.</p>
 <p>The all-ones sentinel rather than <code>-1</code> on a signed type, for the reason <code>handle.hpp</code> gives: an unsigned index cannot be accidentally compared as negative, and the one invalid value is the one the type cannot otherwise reach.</p>
 </section>
 <section class="api-i"><h3 id="k_max_joints">k_max_joints</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="anim-skeleton.html#k_max_joints">k_max_joints</a> = 0xFFFFu</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t k_max_joints = 0xFFFFu</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>The largest skeleton this representation can address.</p>
 </section>
 <section class="api-i"><h3 id="k_uniform_scale_tolerance">k_uniform_scale_tolerance</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="anim-skeleton.html#k_uniform_scale_tolerance">k_uniform_scale_tolerance</a> = 1.0e-4f</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_uniform_scale_tolerance = 1.0e-4f</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>How unequal a bind's three scale components may be before <a href="gfx-mesh.html#validate"><code>validate</code></a> calls the joint non-uniformly scaled — as a RATIO, <code>largest / smallest − 1</code>.</p>
 <p>Lesson <a href="../lessons/07-07b-gltf-characters.html">7.7b</a>. Chosen from two measurements rather than one. Blender 5.1's exporter writes rest scales up to 8.9e-6 apart by float noise alone; the error that stretch puts on a 45-degree normal is 5.1e-4 degrees, and at this tolerance it would be 5.7e-3 degrees — while the smallest stretch <a href="../lessons/07-06-skeletal-animation.html">7.6</a> §10 worried about, 1.5:1, is 5,000 times larger. Eleven times above the noise and three orders below anything that lights wrongly.</p>
 </section>
@@ -78,12 +78,12 @@
 <p><strong>Note what is NOT here.</strong> No children list (derivable, and a second source of truth — the argument <a href="ecs-hierarchy.html#parent"><code>ecs::parent</code></a> makes in 5.9). No world matrix (that is a property of a POSE, not of the skeleton; a skeleton is static data shared by every character wearing it). And no inverse bind matrix, which lives in the skeleton's own parallel array because it is DERIVED — <a href="anim-skeleton.html#bake_inverse_binds"><code>bake_inverse_binds</code></a> computes it, and a field an editor could hand-write would be a field that can disagree with the bind pose beside it.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint-local_bind"><a href="math-transform.html#transform">transform</a> local_bind{}</span></code></pre><div class="api-doc"><p>The joint's resting placement, <strong>in its parent's space</strong>.</p>
 <p>The same <a href="math-transform.html#transform"><code>transform</code></a> every object in the engine uses, and that is worth a sentence: a joint is not a special kind of object, it is an ordinary placement that happens to have vertices weighted to it. Since Lesson <a href="../lessons/07-05-slerp.html">7.5</a> the rotation field is a <a href="math-quat.html#quat"><code>quat</code></a>, which is what makes a pose interpolable — 40 bytes per joint, so a hundred-joint character's pose is 4 KB and a thirty-second clip at 30 Hz is 3.6 MB before any compression. Lesson <a href="../lessons/07-07-sampling-blending.html">7.7</a> spends that budget.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="joint-parent"><a href="anim-skeleton.html#joint_index">joint_index</a> <a href="ecs-hierarchy.html#parent">parent</a> = <a href="anim-skeleton.html#k_no_parent">k_no_parent</a></span></code></pre><div class="api-doc"><p>Index into <a href="anim-skeleton.html#skeleton"><code>skeleton::joints</code></a>, or <a href="anim-skeleton.html#k_no_parent"><code>k_no_parent</code></a>.</p>
+<div class="api-m"><pre class="api-sig"><code><span id="joint-parent"><a href="anim-skeleton.html#joint_index">joint_index</a> parent = <a href="anim-skeleton.html#k_no_parent">k_no_parent</a></span></code></pre><div class="api-doc"><p>Index into <a href="anim-skeleton.html#skeleton"><code>skeleton::joints</code></a>, or <a href="anim-skeleton.html#k_no_parent"><code>k_no_parent</code></a>.</p>
 <p><strong>MUST BE LESS THAN THIS JOINT'S OWN INDEX.</strong> See <a href="anim-skeleton.html#skeleton"><code>skeleton</code></a> below: that one precondition replaces the entire level-order machinery Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a> needed, and <a href="gfx-mesh.html#validate"><code>validate</code></a> is what enforces it.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="joint-name">std::string <a href="ecs-name.html#name">name</a></span></code></pre><div class="api-doc"><p>The joint's name in whatever authored it. Diagnostic, and not optional in practice: "joint 34 is wrong" is a far worse bug report than <code>&quot;forearm.twist.L&quot;</code>, and an animation clip authored in another tool addresses joints by name because indices do not survive a re-export.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint-name">std::string name</span></code></pre><div class="api-doc"><p>The joint's name in whatever authored it. Diagnostic, and not optional in practice: "joint 34 is wrong" is a far worse bug report than <code>&quot;forearm.twist.L&quot;</code>, and an animation clip authored in another tool addresses joints by name because indices do not survive a re-export.</p></div></div>
 </section>
 <section class="api-i"><h3 id="skeleton">skeleton</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-skeleton.html#skeleton">skeleton</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> skeleton</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>A rig: joints in parent-before-child order, and the bind pose, inverted.</p>
 <p><strong>THE ORDERING PRECONDITION IS THE WHOLE DESIGN, so it is worth comparing to the place this engine solved the same problem differently.</strong> Lesson <a href="../lessons/05-09-transform-hierarchy.html">5.9</a>'s <a href="ecs-hierarchy.html#hierarchy"><code>ecs::hierarchy</code></a> could not require any order: a component pool's dense order is insertion order disturbed by every swap-and-pop, so the resolver had to compute depths, counting-sort into level buckets and keep that order fresh — three passes and a dirty flag.</p>
 <p>A skeleton is different in kind, in two ways that both point the same way. It is AUTHORED, not accumulated: a rig arrives whole from an exporter and its joints never move afterwards. And it is SMALL: hundreds of joints, not the hundred thousand entities 5.9 was measured at. So the order can simply be a requirement on the data, checked once by <a href="gfx-mesh.html#validate"><code>validate</code></a>, and <a href="anim-skeleton.html#compose_pose"><code>compose_pose</code></a> becomes a single flat loop over an array with no sorting, no bookkeeping and no staleness to track.</p>
@@ -99,7 +99,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="skeleton-clear"><span class="api-k">void</span> clear()</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="skeleton_report">skeleton_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="anim-skeleton.html#skeleton_report">skeleton_report</a></code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> skeleton_report</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>What <a href="gfx-mesh.html#validate"><code>validate</code></a> found. The shape Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> settled on and <a href="gfx-mesh.html#mesh_report"><code>mesh_report</code></a> follows: counts rather than a bool, because the question you ask after "is it broken" is always "how".</p>
 <div class="api-m"><pre class="api-sig"><code><span id="skeleton_report-joints">std::size_t joints = 0</span></code></pre><div class="api-doc"><p>how many the skeleton holds</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="skeleton_report-roots">std::size_t roots = 0</span></code></pre><div class="api-doc"><p>…of which these have no parent</p></div></div>
@@ -125,7 +125,7 @@
 <p>O(n) in the joint count plus one full palette build, so it is a load-time tool and not a per-frame one. <a href="anim-skeleton.html#bake_inverse_binds"><code>bake_inverse_binds</code></a> must have run first, or <code>unbaked</code> is set and the residual is left at zero.</p>
 </section>
 <section class="api-i"><h3 id="bake_inverse_binds">bake_inverse_binds</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skeleton.html#bake_inverse_binds">bake_inverse_binds</a>(<a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> bake_inverse_binds(<a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk)</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>Compute <code>joint_from_model</code> for every joint, from the joints' bind transforms.</p>
 <p><strong>NO MATRIX IS INVERTED HERE</strong>, which is the part worth reading the source for. The obvious route builds each joint's bind world matrix by composing down the chain and then inverts it — a general 4x4 inverse per joint, which is forty-odd operations and can be numerically poor on a deep chain. Inverting a product reverses it, so the inverse chain composes just as happily as the forward one, in the opposite order:</p>
 <pre class="api-as-is"><code>model_from_joint[j] = model_from_joint[parent] * parent_from_local(bind[j])
@@ -134,12 +134,12 @@ joint_from_model[j] = local_from_parent(bind[j]) * joint_from_model[parent]</cod
 <p>Requires the ordering precondition (<a href="gfx-mesh.html#validate"><code>validate</code></a>). A skeleton whose parents come after their children produces a plausible, wrong array here and no complaint; that is what <a href="anim-skeleton.html#skeleton_report"><code>skeleton_report::out_of_order</code></a> is for.</p>
 </section>
 <section class="api-i"><h3 id="rest_pose">rest_pose</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skeleton.html#rest_pose">rest_pose</a>(<span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk, std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> rest_pose(<span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk, std::vector&lt;<a href="math-transform.html#transform">transform</a>&gt;&amp; out)</code></pre><p class="api-space">in <code>engine::anim</code></p>
 <p>Fill <code>out</code> with the skeleton's own bind pose, ready to be edited into a pose.</p>
 <p>One line, and it exists so that the concept has a name. A pose is just "a local transform per joint" — the same type the skeleton stores — and the bind pose is the particular pose the mesh was modelled in, which is why posing a character at it must produce the character exactly as modelled.</p>
 </section>
 <section class="api-i"><h3 id="compose_pose">compose_pose</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skeleton.html#compose_pose">compose_pose</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> compose_pose(
     <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk,
     std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; local_pose,
     std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt;&amp; model_from_joint)</code></pre><p class="api-space">in <code>engine::anim</code></p>
@@ -149,7 +149,7 @@ joint_from_model[j] = local_from_parent(bind[j]) * joint_from_model[parent]</cod
 <p>One flat loop and no sorting, because of the ordering precondition. <code>out</code> is resized to the joint count. A pose shorter than the skeleton is a programming error and the missing joints fall back to their bind transforms, which keeps a partially-filled pose renderable rather than undefined.</p>
 </section>
 <section class="api-i"><h3 id="build_palette">build_palette</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skeleton.html#build_palette">build_palette</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> build_palette(
     <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk,
     std::span&lt;<span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&gt; model_from_joint,
     std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt;&amp; palette)</code></pre><p class="api-space">in <code>engine::anim</code></p>
@@ -159,7 +159,7 @@ joint_from_model[j] = local_from_parent(bind[j]) * joint_from_model[parent]</cod
 <p>It is also exactly the array a GPU skinning path uploads: a uniform or storage buffer of <code>palette.size()</code> matrices, with the vertex shader doing the same weighted sum. Nothing above this line changes when the skinning moves to the GPU, which is why the CPU version is not throwaway.</p>
 </section>
 <section class="api-i"><h3 id="skinning_palette">skinning_palette</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="anim-skeleton.html#skinning_palette">skinning_palette</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> skinning_palette(
     <span class="api-k">const</span> <a href="anim-skeleton.html#skeleton">skeleton</a>&amp; sk,
     std::span&lt;<span class="api-k">const</span> <a href="math-transform.html#transform">transform</a>&gt; local_pose,
     std::vector&lt;<a href="math-mat4.html#mat4">mat4</a>&gt;&amp; model_from_joint,

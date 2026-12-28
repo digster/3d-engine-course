@@ -45,7 +45,7 @@
 <ul><li><code>t</code> is a fraction of the ray's displacement, as in <a href="phys-cast.html#cast"><code>cast</code></a>.</li><li><code>normal</code> is the surface's outward normal, facing the ray's origin.</li><li>A ray that STARTS INSIDE a solid reports <code>started_inside</code> and is not a hit, as in <a href="phys-cast.html#cast"><code>cast</code></a>. There is no surface in front of it to hit; what the caller wants there differs (a camera wants to know, a bullet fired from inside its own gun wants to be left alone), so it is reported rather than decided.</li><li>A triangle has no inside, so it never reports that.</li></ul></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="ray_hit">ray_hit</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-raycast.html#ray_hit">ray_hit</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> ray_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What a ray found. The point is <code>r.at(t)</code>, and is not stored, because every caller has the ray.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="ray_hit-status"><a href="phys-cast.html#cast_status">cast_status</a> status = cast_status::clear</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="ray_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p>Fraction of the displacement, as in <a href="phys-cast.html#cast_result"><code>cast_result</code></a>.</p></div></div>
@@ -79,25 +79,25 @@
 <h2 id="part-2">The triangle</h2>
 
 <section class="api-i"><h3 id="triangle_ray">triangle_ray</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-raycast.html#triangle_ray">triangle_ray</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> triangle_ray</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A ray, prepared for testing against many triangles.</p>
 <p>The preparation is a change of coordinates in which the ray starts at the origin and runs straight down the z axis — so that it is a single POINT in x and y, and "does the ray pass through the triangle" becomes 2.2's question, "is this pixel inside this triangle", with 2.2's answer: the signs of three edge functions.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-kx"><span class="api-k">int</span> kx = 0</span></code></pre><div class="api-doc"><p>Which world axis plays x, y and z. z is the axis</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-ky"><span class="api-k">int</span> ky = 1</span></code></pre><div class="api-doc"><p>the ray moves along most, so nothing below divides</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-kz"><span class="api-k">int</span> kz = 2</span></code></pre><div class="api-doc"><p>by a number near zero.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sx"><span class="api-k">float</span> sx = 0.0f</span>
-<span id="triangle_ray-sy"><span class="api-k">float</span> sy = 0.0f</span></code></pre><div class="api-doc"><p>The shear that straightens the ray onto z,</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sx"><span class="api-k">float</span> sx = 0.0f</span></code></pre><div class="api-doc"><p>The shear that straightens the ray onto z,</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sy"><span class="api-k">float</span> sy = 0.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-sz"><span class="api-k">float</span> sz = 1.0f</span></code></pre><div class="api-doc"><p>and the scale that makes z read in units of <code>t</code>.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-triangle_ray"><a href="phys-raycast.html#triangle_ray">triangle_ray</a>()= <span class="api-k">default</span></span>
-<span id="triangle_ray-triangle_ray-2"><span class="api-k">explicit</span> <a href="phys-raycast.html#triangle_ray">triangle_ray</a>(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_ray-triangle_ray">triangle_ray()= <span class="api-k">default</span></span>
+<span id="triangle_ray-triangle_ray-2"><span class="api-k">explicit</span> triangle_ray(<span class="api-k">const</span> <a href="math-ray.html#ray">ray</a>&amp; r)</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="triangle_hit">triangle_hit</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-raycast.html#triangle_hit">triangle_hit</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> triangle_hit</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What a ray found out about a triangle.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-hit"><span class="api-k">bool</span> hit = <span class="api-k">false</span></span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-front"><span class="api-k">bool</span> front = <span class="api-k">false</span></span>
-<span id="triangle_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre><div class="api-doc"><p>Met from the side its normal points to.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-front"><span class="api-k">bool</span> front = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Met from the side its normal points to.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-t"><span class="api-k">float</span> t = 1.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="triangle_hit-w0"><span class="api-k">float</span> w0 = 0.0f, w1 = 0.0f, w2 = 0.0f</span></code></pre><div class="api-doc"><p>Barycentric: weights of a, b, c. Sum to 1.</p></div></div>
 </section>
 <section class="api-i"><h3 id="raycast-6">raycast</h3>

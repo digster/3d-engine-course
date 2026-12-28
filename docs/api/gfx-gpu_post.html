@@ -49,19 +49,19 @@
 <p>So the scene renders into a float target, and this maps that target down.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="k_hdr_format">k_hdr_format</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> SDL_GPUTextureFormat <a href="gfx-gpu_post.html#k_hdr_format">k_hdr_format</a> = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> SDL_GPUTextureFormat k_hdr_format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT</code></pre>
 <p>The colour format this course renders HDR into, and why it is this one.</p>
 <p><strong>16-bit float per channel</strong>, which is the format essentially every engine uses for an HDR scene buffer, for a reason that is worth checking rather than inheriting:</p>
 <ul><li>It holds the range. A half float reaches 65,504, and the measured peak of a polished metal at the mirror angle in this engine's own test scene is 59,003 — which is inside it, but only just, and that is a useful thing to know about your own content rather than a comfort.</li><li>It holds the PRECISION where it matters. A half has 10 mantissa bits, so about 3 decimal digits, and because it is floating point that precision is RELATIVE — the dark end, where the eye is most sensitive and where an 8-bit sRGB encode spends most of its codes, gets the same relative accuracy as the bright end. This is the answer to "why not 16-bit fixed point": a fixed-point format would spread its steps evenly over a range that is not perceived evenly.</li><li>It costs 2x, not 3x. Eight bytes a pixel against four — where the CPU's <a href="gfx-hdr.html#hdr_buffer"><code>hdr_buffer</code></a> pays three floats, twelve bytes, 3x. The GPU's cheaper multiplier is entirely the half float.</li></ul>
 <p><code>R11G11B10_FLOAT</code> is the other common choice — 4 bytes, same as LDR, no alpha and no sign bit. It is a real option and this course does not take it, because its 5-bit blue mantissa is visible as banding in smooth gradients and diagnosing that costs more than the bandwidth saves at this scale.</p>
 </section>
 <section class="api-i"><h3 id="gpu_tonemap_pass">gpu_tonemap_pass</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_tonemap_pass</code></pre>
 <p>Owns the pipeline, sampler and uniform packing for one full-screen resolve.</p>
 <p><strong>Deliberately not a "post-processing stack".</strong> It is one pass with one input, and Lesson <a href="../lessons/06-13-bloom-post-stack.html">6.13</a> is where the question "how do several of these compose, and who owns the intermediate targets?" gets asked properly. Building the general machinery now, with exactly one user, would be inventing an architecture to fit a single case — which is the mistake Lesson <a href="../lessons/06-05-material-system.html">6.5</a> spent a whole section arguing against when it declined to give <a href="gfx-material.html#material"><code>material</code></a> fields that nothing read.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass">gpu_tonemap_pass()= <span class="api-k">default</span></span>
 <span id="gpu_tonemap_pass-not-gpu_tonemap_pass">~<a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass-2"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-gpu_tonemap_pass-2">gpu_tonemap_pass(<span class="api-k">const</span> gpu_tonemap_pass&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_tonemap_pass-op-eq"><a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_tonemap_pass">gpu_tonemap_pass</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_tonemap_pass-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
@@ -87,24 +87,24 @@
 <h2 id="part-1">Lesson 6.13 — the bloom</h2>
 
 <section class="api-i"><h3 id="bloom_stage">bloom_stage</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-gpu_post.html#bloom_stage">bloom_stage</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> bloom_stage</code></pre>
 <p>Which of the chain's three filters a stage runs — Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
 <p>The chain is <code>2n - 1</code> passes and only THREE of them are different: one bright pass, <code>n - 1</code> downsamples, <code>n - 1</code> additive upsamples. Naming that was what made the chain declarable: a frame graph needs one pass object per stage, and a stage is (this filter, that source, that destination).</p>
 <div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-bright">bright</span></code></pre><div class="api-doc"><p>threshold + knee, scene -&gt; level 0 at half resolution</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-down">down</span>
-<span id="bloom_stage-up">up</span></code></pre><div class="api-doc"><p>one bilinear tap per output texel, level i-1 -&gt; level i the 1-2-1 tent, ADDITIVELY blended into level i-1</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-down">down</span></code></pre><div class="api-doc"><p>one bilinear tap per output texel, level i-1 -&gt; level i the 1-2-1 tent, ADDITIVELY blended into level i-1</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="bloom_stage-up">up</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="gpu_bloom">gpu_bloom</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_bloom</code></pre>
 <p>The pyramid, its three pipelines, and the eleven render passes that fill it.</p>
 <p><strong>This is the type that owns the bloom's intermediate targets</strong>, and the narrowness of that ownership is the design, not a limitation. Nothing outside this class needs level 3; nothing outside it knows how many levels there are; every intermediate's lifetime begins and ends inside one <code>render</code> call. A pass that knows its own intermediates should own them, and a general resource pool would be solving a problem this pass does not have. The general version — for intermediates whose lifetimes CROSS passes — is Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>'s frame graph.</p>
 <p>ELEVEN RENDER PASSES, AND WHY IT CANNOT BE FEWER ---------------------------------------------------------------------------</p>
 <p>A render pass writes ONE set of colour targets. The pyramid has six levels written at six different sizes, so: one bright pass, five downsamples, five upsamples — <code>2n - 1</code> passes for <code>n</code> levels. There is no way to write two differently-sized targets from one pass, and there is no way to read a texture in the same pass that writes it.</p>
 <p>That second constraint is the more interesting one, because it is what forces the ping-pong structure every post-processing chain has. A fragment shader sampling a texel OTHER than its own has no defined ordering against the writes happening around it — it is a read-after-write hazard with no synchronisation available inside a pass — so SDL_GPU (like every API under it) forbids binding a texture as both input and output. The bloom escapes needing a ping-pong pair only because every stage reads one level and writes a DIFFERENT one.</p>
 <p>The cost is real and worth carrying forward: at eleven passes the bloom issues more render passes than the entire rest of this engine's frame. Each one is a begin/end pair, a pipeline bind, a sampler bind and a uniform push, for a draw of three vertices. <code>verify_613</code> §F counts them.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom">gpu_bloom()= <span class="api-k">default</span></span>
 <span id="gpu_bloom-not-gpu_bloom">~<a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom-2"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-gpu_bloom-2">gpu_bloom(<span class="api-k">const</span> gpu_bloom&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_bloom-op-eq"><a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_bloom">gpu_bloom</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,
@@ -141,7 +141,7 @@
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_bloom-pass_count"><span class="api-k">int</span> pass_count() <span class="api-k">const</span></span></code></pre><div class="api-doc"><p>How many render passes <code>render</code> will record: <code>2n - 1</code>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="gpu_post_stack">gpu_post_stack</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> gpu_post_stack</code></pre>
 <p>The HDR target, the bloom and the resolve, owned together and run in order.</p>
 <p>**This is the answer to the second question <code>gpu_post.hpp</code> deferred** — who owns what, and who knows the order — and it is deliberately the SMALL answer.</p>
 <p>What it owns is exactly what crosses BETWEEN stages: the float scene target that the scene pass writes and both later stages read, and the 1x1 black texture that stands in for a bloom when there is none. What it does not own is anything internal to a stage — the pyramid belongs to <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom</code></a>, because <a href="gfx-gpu_post.html#gpu_bloom"><code>gpu_bloom</code></a> is the only thing that can know its lifetimes.</p>
@@ -149,9 +149,9 @@
 <p>WHAT THIS TYPE CANNOT DO, STATED PLAINLY ---------------------------------------------------------------------------</p>
 <p>You cannot insert a stage without editing it. There is no list, no registry, no <code>add_stage</code>, and no way for a stage to declare what it reads and writes so that something else can work out the lifetimes. With two stages that is the right shape — a registry with two entries is an architecture pretending to be a feature, which is the mistake Lesson <a href="../lessons/06-05-material-system.html">6.5</a> spent a section arguing against and 6.12 declined to make with one stage.</p>
 <p>It stops being the right shape somewhere around four or five stages, when the intermediates start outliving the stage that produced them and two stages want targets of the same size at different times. That is the frame graph, and it is Lesson <a href="../lessons/06-17-frame-graph.html">6.17</a>.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>()= <span class="api-k">default</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack">gpu_post_stack()= <span class="api-k">default</span></span>
 <span id="gpu_post_stack-not-gpu_post_stack">~<a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>()</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack-2"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp;)= <span class="api-k">delete</span></span>
+<div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-gpu_post_stack-2">gpu_post_stack(<span class="api-k">const</span> gpu_post_stack&amp;)= <span class="api-k">delete</span></span>
 <span id="gpu_post_stack-op-eq"><a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="gfx-gpu_post.html#gpu_post_stack">gpu_post_stack</a>&amp;)= <span class="api-k">delete</span></span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="gpu_post_stack-create"><span class="api-k">bool</span> create(
     <span class="api-k">const</span> <a href="gfx-gpu_device.html#gpu_device">gpu_device</a>&amp; dev,

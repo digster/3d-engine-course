@@ -63,7 +63,7 @@
 <h2 id="part-1">Solver scratch shared by every constraint</h2>
 
 <section class="api-i"><h3 id="pseudo_velocity">pseudo_velocity</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> pseudo_velocity</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A body's shadow velocity: it moves positions and nothing else.</strong></p>
 <p>Moved here from <code>solver.hpp</code> in Lesson <a href="../lessons/08-11-constraints-and-joints.html">8.11</a>, unchanged, because joints need it and joints sit below the solver loop rather than inside it. 8.10's doc comment still holds word for word: the position pass solves exactly the same linear system as the velocity pass, against <em>this</em> instead of <a href="phys-rigid_body.html#rigid_body"><code>rigid_body::state.velocity</code></a>, and at the end of the step <a href="phys-solver.html#apply_pseudo_velocity"><code>apply_pseudo_velocity</code></a> moves the body by it and throws it away. Nothing here survives into the next step, which is why split impulse adds no energy and Baumgarte does — <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §7 measured <strong>1.14006 m/s</strong> of departure against <strong>0.00000</strong>. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §6 finds the same asymmetry on a dislocated joint (0.35 J of spin left in a limb against exactly zero), and then finds it cutting the other way on a joint that is turning.</p>
 <p>8.10 predicted this move in the same comment ("8.11's joints will want the same array and will get it for free"). They do.</p>
@@ -73,11 +73,11 @@
 <h2 id="part-2">One row</h2>
 
 <section class="api-i"><h3 id="k_unbounded">k_unbounded</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="phys-constraint.html#k_unbounded">k_unbounded</a> = std::numeric_limits&lt;<span class="api-k">float</span>&gt;::infinity()</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> k_unbounded = std::numeric_limits&lt;<span class="api-k">float</span>&gt;::infinity()</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A bound on an accumulated impulse that means "none".</p>
 </section>
 <section class="api-i"><h3 id="jacobian_row">jacobian_row</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#jacobian_row">jacobian_row</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> jacobian_row</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One scalar constraint, prepared: a Jacobian row, its effective mass, and what it is allowed to do.</strong></p>
 <p>The general form of 8.9's <a href="phys-solver.html#contact_constraint"><code>contact_constraint</code></a>, and a more expensive one in memory: twelve Jacobian entries, six more for <code>M⁻¹Jᵀ</code>'s angular halves, and seven scalars — <strong>108 bytes</strong> against a contact point's 76. It buys that back in time: <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §3 measures a normal solve at <strong>8.75 ns</strong> a point per sweep as a row against <strong>11.95</strong> hand-written, because the row applies its impulse with four scaled adds where 8.9 does two cross products and two matrix products.</p>
 <p>**The four halves are stored separately rather than as a <code>float[12]</code>** because every one of them is a <a href="math-vec3.html#vec3"><code>vec3</code></a> quantity with a meaning: the linear halves are directions (a contact normal, a rope's line), the angular halves are <code>r × direction</code> for a point row or a bare axis for an angular one, and every operation on a row is four <a href="math-vec2.html#dot"><code>dot</code></a>s or four scaled adds — never a twelve-long loop that would hide which half is which.</p>
@@ -100,20 +100,20 @@
 <div class="api-m"><pre class="api-sig"><code><span id="jacobian_row-component">std::uint8_t component = 0</span></code></pre><div class="api-doc"><p>Which component, for the roles that have several (a point row's axis, a perpendicular row's index).</p></div></div>
 </section>
 <section class="api-i"><h3 id="point_row">point_row</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#jacobian_row">jacobian_row</a> <a href="phys-constraint.html#point_row">point_row</a>(<a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>, <a href="math-vec3.html#vec3">vec3</a> r_a, <a href="math-vec3.html#vec3">vec3</a> r_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#jacobian_row">jacobian_row</a> point_row(<a href="math-vec3.html#vec3">vec3</a> <a href="math-vec4.html#direction">direction</a>, <a href="math-vec3.html#vec3">vec3</a> r_a, <a href="math-vec3.html#vec3">vec3</a> r_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The row that constrains two material points along one direction.</strong></p>
 <pre class="api-as-is"><code>J = [ −d,  −(r_a × d),  d,  r_b × d ]</code></pre>
 <p><code>J·V</code> is then <code>d · ((v_b + w_b × r_b) − (v_a + w_a × r_a))</code>, which is 8.9's relative contact velocity along <code>d</code> — because <code>(r × d)·w = d·(w × r)</code> by the scalar triple product, the same rearrangement <a href="../lessons/08-09-impulse-response.html">8.9</a> §4 used on the effective mass. With <code>d</code> the contact normal this IS a contact normal row; with <code>d</code> along a rope it is the rope; with <code>d</code> each of x, y and z in turn it is a ball-socket written as three rows. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §3.</p>
 <p>The bounds, target and bias are left at their defaults; call <a href="phys-constraint.html#prepare_row"><code>prepare_row</code></a> to fill in the mass.</p>
 </section>
 <section class="api-i"><h3 id="angular_row">angular_row</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#jacobian_row">jacobian_row</a> <a href="phys-constraint.html#angular_row">angular_row</a>(<a href="math-vec3.html#vec3">vec3</a> axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#jacobian_row">jacobian_row</a> angular_row(<a href="math-vec3.html#vec3">vec3</a> axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The row that constrains the relative angular velocity about one axis.</strong></p>
 <pre class="api-as-is"><code>J = [ 0,  −axis,  0,  axis ]</code></pre>
 <p><code>J·V = axis · (w_b − w_a)</code>. The hinge's two perpendicular rows, its limit and its motor are all this, with different axes and different bounds.</p>
 </section>
 <section class="api-i"><h3 id="prepare_row">prepare_row</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-constraint.html#prepare_row">prepare_row</a>(
+<pre class="api-sig"><code><span class="api-k">void</span> prepare_row(
     <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row,
     <span class="api-k">float</span> inv_mass_a,
     <span class="api-k">const</span> <a href="math-mat3.html#mat3">mat3</a>&amp; inv_inertia_a,
@@ -125,11 +125,11 @@
 <p>Four non-negative terms for a positive semi-definite <code>I⁻¹</code>, which is 8.9's proof that the division is safe, now true of every row rather than only of contacts.</p>
 </section>
 <section class="api-i"><h3 id="row_velocity">row_velocity</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#row_velocity">row_velocity</a>(<span class="api-k">const</span> <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row, <a href="math-vec3.html#vec3">vec3</a> v_a, <a href="math-vec3.html#vec3">vec3</a> w_a, <a href="math-vec3.html#vec3">vec3</a> v_b, <a href="math-vec3.html#vec3">vec3</a> w_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> row_velocity(<span class="api-k">const</span> <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row, <a href="math-vec3.html#vec3">vec3</a> v_a, <a href="math-vec3.html#vec3">vec3</a> w_a, <a href="math-vec3.html#vec3">vec3</a> v_b, <a href="math-vec3.html#vec3">vec3</a> w_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><code>J · V</code>. Four dot products.</p>
 </section>
 <section class="api-i"><h3 id="solve_row">solve_row</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#solve_row">solve_row</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> solve_row(
     <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row,
     <span class="api-k">float</span> inv_mass_a,
     <span class="api-k">float</span> inv_mass_b,
@@ -147,7 +147,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>**It takes four <code>vec3&amp;</code> and no bodies**, deliberately: the velocity pass hands it a body's real velocities and the position pass hands it the pseudo ones, and a row cannot tell which it has — 8.10's <a href="phys-solver.html#solve_positions"><code>solve_positions</code></a>, finished.</p>
 </section>
 <section class="api-i"><h3 id="solve_row_position">solve_row_position</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#solve_row_position">solve_row_position</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> solve_row_position(
     <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row,
     <span class="api-k">float</span> inv_mass_a,
     <span class="api-k">float</span> inv_mass_b,
@@ -156,7 +156,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>The same, against the position pass's accumulator and pseudo velocities, with <code>row.bias</code> as the target. Separate from <a href="phys-constraint.html#solve_row"><code>solve_row</code></a> only because it reads and writes a different accumulator.</p>
 </section>
 <section class="api-i"><h3 id="solve_row_position_to">solve_row_position_to</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#solve_row_position_to">solve_row_position_to</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> solve_row_position_to(
     <a href="phys-constraint.html#jacobian_row">jacobian_row</a>&amp; row,
     <span class="api-k">float</span> goal,
     <span class="api-k">float</span> inv_mass_a,
@@ -168,7 +168,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <h2 id="part-3">Joints</h2>
 
 <section class="api-i"><h3 id="joint_kind">joint_kind</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-constraint.html#joint_kind">joint_kind</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> joint_kind : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What a joint allows.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_kind-distance">distance</span></code></pre><div class="api-doc"><p><strong>A rod or a rope</strong>: the distance between two anchor points stays within <code>[min_length, max_length]</code>.</p>
 <p>ONE row along the line between the anchors, and the same <a href="phys-constraint.html#point_row"><code>point_row</code></a> a contact normal is. With the two lengths equal it is a rigid rod — a bilateral row, <code>(−∞, ∞)</code>. With <code>min_length</code> zero it is a ROPE — a row that may only pull — which is a contact turned inside out: a contact forbids the separation going below zero, a rope forbids the distance going above its length. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §4 swings a bob up past the horizontal and measures the rope letting go at exactly the height a rod's row changes sign from tension to compression — two instruments, one fact.</p></div></div>
@@ -183,7 +183,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p><code>&quot;distance&quot;</code>, <code>&quot;ball-socket&quot;</code>, <code>&quot;hinge&quot;</code>.</p>
 </section>
 <section class="api-i"><h3 id="joint_limit">joint_limit</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_limit">joint_limit</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_limit</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>An angular range a hinge may turn through, radians, measured from the pose the joint was created in.</p>
 <p>Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>: on a ball-socket the same struct is the TWIST range — how far <code>b</code> may turn about its own axis — and it is measured by the same function, <a href="phys-constraint.html#hinge_angle"><code>hinge_angle</code></a>, because a hinge's angle IS the twist of a swing–twist split whose swing the hinge's alignment rows hold at zero.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_limit-enabled"><span class="api-k">bool</span> enabled = <span class="api-k">false</span></span></code></pre></div>
@@ -191,7 +191,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_limit-upper"><span class="api-k">float</span> upper = 0.0f</span></code></pre><div class="api-doc"><p>Radians, <code>&gt;= lower</code>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="joint_cone">joint_cone</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_cone">joint_cone</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_cone</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>**A swing cone: the largest angle <code>b</code>'s axis may make with the cone's axis on <code>a</code>.** Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p>
 <p>One number, the cone's half-angle, because the swing is one number: the angle between two unit vectors, <code>atan2(|a1 × b1|, a1 · b1)</code>. Round, not elliptical — a shoulder's real range is wider forward than back, and the engine's answer is to TILT the cone's axis into the middle of the range (<a href="phys-constraint.html#make_cone_twist"><code>make_cone_twist</code></a>'s <code>world_cone_axis</code>) rather than to give the cone two radii, which would make the row's direction depend on where round the ellipse the limb is. The elliptical cone is 8.12's exercise 2.</p>
 <p>Keep it well under 180°: the twist is undefined at a swing of exactly 180° (the only singularity a swing–twist split has), and the twist rows are skipped within a whisker of it.</p>
@@ -199,7 +199,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_cone-swing"><span class="api-k">float</span> swing = 0.0f</span></code></pre><div class="api-doc"><p>Radians, the cone's half-angle, in (0, π).</p></div></div>
 </section>
 <section class="api-i"><h3 id="joint_motor">joint_motor</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_motor">joint_motor</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_motor</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A hinge motor: drive the relative angular speed about the axis toward <code>speed</code>, using at most <code>max_torque</code>.</p>
 <p><strong>A motor is a row with a non-zero target and a symmetric clamp</strong>, and the clamp is what makes it a motor rather than a hinge welded to a spinning frame: <code>max_torque × h</code> is the largest impulse it may apply in a step, so a load heavier than it can lift simply stalls — <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §11 bisects the stall torque of an arm at 9.8100 N·m against <code>m·g·d</code> = 9.8100 — and with a target of ZERO the row is Coulomb friction in the hinge, which is what 8.9's friction rows were all along.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_motor-enabled"><span class="api-k">bool</span> enabled = <span class="api-k">false</span></span></code></pre></div>
@@ -235,11 +235,11 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>A scalar along <a href="gfx-frustum.html#normalised"><code>normalised(a1 × b1)</code></a> — the axis the swing is measured about — and <a href="../lessons/08-10-sequential-impulses.html">8.10</a> §4's rule asks whether that frame can rotate out from under it. It cannot jump: it is fixed by where the two bones point, not re-chosen from a world vector, so it turns exactly as smoothly as the limb does. It is undefined only on the cone's axis, where the limb is as far from the limit as it can be and this is zero.</p></div></div>
 </section>
 <section class="api-i"><h3 id="make_ball_socket">make_ball_socket</h3>
-<pre class="api-sig"><code>joint <a href="phys-constraint.html#make_ball_socket">make_ball_socket</a>(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> world_anchor)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code>joint make_ball_socket(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> world_anchor)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A ball-socket holding <code>a</code> and <code>b</code> together at <code>world_anchor</code>, as they stand.</p>
 </section>
 <section class="api-i"><h3 id="make_hinge">make_hinge</h3>
-<pre class="api-sig"><code>joint <a href="phys-constraint.html#make_hinge">make_hinge</a>(
+<pre class="api-sig"><code>joint make_hinge(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="math-vec3.html#vec3">vec3</a> world_anchor,
@@ -247,7 +247,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>A hinge at <code>world_anchor</code> about <code>world_axis</code>, as the bodies stand. The hinge angle reads zero in this pose. <code>world_axis</code> need not be unit length.</p>
 </section>
 <section class="api-i"><h3 id="make_cone_twist">make_cone_twist</h3>
-<pre class="api-sig"><code>joint <a href="phys-constraint.html#make_cone_twist">make_cone_twist</a>(
+<pre class="api-sig"><code>joint make_cone_twist(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="math-vec3.html#vec3">vec3</a> world_anchor,
@@ -258,11 +258,11 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>Both limits start disabled; set <code>cone</code> and <code>limit</code> on the result. The swing at this pose is the angle between the two axes, and the twist is zero.</p>
 </section>
 <section class="api-i"><h3 id="make_rod">make_rod</h3>
-<pre class="api-sig"><code>joint <a href="phys-constraint.html#make_rod">make_rod</a>(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> anchor_a, <a href="math-vec3.html#vec3">vec3</a> anchor_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code>joint make_rod(<span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="math-vec3.html#vec3">vec3</a> anchor_a, <a href="math-vec3.html#vec3">vec3</a> anchor_b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>A rigid rod between <code>anchor_a</code> on <code>a</code> and <code>anchor_b</code> on <code>b</code>, both given in world space, at the length they are apart now.</p>
 </section>
 <section class="api-i"><h3 id="make_rope">make_rope</h3>
-<pre class="api-sig"><code>joint <a href="phys-constraint.html#make_rope">make_rope</a>(
+<pre class="api-sig"><code>joint make_rope(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <a href="math-vec3.html#vec3">vec3</a> anchor_a,
@@ -271,7 +271,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>A rope between the two world-space anchors that may not exceed <code>max_length</code>, and may be as short as it likes.</p>
 </section>
 <section class="api-i"><h3 id="hinge_angle">hinge_angle</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#hinge_angle">hinge_angle</a>(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> hinge_angle(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The hinge angle, radians, in (−π, π]</strong>: how far <code>b</code> has turned about the hinge axis, relative to <code>a</code>, since the pose the joint was authored in.</p>
 <p>The TWIST part of a swing–twist split of the relative rotation — 7.4's quaternion read in the one way that ignores how far the axes have drifted apart:</p>
 <pre class="api-as-is"><code>q = conjugate(q_a) · q_b · conjugate(rest)          (a&#x27;s frame)
@@ -280,7 +280,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>: on a ball-socket this is the TWIST, and the sentence above stops being true. It holds on a hinge because the alignment rows keep the swing at zero; with a swing of φ the rate is <code>(w_b − w_a) · (a1 + b1) / (1 + a1·b1)</code> — see <a href="phys-constraint.html#split_swing_twist"><code>split_swing_twist</code></a> — and the twist rows use that.</p>
 </section>
 <section class="api-i"><h3 id="swing_twist">swing_twist</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#swing_twist">swing_twist</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> swing_twist</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A rotation, split into a swing and a twist</strong>: <code>q = swing * twist</code>. Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p>
 <p><code>twist</code> turns about <code>axis</code> and <code>swing</code> about an axis perpendicular to it, so applied to <code>axis</code> the twist does nothing and the swing does everything: <a href="math-quat.html#rotate"><code>rotate(q, axis) == rotate(swing, axis)</code></a>. The swing is therefore the SMALLEST rotation that carries <code>axis</code> to where <code>q</code> sends it — which 7.4's mirrors build directly as <a href="math-complex.html#rotor_from_mirrors"><code>rotor_from_mirrors(axis, h)</code></a> with <code>h</code> the half-way vector, and that form is the one <a href="../lessons/08-12-ragdolls.html">8.12</a> §5 differentiates.</p>
 <p>Computed by projection: the twist is <code>q</code> with the part of <code>q.v</code> perpendicular to <code>axis</code> deleted, renormalised; the swing is what is left. Both come back with <code>w &gt;= 0</code>.</p>
@@ -289,29 +289,29 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <span id="swing_twist-twist"><a href="math-quat.html#quat">quat</a> twist{}</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="split_swing_twist">split_swing_twist</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#swing_twist">swing_twist</a> <a href="phys-constraint.html#split_swing_twist">split_swing_twist</a>(<a href="math-quat.html#quat">quat</a> q, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#swing_twist">swing_twist</a> split_swing_twist(<a href="math-quat.html#quat">quat</a> q, <a href="math-vec3.html#vec3">vec3</a> unit_axis)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Split <code>q</code> into a swing and a twist about <code>unit_axis</code>.</p>
 </section>
 <section class="api-i"><h3 id="swing_angle">swing_angle</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#swing_angle">swing_angle</a>(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> swing_angle(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The swing angle, radians, in [0, π]</strong>: the angle between the cone's axis as <code>a</code> carries it and the twist axis as <code>b</code> carries it. Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p>
 <p><code>atan2(|a1 × b1|, a1 · b1)</code>, for 8.7's reason — <code>acos</code> has a 0.036° floor on float unit vectors — and it is exactly the angle of <a href="phys-constraint.html#split_swing_twist"><code>split_swing_twist</code></a>'s swing. Its rate of change is <code>(w_b − w_a) · normalised(a1 × b1)</code>, with no correction factor, which is why the cone row is the easy one.</p>
 </section>
 <section class="api-i"><h3 id="joint_error">joint_error</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_error">joint_error</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_error</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>How far a joint is from satisfied, right now. Instrumentation.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_error-linear"><span class="api-k">float</span> linear = 0.0f</span></code></pre><div class="api-doc"><p>Metres. The anchor gap for a ball-socket or hinge; for a distance joint, how far outside <code>[min_length, max_length]</code> the anchors are.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_error-angular"><span class="api-k">float</span> angular = 0.0f</span></code></pre><div class="api-doc"><p>Radians. The angle between the two hinge axes, plus any violation of an enabled limit. Zero for the other kinds.</p>
 <p>Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>: for a ball-socket, how far outside its cone and its twist range it is — zero when neither is enabled, as it was.</p></div></div>
 </section>
 <section class="api-i"><h3 id="measure_joint">measure_joint</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#joint_error">joint_error</a> <a href="phys-constraint.html#measure_joint">measure_joint</a>(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#joint_error">joint_error</a> measure_joint(<span class="api-k">const</span> joint&amp; j, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Measure a joint against the bodies as they stand.</p>
 </section>
 <h2 id="part-4">Configuration</h2>
 
 <section class="api-i"><h3 id="joint_config">joint_config</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_config">joint_config</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_config</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>Joint-specific knobs. Every default is something 8.11 measured.</p>
 <p>The position correction a joint uses is the SOLVER's — <a href="phys-solver.html#solver_config"><code>solver_config:: correction</code></a> — and that is a decision <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §6 made with the evidence in both directions. Split impulse adds no energy to anything, and costs every turning joint <a href="phys-constraint.html#projection_loss_per_step"><code>projection_loss_per_step</code></a>: a 90-degree pendulum keeps 75.4% of its energy per period at 60 Hz. Baumgarte keeps 92.0% of it, and leaves 0.35 J of spin in a limb spawned 0.2 m out of its socket. A game survives a joint that loses energy — it reads as damping — and does not survive one that makes still things move, so the default stays split impulse, and letting joints choose separately is §18's exercise.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_config-block_solve"><span class="api-k">bool</span> block_solve = <span class="api-k">true</span></span></code></pre><div class="api-doc"><p><strong>Solve a joint's coupled equality rows together rather than one at a time.</strong> The point constraint as one 3x3 block, the hinge's two perpendicular rows as one 2x2 block.</p>
@@ -326,22 +326,22 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <h2 id="part-5">A prepared joint</h2>
 
 <section class="api-i"><h3 id="k_max_joint_rows">k_max_joint_rows</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> <a href="phys-constraint.html#k_max_joint_rows">k_max_joint_rows</a> = 8</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">int</span> k_max_joint_rows = 8</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>The most rows one joint can produce: a hinge's three point rows, two perpendicular rows, two limit rows and a motor.</p>
 <p>Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a> did not need it to grow: a ball-socket with a cone and a twist range is at most three point rows, one swing row and two twist rows — six.</p>
 </section>
 <section class="api-i"><h3 id="row_role">row_role</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="phys-constraint.html#row_role">row_role</a> : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> row_role : std::uint8_t</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What each prepared row feeds back into, for warm starting.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="row_role-point"><a href="math-vec4.html#point">point</a></span></code></pre><div class="api-doc"><p>One of the three point rows; <code>component</code> is the axis.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="row_role-perpendicular"><a href="math-vec2.html#perpendicular">perpendicular</a></span></code></pre><div class="api-doc"><p>One of the hinge's two alignment rows; <code>component</code> 0 or 1.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="row_role-point">point</span></code></pre><div class="api-doc"><p>One of the three point rows; <code>component</code> is the axis.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="row_role-perpendicular">perpendicular</span></code></pre><div class="api-doc"><p>One of the hinge's two alignment rows; <code>component</code> 0 or 1.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="row_role-limit_lower">limit_lower</span></code></pre><div class="api-doc"><p>The lower end of a limit or a length range; a rod's row.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="row_role-limit_upper">limit_upper</span></code></pre><div class="api-doc"><p>The upper end.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="row_role-motor">motor</span></code></pre><div class="api-doc"><p>The motor.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="row_role-swing">swing</span></code></pre><div class="api-doc"><p>A ball-socket's swing cone. Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="joint_batch">joint_batch</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_batch">joint_batch</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_batch</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>One joint, with everything the solve needs computed once.</p>
 <p>The shape of 8.9's <a href="phys-solver.html#contact_batch"><code>contact_batch</code></a>, for the same reason: the orientations do not change during a solve, so the world inverse inertia tensors, the lever arms, the world axes and every effective mass are constant across iterations and are hoisted here.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-kind"><a href="phys-constraint.html#joint_kind">joint_kind</a> kind = joint_kind::ball_socket</span></code></pre></div>
@@ -354,7 +354,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-axis"><a href="math-vec3.html#vec3">vec3</a> axis{}</span></code></pre><div class="api-doc"><p>The hinge axis in world space, as body <code>a</code> carries it.</p></div></div>
 <h4>the point block (ball-socket, hinge)</h4>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_block"><span class="api-k">bool</span> point_block = <span class="api-k">false</span></span></code></pre><div class="api-doc"><p>Solve the point constraint as one 3x3 block. False when the joint has no point constraint, or when <a href="phys-constraint.html#joint_config"><code>joint_config::block_solve</code></a> is off and the three rows are in <code>rows</code> instead.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_mass"><a href="math-mat3.html#mat3">mat3</a> <a href="phys-inertia.html#point_mass">point_mass</a>{}</span></code></pre><div class="api-doc"><p><code>(J M⁻¹ Jᵀ)⁻¹</code> for the three point rows together: the 3x3 generalisation of the effective mass, and a genuine matrix — its off-diagonal entries are the coupling a row-by-row solve has to iterate away.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_mass"><a href="math-mat3.html#mat3">mat3</a> point_mass{}</span></code></pre><div class="api-doc"><p><code>(J M⁻¹ Jᵀ)⁻¹</code> for the three point rows together: the 3x3 generalisation of the effective mass, and a genuine matrix — its off-diagonal entries are the coupling a row-by-row solve has to iterate away.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_error"><a href="math-vec3.html#vec3">vec3</a> point_error{}</span></code></pre><div class="api-doc"><p><code>C = p_b − p_a</code>, world space, metres.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_bias"><a href="math-vec3.html#vec3">vec3</a> point_bias{}</span></code></pre><div class="api-doc"><p><code>−β·C/h</code>, clamped in length. The block's bias.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-point_impulse"><a href="math-vec3.html#vec3">vec3</a> point_impulse{}</span>
@@ -376,14 +376,14 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_batch-swing"><span class="api-k">float</span> swing = 0.0f</span></code></pre><div class="api-doc"><p>The swing angle at prepare time, radians, for a ball-socket with a cone or a twist range; zero otherwise. Instrumentation. Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a>.</p></div></div>
 </section>
 <section class="api-i"><h3 id="joint_report">joint_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="phys-constraint.html#joint_report">joint_report</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">struct</span> joint_report</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>What one visit to one joint did. Instrumentation, in 3.10's shape.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_report-max_residual"><span class="api-k">float</span> max_residual = 0.0f</span></code></pre><div class="api-doc"><p>The worst <code>|J·V − target|</code> over the equality rows (and the blocks, component by component) after this visit, m/s or rad/s.</p>
 <p><strong>Zero to float precision for a single joint solved as a block</strong> (<a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §7: 5.9e-07 of the violation, worst of a thousand), and not zero for the same joint solved as rows (up to 0.92 of it) — that difference is the whole of §7.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="joint_report-impulse"><span class="api-k">float</span> impulse = 0.0f</span></code></pre><div class="api-doc"><p>Total magnitude of impulse applied this visit.</p></div></div>
 </section>
 <section class="api-i"><h3 id="prepare_joint">prepare_joint</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#joint_batch">joint_batch</a> <a href="phys-constraint.html#prepare_joint">prepare_joint</a>(
+<pre class="api-sig"><code><a href="phys-constraint.html#joint_batch">joint_batch</a> prepare_joint(
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a,
     <span class="api-k">const</span> <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b,
     <span class="api-k">const</span> joint&amp; j,
@@ -393,16 +393,16 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p>Reads the bodies and does not write them. Takes <code>h</code> where <a href="phys-solver.html#prepare_contacts"><code>prepare_contacts</code></a> did not, because two things here depend on the step: the bias <code>−β·C/h</code>, and a speculative limit's target <code>−C/h</code> — "arrive, but not faster than this step allows" has a step in it.</p>
 </section>
 <section class="api-i"><h3 id="warm_start_joint">warm_start_joint</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="phys-constraint.html#warm_start_joint">warm_start_joint</a>(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">const</span> <a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">void</span> warm_start_joint(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <span class="api-k">const</span> <a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>Apply the impulses the batch inherited, once per step.</strong> The joint version of <a href="phys-solver.html#warm_start_contacts"><code>warm_start_contacts</code></a>, and for the same reason not inside <a href="phys-constraint.html#solve_joint"><code>solve_joint</code></a>: 8.9 applied a contact's warm start once per ITERATION in its first draft and slid a crate 810 mm down a slope it should have gripped.</p>
 </section>
 <section class="api-i"><h3 id="solve_joint">solve_joint</h3>
-<pre class="api-sig"><code><a href="phys-constraint.html#joint_report">joint_report</a> <a href="phys-constraint.html#solve_joint">solve_joint</a>(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch, <span class="api-k">bool</span> use_bias)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><a href="phys-constraint.html#joint_report">joint_report</a> solve_joint(<a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; a, <a href="phys-rigid_body.html#rigid_body">rigid_body</a>&amp; b, <a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch, <span class="api-k">bool</span> use_bias)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>One visit to one joint: every row, in order, then the blocks.</strong></p>
 <p><code>use_bias</code> adds each row's position-correction bias to its target, which is what <a href="phys-solver.html#position_correction"><code>position_correction::baumgarte</code></a> means; the solver passes false under the other two corrections.</p>
 </section>
 <section class="api-i"><h3 id="solve_joint_positions">solve_joint_positions</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#solve_joint_positions">solve_joint_positions</a>(<a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch, <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pa, <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pb)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> solve_joint_positions(<a href="phys-constraint.html#joint_batch">joint_batch</a>&amp; batch, <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pa, <a href="phys-constraint.html#pseudo_velocity">pseudo_velocity</a>&amp; pb)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>One visit of the position pass, in pseudo-velocity space, under split impulse. No motor — a position correction only repairs error that already exists.</p>
 <p><strong>Lesson <a href="../lessons/08-12-ragdolls.html">8.12</a> corrected the other half of that sentence.</strong> It used to say "and no speculative target", and the code solved a one-sided row that was not violated against a target of zero — which made the far stop of every two-ended limit cancel every correction of the near one, so under split impulse a violated hinge limit was never repaired at all. A satisfied one-sided row now gets its speculative target, <code>−C/h</code>: a correction may carry the joint up to the far stop and no further. <a href="../lessons/08-12-ragdolls.html">8.12</a> §7.</p>
 <p>Returns the largest remaining error in the batch, metres.</p>
@@ -415,7 +415,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <h2 id="part-6">Which pairs a joint excuses from colliding</h2>
 
 <section class="api-i"><h3 id="collision_filter">collision_filter</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="phys-constraint.html#collision_filter">collision_filter</a></code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">class</span> collision_filter</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>A sorted set of body pairs that must not produce contacts.</strong></p>
 <p>The narrow phase is the caller's, so the caller has to skip the pairs a joint connects — <code>joint::collide_connected</code> is false by default and a chain whose adjacent links collide spends every step fighting itself. A sorted vector of 8.7's <a href="phys-manifold.html#pair_key"><code>pair_key</code></a>s, and a binary search per broadphase pair: the same "rebuild each frame, query in log time" shape as 8.7's cache, without the hash, because the set is small and changes only when a joint is added or removed.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="collision_filter-clear"><span class="api-k">void</span> clear()</span></code></pre></div>
@@ -427,7 +427,7 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <h2 id="part-7">Closed forms, for checking simulations against</h2>
 
 <section class="api-i"><h3 id="pendulum_period">pendulum_period</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#pendulum_period">pendulum_period</a>(
+<pre class="api-sig"><code><span class="api-k">float</span> pendulum_period(
     <span class="api-k">float</span> inertia_about_pivot,
     <span class="api-k">float</span> mass,
     <span class="api-k">float</span> gravity,
@@ -436,28 +436,28 @@ apply    (total − impulse) along M⁻¹Jᵀ</code></pre>
 <p><code>I_pivot</code> is the moment of inertia about the pivot axis — which is 8.3's parallel-axis theorem, <code>I_cm + m·d²</code>, and is the reason a swinging crate and a swinging ball on the same length of rod keep different time. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §8 hears the difference: a 1 m box swings at 1.645967 s against 1.646241 predicted at its 2-degree amplitude, and a point mass would be 13.8% short.</p>
 </section>
 <section class="api-i"><h3 id="pendulum_period_at">pendulum_period_at</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#pendulum_period_at">pendulum_period_at</a>(<span class="api-k">float</span> small_amplitude_period, <span class="api-k">float</span> amplitude_radians)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> pendulum_period_at(<span class="api-k">float</span> small_amplitude_period, <span class="api-k">float</span> amplitude_radians)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The same pendulum's period at a finite amplitude</strong>, seconds.</p>
 <pre class="api-as-is"><code>T(θ₀) = T₀ · (2/π) · K(sin(θ₀/2))</code></pre>
 <p>with <code>K</code> the complete elliptic integral of the first kind, evaluated here by Gauss's arithmetic–geometric mean, <code>K(k) = π / (2·AGM(1, sqrt(1 − k²)))</code>. The π's cancel, and what is left is <code>T₀ / AGM(1, cos(θ₀/2))</code> — a dozen lines that converge quadratically. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §8 checks it at 3840 Hz from 10 to 120 degrees and the worst disagreement is 2.6e-03, at 120.</p>
 </section>
 <section class="api-i"><h3 id="constraint_drift_per_step">constraint_drift_per_step</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#constraint_drift_per_step">constraint_drift_per_step</a>(<span class="api-k">float</span> speed, <span class="api-k">float</span> radius, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> constraint_drift_per_step(<span class="api-k">float</span> speed, <span class="api-k">float</span> radius, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>How far a velocity-level distance constraint drifts in one step</strong>, metres: <code>sqrt(r² + (v·h)²) − r</code>.</p>
 <p>A velocity solve leaves the bob moving exactly perpendicular to the rod, and a position update moves it along that straight line — which is a tangent, not the circle. Pythagoras does the rest. For small steps it is <code>v²h²/(2r)</code>: half the centripetal acceleration times <code>h²</code>, which is how far the bob would have "fallen outward" had the rod let go for one step. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §5 measures 0.003466 m against 0.003466 on the first step of a rod spinning at 5 m/s, and the recurrence it implies — with angular momentum conserved exactly — tracks sixty steps to 1.7e-07.</p>
 </section>
 <section class="api-i"><h3 id="lever_ratio">lever_ratio</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#lever_ratio">lever_ratio</a>(<span class="api-k">float</span> inertia_about_centre, <span class="api-k">float</span> mass, <span class="api-k">float</span> pivot_to_centre)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> lever_ratio(<span class="api-k">float</span> inertia_about_centre, <span class="api-k">float</span> mass, <span class="api-k">float</span> pivot_to_centre)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The parallel-axis ratio of a body on a pin</strong>: <code>m·d² / (I_cm + m·d²)</code>, dimensionless, in [0, 1).</p>
 <p>The fraction of the body's rotational inertia about the pin that is in the lever arm — its centre orbiting the pin — rather than in its spin about itself. Zero for a wheel on its axle; 3/4 for any uniform slab hinged at its edge; approaching 1 for a small weight on a long arm. The file header lists the three things it sets. Returns zero when both inputs are zero.</p>
 </section>
 <section class="api-i"><h3 id="projection_loss_per_step">projection_loss_per_step</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#projection_loss_per_step">projection_loss_per_step</a>(<span class="api-k">float</span> lever, <span class="api-k">float</span> angular_speed, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> projection_loss_per_step(<span class="api-k">float</span> lever, <span class="api-k">float</span> angular_speed, <span class="api-k">float</span> h)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p><strong>The fraction of a joint's kinetic energy a velocity solve removes in one step</strong>: <code>ρ·(ω·h)²</code>, with <code>ω</code> the joint's angular speed and ρ <a href="phys-constraint.html#lever_ratio"><code>lever_ratio</code></a>.</p>
 <p>The price of solving a joint's velocity at the start of a step and moving the body along a straight line for the rest of it: the next solve projects out the radial velocity the turn has produced, and that radial part is <code>ω·h</code> of the orbital speed. <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §5 measures it to 0.1% on a slab spun at three pin offsets under both joint kinds. At 60 Hz it takes a quarter of a 90-degree pendulum's energy per period under split impulse — and under Baumgarte very little, because the bias velocity that holds the joint stretched puts back exactly what this removes (§6).</p>
 </section>
 <section class="api-i"><h3 id="motor_spin_up_time">motor_spin_up_time</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="phys-constraint.html#motor_spin_up_time">motor_spin_up_time</a>(<span class="api-k">float</span> inertia, <span class="api-k">float</span> speed, <span class="api-k">float</span> max_torque)</code></pre><p class="api-space">in <code>engine::phys</code></p>
+<pre class="api-sig"><code><span class="api-k">float</span> motor_spin_up_time(<span class="api-k">float</span> inertia, <span class="api-k">float</span> speed, <span class="api-k">float</span> max_torque)</code></pre><p class="api-space">in <code>engine::phys</code></p>
 <p>How long a motor of <code>max_torque</code> takes to spin <code>inertia</code> up from rest to <code>speed</code>: <code>I·ω/τ</code>, seconds. The torque clamp is saturated for the whole of the spin-up, so the applied torque is exact — and so is this, for a wheel on its axle. <strong>For anything with a lever arm it is optimistic</strong>, because the joint bleeds energy at <a href="phys-constraint.html#projection_loss_per_step"><code>projection_loss_per_step</code></a> while the motor works: <a href="../lessons/08-11-constraints-and-joints.html">8.11</a> §11 measures a door at 2.8833 s where this says 2.6733, and the ODE with the loss in it says 2.8847.</p>
 </section>
 </div>

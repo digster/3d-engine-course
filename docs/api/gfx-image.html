@@ -47,25 +47,25 @@
 <p>COLOUR SPACE IS NOT DECIDED HERE. These bytes are whatever the file stored, which for a PNG is very nearly always sRGB-encoded. Lesson <a href="../lessons/03-09-textures.html">3.9</a> established that an albedo must be LINEAR before it multiplies a quantity of light, and Lesson <a href="../lessons/04-07-textures-and-depth.html">4.7</a> hands that decode to the hardware by choosing an <code>_SRGB</code> texture format — the sampler then decodes for free, which is the thing Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s software path had to do by hand per texel.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="image_status">image_status</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-image.html#image_status">image_status</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> image_status</code></pre>
 <p>How a decode ended. <code>ok</code> is the only success.</p>
 <p>An enum and not an exception, for the reason Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a> gave and the engine core still obeys: the caller writes the branch.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="image_status-ok">ok</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="image_status-cannot_open">cannot_open</span></code></pre><div class="api-doc"><p>the file is missing or unreadable</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="image_status-bad_format">bad_format</span>
-<span id="image_status-too_large">too_large</span></code></pre><div class="api-doc"><p>present, but stb could not make sense of it beyond what we are willing to allocate at this point</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="image_status-bad_format">bad_format</span></code></pre><div class="api-doc"><p>present, but stb could not make sense of it beyond what we are willing to allocate at this point</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="image_status-too_large">too_large</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-image.html#image_status">image_status</a> s)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="image_data">image_data</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-image.html#image_data">image_data</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> image_data</code></pre>
 <p>Decoded pixels: <code>width * height</code> texels, four bytes each, row-major, top row first.</p>
 <p><strong>Top row first is the file's convention and the GPU's</strong>, and it is why this struct stores what it stores without flipping anything. Lesson <a href="../lessons/03-09-textures.html">3.9</a>'s uv flip happens at the <em>geometry</em> import, not here — the same rule as <a href="gfx-obj.html#load_obj"><code>load_obj</code></a>, which stores what the file said. A loader that quietly reorients its data is a loader whose output cannot be compared with the file it came from.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="image_data-pixels">std::vector&lt;std::uint8_t&gt; pixels</span>
-<span id="image_data-width"><span class="api-k">int</span> width = 0</span>
-<span id="image_data-height"><span class="api-k">int</span> height = 0</span></code></pre><div class="api-doc"><p>RGBA, 8 bits each, row-major</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="image_data-pixels">std::vector&lt;std::uint8_t&gt; pixels</span></code></pre><div class="api-doc"><p>RGBA, 8 bits each, row-major</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="image_data-width"><span class="api-k">int</span> width = 0</span>
+<span id="image_data-height"><span class="api-k">int</span> height = 0</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="image_data-source_channels"><span class="api-k">int</span> source_channels = 0</span></code></pre><div class="api-doc"><p>Channels the FILE contained, before stb converted to four. Diagnostic only — the pixels above are always RGBA — but worth reporting, because "why is my alpha 255 everywhere" has this as its answer.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="image_data-byte_count">std::size_t byte_count() <span class="api-k">const</span></span>
 <span id="image_data-valid"><span class="api-k">bool</span> valid() <span class="api-k">const</span></span></code></pre></div>
@@ -74,20 +74,20 @@
 <p>The same two aliases meshes got in Lesson <a href="../lessons/05-04-handles.html">5.4</a>, and it is worth noticing that adding them needed no change to <code>pool&lt;T&gt;</code> whatsoever — the container was written once, knowing nothing about geometry, and images join it by naming it.</p>
 <p>NOTE WHICH TYPE IS THE ASSET. <a href="gfx-image.html#image_data"><code>image_data</code></a> is what the FILE contained: RGBA8 rows, top row first, exactly as decoded, which is what <a href="gfx-gpu_texture.html#gpu_texture"><code>gpu_texture::create_ sampled</code></a> uploads. <a href="gfx-texture.html#texture"><code>engine::texture</code></a> (gfx/texture.hpp) is a different thing — a sampler-ready form you MAKE from an image — and keeping the two apart is the same distinction 5.5 draws everywhere: what was loaded, versus what was derived from what was loaded.</p>
 <section class="api-i"><h3 id="image_handle">image_handle</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-image.html#image_handle">image_handle</a> = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-image.html#image_data">image_data</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> image_handle = <a href="core-handle.html#handle">handle</a>&lt;<a href="gfx-image.html#image_data">image_data</a>&gt;</code></pre>
 <p>A reference to an image held in an <a href="gfx-image.html#image_pool"><code>image_pool</code></a>.</p>
 </section>
 <section class="api-i"><h3 id="image_pool">image_pool</h3>
-<pre class="api-sig"><code><span class="api-k">using</span> <a href="gfx-image.html#image_pool">image_pool</a> = pool&lt;<a href="gfx-image.html#image_data">image_data</a>&gt;</code></pre>
+<pre class="api-sig"><code><span class="api-k">using</span> image_pool = pool&lt;<a href="gfx-image.html#image_data">image_data</a>&gt;</code></pre>
 <p>Storage for images the engine owns. <a href="asset-asset_store.html#asset_store"><code>asset_store</code></a> has one.</p>
 </section>
 <section class="api-i"><h3 id="k_max_image_texels">k_max_image_texels</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t <a href="gfx-image.html#k_max_image_texels">k_max_image_texels</a> = 8192u * 8192u</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> std::size_t k_max_image_texels = 8192u * 8192u</code></pre>
 <p>The most texels we will decode in one image, and a deliberate policy rather than a technical limit.</p>
 <p>8192 x 8192 is 256 MB at four bytes a texel. Beyond that, something has gone wrong with the asset or with the path we were handed, and failing with a name beats allocating a quarter of a gigabyte and finding out later.</p>
 </section>
 <section class="api-i"><h3 id="image_report">image_report</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-image.html#image_report">image_report</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> image_report</code></pre>
 <p>Everything the decode learned, whether or not it succeeded.</p>
 <p><strong>Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a> added this, and it is a convergence rather than an invention.</strong> The engine had already grown this exact shape twice, independently: <a href="gfx-obj.html#obj_report"><code>obj_report</code></a> (<a href="../lessons/03-05-obj-loader.html">3.5</a>) and <a href="gfx-gpu_device.html#gpu_report"><code>gpu_report</code></a> (<a href="../lessons/04-02-sdl-gpu-model.html">4.2</a>) are both a status enum, plus the facts you actually want when something looks wrong, plus an <code>ok()</code>. Naming the pattern and applying it to the third case is cheaper than arguing about a fourth.</p>
 <p>A bare <a href="gfx-image.html#image_status"><code>image_status</code></a> answered "did it work". These fields answer the questions you ask next: how big is it, what did the FILE contain as against what we handed back, and how much memory did that cost.</p>
@@ -100,19 +100,19 @@
 <div class="api-m"><pre class="api-sig"><code><span id="image_report-ok"><span class="api-k">bool</span> ok() <span class="api-k">const</span></span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="load_image">load_image</h3>
-<pre class="api-sig"><code><a href="gfx-image.html#image_report">image_report</a> <a href="gfx-image.html#load_image">load_image</a>(<span class="api-k">const</span> <span class="api-k">char</span>* path, <a href="gfx-image.html#image_data">image_data</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><a href="gfx-image.html#image_report">image_report</a> load_image(<span class="api-k">const</span> <span class="api-k">char</span>* path, <a href="gfx-image.html#image_data">image_data</a>&amp; out)</code></pre>
 <p>Decode <code>path</code> into <code>out</code>.</p>
 <dl class="api-params"><dt><code>path</code></dt><dd>an absolute path, or one relative to the working directory. Use <a href="gfx-obj.html#asset_path"><code>asset_path()</code></a> (Lesson <a href="../lessons/03-05-obj-loader.html">3.5</a>) to get a file that sits beside the executable, which is where the build puts them.</dd></dl>
 <p>Returns a report rather than a bare status (Lesson <a href="../lessons/05-03-logging-and-errors.html">5.3</a>). <code>report.ok()</code> is the success test; <code>report.status</code> is what went wrong; the rest is what the file turned out to be.</p>
 <p>**On failure this function logs at ERROR on <code>log_asset</code> and returns.** That is the engine's rule, stated once here because this is the first function to follow it deliberately: <em>the failure is logged once, at the deepest point that knows why, and callers propagate silently.</em> A caller that adds its own error line produces two entries for one problem, and the second one has less information than the first.</p>
 </section>
 <section class="api-i"><h3 id="load_image-2">load_image</h3>
-<pre class="api-sig"><code><a href="gfx-image.html#image_report">image_report</a> <a href="gfx-image.html#load_image">load_image</a>(std::span&lt;<span class="api-k">const</span> std::byte&gt; file, <span class="api-k">const</span> <span class="api-k">char</span>* label, <a href="gfx-image.html#image_data">image_data</a>&amp; out)</code></pre>
+<pre class="api-sig"><code><a href="gfx-image.html#image_report">image_report</a> load_image(std::span&lt;<span class="api-k">const</span> std::byte&gt; file, <span class="api-k">const</span> <span class="api-k">char</span>* label, <a href="gfx-image.html#image_data">image_data</a>&amp; out)</code></pre>
 <p>Decode a picture that is already in memory: the bytes of a PNG or a JPEG, whoever read them. Lesson <a href="../lessons/06-19-rest-of-a-material.html">6.19</a>, for images carried inside a <code>.glb</code>. <code>label</code> is for the log.</p>
 <p>The bytes are a FILE, not pixels: nothing here takes a width. Everything the version above promises about formats and limits holds, because it is that one's second half.</p>
 </section>
 <section class="api-i"><h3 id="save_ppm">save_ppm</h3>
-<pre class="api-sig"><code><span class="api-k">bool</span> <a href="gfx-image.html#save_ppm">save_ppm</a>(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre>
+<pre class="api-sig"><code><span class="api-k">bool</span> save_ppm(<span class="api-k">const</span> <a href="gfx-framebuffer.html#framebuffer">framebuffer</a>&amp; fb, <span class="api-k">const</span> <span class="api-k">char</span>* path)</code></pre>
 <p>Write a framebuffer to <code>path</code> as a binary PPM (P6). Returns false and logs on failure.</p>
 <p>Lesson <a href="../lessons/05-02-platform-layer.html">5.2</a> promoted this out of two demos that had each hand-rolled it. PPM deserves a word of justification, because writing a PNG here would be one call to <code>stb_image_write</code> and we are choosing not to:</p>
 <p><strong>A test artifact should be trivially comparable, and PPM is.</strong> The format is a short ASCII header followed by raw RGB bytes — no compression, no filter modes, no metadata, no timestamp. Two runs that drew the same picture produce byte-identical files, so <code>cmp</code> is a valid renderer test. A PNG of the same picture may differ in bytes for reasons that have nothing to do with pixels (encoder version, filter heuristics), which makes the cheapest possible check unavailable exactly when you need it. Every <code>--shot</code> in this repository, and the golden image Lesson <a href="../lessons/05-01-the-refactor.html">5.1</a>'s refactor was verified against, is a PPM for this reason.</p>

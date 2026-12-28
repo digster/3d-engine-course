@@ -43,7 +43,7 @@
 <div class="api-about"><p>This is the engine's first real subsystem, and the first file that is not main.cpp. It exists because gameplay code asks two different questions about the same key, and answering them from raw events at every call site produces two different bugs.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="input">input</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="core-input.html#input">input</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> input</code></pre>
 <p>A frame-coherent snapshot of the keyboard and mouse.</p>
 <p>Gameplay asks two questions that sound alike and are not:</p>
 <ul><li>"Is W down <em>right now</em>?"        -&gt; key_down()     — a <strong>level</strong>: true for as long as the key is held.</li><li>"Did Space go down <em>this frame</em>?" -&gt; key_pressed() — an <strong>edge</strong>: true for exactly one frame per physical press.</li></ul>

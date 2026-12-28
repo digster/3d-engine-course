@@ -49,7 +49,7 @@
 <h2 id="part-1">The record</h2>
 
 <section class="api-i"><h3 id="particle">particle</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-particles.html#particle">particle</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> particle</code></pre>
 <p>One particle, exactly as the GPU stores it: 48 bytes, three 16-byte rows.</p>
 <pre class="api-as-is"><code>row 0   position.xyz   age      bytes  0..15
 row 1   velocity.xyz   life     bytes 16..31
@@ -65,41 +65,41 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <span id="particle-serial">Uint32 serial = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="is_alive">is_alive</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> <a href="gfx-particles.html#is_alive">is_alive</a>(<span class="api-k">const</span> <a href="gfx-particles.html#particle">particle</a>&amp; p)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">bool</span> is_alive(<span class="api-k">const</span> <a href="gfx-particles.html#particle">particle</a>&amp; p)</code></pre>
 <p>Alive means younger than its life span. Written once, used by the CPU pool, the compaction kernel's C++ twin and every harness count.</p>
 </section>
 <h2 id="part-2">Randomness</h2>
 
 <section class="api-i"><h3 id="pcg_hash">pcg_hash</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 <a href="gfx-particles.html#pcg_hash">pcg_hash</a>(Uint32 <a href="core-input.html#input">input</a>)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 pcg_hash(Uint32 <a href="core-input.html#input">input</a>)</code></pre>
 <p>PCG's output permutation as a stateless hash of 32 bits to 32 bits.</p>
 <p>From Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 9(3), 2020), whose measurements make it "a good default choice" for a one-input hash on both quality and speed: one multiply-add to advance an LCG state, then PCG's "random xorshift, multiply, xorshift" output function to destroy the LCG's low-bit patterns. The constants are from the paper's code (Nathan Reed's 2021 post on the paper prints them); <code>particles_step.comp.hlsl</code> carries the same four lines, and verify_618b §C checks that a million outputs agree bit for bit.</p>
 </section>
 <section class="api-i"><h3 id="unit_float">unit_float</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> <a href="gfx-particles.html#unit_float">unit_float</a>(Uint32 bits)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> <span class="api-k">float</span> unit_float(Uint32 bits)</code></pre>
 <p>32 random bits to a float in [0, 1), EXACTLY.</p>
 <p>The top 24 bits are an integer below 2^24, which a float represents without rounding, and multiplying by 2^−24 only changes the exponent. So this conversion has no rounding anywhere, and the CPU and the GPU produce the same float from the same bits — which is not true of the tempting <code>float(h) / 4294967295.0f</code>, whose conversion rounds 32 bits to 24 and whose division may be approximated by a GPU compiler.</p>
 </section>
 <section class="api-i"><h3 id="particle_rng">particle_rng</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-particles.html#particle_rng">particle_rng</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> particle_rng</code></pre>
 <p>A particle's private stream of random numbers: hash its name once, then hash the hash. Each <code>next()</code> is one more application of <a href="gfx-particles.html#pcg_hash"><code>pcg_hash</code></a>, so the k-th number a particle draws depends on its serial, the emitter's seed and k — and on nothing any other thread did.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="particle_rng-state">Uint32 state = 0</span></code></pre></div>
-<div class="api-m"><pre class="api-sig"><code><span id="particle_rng-particle_rng"><span class="api-k">constexpr</span> <a href="gfx-particles.html#particle_rng">particle_rng</a>(Uint32 serial, Uint32 seed)</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_rng-particle_rng"><span class="api-k">constexpr</span> particle_rng(Uint32 serial, Uint32 seed)</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="particle_rng-next"><span class="api-k">constexpr</span> <span class="api-k">float</span> next()</span></code></pre></div>
 </section>
 <h2 id="part-3">The emitter</h2>
 
 <section class="api-i"><h3 id="emitter_settings">emitter_settings</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-particles.html#emitter_settings">emitter_settings</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> emitter_settings</code></pre>
 <p>What an emitter does, in the units an artist would type.</p>
 <p>Defaults describe the demo's fountain: a 20° cone pointing up, sparks leaving at 4 to 7 m/s, living 1.5 to 3 seconds, twenty thousand a second, bouncing off the ground at y = 0.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-origin"><a href="math-vec3.html#vec3">vec3</a> origin{0.0f, 0.05f, 0.0f}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-axis"><a href="math-vec3.html#vec3">vec3</a> axis{0.0f, 1.0f, 0.0f}</span></code></pre><div class="api-doc"><p>the cone's axis; normalised by <a href="gfx-particles.html#make_step_uniforms"><code>make_step_uniforms</code></a></p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-cone"><span class="api-k">float</span> cone = 0.35f</span></code></pre><div class="api-doc"><p>half-angle, radians (about 20°)</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-speed_min"><span class="api-k">float</span> speed_min = 4.0f</span>
-<span id="emitter_settings-speed_max"><span class="api-k">float</span> speed_max = 7.0f</span></code></pre><div class="api-doc"><p>m/s</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-life_min"><span class="api-k">float</span> life_min = 1.5f</span>
-<span id="emitter_settings-life_max"><span class="api-k">float</span> life_max = 3.0f</span></code></pre><div class="api-doc"><p>seconds</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-speed_min"><span class="api-k">float</span> speed_min = 4.0f</span></code></pre><div class="api-doc"><p>m/s</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-speed_max"><span class="api-k">float</span> speed_max = 7.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-life_min"><span class="api-k">float</span> life_min = 1.5f</span></code></pre><div class="api-doc"><p>seconds</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-life_max"><span class="api-k">float</span> life_max = 3.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-rate"><span class="api-k">float</span> rate = 20000.0f</span></code></pre><div class="api-doc"><p>particles per second</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-gravity"><a href="math-vec3.html#vec3">vec3</a> gravity{0.0f, -9.81f, 0.0f}</span></code></pre><div class="api-doc"><p>m/s², y up (conventions §1)</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-drag"><span class="api-k">float</span> drag = 0.4f</span></code></pre><div class="api-doc"><p>linear drag, per second: dv/dt = −k v</p></div></div>
@@ -109,7 +109,7 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="emitter_settings-seed">Uint32 seed = 0x2545F491u</span></code></pre><div class="api-doc"><p>which fountain: same seed, same sparks</p></div></div>
 </section>
 <section class="api-i"><h3 id="emission_window">emission_window</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-particles.html#emission_window">emission_window</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> emission_window</code></pre>
 <p>Which serial numbers are born in one step, and how early in it.</p>
 <p>Births are spread uniformly through the step, the way a real emitter spreads them through time: the k-th of <code>count</code> is born <a href="gfx-particles.html#birth_age"><code>birth_age(k)</code></a> seconds before the step ends. §6 of the lesson shows the picture without this — every particle of a step born at the same instant, so a fountain comes out in shells one step apart.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="emission_window-first">Uint32 first = 0</span></code></pre><div class="api-doc"><p>serial of the first particle born this step</p></div></div>
@@ -118,7 +118,7 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="emission_window-inv_rate"><span class="api-k">float</span> inv_rate = 0.0f</span></code></pre><div class="api-doc"><p>seconds between births</p></div></div>
 </section>
 <section class="api-i"><h3 id="emission_clock">emission_clock</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-particles.html#emission_clock">emission_clock</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> emission_clock</code></pre>
 <p>The emission clock: turns a rate and a step into whole births, and keeps the fraction.</p>
 <p><strong>The fraction is the whole of its job.</strong> 20,000 a second at 60 Hz is 333.33 a step, and rounding each step to 333 loses twenty particles a second — every second, forever, as a rate that is silently 0.1% low. The clock keeps the third and pays it out every third step.</p>
 <p>A double, and not for the reason it looks like. The accumulator never holds more than one step's births plus a fraction — <code>advance</code> subtracts the whole part every time — so a float would barely drift: over an hour at 20,000 a second the two differ by ONE birth (verify_618b §D). What bounds the clock's accuracy is <code>h</code> itself: 1/60 is not a float, the nearest one is 0.0166666675, and at that step the fountain emits 20,000.001 a second in either type. The double costs eight bytes per emitter and removes the question.</p>
@@ -127,50 +127,50 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="emission_clock-reset"><span class="api-k">void</span> reset()</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="slot_of">slot_of</h3>
-<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 <a href="gfx-particles.html#slot_of">slot_of</a>(Uint32 serial, Uint32 mask)</code></pre>
+<pre class="api-sig"><code><span class="api-k">constexpr</span> Uint32 slot_of(Uint32 serial, Uint32 mask)</code></pre>
 <p>Where serial <code>s</code> lives in a pool of <code>mask + 1</code> slots: <code>s &amp; mask</code>.</p>
 <p><strong>A power of two, and the reason is the wrap.</strong> With N slots and serials counting past 2^32, <code>s % N</code> is continuous across the wrap only when N divides 2^32 — that is, when N is a power of two. Any other N puts two consecutive serials in non-consecutive slots at the wrap, and the ring's invariant ("the oldest particle is the next to be replaced") breaks once every 59 hours.</p>
 </section>
 <section class="api-i"><h3 id="birth_age">birth_age</h3>
-<pre class="api-sig"><code><span class="api-k">float</span> <a href="gfx-particles.html#birth_age">birth_age</a>(Uint32 k, <span class="api-k">float</span> carry, <span class="api-k">float</span> inv_rate, <span class="api-k">float</span> h)</code></pre>
+<pre class="api-sig"><code><span class="api-k">float</span> birth_age(Uint32 k, <span class="api-k">float</span> carry, <span class="api-k">float</span> inv_rate, <span class="api-k">float</span> h)</code></pre>
 <p>Seconds the k-th birth of a window has already lived when its step ends.</p>
 <p>The clock crosses an integer at every birth. It held <code>carry</code> when the step began, so birth k (counting from 0) happens when it reaches k + 1, which is (k + 1 − carry) / rate seconds into the step — and the particle is h minus that old at the step's end. <code>inv_rate</code> rather than a division, so both processors multiply by the same float.</p>
 </section>
 <h2 id="part-4">The step, as one uniform block</h2>
 
 <section class="api-i"><h3 id="step_uniforms">step_uniforms</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> step_uniforms</code></pre>
 <p>The compute kernel's uniform block, byte for byte. **Must match <code>cbuffer Step</code> in <code>particles_step.comp.hlsl</code>**; nine 16-byte rows.</p>
 <p>Built by <a href="gfx-particles.html#make_step_uniforms"><code>make_step_uniforms</code></a> and consumed unchanged by BOTH <a href="gfx-particles.html#step_slot"><code>step_slot</code></a> (below) and the shader. That is the rule this struct exists to enforce: the CPU reference does not recompute 1/(1 + k h), 1 − cos θ or the cone's tangent frame for itself, it reads them out of the same bytes the GPU reads. A number that is the same for every particle is computed once, here, and never sixty-five thousand times in a kernel.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-origin"><a href="math-vec3.html#vec3">vec3</a> origin{}</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-h"><span class="api-k">float</span> h = 0.0f</span></code></pre><div class="api-doc"><p>the step, seconds</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-axis"><a href="math-vec3.html#vec3">vec3</a> axis{}</span></code></pre><div class="api-doc"><p>unit</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-one_minus_cos_cone"><span class="api-k">float</span> one_minus_cos_cone = 0.0f</span></code></pre><div class="api-doc"><p>the cap's height: uniform directions need it</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-tangent"><a href="math-vec3.html#vec3">vec3</a> tangent{}</span>
-<span id="step_uniforms-speed_min"><span class="api-k">float</span> speed_min = 0.0f</span></code></pre><div class="api-doc"><p>unit, perpendicular to <code>axis</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-tangent"><a href="math-vec3.html#vec3">vec3</a> tangent{}</span></code></pre><div class="api-doc"><p>unit, perpendicular to <code>axis</code></p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-speed_min"><span class="api-k">float</span> speed_min = 0.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-bitangent"><a href="math-vec3.html#vec3">vec3</a> bitangent{}</span></code></pre><div class="api-doc"><p>axis × tangent's partner: (tangent, bitangent, axis) is orthonormal</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-speed_span"><span class="api-k">float</span> speed_span = 0.0f</span>
-<span id="step_uniforms-gravity"><a href="math-vec3.html#vec3">vec3</a> gravity{}</span></code></pre><div class="api-doc"><p>max − min</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-inv_drag_h"><span class="api-k">float</span> inv_drag_h = 1.0f</span>
-<span id="step_uniforms-life_min"><span class="api-k">float</span> life_min = 0.0f</span>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-speed_span"><span class="api-k">float</span> speed_span = 0.0f</span></code></pre><div class="api-doc"><p>max − min</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-gravity"><a href="math-vec3.html#vec3">vec3</a> gravity{}</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-inv_drag_h"><span class="api-k">float</span> inv_drag_h = 1.0f</span></code></pre><div class="api-doc"><p>1 / (1 + k h): the implicit drag factor for one step</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-life_min"><span class="api-k">float</span> life_min = 0.0f</span>
 <span id="step_uniforms-life_span"><span class="api-k">float</span> life_span = 0.0f</span>
 <span id="step_uniforms-ground"><span class="api-k">float</span> ground = 0.0f</span>
-<span id="step_uniforms-restitution"><span class="api-k">float</span> restitution = 0.0f</span></code></pre><div class="api-doc"><p>1 / (1 + k h): the implicit drag factor for one step</p></div></div>
+<span id="step_uniforms-restitution"><span class="api-k">float</span> restitution = 0.0f</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-keep"><span class="api-k">float</span> keep = 1.0f</span></code></pre><div class="api-doc"><p>1 − friction: tangential speed kept at a bounce</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-drag"><span class="api-k">float</span> drag = 0.0f</span></code></pre><div class="api-doc"><p>k, for a birth's pre-age step of its own length</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-carry"><span class="api-k">float</span> carry = 0.0f</span>
-<span id="step_uniforms-inv_rate"><span class="api-k">float</span> inv_rate = 0.0f</span></code></pre><div class="api-doc"><p>the emission window's clock fraction</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-first">Uint32 first = 0</span>
-<span id="step_uniforms-count">Uint32 count = 0</span></code></pre><div class="api-doc"><p>the emission window</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-mask">Uint32 mask = 0</span>
-<span id="step_uniforms-seed">Uint32 seed = 0</span>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-carry"><span class="api-k">float</span> carry = 0.0f</span></code></pre><div class="api-doc"><p>the emission window's clock fraction</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-inv_rate"><span class="api-k">float</span> inv_rate = 0.0f</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-first">Uint32 first = 0</span></code></pre><div class="api-doc"><p>the emission window</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-count">Uint32 count = 0</span></code></pre></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-mask">Uint32 mask = 0</span></code></pre><div class="api-doc"><p>capacity − 1</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="step_uniforms-seed">Uint32 seed = 0</span>
 <span id="step_uniforms-capacity">Uint32 capacity = 0</span>
 <span id="step_uniforms-pad0">Uint32 pad0 = 0</span>
 <span id="step_uniforms-pad1">Uint32 pad1 = 0</span>
-<span id="step_uniforms-pad2">Uint32 pad2 = 0</span></code></pre><div class="api-doc"><p>capacity − 1</p></div></div>
+<span id="step_uniforms-pad2">Uint32 pad2 = 0</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="make_step_uniforms">make_step_uniforms</h3>
-<pre class="api-sig"><code><a href="gfx-particles.html#step_uniforms">step_uniforms</a> <a href="gfx-particles.html#make_step_uniforms">make_step_uniforms</a>(
+<pre class="api-sig"><code><a href="gfx-particles.html#step_uniforms">step_uniforms</a> make_step_uniforms(
     <span class="api-k">const</span> <a href="gfx-particles.html#emitter_settings">emitter_settings</a>&amp; e,
     <span class="api-k">const</span> <a href="gfx-particles.html#emission_window">emission_window</a>&amp; w,
     <span class="api-k">float</span> h,
@@ -181,28 +181,28 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <h2 id="part-5">What one thread does</h2>
 
 <section class="api-i"><h3 id="spawn_particle">spawn_particle</h3>
-<pre class="api-sig"><code><a href="gfx-particles.html#particle">particle</a> <a href="gfx-particles.html#spawn_particle">spawn_particle</a>(Uint32 serial, <span class="api-k">float</span> age, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u)</code></pre>
+<pre class="api-sig"><code><a href="gfx-particles.html#particle">particle</a> spawn_particle(Uint32 serial, <span class="api-k">float</span> age, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u)</code></pre>
 <p>A new particle, born <code>age</code> seconds ago, named <code>serial</code>.</p>
 <p>The direction is uniform over the cone's cap — equal AREA, which is uniform in cos θ and not in θ (§5 of the lesson) — the speed and the life uniform in their ranges, and then the particle is advanced by its own age in one step, so it is where it would be had it really been born that long ago.</p>
 </section>
 <section class="api-i"><h3 id="integrate_particle">integrate_particle</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-particles.html#integrate_particle">integrate_particle</a>(<a href="gfx-particles.html#particle">particle</a>&amp; p, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u, <span class="api-k">float</span> dt, <span class="api-k">float</span> inv_drag)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> integrate_particle(<a href="gfx-particles.html#particle">particle</a>&amp; p, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u, <span class="api-k">float</span> dt, <span class="api-k">float</span> inv_drag)</code></pre>
 <p>Advance one live particle by one step of <code>dt</code> seconds.</p>
 <p>Semi-implicit Euler (Lesson <a href="../lessons/01-03-delta-time.html">1.3</a>'s "other order", derived properly in 8.1): velocity first, then position with the NEW velocity. Linear drag is applied IMPLICITLY — v' = (v + g dt) / (1 + k dt) — which is stable for any step, where the explicit v' = v + (g − k v) dt reverses the velocity once k dt exceeds 1 and explodes past 2 (§7 measures both). The ground reflects the normal velocity with <code>restitution</code> and scales the tangential by <code>keep</code>.</p>
 <dl class="api-params"><dt><code>inv_drag</code></dt><dd>1 / (1 + drag * dt), passed in rather than divided here so that a full step reads it from the uniform block like the shader does.</dd></dl>
 </section>
 <section class="api-i"><h3 id="step_slot">step_slot</h3>
-<pre class="api-sig"><code><span class="api-k">void</span> <a href="gfx-particles.html#step_slot">step_slot</a>(<a href="gfx-particles.html#particle">particle</a>&amp; p, Uint32 slot, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u)</code></pre>
+<pre class="api-sig"><code><span class="api-k">void</span> step_slot(<a href="gfx-particles.html#particle">particle</a>&amp; p, Uint32 slot, <span class="api-k">const</span> <a href="gfx-particles.html#step_uniforms">step_uniforms</a>&amp; u)</code></pre>
 <p>Exactly what thread <code>slot</code> of the step kernel does: respawn the slot if the window names it, otherwise advance whatever lives there (if anything does).</p>
 <p>The kernel's <code>main</code> is this function, transliterated. Read them side by side.</p>
 </section>
 <h2 id="part-6">The CPU particle system</h2>
 
 <section class="api-i"><h3 id="particle_pool">particle_pool</h3>
-<pre class="api-sig"><code><span class="api-k">class</span> <a href="gfx-particles.html#particle_pool">particle_pool</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">class</span> particle_pool</code></pre>
 <p>A complete particle system on the CPU: a pool, an emitter's clock, a step.</p>
 <p>Two jobs. It is the REFERENCE the GPU is compared against — every harness in the lesson runs one of these beside the kernel — and it is the BEFORE: the thing a program would use without compute, whose cost per step and per byte uploaded §1 measures.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="particle_pool-particle_pool"><span class="api-k">explicit</span> <a href="gfx-particles.html#particle_pool">particle_pool</a>(Uint32 capacity)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>capacity</code></dt><dd>rounded UP to a power of two, and at least 64 (one thread group, so the kernel's grid is never smaller than a group).</dd></dl></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="particle_pool-particle_pool"><span class="api-k">explicit</span> particle_pool(Uint32 capacity)</span></code></pre><div class="api-doc"><dl class="api-params"><dt><code>capacity</code></dt><dd>rounded UP to a power of two, and at least 64 (one thread group, so the kernel's grid is never smaller than a group).</dd></dl></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="particle_pool-step"><a href="gfx-particles.html#step_uniforms">step_uniforms</a> step(<span class="api-k">const</span> <a href="gfx-particles.html#emitter_settings">emitter_settings</a>&amp; e, <span class="api-k">float</span> h)</span></code></pre><div class="api-doc"><p>One fixed step: advance the clock, then run <a href="gfx-particles.html#step_slot"><code>step_slot</code></a> over every slot. Returns the uniform block the step used, which is what a GPU twin of this pool must be handed to take the same step.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="particle_pool-particles">std::span&lt;<span class="api-k">const</span> <a href="gfx-particles.html#particle">particle</a>&gt; particles() <span class="api-k">const</span></span>
 <span id="particle_pool-particles-2">std::span&lt;<a href="gfx-particles.html#particle">particle</a>&gt; particles()</span></code></pre><div class="api-doc"><p>Every slot, dead ones included, in slot order.</p></div></div>
@@ -212,7 +212,7 @@ row 2   previous.xyz   serial   bytes 32..47</code></pre>
 <div class="api-m"><pre class="api-sig"><code><span id="particle_pool-reset"><span class="api-k">void</span> reset()</span></code></pre><div class="api-doc"><p>Kill everything and rewind the clock.</p></div></div>
 </section>
 <section class="api-i"><h3 id="particle_capacity_for">particle_capacity_for</h3>
-<pre class="api-sig"><code>Uint32 <a href="gfx-particles.html#particle_capacity_for">particle_capacity_for</a>(Uint32 n)</code></pre>
+<pre class="api-sig"><code>Uint32 particle_capacity_for(Uint32 n)</code></pre>
 <p>The smallest power of two that is at least <code>n</code> and at least 64.</p>
 </section>
 </div>

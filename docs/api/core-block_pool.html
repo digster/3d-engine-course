@@ -45,11 +45,11 @@
 <p>One thread at a time (<a href="../lessons/09-03-multithreading.html">9.3</a>). A block may be given back on another thread than the one that took it, if a lock or the like is round both; that is what it is for in <a href="core-jobs.html#job_system"><code>job_system</code></a>.</p></div>
 <h2 id="contents">What is in it</h2>
 <section class="api-i"><h3 id="block_pool">block_pool</h3>
-<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> T&gt; <span class="api-k">class</span> <a href="core-block_pool.html#block_pool">block_pool</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">template</span> &lt;<span class="api-k">class</span> T&gt; <span class="api-k">class</span> block_pool</code></pre>
 <p>Objects of one type that come and go in any order, at addresses that do not change. See the top of this file.</p>
-<div class="api-m"><pre class="api-sig"><code><span id="block_pool-block_pool"><span class="api-k">explicit</span> <a href="core-block_pool.html#block_pool">block_pool</a>(std::size_t first_slab = 64)</span>
+<div class="api-m"><pre class="api-sig"><code><span id="block_pool-block_pool"><span class="api-k">explicit</span> block_pool(std::size_t first_slab = 64)</span>
 <span id="block_pool-not-block_pool">~<a href="core-block_pool.html#block_pool">block_pool</a>()</span>
-<span id="block_pool-block_pool-2"><a href="core-block_pool.html#block_pool">block_pool</a>(<span class="api-k">const</span> <a href="core-block_pool.html#block_pool">block_pool</a>&amp;)= <span class="api-k">delete</span></span>
+<span id="block_pool-block_pool-2">block_pool(<span class="api-k">const</span> block_pool&amp;)= <span class="api-k">delete</span></span>
 <span id="block_pool-op-eq"><a href="core-block_pool.html#block_pool">block_pool</a>&amp; <span class="api-k">operator</span>=(<span class="api-k">const</span> <a href="core-block_pool.html#block_pool">block_pool</a>&amp;)= <span class="api-k">delete</span></span></code></pre><div class="api-doc"><p>Memory is asked for in slabs, the first with room for <code>first_slab</code> of them.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="block_pool-create"><span class="api-k">template</span> &lt;<span class="api-k">class</span>... Args&gt; T* create(Args&amp;&amp;... args)</span></code></pre></div>
 <div class="api-m"><pre class="api-sig"><code><span id="block_pool-destroy"><span class="api-k">void</span> destroy(T* p)</span></code></pre></div>

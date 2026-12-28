@@ -46,19 +46,19 @@
 <h2 id="part-1">Lesson 3.3 — the near plane</h2>
 
 <section class="api-i"><h3 id="near_mode">near_mode</h3>
-<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> <a href="gfx-projector.html#near_mode">near_mode</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">enum</span> <span class="api-k">class</span> near_mode</code></pre>
 <p>What this demo does with geometry that crosses the near plane. [K] cycles.</p>
 <p>Three settings rather than a bool, because there are <strong>two different wrong answers</strong> here and they fail in visibly different ways. Seeing both is the lesson; a bool would only let you see one.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="near_mode-drop">drop</span></code></pre><div class="api-doc"><p>Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a>'s behaviour: if any vertex is behind the near plane, drop the whole triangle (and the whole line). Never crashes, never produces a wild coordinate — and is catastrophically wrong the moment the geometry matters, because the surface you are walking into <em>disappears</em> instead of filling the view. Dolly into the floor scene and the ground under your feet goes.</p></div></div>
 <div class="api-m"><pre class="api-sig"><code><span id="near_mode-none">none</span></code></pre><div class="api-doc"><p>No guard at all: divide by <code>w</code> whatever it happens to be. This is what the code did before the guard existed, and it is the failure Lesson <a href="../lessons/02-07-homogeneous.html">2.7</a> warned about in the abstract. A vertex behind the eye has <code>w &lt; 0</code>, so <code>x/w</code> flips its sign and the vertex lands on the <strong>opposite side of the screen</strong>; the triangle stretches across the whole frame or turns inside out.</p></div></div>
-<div class="api-m"><pre class="api-sig"><code><span id="near_mode-clip"><a href="anim-clip.html#clip">clip</a></span></code></pre><div class="api-doc"><p>Cut the geometry along the near plane and rasterize the part in front. <strong>The answer</strong>, and the default.</p></div></div>
+<div class="api-m"><pre class="api-sig"><code><span id="near_mode-clip">clip</span></code></pre><div class="api-doc"><p>Cut the geometry along the near plane and rasterize the part in front. <strong>The answer</strong>, and the default.</p></div></div>
 </section>
 <section class="api-i"><h3 id="name_of">name_of</h3>
 <pre class="api-sig"><code><span class="api-k">const</span> <span class="api-k">char</span>* name_of(<a href="gfx-projector.html#near_mode">near_mode</a> m)</code></pre>
 <p>The name of a value, for logs.</p>
 </section>
 <section class="api-i"><h3 id="projector">projector</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-projector.html#projector">projector</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> projector</code></pre>
 <p>Everything needed to turn a view-space point into a pixel, in one object.</p>
 <p>This used to be two loose parameters (<code>proj</code>, <code>vp</code>) threaded through six functions, and Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> was about to make it three. Gathering them is the same argument <a href="gfx-raster.html#fill_style"><code>fill_style</code></a> made in Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a>, applied one level up: state that always travels together should travel as one thing, and adding a knob should cost one field rather than one more parameter at every call site. It is also the shape Module 5's renderer has — a camera hands the frame a projection, a viewport, and its clipping rules, and everything downstream reads them.</p>
 <div class="api-m"><pre class="api-sig"><code><span id="projector-proj"><a href="math-mat4.html#mat4">mat4</a> proj</span></code></pre><div class="api-doc"><p>view -&gt; clip (Lesson <a href="../lessons/02-10-perspective.html">2.10</a>)</p></div></div>
@@ -66,11 +66,11 @@
 <div class="api-m"><pre class="api-sig"><code><span id="projector-near"><a href="gfx-projector.html#near_mode">near_mode</a> near = <a href="anim-clip.html#clip">near_mode::clip</a></span></code></pre><div class="api-doc"><p>what happens at the near plane (<a href="../lessons/03-03-near-plane-clipping.html">3.3</a>)</p></div></div>
 </section>
 <section class="api-i"><h3 id="to_clip">to_clip</h3>
-<pre class="api-sig"><code><a href="math-vec4.html#vec4">vec4</a> <a href="gfx-projector.html#to_clip">to_clip</a>(<a href="math-vec3.html#vec3">vec3</a> v_view, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; proj)</code></pre>
+<pre class="api-sig"><code><a href="math-vec4.html#vec4">vec4</a> to_clip(<a href="math-vec3.html#vec3">vec3</a> v_view, <span class="api-k">const</span> <a href="math-mat4.html#mat4">mat4</a>&amp; proj)</code></pre>
 <p>VIEW space -&gt; CLIP space. One matrix multiply — and the pipeline's new stopping point, because clipping has to happen <em>before</em> the divide.</p>
 </section>
 <section class="api-i"><h3 id="screen_point">screen_point</h3>
-<pre class="api-sig"><code><span class="api-k">struct</span> <a href="gfx-projector.html#screen_point">screen_point</a></code></pre>
+<pre class="api-sig"><code><span class="api-k">struct</span> screen_point</code></pre>
 <p>A point that has been through the divide: pixels, device depth, and <code>1/w</code>.</p>
 <p><code>depth</code> is the device depth in [0, 1] that Lesson <a href="../lessons/02-11-viewport.html">2.11</a>'s viewport transform has been producing all along, and which Lesson <a href="../lessons/03-01-z-buffer.html">3.1</a> gave somewhere to go. <code>inv_w</code> is the reciprocal of the clip-space <code>w</code>, which Lesson <a href="../lessons/03-02-perspective-correct.html">3.2</a> needs at every corner; it is computed here because this is the last place that still <em>has</em> <code>w</code> — <a href="math-vec4.html#perspective_divide"><code>perspective_divide</code></a> consumes it and does not give it back.</p>
 <p>Note what this struct no longer carries: a <a href="phys-query.html#visible"><code>visible</code></a> flag. Before Lesson <a href="../lessons/03-03-near-plane-clipping.html">3.3</a> the projection answered "…and is this point usable at all?", which was the polite way of saying the pipeline had no plan for geometry near the eye. Now it has one, and it runs a step earlier.</p>
@@ -79,13 +79,13 @@
 <span id="screen_point-inv_w"><span class="api-k">float</span> inv_w</span></code></pre></div>
 </section>
 <section class="api-i"><h3 id="to_pixel">to_pixel</h3>
-<pre class="api-sig"><code><span class="api-k">int</span> <a href="gfx-projector.html#to_pixel">to_pixel</a>(<span class="api-k">float</span> f)</code></pre>
+<pre class="api-sig"><code><span class="api-k">int</span> to_pixel(<span class="api-k">float</span> f)</code></pre>
 <p>A float pixel coordinate, rounded and made <strong>safe to convert</strong>.</p>
 <p>Converting a float to an int is undefined behaviour when the value does not fit in the int, and <a href="gfx-projector.html#near_mode"><code>near_mode::none</code></a> produces exactly that: a <code>w</code> near zero sends a coordinate into the millions. This is not the fix for the near plane — clipping is — it is what lets the broken mode be <em>shown</em> without the program losing its meaning while you look at it.</p>
 <p>The bound is 8,000 and not something larger for a second reason. <a href="gfx-raster.html#edge_function"><code>edge_function</code></a> (raster.hpp) multiplies coordinate <em>differences</em>: at ±8,000 the products stay comfortably inside a 32-bit int, and signed overflow is undefined too. One constant, two undefined behaviours held off.</p>
 </section>
 <section class="api-i"><h3 id="screen_from_clip">screen_from_clip</h3>
-<pre class="api-sig"><code><a href="gfx-projector.html#screen_point">screen_point</a> <a href="gfx-projector.html#screen_from_clip">screen_from_clip</a>(<span class="api-k">const</span> <a href="math-vec4.html#vec4">vec4</a>&amp; <a href="anim-clip.html#clip">clip</a>, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
+<pre class="api-sig"><code><a href="gfx-projector.html#screen_point">screen_point</a> screen_from_clip(<span class="api-k">const</span> <a href="math-vec4.html#vec4">vec4</a>&amp; <a href="anim-clip.html#clip">clip</a>, <span class="api-k">const</span> <a href="gfx-viewport.html#viewport">viewport</a>&amp; vp)</code></pre>
 <p>CLIP space -&gt; framebuffer pixels: the perspective divide, then the viewport map.</p>
 <p><strong>This function assumes its input has already been clipped.</strong> That is the whole contract, and it is why it has no guard: <code>w</code> at or behind the eye is not a case to branch on here, it is a case that must not reach here. The demo's <code>none</code> mode deliberately breaks that contract to show what happens.</p>
 </section>
