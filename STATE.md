@@ -321,7 +321,7 @@ capabilities:   (the first headline of each lesson, verbatim; every entry in ful
   - (39 earlier entries, Modules 0-3, predate lesson tags; they close state/capabilities.md)
 
 decisions:   (headlines; full: state/decisions.md)
-  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
+  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW, AND THE STUDENT'S TREE A TWELFTH; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
   found-by-77b: A REAL EXPORTER AND THE SPECIFICATION REFUTED THREE 7.6 CHECKS, ONE 6.6 SENTENCE AND TWO OF 7.7's FOUR PREDICTIONS; ALL CORRECTED IN PLACE, WITH MARKED NOTES ON THE EARLIER PAGES.
   pending-code-corrections: ONE ENGINE COMMENT IS STILL WRONG (IN frustum.cpp), AND THE NEXT LESSON THAT LISTS IT WHOLE CORRECTS IT. (gpu_scene.cpp's two: corrected by 6.17b.)
   found-by-618b: 6.18b CORRECTED ONE SHIPPED CLAIM (blend_add "commutative and associative") IN FOUR PLACES, GAVE MODULE 6 THE PROJECT TREE IT NEVER HAD, AND FOUND THE 5.12 LINT WAS NEVER CARRIED INTO MODULE 6's PINS.

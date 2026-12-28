@@ -616,8 +616,10 @@ every line it reports is a fix that lives on the page and not in its source:
   **5.3** introduces; `05-04` shows a doc comment saying "Lesson 5.5 replaced
   this struct's contents", inside Lesson 5.4. Their pins therefore come from
   `ea7a05f` and `d599928`. Decide it with `which_commit.py`, never by assuming.
-  **The underlying pedagogical defect is real and is not fixed** — those two
-  pages show code from a lesson the student has not read yet.
+  The pedagogical defect underneath was fixed on 2026-12-28: both pages listed code
+  that includes headers of the *next* lesson, so neither could be built. Their pins
+  are now each lesson's own version (`5175d70`, `aeb4a4b`) with every later
+  correction merged back on, and check R4 (§16) fails on the next such page.
 - **`html.unescape()` is not the inverse of the builder's `esc()`.** `esc()` maps
   five characters; `unescape()` decodes the whole HTML5 entity table, including
   legacy entities that need no semicolon. Use the five-rule inverse, `&amp;` last.
@@ -641,7 +643,7 @@ Module 6 engine. `figs_511.py` reads `build/swarm511.ppm`, which is why
 ## 16. Continuity: a student who follows the pages must end with the engine
 
 ```sh
-python3 docs/_template/check-continuity.py            # R1 + R2, ~2 s
+python3 docs/_template/check-continuity.py            # R1 + R2 + R4, ~2 s
 python3 docs/_template/check-continuity.py -v         # every finding, with its size
 python3 docs/_template/check-continuity.py --replay   # + per-lesson drift from its commit
 python3 -m unittest discover docs/_template/tests     # the checkers' own tests
@@ -662,6 +664,7 @@ exactly (its unit test pins the script's text). Then:
 | Check | Question | Fails when |
 |---|---|---|
 | **R1** | Does the replay *end* at HEAD? | A course-owned source (`engine/`, `demos/`, `shaders/`, `cmake/`, root `CMakeLists.txt`) is missing or differs. `-v` says whether the difference is code or comments only. |
+| **R4** | Can the lesson be built by somebody who has got no further? | A file in the tree includes a project header that no lesson so far has listed. |
 | **R2** | Did each lesson list what it changed? | A file its `Add Lesson` commit added, modified or renamed is not listed whole on its page (5.1's scripted moves excepted). |
 
 **Known defects are a ratchet.** `continuity-known.txt` holds the defects that

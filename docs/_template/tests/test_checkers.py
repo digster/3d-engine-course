@@ -301,6 +301,25 @@ class HourEstimates(unittest.TestCase):
         self.assertGreater(code, 500)
 
 
+class NothingFromTheFuture(unittest.TestCase):
+    def test_a_header_no_lesson_has_listed_yet_is_found(self):
+        tree = {"engine/src/a.cpp": '#include <engine/core/log.hpp>\n#include <vector>\n'}
+        self.assertEqual(continuity.unresolved_includes(tree),
+                         {("engine/src/a.cpp", "engine/core/log.hpp")})
+        tree["engine/include/engine/core/log.hpp"] = "#pragma once\n"
+        self.assertEqual(continuity.unresolved_includes(tree), set())
+
+    def test_quoted_includes_resolve_beside_the_file_and_in_the_source_roots(self):
+        tree = {"src/gfx/a.cpp": '#include "b.hpp"\n#include "core/clock.hpp"\n#include "gone.hpp"\n',
+                "src/gfx/b.hpp": "", "src/core/clock.hpp": ""}
+        self.assertEqual(continuity.unresolved_includes(tree), {("src/gfx/a.cpp", "gone.hpp")})
+
+    def test_dependencies_and_comments_are_not_project_headers(self):
+        tree = {"engine/src/i.cpp": '#include "stb_image.h"\n#include <SDL3/SDL.h>\n'
+                                    '// #include <engine/not/real.hpp>\n'}
+        self.assertEqual(continuity.unresolved_includes(tree), set())
+
+
 class SearchIndex(unittest.TestCase):
     PAGE = """<head><title>t</title></head><h1>GJK</h1><p>intro words</p>
       <h2>By the end you will be able to</h2><p>objective</p>

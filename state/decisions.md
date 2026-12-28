@@ -5,7 +5,7 @@ a compact resume key (CLAUDE.md §9). Append here; keep STATE.md's headline in s
 
 ```text
 decisions:
-  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
+  found-by-linux: THE FIRST RUN ON LINUX FOUND ELEVEN DEFECTS A MAC COULD NOT SHOW, AND THE STUDENT'S TREE A TWELFTH; ALL FIXED, AND CI NOW RUNS WHAT FOUND THEM.
         (2026-12-28; the user asked for a review and then for everything in it.) GCC and Clang, Vulkan
         (lavapipe) with validation, DXC, ASan + UBSan, libFuzzer. Fixed, each in its own commit with a
         failing test or run first (scratch/verify_review.cpp §A-§D, .github/scripts/run-gpu.sh):
@@ -21,6 +21,10 @@ decisions:
         10. A UTF-8 byte-order mark costs an OBJ its first vertex (3.5).
         11. verify_618b asserted Metal's behaviour where SDL promises none (and 6.18b §10.2 said no
             machine could get a cycled pool right; Vulkan does, after a fence wait).
+        12. Lessons 5.2 and 5.4 could not be built from their own pages: their listings were the NEXT
+            lesson's versions (known since 2026-09-12, recorded in the authoring guide, never fixed).
+            Re-pinned to 5175d70 / aeb4a4b with later corrections merged on; both trees now build with
+            0 warnings and run. check-continuity gained R4: no include from a later lesson.
         WHERE EACH FIX WENT, which settles a question `shipped-lesson-fixes` left open. A listing that
         does not BUILD, or that teaches an invalid call, is corrected on every page that carries it (1, 2,
         4: the 5.1 move-script precedent). Anything else goes to HEAD and the page that lists the file
