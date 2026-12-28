@@ -20,8 +20,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace engine
-{
+namespace engine {
 
 /// What two threads write should be this far apart, or they pass one cache line back and
 /// forth and wait for it (Lesson 9.3 §7: sixteen times slower). 64 on x86-64 and most ARM;
@@ -39,8 +38,8 @@ class spsc_queue
 public:
     /// Room for `at_least` items; rounded up to a power of two, so that wrapping is a mask.
     explicit spsc_queue(std::size_t at_least)
-        : ring_(std::bit_ceil(std::max<std::size_t>(at_least, 2)))
-        , mask_(ring_.size() - 1)
+        : ring_(std::bit_ceil(std::max<std::size_t>(at_least, 2))),
+          mask_(ring_.size() - 1)
     {}
 
     spsc_queue(const spsc_queue&) = delete;

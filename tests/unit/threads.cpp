@@ -164,10 +164,14 @@ TEST(threads, component_types_asked_for_at_once_get_different_ids)
     // and then a position is read as a velocity.
     std::array<std::array<std::uint32_t, 16>, 4> ids{};
     together(4, [&](int i) {
-        if (i == 0) { ask_for_ids(ids[0].data(), std::make_integer_sequence<int, 16>{}); return; }
-        ids[static_cast<std::size_t>(i)][0] = i == 1   ? ecs::component_id_of<component<101>>()
-                                              : i == 2 ? ecs::component_id_of<component<102>>()
-                                                       : ecs::component_id_of<component<103>>();
+        if (i == 0)
+        {
+            ask_for_ids(ids[0].data(), std::make_integer_sequence<int, 16>{});
+            return;
+        }
+        ids[static_cast<std::size_t>(i)][0] = i == 1 ? ecs::component_id_of<component<101>>()
+                                            : i == 2 ? ecs::component_id_of<component<102>>()
+                                                     : ecs::component_id_of<component<103>>();
     });
     std::vector<std::uint32_t> all(ids[0].begin(), ids[0].end());
     for (std::size_t i = 1; i < 4; ++i) { all.push_back(ids[i][0]); }

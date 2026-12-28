@@ -60,8 +60,7 @@ struct voice
     bool stopping = false;
 };
 
-namespace
-{
+namespace {
 
 /// The sound as the AUDIO thread plays it. Nobody else reads or writes one.
 struct channel
@@ -102,7 +101,13 @@ struct channel
 /// the main thread's data**, except at the sound, which the caller has promised to keep.
 struct command
 {
-    enum class kind : std::uint32_t { start, gains, step, stop };
+    enum class kind : std::uint32_t
+    {
+        start,
+        gains,
+        step,
+        stop
+    };
 
     kind what = kind::stop;
     std::uint32_t slot = 0;         ///< which channel: the index in the voice's handle
@@ -135,10 +140,10 @@ constexpr std::size_t k_events_per_slot = 3;
 struct mixer::state
 {
     explicit state(const mixer_config& cfg)
-        : channels(static_cast<std::size_t>(cfg.max_voices))
-        , scratch(static_cast<std::size_t>(cfg.buffer_frames) * 2u, 0.0f)
-        , commands(static_cast<std::size_t>(cfg.max_voices) * (k_events_per_slot + 8))
-        , ended(std::make_unique<std::atomic<std::uint32_t>[]>(static_cast<std::size_t>(cfg.max_voices)))
+        : channels(static_cast<std::size_t>(cfg.max_voices)),
+          scratch(static_cast<std::size_t>(cfg.buffer_frames) * 2u, 0.0f),
+          commands(static_cast<std::size_t>(cfg.max_voices) * (k_events_per_slot + 8)),
+          ended(std::make_unique<std::atomic<std::uint32_t>[]>(static_cast<std::size_t>(cfg.max_voices)))
     {}
 
     // ---- The main thread's ---------------------------------------------------
@@ -233,9 +238,7 @@ struct mixer::state
             channel& ch = channels[c.slot];
             if (c.what == command::kind::start)
             {
-                ch = channel{.src = c.src, .step = c.step, .cur_left = c.left, .cur_right = c.right,
-                             .tgt_left = c.left, .tgt_right = c.right, .generation = c.generation,
-                             .loops = c.loops, .on = true};
+                ch = channel{.src = c.src, .step = c.step, .cur_left = c.left, .cur_right = c.right, .tgt_left = c.left, .tgt_right = c.right, .generation = c.generation, .loops = c.loops, .on = true};
                 continue;
             }
             if (!ch.on) { continue; }   // it ended by itself before we heard
@@ -245,9 +248,12 @@ struct mixer::state
             ENGINE_ASSERT(ch.generation == c.generation);
             switch (c.what)
             {
-            case command::kind::gains: ch.tgt_left = c.left; ch.tgt_right = c.right; break;
-            case command::kind::step: ch.step = c.step; break;
-            case command::kind::stop: end(c.slot); break;
+            case command::kind::gains:
+                ch.tgt_left = c.left;
+                ch.tgt_right = c.right;
+                break;
+            case command::kind::step:  ch.step = c.step; break;
+            case command::kind::stop:  end(c.slot); break;
             case command::kind::start: break;
             }
         }
@@ -264,8 +270,7 @@ struct mixer::state
     }
 };
 
-namespace
-{
+namespace {
 
 /// Read one source frame with linear interpolation between neighbours.
 ///

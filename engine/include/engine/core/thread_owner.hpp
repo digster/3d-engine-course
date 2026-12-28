@@ -12,8 +12,7 @@
 
 #include <SDL3/SDL_thread.h>
 
-namespace engine
-{
+namespace engine {
 
 class thread_owner
 {

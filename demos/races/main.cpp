@@ -24,8 +24,7 @@
 #include <thread>
 #include <vector>
 
-namespace
-{
+namespace {
 
 using clock_type = std::chrono::steady_clock;
 
