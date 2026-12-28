@@ -13,7 +13,8 @@
 //     ./build/demos/world --edit             begin in the editor (Lesson 9.10)
 //
 // While it runs, change assets/world.scene, a model, a picture or a shader, and look (Lesson 9.9).
-// Or press F1 and change it where you see it (Lesson 9.10).
+// Or press F1 and change it where you see it (Lesson 9.10): click on a thing, and pull at its
+// arrows (9.11). W, E and R move, turn and scale; Ctrl goes in steps, Esc puts it back.
 //
 // Lesson 9.5. For six modules every technique has had a program of its own. This one has all of
 // them, and it is shorter than most: it fills a registry, and `world_renderer` draws it. There is
@@ -44,6 +45,7 @@
 #include <engine/ui/debug_ui.hpp>
 #include <engine/ui/edit_session.hpp>
 #include <engine/ui/world_editor.hpp>
+#include <engine/ui/world_hands.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -93,7 +95,7 @@ public:
         }
         if (passes_ && bench_ == 0) { bench_ = 1; }
         const bool window = shot_ == nullptr && bench_ == 0;
-        return {.title = "The Editor - Lesson 9.10 (F1)",
+        return {.title = "The Editor - Lesson 9.11 (F1)",
                 .window_width = k_width,
                 .window_height = k_height,
                 .draw_to = window ? engine::surface::gpu : engine::surface::headless};
@@ -127,6 +129,7 @@ public:
         if (save_ != nullptr && !engine::save_scene(save_, world_, assets_, types_)) { return false; }
         if (shot_ == nullptr && bench_ == 0 && live_.start()) { live_.watch(scene_, assets_); }
         if (window() != nullptr) { (void)ui_.start(window(), view_.device().handle(), view_.display_format()); }
+        editor_.handles = &hands_.handles;
         edit(edit_);
         if (shot_ != nullptr || bench_ > 0)
         {
@@ -147,9 +150,15 @@ public:
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && !ui_.wants_text())
         {
             if (e.key.scancode == SDL_SCANCODE_F1) { edit(!edit_); }
-            if (e.key.scancode == SDL_SCANCODE_ESCAPE) { request_quit(); }
+            if (e.key.scancode == SDL_SCANCODE_ESCAPE)
+            {
+                if (hands_.handles.dragging()) { mouse_.cancel = true; }
+                else if (edit_) { edit(false); }   // out of the editor, and not out of the program
+                else { request_quit(); }
+            }
         }
-        if (ui_.wants_mouse()) { return; }   // a hand on a panel does not turn the world
+        if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) { mouse_.pressed = true; }
+        if (ui_.wants_mouse() || busy_) { return; }   // a hand on a panel, or on a handle, does not turn the world
         if (e.type == SDL_EVENT_MOUSE_MOTION && (e.motion.state & SDL_BUTTON_LMASK) != 0)
         {
             yaw_ -= 0.005f * e.motion.xrel;
@@ -192,10 +201,11 @@ public:
         walk();
         (void)tree_.rebuild_and_resolve(world_);
         look_from_here();
+        if (edit_ && ui_.running()) { take_hold(); }
 
         write_hud();
         ui_.send();
-        report_ = view_.draw(world_, assets_, settings_, &hud_, [this](SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) { ui_.record(cb, pass); });
+        report_ = view_.draw(world_, assets_, settings_, &hud_, [this](SDL_GPUCommandBuffer* cb, SDL_GPURenderPass* pass) { ui_.record(cb, pass); }, &lines_);
         if (!ready_) { return; }
 
         if (shot_ != nullptr)
@@ -205,6 +215,15 @@ public:
         }
         else if (bench_ > 0) { bench(); }
         print_report();
+    }
+
+    /// Somebody has closed the window, and there is something that they have not saved. Asking is not
+    /// possible any more. So put it beside the level, under another name.
+    void on_stop() override
+    {
+        if (!session_.unsaved()) { return; }
+        const std::string file = assets_.paths().resolve(scene_).path + ".unsaved";
+        if (session_.save(file.c_str())) { SDL_Log("world: your changes are in %s", file.c_str()); }
     }
 
 private:
@@ -242,8 +261,39 @@ private:
     void edit(bool on)
     {
         edit_ = on && ui_.running();
+        lines_.clear();
+        busy_ = false;
         if (edit_) { session_.stop(); }
         else { session_.play(); }
+    }
+
+    /// The mouse in the picture: select, and pull at the handles of what is selected.
+    void take_hold()
+    {
+        const engine::ecs::entity eye = engine::ecs::find_active_camera(world_);
+        int w = k_width;
+        int h = k_height;
+        SDL_GetWindowSizeInPixels(window(), &w, &h);
+        const engine::lens view = engine::lens_of(*world_.get<engine::ecs::world_transform>(eye), *world_.get<engine::ecs::camera>(eye), static_cast<float>(w), static_cast<float>(h));
+
+        float x = 0.0f;
+        float y = 0.0f;
+        const SDL_MouseButtonFlags down = SDL_GetMouseState(&x, &y);
+        const float dense = SDL_GetWindowPixelDensity(window());   // the mouse counts in the window's units, and we in pixels
+        mouse_.at = {x * dense, y * dense};
+        mouse_.held = (down & SDL_BUTTON_LMASK) != 0;
+        mouse_.snap = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
+        busy_ = hands_.update(view, mouse_, !ui_.wants_mouse());
+        mouse_.pressed = false;
+        mouse_.cancel = false;
+        if (hands_.handles.dragging())   // or everything that hangs on it comes one frame late
+        {
+            (void)tree_.rebuild_and_resolve(world_);
+            look_from_here();
+        }
+
+        lines_.clear();
+        hands_.draw(lines_, view);
     }
 
     /// Turn the active camera to where the mouse has turned it. Its place in the world, and not
@@ -380,6 +430,11 @@ private:
         SDL_snprintf(line, sizeof line, "%d of %d things in view, %d draw calls, %u triangles, %d shadow draws, %d lamps, %d passes",
                      report_.visible, report_.renderables, report_.draw_calls, report_.triangles, report_.shadow_calls, report_.lamps, report_.passes);
         hud_.text_top_left(font_, line, {16.0f, 14.0f}, 0xFFE8E8F0u);
+        if (hands_.handles.dragging() && hands_.handles.mode == engine::gizmo_mode::turn)
+        {
+            SDL_snprintf(line, sizeof line, "%.1f degrees", static_cast<double>(hands_.handles.turned()) * 57.2957795);
+            hud_.text_top_left(font_, line, {mouse_.at.x + 18.0f, mouse_.at.y - 8.0f}, 0xFFFFD648u);
+        }
         if (SDL_GetTicks() < message_until_) { hud_.text_top_left(font_, message_.c_str(), {16.0f, 40.0f}, 0xFFFFC060u); }
     }
 
@@ -444,6 +499,10 @@ private:
     engine::debug_ui ui_;
     engine::edit_session session_{world_, assets_, types_};
     engine::world_editor editor_{world_, assets_, types_, session_};
+    engine::world_hands hands_{world_, assets_, session_};
+    engine::gizmo_mouse mouse_;
+    engine::debug_lines lines_;
+    bool busy_ = false;   ///< the mouse, with a handle
     bool edit_ = false;
 
     vec3 focus_{0.2f, 0.9f, 0.0f};
